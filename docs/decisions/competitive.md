@@ -24,4 +24,4 @@ Statut : FAIT (build vert). Fichiers : src/game/comp.js, src/hud/shop.js, src/we
 - Limites connues : pas de ramassage d'arme au sol ni de revente ; les modèles 3e personne et la killcam montrent le fusil
   ou le sniper ; pas de grenade explosive ni incendiaire.
 - Outils de dev : scripts/weapons/comptest.cjs (captures hanche / visée de chaque arme dans une vraie partie, serveur vite
-  sur :5199), scripts/weapons/vmshot.cjs.
+  sur :5199).
