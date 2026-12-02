@@ -82,6 +82,11 @@ function createSearchDestroy(ctx, options = {}) {
   const ev = (n, p) => ctx.events?.emit?.(n, p);
   const toast = text => ev('hud:toast', { text });
   const visuals = options.noVisuals ? null : createBombVisuals(ctx);
+  // H: drop the bomb (Recherche & Destruction and Compétitif)
+  if (!options.noVisuals) addEventListener('keydown', e => {
+    if (e.code !== 'KeyH' || e.repeat || ctx.paused || !ctx.player?.alive) return;
+    const m = ctx.game?.mode; if (m === 'sd' || m === 'comp') ctx.game.throwBomb?.(ctx.player);
+  });
 
   const uses = new Map(); // actor -> { kind: 'plant'|'defuse', t, frame }
   let frame = 0;
@@ -138,6 +143,8 @@ function createSearchDestroy(ctx, options = {}) {
     },
     get comp() { return comp; },
     get economy() { return this.cmode ? comp : null; },
+    // H: drop the bomb in front of you (both Recherche & Destruction and Compétitif)
+    throwBomb(actor = ctx.player) { if (this.phase === 'live' || this.phase === 'freeze') dropBomb(actor, true); },
     buy(actor, id) { return this.cmode ? comp.buy(actor, id) : { ok: false }; },
     grenadeKit(actor) { return this.cmode ? comp.kitOf(actor).nades : null; },
     defuseTime(actor) { return this.cmode ? comp.defuseTime(actor) : R.DEFUSE; },
@@ -245,6 +252,7 @@ function createSearchDestroy(ctx, options = {}) {
     update(dt) {
       if (this.zmode) { zombie.update(dt); frame++; return; }
       for (const a of actors()) ensureStats(a);
+      if (this.cmode) comp.update(dt); // weapons on the ground
       switch (this.phase) {
         case 'freeze':
           this.phaseTimeLeft -= dt;
@@ -421,12 +429,19 @@ function createSearchDestroy(ctx, options = {}) {
     }
   }
 
-  function dropBomb(actor) {
+  // throwIt (H key): lands ~1.5 m ahead and its thrower cannot pick it up again for a moment
+  function dropBomb(actor, throwIt = false) {
     if (bomb.state !== 'carried' || bomb.carrier !== actor) return;
     actor.hasBomb = false;
     stopUse(actor);
     bomb.state = 'dropped'; bomb.carrier = null;
     bomb.position = actor.position.clone();
+    bomb.noPick = throwIt ? { actor, until: ctx.time + 1.5 } : null;
+    if (throwIt) { // ahead of the thrower unless a wall is in the way
+      const y = actor.yaw ?? 0, dir = new THREE.Vector3(-Math.sin(y), 0, -Math.cos(y));
+      const from = actor.position.clone(); from.y += 0.5;
+      if (!ctx.physics?.raycast?.(from, dir, 1.8)) bomb.position.addScaledVector(dir, 1.5);
+    }
     snapToWalkable(bomb.position);
     visuals?.placeAt(bomb.position, Math.random() * 6.28);
     ev('bomb:dropped', { position: bomb.position.clone(), actor });
@@ -453,6 +468,7 @@ function createSearchDestroy(ctx, options = {}) {
       let best = null, bd = R.PICKUP_R;
       for (const a of actors()) {
         if (!a.alive || a.team !== 'ATK') continue;
+        if (bomb.noPick?.actor === a && ctx.time < bomb.noPick.until) continue;
         const d = hdist(a.position, bomb.position);
         if (d <= bd && Math.abs(a.position.y - bomb.position.y) < 1.5) { bd = d; best = a; }
       }

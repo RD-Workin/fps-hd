@@ -3,6 +3,7 @@
 // See docs/decisions/competitive.md. The shop UI lives in hud/shop.js and calls game.buy(actor, id).
 import { ARSENAL, GEAR, ECONOMY as E, DEFAULT_PISTOL } from '../weapon/arsenal.js';
 import { foes } from '../core/teams.js';
+import { createDrops } from './drops.js';
 
 const other = t => (t === 'ATK' ? 'DEF' : 'ATK');
 const rnd = () => Math.random();
@@ -136,6 +137,7 @@ export function createCompetitive(ctx, game, R) {
     },
     // after spawnAll, before the player's weapon reset: survivors keep their kit, the dead start over with the side pistol
     roundStart() {
+      drops.clear();
       for (const a of actors()) {
         if (!survived.has(a)) resetKit(a);
         const k = kitOf(a);
@@ -166,7 +168,7 @@ export function createCompetitive(ctx, game, R) {
       comp.lossCount = { ATK: 0, DEF: 0 }; survived.clear();
       for (const a of actors()) { a.money = E.START; resetKit(a); }
     },
-    leave() { for (const a of actors()) { a.armor = 0; a.helmet = false; a.kit = null; } },
+    leave() { drops.clear(); for (const a of actors()) { a.armor = 0; a.helmet = false; a.kit = null; } },
     defuseTime(a) { return kitOf(a).defuser ? 5 : 10; },
   });
 
@@ -179,6 +181,9 @@ export function createCompetitive(ctx, game, R) {
   });
   ctx.events?.on?.('bomb:planted', ({ actor } = {}) => { if (game.cmode) addMoney(actor, E.PLANT_BONUS, 'plant'); });
   ctx.events?.on?.('bomb:defused', ({ actor } = {}) => { if (game.cmode) addMoney(actor, E.DEFUSE_BONUS, 'defuse'); });
+  // weapons on the ground (drops.js)
+  const drops = createDrops(ctx, game, kitOf);
+  comp.drops = drops; comp.update = dt => drops.update(dt);
   Object.defineProperty(comp, 'buyTimeLeft', { get() { return game.phase === 'freeze' ? E.BUY_TIME + game.phaseTimeLeft : game.phase === 'live' ? Math.max(0, E.BUY_TIME - (ctx.time - liveAt)) : 0; } });
   return comp;
 }

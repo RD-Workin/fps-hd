@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildModel } from '../weapon/models/index.js';
 import { buildSniper } from '../weapon/sniper.js';
+import { buildViewmodel } from '../weapon/viewmodel.js';
 import { getMaterials } from '../weapon/viewmodel.js';
 import { ARSENAL } from '../weapon/arsenal.js';
 
@@ -54,7 +55,7 @@ function collect(root, skip, hand) {
 }
 
 function build(id) {
-  const kit = id === 'sniper' ? buildSniper() : buildModel(id);
+  const kit = id === 'sniper' ? buildSniper() : id === 'rifle' ? buildViewmodel() : buildModel(id);
   const M = getMaterials(), hand = new Set(HAND_MATS.map(k => M[k]).filter(Boolean));
   const gun = kit.rifle;
   // viewmodel -> holder: put the top of the pistol grip at the origin, scale to life size
@@ -92,9 +93,9 @@ function build(id) {
   return { id, body, mag, low, magRest, magQuat, palm, muzzle, toHolder, pistol: def?.cat === 'pistol' };
 }
 
-// shared template for a weapon id (null for the soldier's own rifle or an unknown id)
-export function weapon3p(id) {
-  if (!id || id === 'rifle') return null;
+// shared template for a weapon id (null for the soldier's own rifle unless `any` (weapons on the ground), or an unknown id)
+export function weapon3p(id, any = false) {
+  if (!id || (id === 'rifle' && !any)) return null;
   if (!cache.has(id)) {
     let t = null;
     try { t = build(id); } catch (e) { console.warn('[soldiers] weapon', id, e); }
