@@ -9,6 +9,7 @@ import { createKillcam } from './killcam.js';
 import { createSpecView } from './specview.js';
 import { createShop } from './shop.js';
 import { foes } from '../core/teams.js';
+import { MAPS, MAP_ID, switchMap } from '../world/maps/index.js';
 
 const LS_KEY = 'nova.hud';
 const ROUND_STREAK = ['', '', 'DOUBLE ÉLIMINATION', 'TRIPLE ÉLIMINATION', 'QUADRUPLE ÉLIMINATION', 'AS — ÉQUIPE RASÉE'];
@@ -96,6 +97,7 @@ function markup() {
       <div class="nv-card nv-stats"><h3>VOTRE MATCH <small>JOUEUR</small></h3><div class="nv-statgrid"></div></div>
       <div class="nv-card nv-c-keys"><h3>COMMANDES <small>AZERTY</small></h3><div class="nv-keys">${keys}</div></div>
       <div class="nv-card"><h3>RÉGLAGES</h3><div class="nv-set">
+        <label>Carte</label><div class="nv-seg" data-set="map">${MAPS.map(m => `<button data-v="${m.id}"${m.id === MAP_ID ? ' class="on"' : ''}>${m.short}</button>`).join('')}</div>
         <label>Mode de jeu</label><div class="nv-seg nv-seg-mode" data-set="mode"><button data-v="sd">RECHERCHE &amp; DESTRUCTION</button><button data-v="ctf">CAPTURE DU DRAPEAU</button><button data-v="zombie">ZOMBIES</button><button data-v="ffa">MÊLÉE GÉNÉRALE</button><button data-v="comp">COMPÉTITIF</button></div>
         <label data-only="comp">Format</label><div data-only="comp" class="nv-seg" data-set="cformat"><button data-v="4">COURT · 4 MANCHES</button><button data-v="7">STANDARD · 7</button><button data-v="13">LONG · 13</button></div>
         <label data-zm>Difficulté qui monte par</label><div class="nv-seg" data-zm data-set="zprog"><button data-v="count">NOMBRE</button><button data-v="speed">VITESSE</button><button data-v="both">LES DEUX</button></div>
@@ -152,7 +154,7 @@ export function createHud(ctx) {
     sb: $('.nv-sb'), sbMeta: $('.nv-sb .meta'), sbTb: $('.nv-sb .tb'), menu: $('.nv-menu'), note: $('.nv-note'), pinfo: $('.nv-pinfo'),
     sbEnd: $('.nv-sb-end'), sbEndMeta: $('.nv-sb-end .meta'), sbEndTb: $('.nv-sb-end .tb'), scoresBtn: $('[data-act="scores"]'),
     result: $('.nv-result'), statgrid: $('.nv-statgrid'), playBtn: $('[data-act="play"]'), restartBtn: $('[data-act="restart"]'),
-    mutes: $$('.nv-mute'), sens: $('[data-set="sens"]'), vol: $('[data-set="vol"]'), quality: $('[data-set="quality"]'), fps: $('[data-set="fps"]'), side: $('[data-set="side"]'), skill: $('[data-set="skill"]'), night: $('[data-set="night"]'), lamp: $('.nv-lamp'), subT: $('.nv-sub .sub-t'), allies: $('[data-set="allies"]'), enemies: $('[data-set="enemies"]'), perfwarn: $('.nv-perfwarn'), preset: $('[data-set="preset"]'), rtime: $('[data-set="rtime"]'), obj: $('[data-set="obj"]'), btime: $('[data-set="btime"]'),
+    mutes: $$('.nv-mute'), sens: $('[data-set="sens"]'), vol: $('[data-set="vol"]'), quality: $('[data-set="quality"]'), fps: $('[data-set="fps"]'), side: $('[data-set="side"]'), skill: $('[data-set="skill"]'), night: $('[data-set="night"]'), map: $('[data-set="map"]'), lamp: $('.nv-lamp'), subT: $('.nv-sub .sub-t'), allies: $('[data-set="allies"]'), enemies: $('[data-set="enemies"]'), perfwarn: $('.nv-perfwarn'), preset: $('[data-set="preset"]'), rtime: $('[data-set="rtime"]'), obj: $('[data-set="obj"]'), btime: $('[data-set="btime"]'),
     mode: $('[data-set="mode"]'), cformat: $('[data-set="cformat"]'), zprog: $('[data-set="zprog"]'), ccaps: $('[data-set="ccaps"]'), cmin: $('[data-set="cmin"]'), cstep: $('[data-set="cstep"]'), clives: $('[data-set="clives"]'), fbots: $('[data-set="fbots"]'), flives: $('[data-set="flives"]'), fmin: $('[data-set="fmin"]'),
     flags: $('.nv-flags'), flagUs: $('.nv-flags .us'), flagThem: $('.nv-flags .them'), deathK: $('.nv-death .k'), deathR: $('.nv-death .r'),
     bombLb: $('.nv-bombpill .lb'), tagLine: $('.nv-tag'), desc: $('.nv-desc'), legObj: $('.nv-sb-leg .obj'),
@@ -224,7 +226,9 @@ export function createHud(ctx) {
       } }
     try { if (!!ctx.world?.night !== (settings.night === 'night')) ctx.world?.setNight?.(settings.night === 'night'); } catch (e) { console.warn('[hud] night', e); }
     for (const b of E.night.children) b.classList.toggle('on', b.dataset.v === settings.night);
-    if (E.subT) E.subT.textContent = settings.night === 'night' ? 'PORT-CASSIS · OPS DE NUIT' : 'PORT-CASSIS';
+    { const mn = ctx.world?.mapShort || 'PORT-CASSIS'; if (E.subT) E.subT.textContent = settings.night === 'night' ? `${mn} · OPS DE NUIT` : mn; }
+    // objective sets (2 to 4 sites) exist on Port-Cassis only: the other maps always play A/B
+    for (const el of [E.obj, E.obj?.previousElementSibling]) if (el) el.style.display = MAP_ID === 'port' ? '' : 'none';
     try { settings.skill = ctx.bots?.setSkill?.(settings.skill) ?? settings.skill; } catch (e) { console.warn('[hud] skill', e); }
     for (const b of E.skill.children) b.classList.toggle('on', b.dataset.v === settings.skill);
     try { ctx.game?.setPreferredSide?.(settings.side); } catch (e) { console.warn('[hud] side', e); }
@@ -243,12 +247,13 @@ export function createHud(ctx) {
     const ctf = settings.mode === 'ctf';
     for (const b of E.mode.children) b.classList.toggle('on', b.dataset.v === settings.mode);
     E.menu.classList.toggle('m-ctf', ctf); root.classList.toggle('m-ctf', ctf);
-    const [b0, b1] = E.side.children; b0.textContent = ctf ? 'PORT' : 'ATTAQUE'; b1.textContent = ctf ? 'CITADELLE' : 'DÉFENSE';
+    const MT = ctx.world?.mapText || {}; // map-specific menu texts (alternative maps, see world/maps/*.js TEXT)
+    const [b0, b1] = E.side.children; b0.textContent = ctf ? (MT.ctfSides?.[0] || 'PORT') : 'ATTAQUE'; b1.textContent = ctf ? (MT.ctfSides?.[1] || 'CITADELLE') : 'DÉFENSE';
     const n = Math.max(settings.allies + 1, settings.enemies);
     E.tagLine.textContent = ctf ? `CAPTURE DU DRAPEAU · ${settings.allies + 1} CONTRE ${settings.enemies} · BO3` : `RECHERCHE & DESTRUCTION · ${settings.allies + 1} CONTRE ${settings.enemies}`;
     E.desc.textContent = ctf
-      ? `Un drapeau côté port, un côté citadelle. Ramenez le drapeau adverse à votre base pour marquer, le vôtre doit y être. ${settings.ccaps} captures ou le meilleur score après ${settings.cmin} min gagnent la manche, en deux manches gagnantes. Chaque mort allonge la réapparition et coûte une vie : sans vie, on est éliminé jusqu'à la fin de la manche.`
-      : 'Votre escouade débarque sur la côte de Port-Cassis : vieille ville, citadelle, port et gare. À chaque manche, le renseignement désigne les sites visés : les attaquants posent la charge sur l\'un d\'eux, les défenseurs, prévenus, s\'organisent pour les tenir ou désamorcer. Pas de réapparition : chaque balle compte. Première équipe à 4 manches.';
+      ? `${MT.ctf || 'Un drapeau côté port, un côté citadelle.'} Ramenez le drapeau adverse à votre base pour marquer, le vôtre doit y être. ${settings.ccaps} captures ou le meilleur score après ${settings.cmin} min gagnent la manche, en deux manches gagnantes. Chaque mort allonge la réapparition et coûte une vie : sans vie, on est éliminé jusqu'à la fin de la manche.`
+      : MT.sd || 'Votre escouade débarque sur la côte de Port-Cassis : vieille ville, citadelle, port et gare. À chaque manche, le renseignement désigne les sites visés : les attaquants posent la charge sur l\'un d\'eux, les défenseurs, prévenus, s\'organisent pour les tenir ou désamorcer. Pas de réapparition : chaque balle compte. Première équipe à 4 manches.';
     E.legObj.textContent = ctf ? 'OBJ captures + drapeaux rendus' : 'OBJ poses + désamorçages';
     // CTF sliders (0 = automatic from the team size)
     const g = ctx.game, auto = { step: Math.round(2 * n / 5 * 10) / 10, lives: Math.max(3, Math.round(9.5 - 0.27 * n)) };
@@ -261,7 +266,7 @@ export function createHud(ctx) {
     for (const b of E.zprog.children) b.classList.toggle('on', b.dataset.v === settings.zprog);
     if (z) {
       E.tagLine.textContent = `ZOMBIES · SURVIE PAR VAGUES · ${settings.zallies + 1} HUMAIN${settings.zallies ? 'S' : ''}`;
-      E.desc.textContent = 'Les morts sortent de la mer et envahissent la ville par le port, par vagues, toujours plus nombreux ou plus rapides. Munitions illimitées. Vos alliés vous suivent et tiennent la position avec vous : choisissez bien où vous arrêter. Tenez le plus de vagues possible.';
+      E.desc.textContent = MT.zombie || 'Les morts sortent de la mer et envahissent la ville par le port, par vagues, toujours plus nombreux ou plus rapides. Munitions illimitées. Vos alliés vous suivent et tiennent la position avec vous : choisissez bien où vous arrêter. Tenez le plus de vagues possible.';
     }
     // Mêlée générale: own rows (CSS .m-ffa), texts
     const f = settings.mode === 'ffa';
@@ -272,7 +277,7 @@ export function createHud(ctx) {
     }
     if (f) {
       E.tagLine.textContent = `MÊLÉE GÉNÉRALE · ${settings.fbots + 1} JOUEURS · CHACUN POUR SOI`;
-      E.desc.textContent = `Tout le monde contre tout le monde dans la Citadelle, bots compris. Chacun a ${settings.flives} vie${settings.flives > 1 ? 's' : ''} : une mort en coûte une et vous fait réapparaître ailleurs quelques secondes plus tard. Sans vie, vous êtes éliminé. Le dernier encore en lice gagne ; au bout de ${settings.fmin} min, le classement se fait aux vies restantes puis aux éliminations.`;
+      E.desc.textContent = `Tout le monde contre tout le monde ${MT.ffaWhere || 'dans la Citadelle'}, bots compris. Chacun a ${settings.flives} vie${settings.flives > 1 ? 's' : ''} : une mort en coûte une et vous fait réapparaître ailleurs quelques secondes plus tard. Sans vie, vous êtes éliminé. Le dernier encore en lice gagne ; au bout de ${settings.fmin} min, le classement se fait aux vies restantes puis aux éliminations.`;
     }
     // Compétitif: R&D + economy and shop (format row, texts)
     const c = settings.mode === 'comp';
@@ -297,6 +302,7 @@ export function createHud(ctx) {
   E.quality.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { settings.quality = v; save(settings); applySettings(); } });
   E.side.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { settings.side = v; save(settings); applySettings(); if (ctx.game?.started) toast('Camp appliqué à la prochaine partie'); } });
   E.skill.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { settings.skill = b.dataset.v; save(settings); applySettings(); if (ctx.game?.started) toast(`Difficulté des ennemis : ${b.textContent}`); } });
+  E.map.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v && v !== MAP_ID) { for (const b of E.map.children) b.classList.toggle('on', b.dataset.v === v); toast('Chargement de la carte…'); setTimeout(() => switchMap(v), 60); } });
   E.night.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v && v !== settings.night) { settings.night = v; save(settings); applySettings(); if (ctx.game?.started) toast(v === 'night' ? 'Ops de nuit : lampe torche sur F' : 'Retour au jour'); } });
   E.obj.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { settings.obj = v; save(settings); applySettings(); if (ctx.game?.started) toast('Objectifs appliqués à la prochaine manche'); } });
   E.zprog.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { settings.zprog = v; save(settings); applySettings(); if (ctx.game?.started && zmode()) toast('Appliqué à partir de la prochaine vague'); } });
@@ -513,11 +519,11 @@ export function createHud(ctx) {
     me.roundKills = 0; killerName = ''; hpGhost = lastHp = 100;
     for (const d of dmg) { d.from = null; op(d.el, 0); }
     if (mode === 'ffa') { const L = g?.settings?.lives ?? 5; banner('alert', 'MÊLÉE GÉNÉRALE', 'CHACUN POUR SOI', `<b>${(ctx.actors || []).length}</b> joueurs · <b>${L}</b> vie${L > 1 ? 's' : ''} chacun · le dernier en lice gagne`, 3); return; }
-    if (mode === 'zombie') { banner('alert', 'MODE ZOMBIES', 'TENEZ LA VILLE', 'Ils sortent de la mer, au <b>port</b> — trouvez une position', 2.8); return; }
+    if (mode === 'zombie') { banner('alert', 'MODE ZOMBIES', 'TENEZ LA VILLE', ctx.world?.mapText?.zombieBanner || 'Ils sortent de la mer, au <b>port</b> — trouvez une position', 2.8); return; }
     const mp = g?.isMatchPoint ? ' · <b>BALLE DE MATCH</b>' : '';
     if (isCtf()) {
       banner(atk ? 'atk' : 'def', `MANCHE ${round ?? g?.round ?? ''} / 3`, atk ? 'CÔTÉ PORT' : 'CÔTÉ CITADELLE',
-        `Ramenez le drapeau ${atk ? 'de la citadelle' : 'du port'} à votre base · premier à <b>${g?.capsToWin ?? 3}</b>` + (round === 3 ? ' · <b>MANCHE DÉCISIVE</b>' : mp), 3);
+        `Ramenez le drapeau ${atk ? (ctx.world?.mapText?.ctfFrom?.[1] || 'de la citadelle') : (ctx.world?.mapText?.ctfFrom?.[0] || 'du port')} à votre base · premier à <b>${g?.capsToWin ?? 3}</b>` + (round === 3 ? ' · <b>MANCHE DÉCISIVE</b>' : mp), 3);
       return;
     }
     banner(atk ? 'atk' : 'def', `MANCHE ${round ?? g?.round ?? ''}`, atk ? 'ATTAQUE' : 'DÉFENSE',
@@ -531,7 +537,7 @@ export function createHud(ctx) {
   });
   ev.on('zombie:wave', ({ wave, count, speed } = {}) => { me.roundKills = 0; banner('alert', `VAGUE ${wave}`, 'ILS ARRIVENT', `<b>${count}</b> zombies · vitesse <b>${(speed / 5.6 * 100).toFixed(0)} %</b> d'un humain`, 2.6, true); });
   ev.on('zombie:cleared', ({ wave, next } = {}) => banner('win', `VAGUE ${wave} REPOUSSÉE`, 'RÉPIT', `Vos coéquipiers tombés reviennent · prochaine vague dans <b>${next}</b> s`, 3, true));
-  ev.on('sides:swap', () => isCtf() ? banner('gold', 'NOUVELLE MANCHE', 'CHANGEMENT DE CAMP', 'Les équipes échangent le port et la citadelle', 2.6)
+  ev.on('sides:swap', () => isCtf() ? banner('gold', 'NOUVELLE MANCHE', 'CHANGEMENT DE CAMP', (ctx.world?.mapText?.ctfSwap || 'Les équipes échangent le port et la citadelle'), 2.6)
     : banner('gold', 'MI-TEMPS', 'CHANGEMENT DE CAMP', 'Les équipes échangent attaque et défense', 2.6));
   // ---------------------------------------------------------------- capture du drapeau
   const who = a => (a?.isPlayer ? 'Vous' : esc(a?.name || '?'));

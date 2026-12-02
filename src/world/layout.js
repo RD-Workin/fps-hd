@@ -2,19 +2,20 @@
 // The map is authored as a 2 m cell grid carved out of solid buildings. See docs/decisions/world.md.
 import { GRAND_CARVES, ROOMS, ROOM_WALLS, GRAND_LABELS, GRAND_CHOKES } from './grand.js';
 import { HOUSES, HCHAR, HOUSE_WALLS } from './storeys.js';
-export const CELL = 2, GX0 = -176, GZ0 = -64, GW = 176, GH = 64; // x[-176,176] z[-64,64] (grand map, see grand.js)
+import { ALT } from './maps/index.js'; // alternative map (Barrage / Gare): its data replaces Port-Cassis' below
+export const CELL = 2, GX0 = ALT?.GX0 ?? -176, GZ0 = ALT?.GZ0 ?? -64, GW = ALT?.GW ?? 176, GH = ALT?.GH ?? 64; // x[-176,176] z[-64,64] (grand map, see grand.js)
 // Cell codes: '#' building, '.' floor 0, ';' +1.5, ',' +3, '=' +4.5, ':' +6, covered floors (room / passage under a
 // building mass): 'c' 0, 'e' +1.5, 'C' +3. Stairs '^' 'v' '>' '<' rise toward -z / +z / +x / -x. 'w' sea.
 // A 1.5 m drop between two floors has no railing: players can jump up it (jump apex ~1.2 m + 0.45 step-up), bots can't.
-export const LEVEL = { '.': 0, 'c': 0, 'H': 0, 'h': 0, 'i': 1.5, 'I': 3, ';': 1.5, 'e': 1.5, ',': 3, 'C': 3, '=': 4.5, ':': 6 };
-export const COVERED = { c: 0, e: 1.5, C: 3, H: 0 }; // 'H' = tall hall (grand.js HALL_CEIL)
-export const BOUNDS = { minX: -176, maxX: 176, minZ: -64, maxZ: 56 };
-export const CORE_BOUNDS = { minX: -80, maxX: 80, minZ: -64, maxZ: 56 }; // the Citadelle (zombie mode stays there)
+export const LEVEL = { '.': 0, 'c': 0, 'H': 0, 'h': 0, 'i': 1.5, 'I': 3, ';': 1.5, 'e': 1.5, ',': 3, 'C': 3, '=': 4.5, ':': 6, ...ALT?.LEVEL };
+export const COVERED = { c: 0, e: 1.5, C: 3, H: 0, ...ALT?.COVERED }; // 'H' = tall hall (grand.js HALL_CEIL)
+export const BOUNDS = ALT ? { ...ALT.BOUNDS } : { minX: -176, maxX: 176, minZ: -64, maxZ: 56 };
+export const CORE_BOUNDS = ALT ? { ...ALT.BOUNDS } : { minX: -80, maxX: 80, minZ: -64, maxZ: 56 }; // the Citadelle (zombie mode stays there)
 
 // v4 "Port-Cassis": open streets around building islands. South = port (ATK), north = citadel (DEF).
 // Left lane -> site A (Place de l'Église, +3). Centre = Place Ronde -> Grand Escalier -> Médina (+3), forks to A and B.
 // Right lane -> site B (Chantier naval, 0), overlooked by the Corniche (+3) and a dock (+1.5).
-const CARVES = [
+const CARVES = ALT ? [...ALT.CARVES, ...ROOMS.map(r => [r.ch, r.x0, r.x1, r.z0, r.z1]), ...HOUSES.map(h => [HCHAR[h.base], h.x0, h.x1, h.z0, h.z1])] : [
   ['w', -176, 176, 56, 64],
   // PORT (0): quay, two sheds break the long strip
   ['.', -76, 76, 42, 56], ['#', 14, 24, 42, 48], ['c', -46, -34, 46, 54],
@@ -63,7 +64,7 @@ const CARVES = [
 
 // Thin walls with openings around rooms and galleries (centre line on a cell boundary). ax 'x': wall along x at z = p.
 // open: [t0, t1, kind] with kind 'win' (sill 1.0, head 2.3: shoot through, no walking), 'door' (head 2.4), 'gate' (head 3.1).
-export const WALLS = [
+export const WALLS = ALT ? [...(ALT.WALLS || []), ...ROOM_WALLS, ...HOUSE_WALLS] : [
   // Café (+1.5): two windows and a door on the terrace, back door to the alley
   { ax: 'x', p: 12, a: -16, b: -6, y: 1.5, open: [[-15.2, -13.2, 'win'], [-12.2, -10.6, 'door'], [-9.4, -7.4, 'win']] },
   { ax: 'z', p: -16, a: 6, b: 10, y: 1.5, open: [[7.2, 8.8, 'door']] },
@@ -97,14 +98,14 @@ export function buildGrid() {
 }
 
 const ry = (x, z, tx, tz) => Math.atan2(-(tx - x), -(tz - z)); // yaw looking from (x,z) to (tx,tz); 0 looks -z
-export const SPAWNS = {
+export const SPAWNS = ALT ? ALT.SPAWNS : {
   // 20 per side (up to 20v20): two staggered rows. ATK on the quay in front of the landing ship, DEF in the citadel yard.
   ATK: [50, 53].flatMap((z, r) => [-19, -17, -15, -13, -11, -9, -7, -5, -3, -1].map(x => ({ x: x + 11 * r, z, yaw: 0 }))),
   DEF: [-48, -52].flatMap((z, r) => [-19, -17, -15, -13, -11, -9, -7, -5, -3, -1].map(x => ({ x: x + 11 * r, z, yaw: Math.PI }))),
 };
-export const SITES = [{ name: 'A', x: -56, z: -12, radius: 7 }, { name: 'B', x: 60, z: -6, radius: 7 }];
+export const SITES = ALT ? ALT.SITES : [{ name: 'A', x: -56, z: -12, radius: 7 }, { name: 'B', x: 60, z: -6, radius: 7 }];
 
-export const LABELS = [
+export const LABELS = ALT ? ALT.LABELS.map(([text, x, z]) => ({ text, x, z })) : [
   ['Port', 0, 47], ['Citadelle', 0, -46], ['Site A', -56, -18], ['Site B', 60, -12], ['Montée', -56, 38], ['Halle', -21, 35],
   ['Place Ronde', 2, 24], ['Rue des Filets', -34, 25], ['Cour', -58, 22], ['Café', -11, 8], ['Tunnel', 26, 17], ['Hangar', 38, 35],
   ['Entrepôt', 42, 16], ['Quai Est', 71, 34], ['Atelier', 61, 11], ['Abbaye', -34, -13], ['Médina', 2, -9], ['Corniche', 32, -10],
@@ -112,7 +113,7 @@ export const LABELS = [
 ].map(([text, x, z]) => ({ text, x, z })).concat(GRAND_LABELS);
 
 // Bot hints (x,z only; floor height via world.nav.floorAt). routes[site]: ATK spawn -> site polylines.
-export const NAV = {
+export const NAV = ALT ? { routes: ALT.NAV.routes, holds: { ...ALT.NAV.holds }, chokes: ALT.NAV.chokes } : {
   routes: {
     A: [
       [[-20, 49], [-56, 44], [-56, 33], [-60, 22], [-62, 11], [-62, 4], [-58, -8]],                                           // Montée -> Escalier de l'Église
@@ -139,7 +140,7 @@ for (const k of ['A', 'B']) NAV.holds[k] = NAV.holds[k].map(([x, z, tx, tz]) => 
 
 // Capture du drapeau: one flag base per side (port = ATK spawn side, citadel = DEF) and the lanes between them.
 // lanes: port base -> citadel base polylines (bots reverse them from the citadel). Every street of the map is one lane.
-export const CTF = {
+export const CTF = ALT ? ALT.CTF : {
   bases: { ATK: [0, 46], DEF: [0, -43] },
   lanes: [
     [[0, 46], [-20, 49], [-56, 44], [-56, 33], [-60, 22], [-62, 11], [-62, 4], [-58, -8], [-59, -20], [-59, -30], [-52, -40], [-40, -45], [-30, -45], [-15, -44], [0, -43]], // Montée -> A -> Jardins
