@@ -263,7 +263,7 @@ export function createGrenades(ctx) {
   function teamReady(team, kind, gap = 5) { return ctx.time - (teamLast[team]?.[kind] ?? -100) > gap; }
   function inventory(actor) {
     let it = inv.get(actor);
-    if (!it) { it = actor.isPlayer ? { smoke: GRENADES.smoke.perRound, flash: GRENADES.flash.perRound } : BOT_INV(); inv.set(actor, it); }
+    if (!it) { it = ctx.game?.grenadeKit?.(actor) || (actor.isPlayer ? { smoke: GRENADES.smoke.perRound, flash: GRENADES.flash.perRound } : BOT_INV()); inv.set(actor, it); } // competitive: bought grenades
     return it;
   }
 

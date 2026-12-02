@@ -13,7 +13,8 @@ const _oc = new THREE.Vector3();
 // hitbox segment index -> body part (see Bot.updateHitboxes: torso, 2x(thigh, shin), 2x(upper arm, forearm))
 const SEG_PART = ['torso', 'thigh', 'shin', 'thigh', 'shin', 'upperArm', 'foreArm', 'upperArm', 'foreArm'];
 // weapon mix: each team usually fields one sniper (sometimes two), the rest carry rifles
-function assignWeapons(list) {
+function assignWeapons(list, ctx) {
+  if (ctx?.game?.mode === 'comp') return; // competitive: weapons come from the bots' purchases (game/comp.js)
   for (const team of ['ATK', 'DEF']) {
     const tb = list.filter(b => b.team === team).sort(() => Math.random() - 0.5);
     tb.forEach((b, i) => b.setWeapon?.(i === 0 && Math.random() < 0.85 ? 'sniper' : i === 1 && Math.random() < 0.2 ? 'sniper' : 'rifle'));
@@ -84,7 +85,7 @@ export function createBots(ctx) {
     brain.spotCache.clear();
   }
 
-  ctx.events?.on?.('round:start', () => { ensureNav(); assignWeapons(mgr.list); brain.roundStart(); mgr.intel.ATK.clear(); mgr.intel.DEF.clear(); });
+  ctx.events?.on?.('round:start', () => { ensureNav(); assignWeapons(mgr.list, ctx); brain.roundStart(); mgr.intel.ATK.clear(); mgr.intel.DEF.clear(); });
   ctx.events?.on?.('weapon:hit', e => e?.actor?.isBot && e.actor.onHit(ctx.player));
   ctx.events?.on?.('sides:swap', () => { brain.spotCache.clear(); });
   ctx.events?.on?.('world:objectives', () => { brain.spotCache.clear(); }); // grand map: active sites / spawns changed
@@ -104,7 +105,7 @@ export function createBots(ctx) {
       for (const b of mgr.list) b.dispose();
       mgr.list.length = 0;
       for (const r of roster || []) mgr.list.push(new Bot(ctx, mgr, r));
-      assignWeapons(mgr.list);
+      assignWeapons(mgr.list, ctx);
       brain.roundStart();
     },
     update(dt) {

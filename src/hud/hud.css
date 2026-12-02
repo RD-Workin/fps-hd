@@ -562,3 +562,6 @@
 .nv-hud.is-ffa .nv-tm.them .side { color: #ffb36b; }
 .nv-result.ffa .r { font-size: 76px; }
 .nv-sb .cols.ffa { grid-template-columns: minmax(0, 820px); justify-content: center; }
+
+/* Compétitif: format row only in that mode */
+.nv-menu:not(.m-comp) [data-only="comp"] { display: none; }

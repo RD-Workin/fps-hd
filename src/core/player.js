@@ -60,8 +60,10 @@ export class Player {
     const { input, physics, camera } = this.ctx;
     if (this.alive) {
       const sens = input.sensitivity * (this.ctx.weapon?.sensScale ?? (1 - 0.3 * (this.ctx.weapon?.adsK || 0))); // ADS x0.7, sniper scope x0.24
-      this.yaw -= input.mouseDX * sens;
-      this.pitch -= input.mouseDY * sens;
+      if (!this.ctx.shop?.open) { // competitive buy menu open: the mouse drives its cursor
+        this.yaw -= input.mouseDX * sens;
+        this.pitch -= input.mouseDY * sens;
+      }
       this.pitch = THREE.MathUtils.clamp(this.pitch, -1.5, 1.5);
       // recoil recovery
       const rec = Math.min(1, dt * 7);
@@ -74,6 +76,7 @@ export class Player {
       let speed = crouch ? 2.6 : input.walk ? 3.0 : 5.6;
       if (this.ctx.weapon?.aiming) speed *= 0.8;
       speed *= this.speedMul ?? 1; // game mode: e.g. flag carrier (no sprint)
+      speed *= this.ctx.weapon?.moveMul ?? 1; // competitive: weapon weight (pistol / SMG faster, LMG / big sniper slower)
       const fx = input.forward - input.back, sx = input.right - input.left;
       const wish = new THREE.Vector3();
       if (!this.frozen && (fx || sx)) {
