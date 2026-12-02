@@ -10,8 +10,11 @@ export class Input {
     this.firePressed = false;      // left button pressed this frame
     this.reloadPressed = false;    // R pressed this frame
     this.aimDown = false;          // right button held (ADS)
-    this.locked = false;
+    this.mouseLocked = false;      // pointer lock (mouse + keyboard)
+    this.padLocked = false;        // playing with the gamepad (core/gamepad.js): no pointer lock needed
+    this.padRecent = () => false;  // set by the gamepad module: was the pad the last device used?
     this.sensitivity = 0.0022;
+    this.invertY = false;
     addEventListener('keydown', e => { this.keys.add(e.code); if (e.code === 'KeyR' && !e.repeat && this.locked) this.reloadPressed = true; if (e.code === 'Space' || e.code === 'Tab') e.preventDefault(); });
     addEventListener('keyup', e => this.keys.delete(e.code));
     addEventListener('blur', () => { this.keys.clear(); this.fireDown = false; this.aimDown = false; });
@@ -22,10 +25,22 @@ export class Input {
       if (e.button === 2) this.aimDown = true;
     });
     addEventListener('mouseup', e => { if (e.button === 0) this.fireDown = false; if (e.button === 2) this.aimDown = false; });
-    addEventListener('mousemove', e => { if (this.locked) { this.mouseDX += e.movementX; this.mouseDY += e.movementY; } });
-    document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === this.dom; if (!this.locked) { this.fireDown = false; this.aimDown = false; } });
+    addEventListener('mousemove', e => { if (this.mouseLocked) { this.mouseDX += e.movementX; this.mouseDY += e.movementY * (this.invertY ? -1 : 1); } });
+    document.addEventListener('pointerlockchange', () => { this.mouseLocked = document.pointerLockElement === this.dom; if (!this.locked) { this.fireDown = false; this.aimDown = false; } });
+    // Échap leaves gamepad play too (the browser handles it for pointer lock)
+    addEventListener('keydown', e => { if (e.code === 'Escape' && this.padLocked && !this.mouseLocked) this.exitLock(); });
   }
-  requestLock() { try { const p = this.dom.requestPointerLock({ unadjustedMovement: true }); p?.catch?.(() => this.dom.requestPointerLock()); } catch { this.dom.requestPointerLock(); } }
+  // "locked" = in game (not paused): pointer lock, or gamepad play
+  get locked() { return this.mouseLocked || this.padLocked; }
+  _lockChanged() { document.dispatchEvent(new Event('pointerlockchange')); } // main.js / HUD / modules listen to this one
+  requestLock() {
+    if (this.padRecent()) { if (!this.padLocked) { this.padLocked = true; this._lockChanged(); } return; }
+    try { const p = this.dom.requestPointerLock({ unadjustedMovement: true }); p?.catch?.(() => this.dom.requestPointerLock()); } catch { this.dom.requestPointerLock(); }
+  }
+  exitLock() {
+    if (document.pointerLockElement) document.exitPointerLock();
+    if (this.padLocked) { this.padLocked = false; this._lockChanged(); }
+  }
   down(...codes) { return codes.some(c => this.keys.has(c)); }
   get forward() { return this.down('KeyW', 'ArrowUp') ? 1 : 0; }
   get back() { return this.down('KeyS', 'ArrowDown') ? 1 : 0; }

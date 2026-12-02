@@ -48,7 +48,7 @@ export function createFpView(ctx, hudRoot) {
     if (S?.kit) { S.kit.vm.rifle.visible = false; S.kit.vm.flash.visible = false; }
     vmRoot.visible = false; scope?.setK(0);
     const cam = ctx.camera;
-    if (cam.fov !== FOV) { cam.fov = FOV; cam.updateProjectionMatrix(); } // weapon.update owns the fov again from the next frame
+    const F = ctx.fovHip || FOV; if (cam.fov !== F) { cam.fov = F; cam.updateProjectionMatrix(); } // weapon.update owns the fov again from the next frame
   }
 
   // k: {x, y, z (feet), yaw, pitch, h (height), spd}; engaged: aiming target 0/1; reload: -1 or 0..1 (gun lowered)
@@ -65,7 +65,8 @@ export function createFpView(ctx, hudRoot) {
     cam.up.set(0, 1, 0);
     cam.rotation.set(k.pitch + S.kick, k.yaw + S.kickYaw, 0, 'YXZ');
     const def = S.kit?.def || WEAPONS[S.wid];
-    let fov = FOV + ((def?.adsFov ?? FOV) - FOV) * (sniper ? Math.min(1, S.ads / 0.6) : S.ads);
+    const F = ctx.fovHip || FOV; // menu Réglages « Champ de vision »
+    let fov = F + ((def?.adsFov ?? F) - F) * (sniper ? Math.min(1, S.ads / 0.6) : S.ads);
     if (sniper) fov += (SCOPE_FOV - fov) * scopeK;
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
     scope?.setK(scopeK);

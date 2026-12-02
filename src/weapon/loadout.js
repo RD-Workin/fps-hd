@@ -39,7 +39,7 @@ export function createLoadout(ctx, defs, onPick) {
   </style>
   <div class="t">CHOIX DE L'ARME</div>
   <div class="row">${defs.map((d, i) => `<div class="c" data-id="${d.id}" data-sfx><span class="k">${i + 1}</span>${ICON[d.id] || ''}<div class="n">${d.label}</div><div class="d">${d.blurb}</div></div>`).join('')}</div>
-  <div class="h">1 / 2, MOLETTE OU CLIC</div>`;
+  <div class="h">1 / 2, MOLETTE OU CLIC · MANETTE ← →</div>`;
   document.body.appendChild(el); // not #hud: the HUD rewrites its own markup after we are created
   const cards = [...el.querySelectorAll('.c')];
   const ids = defs.map(d => d.id);

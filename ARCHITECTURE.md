@@ -29,7 +29,9 @@ ctx.THREE, ctx.renderer (WebGLRenderer, ACES, sRGB, PCFSoft shadows), ctx.scene,
 ctx.events   EventBus: on(name, fn) -> unsubscribe, off, emit(name, payload)
 ctx.input    forward/back/left/right (ZQSD on AZERTY = physical WASD via event.code), jump (Space), crouch (C/Ctrl),
              walk (Shift), use (E or F, hold), scoreboard (Tab), fireDown, firePressed, reloadPressed (right click),
-             mouseDX/DY, locked, requestLock()
+             mouseDX/DY, locked (= mouseLocked || padLocked), requestLock(), exitLock(), invertY
+ctx.gamepad  manette (core/gamepad.js): connected, name, nav (menus), sens, aimAssist, vibration, rumble(); in game it drives
+             ctx.input (keys, mouseDX/DY, fire/aim). Synthetic keydown/keyup on window for one-shot actions.
 ctx.physics  colliders: [{box: Box3, material, mesh}] ; add(box, material, mesh) ;
              raycast(origin, dirNormalized, maxDist) -> {point, normal, distance, collider} | null ;
              lineOfSight(a, b) -> bool ; moveActor(pos, vel, dt, radius, height) -> {onGround} ; groundHeight(...)

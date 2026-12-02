@@ -129,3 +129,9 @@ Mesure : `posecost` (40c40, graine 7, rendu coupé, 15 s), temps de `pose()` des
 | poses complètes | 19,6 | 15,0 |
 | temps `pose()` | 3,39 ms | 2,66 ms (−22 %) |
 | temps bots total | 4,87 ms | 4,12 ms (−15 %) |
+
+### Météo et objets cassables (déc. 2026)
+40c40, HAUTE, soldats masqués (`NOSOLD=1`), même vue : objets cassables (2 `BatchedMesh` culling par objet + éclats)
++4 draw calls et +32 k triangles par image (couleur + AO). Pluie : +2 draw calls (traînées + éclaboussures), ~40 k
+sommets sans travail CPU par goutte (`WX=rain node scripts/perf/passes.cjs …`). Brouillard : aucun coût (densité du fog).
+Qualité MOYENNE ajoutée entre BASSE et HAUTE (sans AO : la pré-passe normales/profondeur est un 2e rendu de la scène).

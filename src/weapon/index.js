@@ -251,7 +251,8 @@ export function createWeapon(ctx) {
       scopeK = sniper ? smooth(0.55, 0.95, this.adsK) : 0;
       this.scoped = scopeK > 0.9;
       scope.setK(scopeK);
-      let fov = FOV_HIP + (def.adsFov - FOV_HIP) * (sniper ? Math.min(1, this.adsK / 0.6) : this.adsK);
+      const hip = ctx.fovHip || FOV_HIP; // menu Réglages « Champ de vision »
+      let fov = hip + (def.adsFov - hip) * (sniper ? Math.min(1, this.adsK / 0.6) : this.adsK);
       if (sniper) fov += (SCOPE_FOV - fov) * scopeK;
       if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
       this.sensScale = sniper ? (1 - 0.3 * Math.min(1, this.adsK / 0.6)) * (1 - scopeK) + 0.24 * scopeK : 1 - 0.3 * this.adsK;

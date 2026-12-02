@@ -407,6 +407,45 @@ function windLoop(sr, rng, dur = 12) {
   return chs.map(a => normalize(a, 0.6));
 }
 
+// Rain bed (stereo, seamless: noise has no period, edges cross-faded): hiss + droplet crackle + low roof drumming
+function rainLoop(sr, rng, dur = 8) {
+  const L = N(sr, dur), X = N(sr, 0.5);
+  const chs = [0, 1].map(() => {
+    const n = noise(L + X, rng); hp(n, sr, 500, 0.5); lp(n, sr, 7000, 0.6);
+    const c = crackle(L + X, sr, 900, rng); hp(c, sr, 1800, 0.7); mix(n, c, 0.9);
+    const d = noise(L + X, rng); lp(d, sr, 260, 0.7); mix(n, d, 0.8);
+    const out = n.slice(0, L); // seamless: the head is cross-faded with the samples that follow the tail
+    for (let i = 0; i < X; i++) out[i] = n[i] * (i / X) + n[L + i] * (1 - i / X);
+    return out;
+  });
+  return chs.map(a => normalize(a, 0.55));
+}
+// Thunder: a sharp crack (close strikes) then a long rolling rumble
+function thunder(sr, rng, close = false) {
+  const L = N(sr, 6), out = new Float32Array(L);
+  const r = noise(L, rng); lp(r, sr, 140, 0.8);
+  for (let i = 0; i < L; i++) { const t = i / sr; r[i] *= Math.min(1, t / 0.25) * Math.exp(-t / 2.2) * (0.6 + 0.4 * Math.sin(t * 5.3 + rng() * 0.02) ** 2 + 0.3 * Math.sin(t * 2.1) ** 2); }
+  saturate(r, 2); mix(out, r, 1.4);
+  const m = noise(L, rng); bp(m, sr, 420, 0.7); envExp(m, sr, 1.1, 0.06); mix(out, m, close ? 0.7 : 0.35);
+  if (close) { const k = noise(N(sr, 0.6), rng); hp(k, sr, 900, 0.7); envExp(k, sr, 0.12, 0.001); mix(out, k, 1.1); }
+  return finish(out, sr, 0.9);
+}
+// Terracotta jar shattering / light crate bursting
+function shatterJar(sr, rng) {
+  const L = N(sr, 0.7), out = new Float32Array(L);
+  const c = crackle(L, sr, 260, rng); bp(c, sr, 3200, 0.8); envExp(c, sr, 0.18, 0.001); mix(out, c, 1.3);
+  const b = noise(L, rng); bp(b, sr, 900, 1.2); envExp(b, sr, 0.05, 0.0005); mix(out, b, 1.1);
+  const t = noise(L, rng); lp(t, sr, 240, 0.8); envExp(t, sr, 0.06, 0.001); mix(out, t, 0.9);
+  return finish(out, sr, 0.9);
+}
+function crackCrate(sr, rng) {
+  const L = N(sr, 0.6), out = new Float32Array(L);
+  const s = noise(L, rng); bp(s, sr, 1300, 1.4); envExp(s, sr, 0.04, 0.0005); mix(out, s, 1.3);
+  const c = crackle(L, sr, 140, rng); bp(c, sr, 2100, 1); envExp(c, sr, 0.16, 0.001, 0.02); mix(out, c, 1);
+  const t = noise(L, rng); lp(t, sr, 300, 0.9); envExp(t, sr, 0.08, 0.001); mix(out, t, 1);
+  return finish(out, sr, 0.9);
+}
+
 export function buildSfx(sr) {
   const rng = makeRng(1337);
   const v = (n, f) => Array.from({ length: n }, (_, i) => f(i));
@@ -463,7 +502,10 @@ export function buildSfx(sr) {
     smokeHiss: [smokeHiss(sr, rng)],
     flashBang: v(2, () => flashBang(sr, rng)),
     flashRing: [flashRing(sr)],
+    thunder: [thunder(sr, rng, false), thunder(sr, rng, true)],
+    shatterJar: v(3, () => shatterJar(sr, rng)),
+    crackCrate: v(2, () => crackCrate(sr, rng)),
   };
   return bank;
 }
-export { windLoop };
+export { windLoop, rainLoop };
