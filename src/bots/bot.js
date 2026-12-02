@@ -69,7 +69,7 @@ export class Bot {
     this.weapon = d ? (d.cat === 'sniper' ? 'sniper' : 'rifle') : id === 'sniper' ? 'sniper' : 'rifle';
     this.weaponDef = d || null;
     this.ws = d?.model ? botWeaponStats(id) : null;
-    this.model.setWeapon?.(this.weapon); this.mag = this.wstats.mag; this.reloadT = -1;
+    this.model.setWeapon?.(this.weaponId); this.mag = this.wstats.mag; this.reloadT = -1;
   }
   get eyeHeight() { return this.height - 0.15; }
   getEyePosition(out = new THREE.Vector3()) { return out.copy(this.position).setY(this.position.y + this.eyeHeight); }

@@ -6,6 +6,8 @@
 // Bot models are re-posed at their recorded transforms (bots.update overwrites them again next frame, so nothing leaks)
 // and the player is shown as a soldier in its team colours that falls when the fatal shot lands.
 // The first-person camera + viewmodel rig lives in fpview.js (shared with the spectator FPS view).
+import { ARSENAL } from '../weapon/arsenal.js';
+import { iconFor } from './weaponicons.js';
 import { WEAPONS } from '../weapon/index.js';
 import { createFpView } from './fpview.js';
 import { SoldierModel } from '../soldiers/index.js';
@@ -27,10 +29,10 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
   el.className = 'nv-kc';
   el.innerHTML = `<div class="bar t"></div><div class="bar b"></div><div class="xh"></div>
     <div class="tag"><i></i>KILLCAM</div>
-    <div class="info"><div class="k">ÉLIMINÉ PAR</div><div class="who"></div><div class="row"></div><div class="prog"><i></i></div></div>
+    <div class="info"><div class="k">ÉLIMINÉ PAR</div><div class="who"></div><div class="wpn"></div><div class="row"></div><div class="prog"><i></i></div></div>
     <div class="skip"><kbd>ESPACE</kbd> / <kbd>CLIC</kbd> PASSER</div>`;
   hudRoot.querySelector('.nv-game')?.appendChild(el);
-  const whoEl = el.querySelector('.who'), rowEl = el.querySelector('.row'), progEl = el.querySelector('.prog i');
+  const whoEl = el.querySelector('.who'), rowEl = el.querySelector('.row'), wpnEl = el.querySelector('.wpn'), progEl = el.querySelector('.prog i');
 
   // ---------------------------------------------------------------- the player as seen by the killer
   // A soldier in the player's team colours (built on first use); cyan capsule only if the soldier can't be built.
@@ -119,7 +121,7 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
     const killer = p.killer, t1 = p.at, oldest = buf.reduce((m, s) => (s.t >= 0 && s.t < m ? s.t : m), Infinity);
     const t0 = Math.max(oldest, t1 - REPLAY);
     if (!(t1 - t0 > 0.5)) return;
-    const wid = killer.weapon === 'sniper' ? 'sniper' : 'rifle';
+    const wid = rig.widOf(killer);
     const K = kc = Object.assign(rig.newState(wid), {
       killer, t0, t1, T: t0, shotIdx: shots.findIndex(s => s.t >= t0), roots: new Map(), hs: p.hs,
       kShots: shots.filter(s => s.shooter === killer && s.t >= t0 - 1 && s.t <= t1 + 0.1).map(s => s.t),
@@ -130,9 +132,13 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
     if (km) { K.roots.set(km, { a: killer, v: km.visible }); km.visible = false; }
     rig.show(K);
     const st = getStand();
-    if (st) { st.setTeam(ctx.player.team); st.reset(); st.root.visible = false; }
+    if (st) { st.setTeam(ctx.player.team); st.reset(); st.setWeapon?.(ctx.weapon?.current || 'rifle'); st.root.visible = false; }
     whoEl.textContent = killer.name || 'Ennemi';
-    rowEl.innerHTML = `<span>${ICONS.rifle}<b>${esc(WEAPONS[wid]?.name || 'NV-4')}</b></span><span><b>${p.dist}</b> m</span>` +
+    // killer's weapon card: silhouette, name, class and short specs (same data as the shop)
+    const W = WEAPONS[wid] || {}, A = ARSENAL[wid] || {};
+    wpnEl.innerHTML = `${iconFor(wid)}<div><b>${esc(W.name || A.name || 'NV-4')}</b><small>${esc(A.label || W.label || '')}</small>` +
+      `<em>${esc(A.blurb || W.blurb || '')}</em></div>`;
+    rowEl.innerHTML = `<span><b>${p.dist}</b> m</span>` +
       `<span>${ICONS.cross}<b>${p.hp}</b> PV restants</span>${p.hs ? `<span class="hs">${ICONS.skull}<b>TIR À LA TÊTE</b></span>` : ''}`;
     el.classList.add('on'); hudRoot.classList.add('is-killcam');
   }
@@ -228,7 +234,7 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
   }
 
   function fireKiller(K, s, k, pp) {
-    const cam = ctx.camera, sniper = K.wid === 'sniper', fwd = v2.set(0, 0, -1).applyQuaternion(cam.quaternion);
+    const cam = ctx.camera, sniper = rig.isScoped(K), fwd = v2.set(0, 0, -1).applyQuaternion(cam.quaternion);
     // where the bullet went: the player's chest (head on a headshot kill), else the shot's target; misses scatter
     let tg = null;
     if (s.target === ctx.player && pp) tg = v3.set(pp.x, pp.y + (K.hs && s.t >= K.t1 - 0.05 ? (pp.h || 1.8) - 0.12 : (pp.h || 1.8) * 0.72), pp.z);
@@ -246,7 +252,7 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
     ctx.effects?.muzzleFlash?.(from.clone(), dir.clone(), { player: true });
     rig.fire(K);
     const slow = K.t1 - K.T < SLOWMO;
-    try { ctx.audio?.play?.(sniper ? 'sniper' : 'rifle', { gain: 0.9, prio: 4, max: 4, send: 0.3, pitchVar: 0.03, rate: slow ? 0.8 : 1 }); } catch { /* audio not ready */ }
+    try { const snd = K.kit?.def?.sound || WEAPONS[K.wid]?.sound; ctx.audio?.play?.(snd?.name || (sniper ? 'sniper' : 'rifle'), { gain: 0.9 * (snd?.gain ?? 1), prio: 4, max: 4, send: 0.3, pitchVar: 0.03, rate: (snd?.rate ?? 1) * (slow ? 0.8 : 1) }); } catch { /* audio not ready */ }
   }
 
   return {

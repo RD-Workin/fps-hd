@@ -11,6 +11,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { SoldierModel as ProceduralSoldier, DIM, RIM_K } from '../bots/model.js';
 import { createCrowd } from './crowd.js';
+import { weapon3p, makeWeapon3p } from './weapons3p.js';
 
 export { DIM };
 export const TEAM_COLORS = { ATK: 0xc8372d, DEF: 0x2f7fe0 };
@@ -267,6 +268,7 @@ class HDSoldier {
       rifle.traverse(o => { if (o.isMesh && o !== this.mag) this.rifleLods[/LOD1/.test(o.name) ? 1 : 0].push(o); });
     }
     this.muzzle = new THREE.Object3D(); this.muzzle.position.set(0, 0.04, -0.62); this.holder.add(this.muzzle);
+    this.glbMag = this.mag; this.glbMagRest = this.magRest; this.w3 = null; this.w3s = new Map(); this.wt = null;
     this.setTeam(team);
     // animation
     this.mixer = new THREE.AnimationMixer(this.model);
@@ -323,6 +325,25 @@ class HDSoldier {
     if (m) for (const o of this.armbands) o.material = m;
     const bm = this.A.bodyMats[team]; if (bm) for (const o of this.bodies) o.material = bm;
   }
+  // weapon in hand: 'rifle' = the rifle baked into soldier.glb, anything else = the procedural model (weapons3p.js)
+  setWeapon(id) {
+    const t = weapon3p(id);
+    if (this.w3) this.w3.group.visible = false;
+    this.wt = t; this.w3 = null;
+    if (t) {
+      if (!this.w3s.has(id)) { const w = makeWeapon3p(t); this.holder.add(w.group); this.w3s.set(id, w); }
+      this.w3 = this.w3s.get(id); this.w3.group.visible = true;
+      if (this.glbMag) this.glbMag.visible = false;
+      this.mag = this.w3.mag; this.magRest = t.magRest;
+      this.muzzle.position.copy(t.muzzle);
+    } else {
+      this.mag = this.glbMag; this.magRest = this.glbMagRest;
+      this.muzzle.position.set(0, 0.04, -0.62);
+    }
+    this.magWant = true;
+    if (this.mag) { this.mag.position.copy(this.magRest); this.mag.visible = this.lod < 2; }
+    this.showLod(this.shown < 0 ? 0 : this.shown, this.lite, true);
+  }
   reset() {
     this.dead = false; this.settled = false; this.act.death.stop(); this.pivot.rotation.y = Math.PI; this.recoil = 0;
     for (const k of LOOPS) this.act[k].reset().play();
@@ -365,7 +386,8 @@ class HDSoldier {
     const band = this.armbandSet ||= new Set(this.armbands), crowd = this.inCrowd && l === 2; // crowd: drawn instanced
     this.lods.forEach((arr, i) => arr.forEach(o => (o.visible = i === l && !crowd && !(lite && band.has(o)))));
     if (this.mag) this.mag.visible = this.magWant && !lite && l < 2; // magazine: not drawn beyond 30 m
-    if (this.rifleLods) this.rifleLods.forEach((arr, i) => arr.forEach(o => (o.visible = (l > 0 ? 1 : 0) === i && !crowd)));
+    if (this.rifleLods) this.rifleLods.forEach((arr, i) => arr.forEach(o => (o.visible = (l > 0 ? 1 : 0) === i && !crowd && !this.w3)));
+    if (this.w3) { this.w3.group.visible = !crowd; this.w3.showLod(l === 0 && !lite); }
     if (changed) for (const o of this.lods[l]) if (o.bindMode === 'attached') o.bindMatrixInverse.copy(o.matrixWorld).invert();
   }
 
@@ -441,8 +463,14 @@ class HDSoldier {
     // ---- rifle placement in body frame, anchored to the upper chest
     const chest = r.worldToLocal(wpos(B['spine.003'], new THREE.Vector3()));
     const h = this.holder, lr = 1 - this.ready, rl = s.reload ?? -1;
-    h.position.set(chest.x + 0.115 - 0.05 * lr, chest.y + 0.065 - 0.17 * lr, chest.z - 0.36 + 0.06 * lr + this.recoil * 0.05);
-    h.rotation.set(pitch - 0.7 * lr + this.recoil * 0.07, 0.03 + 0.5 * lr, 0.15 * lr, 'YXZ');
+    const pistol = this.wt?.pistol;
+    if (pistol) { // two-handed pistol: arms pushed out toward the target, gun near eye level on the centre line
+      h.position.set(chest.x + 0.05 - 0.02 * lr, chest.y + 0.17 - 0.3 * lr, chest.z - 0.5 + 0.22 * lr + this.recoil * 0.04);
+      h.rotation.set(pitch - 0.9 * lr + this.recoil * 0.2, 0.02 + 0.2 * lr, 0.05 * lr, 'YXZ');
+    } else {
+      h.position.set(chest.x + 0.115 - 0.05 * lr, chest.y + 0.065 - 0.17 * lr, chest.z - 0.36 + 0.06 * lr + this.recoil * 0.05);
+      h.rotation.set(pitch - 0.7 * lr + this.recoil * 0.07, 0.03 + 0.5 * lr, 0.15 * lr, 'YXZ');
+    }
     let magOut = 0;
     if (rl >= 0) {
       const tilt = Math.sin(Math.min(1, rl * 1.15) * Math.PI);
@@ -457,9 +485,10 @@ class HDSoldier {
     const rootDown = new THREE.Vector3(0, -1, 0);
     const wristR = H(0.035, -0.045, 0.055);
     solveIK(B['upper_arm.R'], B['forearm.R'], B['hand.R'], wristR, right.clone().multiplyScalar(0.6).add(rootDown), ...this.armLen.R);
-    let wristL = H(-0.035, -0.035, -0.27);
+    const palm = this.wt?.palm;
+    let wristL = pistol ? H(-0.045, -0.06, 0.05) : palm ? H(palm.x - 0.035, palm.y + 0.01, palm.z + 0.075) : H(-0.035, -0.035, -0.27);
     if (magOut > 0) {
-      const magWell = H(-0.02, -0.12, -0.06), pouch = r.localToWorld(new THREE.Vector3(-0.06, chest.y - 0.28, -0.22));
+      const magWell = this.w3 && this.magRest ? H(this.magRest.x - 0.02, this.magRest.y - 0.07, this.magRest.z) : H(-0.02, -0.12, -0.06), pouch = r.localToWorld(new THREE.Vector3(-0.06, chest.y - 0.28, -0.22));
       wristL = magWell.lerp(pouch, magOut);
       if (this.mag) { this.mag.position.copy(this.magRest); this.mag.position.y -= 0.16 * magOut; this.magWant = magOut < 0.9; }
     } else if (this.mag) { this.mag.position.copy(this.magRest); this.magWant = true; }
@@ -533,7 +562,7 @@ export class SoldierModel {
   }
   upgrade(A) {
     const hd = new HDSoldier(this.team, A, this.ctx);
-    this.root.remove(this.impl.root); this.impl = hd; this.root.add(hd.root);
+    this.root.remove(this.impl.root); this.impl = hd; this.root.add(hd.root); this.applyWeapon();
     // Perf: pose() ends with a full matrix update of the soldier, so the renderer's per-pass scene.updateMatrixWorld()
     // (colour + AO passes) can skip the ~130 nodes of each soldier. The facade root itself never moves (identity).
     this.root.updateMatrixWorld(true); this.root.matrixWorldAutoUpdate = false;
@@ -546,6 +575,13 @@ export class SoldierModel {
   get meshes() { return this.impl.meshes; }
   get isHD() { return this.impl instanceof HDSoldier; }
   setTeam(team) { this.team = team; this.impl.setTeam(team); }
+  // id: 'rifle' | 'sniper' | a competitive arsenal id (weapon/arsenal.js)
+  setWeapon(id) { this.weaponId = id; this.applyWeapon(); }
+  applyWeapon() {
+    const id = this.weaponId; if (!id) return;
+    if (this.isHD) this.impl.setWeapon(id);
+    else this.impl.setWeapon?.(id === 'sniper' || id === 'sr3' ? 'sniper' : 'rifle');
+  }
   reset() { this.deadYaw = null; this.impl.reset(); }
   kill(fallYawLocal) { this.deadYaw = fallYawLocal; this.impl.kill(fallYawLocal); }
   pose(s) { this.lastState = s; this.impl.pose(s); }

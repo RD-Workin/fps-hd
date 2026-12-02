@@ -459,6 +459,13 @@
 .nv-kc .info .row b { font-family: var(--f-num); color: #fff; font-size: 19px; letter-spacing: .04em; }
 .nv-kc .info .row .nv-ico { width: 18px; height: 18px; color: #fff; }
 .nv-kc .info .row .rifle { width: 40px; height: 14px; }
+.nv-kc .info .wpn { display: flex; justify-content: flex-end; align-items: center; gap: 14px; margin: 6px 0 4px; }
+.nv-kc .info .wpn .wpn-ico { width: 96px; height: 40px; color: #fff; filter: drop-shadow(0 1px 2px #000); }
+.nv-kc .info .wpn div { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
+.nv-kc .info .wpn b { font-size: 24px; font-weight: 800; letter-spacing: .08em; color: #fff; }
+.nv-kc .info .wpn small { font-size: 11px; letter-spacing: .3em; color: #ff8a92; font-weight: 700; }
+.nv-kc .info .wpn em { font-style: normal; font-size: 13px; letter-spacing: .06em; color: var(--dim); }
+.nv-sv .wpn-ico.sm, .wpn-ico.sm { width: 46px; height: 19px; }
 .nv-kc .info .row .hs, .nv-kc .info .row .hs b, .nv-kc .info .row .hs .nv-ico { color: var(--gold); }
 .nv-kc .prog { height: 3px; margin-top: 10px; background: rgba(255, 255, 255, .15); }
 .nv-kc .prog i { display: block; height: 100%; background: var(--enemy); transform-origin: 0 50%; transform: scaleX(0); }

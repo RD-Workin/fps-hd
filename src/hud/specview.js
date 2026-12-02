@@ -3,6 +3,7 @@
 // its aim, ADS / sniper scope while it engages, recoil and muzzle flash on each of its shots, gun lowered while it
 // reloads. V or right click toggles the view (choice remembered), left click / Space still cycles teammates.
 // Runs inside hud.update BEFORE the name tags are projected, so they use the camera that will be rendered.
+import { iconFor } from './weaponicons.js';
 import { WEAPONS } from '../weapon/index.js';
 import { createFpView } from './fpview.js';
 
@@ -33,7 +34,7 @@ export function createSpecView(ctx, hudRoot, { esc, ICONS }) {
 
   function acquire(a) {
     cur = a;
-    const wid = a.weapon === 'sniper' ? 'sniper' : 'rifle';
+    const wid = rig.widOf(a);
     S = rig.newState(wid); rig.show(S);
     const m = a.model?.root; // the teammate's own body would fill the screen
     if (m) { hidden = { m, v: m.visible }; m.visible = false; }
@@ -71,7 +72,7 @@ export function createSpecView(ctx, hudRoot, { esc, ICONS }) {
       const on = !!a && a.alive && mode === 'fps' && !killcam && ctx.game?.phase !== 'over';
       if (!on) { release(); return; }
       if (a !== cur) { release(); acquire(a); }
-      const wid = a.weapon === 'sniper' ? 'sniper' : 'rifle';
+      const wid = rig.widOf(a);
       if (wid !== S.wid) { rig.hide(S); S = rig.newState(wid); rig.show(S); }
       if (hidden) hidden.m.visible = false;
 
@@ -90,7 +91,7 @@ export function createSpecView(ctx, hudRoot, { esc, ICONS }) {
       const row = `${wid}|${mag}|${size}|${reload >= 0}|${Math.round(a.health ?? 100)}|${!!a.hasBomb}`;
       if (row !== lastRow) {
         lastRow = row;
-        rowEl.innerHTML = `<span>${ICONS.rifle}<b>${esc(def?.name || 'NV-4')}</b></span>` +
+        rowEl.innerHTML = `<span>${iconFor(wid, 'sm')}<b>${esc(def?.name || 'NV-4')}</b></span>` +
           `<span>${reload >= 0 ? '<b class="rl">RECHARGE…</b>' : `<b>${mag}</b>/${size}`}</span>` +
           `<span>${ICONS.cross}<b>${Math.max(0, Math.round(a.health ?? 100))}</b></span>` +
           (a.hasBomb ? `<span class="bomb">${ICONS.bomb}<b>BOMBE</b></span>` : '');

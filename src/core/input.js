@@ -51,5 +51,5 @@ export class Input {
   get walk() { return this.down('ShiftLeft', 'ShiftRight'); }
   get use() { return this.down('KeyE'); } // F = flashlight (Ops de nuit, weapon/flashlight.js)
   get scoreboard() { return this.down('Tab'); }
-  endFrame() { this.mouseDX = 0; this.mouseDY = 0; this.firePressed = false; this.reloadPressed = false; }
+  endFrame() { this.mouseDX = 0; this.mouseDY = 0; this.padDX = 0; this.padDY = 0; this.firePressed = false; this.reloadPressed = false; }
 }

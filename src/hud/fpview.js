@@ -5,6 +5,8 @@
 // same procedural models as the player's) with ADS / sniper scope while it engages.
 import { buildViewmodel } from '../weapon/viewmodel.js';
 import { buildSniper } from '../weapon/sniper.js';
+import { buildModel } from '../weapon/models/index.js';
+import { ARSENAL } from '../weapon/arsenal.js';
 import { WEAPONS } from '../weapon/index.js';
 import { createScope } from '../weapon/scope.js';
 
@@ -31,6 +33,23 @@ export function createFpView(ctx, hudRoot) {
     return kits;
   }
 
+  // competitive arsenal viewmodels (weapon/models), built the first time a bot carrying one is watched
+  function kitFor(id) {
+    const K = getKits();
+    if (K[id] !== undefined || !ARSENAL[id]?.model) return K[id] || null;
+    K[id] = null;
+    try {
+      const vm = buildModel(id); vm.rifle.visible = false; vmRoot.add(vm.rifle);
+      if (vm.magFresh) vm.magFresh.visible = false;
+      const def = WEAPONS[id];
+      K[id] = { vm, def, ads: def?.ads || [0, -(vm.sightY || 0), def?.adsZ ?? -0.15] };
+    } catch (e) { console.warn('[fpview] viewmodel', id, e); }
+    return K[id];
+  }
+  // actor -> weapon id shown in first person (competitive: the bought weapon)
+  const widOf = a => (a?.weaponId && (a.weaponId === 'rifle' || a.weaponId === 'sniper' || ARSENAL[a.weaponId]?.model) ? a.weaponId : a?.weapon === 'sniper' ? 'sniper' : 'rifle');
+  const isScoped = S => S.wid === 'sniper' || !!S.kit?.def?.scope;
+
   // viewmodel point -> where it appears in the world (the viewmodel has its own projection, see weapon/index.js)
   function vmWorld(obj, out) {
     const cam = ctx.camera;
@@ -42,7 +61,7 @@ export function createFpView(ctx, hudRoot) {
   }
 
   // per-view state (killcam replay or one spectated teammate)
-  const newState = wid => ({ wid, kit: getKits()[wid] || null, ads: 0, kick: 0, kickYaw: 0, vmKick: 0, flashF: 0, bob: 0, bobAmp: 0, dip: 0, scoped: false });
+  const newState = wid => ({ wid, kit: kitFor(wid) || getKits()[wid] || null, ads: 0, kick: 0, kickYaw: 0, vmKick: 0, flashF: 0, bob: 0, bobAmp: 0, dip: 0, scoped: false });
   function show(S) { if (S?.kit) { S.kit.vm.rifle.visible = true; S.kit.vm.flash.visible = false; vmRoot.visible = true; } }
   function hide(S) {
     if (S?.kit) { S.kit.vm.rifle.visible = false; S.kit.vm.flash.visible = false; }
@@ -60,19 +79,19 @@ export function createFpView(ctx, hudRoot) {
     S.kick *= Math.exp(-dt * 9); S.kickYaw *= Math.exp(-dt * 9); S.vmKick *= Math.exp(-dt * 16);
     S.ads += ((engaged && reload < 0 ? 1 : 0) - S.ads) * Math.min(1, dt * 10);
     S.dip += ((reload >= 0 ? Math.sin(Math.PI * Math.min(1, reload)) : 0) - S.dip) * Math.min(1, dt * 10);
-    const sniper = S.wid === 'sniper', scopeK = sniper ? Math.min(1, Math.max(0, (S.ads - 0.55) / 0.4)) : 0;
+    const sniper = isScoped(S), scopeK = sniper ? Math.min(1, Math.max(0, (S.ads - 0.55) / 0.4)) : 0;
     cam.position.set(k.x, k.y + eh + Math.sin(S.bob * 2) * 0.022 * S.bobAmp * (1 - S.ads), k.z);
     cam.up.set(0, 1, 0);
     cam.rotation.set(k.pitch + S.kick, k.yaw + S.kickYaw, 0, 'YXZ');
     const def = S.kit?.def || WEAPONS[S.wid];
     const F = ctx.fovHip || FOV; // menu Réglages « Champ de vision »
     let fov = F + ((def?.adsFov ?? F) - F) * (sniper ? Math.min(1, S.ads / 0.6) : S.ads);
-    if (sniper) fov += (SCOPE_FOV - fov) * scopeK;
+    if (sniper) fov += ((def?.scopeFov ?? SCOPE_FOV) - fov) * scopeK;
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
     scope?.setK(scopeK);
     // viewmodel: hip pose -> sight picture while engaging, bob while moving, kick on each shot, lowered while reloading
     if (S.kit) {
-      const vm = S.kit.vm, B = def.base, R = def.brot, A = def.ads, a = S.ads, m = 1 - a, d = S.dip;
+      const vm = S.kit.vm, B = def.base, R = def.brot, A = def.ads || S.kit.ads, a = S.ads, m = 1 - a, d = S.dip;
       vmRoot.visible = scopeK < 0.97;
       const bx = Math.sin(S.bob) * 0.011 * S.bobAmp * m, by = -Math.abs(Math.cos(S.bob)) * 0.009 * S.bobAmp * m;
       vmRoot.position.set(B[0] + (A[0] - B[0]) * a + bx, B[1] + (A[1] - B[1]) * a + by - d * 0.09, B[2] + (A[2] - B[2]) * a + S.vmKick * 0.035);
@@ -85,10 +104,10 @@ export function createFpView(ctx, hudRoot) {
 
   // muzzle flash on the viewmodel + camera / gun recoil for one shot
   function fire(S) {
-    const vm = S.kit?.vm, sniper = S.wid === 'sniper';
+    const vm = S.kit?.vm, sniper = isScoped(S);
     if (vm && !S.scoped) { vm.flash.visible = true; vm.flash.rotation.z = Math.random() * 6.28; vm.star.visible = Math.random() > 0.15; S.flashF = 2; }
     S.kick += sniper ? 0.05 : 0.012; S.kickYaw += (Math.random() - 0.5) * (sniper ? 0.01 : 0.006); S.vmKick = Math.min(1.5, S.vmKick + (sniper ? 1.4 : 0.8));
   }
 
-  return { vmRoot, getKits, vmWorld, newState, show, hide, drive, fire, get scope() { return scope; } };
+  return { vmRoot, getKits, widOf, isScoped, vmWorld, newState, show, hide, drive, fire, get scope() { return scope; } };
 }

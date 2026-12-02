@@ -88,8 +88,8 @@ export function createGamepad(ctx) {
         const h = ctx.bots.raycast(_o, _d, 80);
         if (h?.actor && h.actor.alive && !(ctx.game?.isAlly ? ctx.game.isAlly(h.actor) : h.actor.team === ctx.player.team)) k *= 0.55;
       }
-      input.mouseDX += Math.sign(rx) * rx * rx * k;
-      input.mouseDY += Math.sign(ry) * ry * ry * k * (input.invertY ? -1 : 1);
+      const pdx = Math.sign(rx) * rx * rx * k, pdy = Math.sign(ry) * ry * ry * k * (input.invertY ? -1 : 1);
+      input.mouseDX += pdx; input.mouseDY += pdy; input.padDX = pdx; input.padDY = pdy; // padDX/DY: shop cursor (hud/shop.js)
       // triggers
       const fire = val(BTN.RT) > 0.45, aim = val(BTN.LT) > 0.35;
       if (fire && !padFire) { input.fireDown = true; input.firePressed = true; } else if (!fire && padFire) input.fireDown = false;
