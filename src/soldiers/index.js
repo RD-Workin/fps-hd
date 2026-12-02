@@ -582,7 +582,9 @@ export class SoldierModel {
     if (this.isHD) this.impl.setWeapon(id);
     else this.impl.setWeapon?.(id === 'sniper' || id === 'sr3' ? 'sniper' : 'rifle');
   }
-  reset() { this.deadYaw = null; this.impl.reset(); }
+  reset() { this.deadYaw = null; this.impl.reset(); if (!this.isHD && this.impl.gun) this.impl.gun.visible = true; }
+  // the weapon fell to the ground (Compétitif, game/drops.js): the body no longer holds it
+  hideWeapon() { if (this.isHD) this.impl.holder.visible = false; else if (this.impl.gun) this.impl.gun.visible = false; }
   kill(fallYawLocal) { this.deadYaw = fallYawLocal; this.impl.kill(fallYawLocal); }
   pose(s) { this.lastState = s; this.impl.pose(s); }
 }

@@ -115,12 +115,17 @@ function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(clock.getDelta(), 1 / 20);
   ctx.gamepad.update(dt);
-  if (!ctx.paused) {
-    ctx.time += dt;
-    ctx.player.update(dt);
-    const tb = performance.now(); ctx.bots.update(dt); var botsMs = performance.now() - tb;
-    ctx.weapon.update(dt);
-    ctx.game.update(dt);
+  // fast-forward (hud/fastforward.js): while the player is dead, holding X runs the simulation FF_STEPS times per frame
+  const steps = !ctx.paused && ctx.fastForward?.active ? ctx.fastForward.steps : 1;
+  for (let i = 0; i < steps; i++) {
+    if (!ctx.paused) {
+      ctx.time += dt;
+      ctx.player.update(dt);
+      const tb = performance.now(); ctx.bots.update(dt); var botsMs = performance.now() - tb;
+      ctx.weapon.update(dt);
+      ctx.game.update(dt);
+    }
+    if (i < steps - 1) { ctx.grenades.update(dt); ctx.effects?.update?.(dt); }
   }
   ctx.world.update?.(dt);
   ctx.grenades.update(dt);

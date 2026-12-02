@@ -9,6 +9,7 @@ import { createKillcam } from './killcam.js';
 import { createSpecView } from './specview.js';
 import { createPadNav } from './padnav.js';
 import { createShop } from './shop.js';
+import { createFastForward } from './fastforward.js';
 import { foes } from '../core/teams.js';
 import { MAPS, MAP_ID, switchMap } from '../world/maps/index.js';
 
@@ -35,13 +36,13 @@ function markup() {
   const keys = [
     ['Z Q S D', 'Se déplacer', 'wide'], ['Souris', 'Regarder', 'wide'], ['Clic G', 'Tirer', 'wide'], ['Clic D', 'Viser (ADS)', 'wide'], ['R', 'Recharger'], ['1 / 2', 'Arme (préparation)'], ['B', 'Boutique (compétitif)'],
     ['G', 'Fumigène (maintenir)'], ['T', 'Flash (maintenir)'], ['Clic D', 'Lancer court', 'wide'],
-    ['E', 'Poser / désamorcer'], ['F', 'Lampe (nuit)'], ['Cadavre', 'Munitions', 'wide'], ['Espace', 'Sauter', 'wide'], ['C', 'S\'accroupir'], ['Maj', 'Marcher'],
+    ['E', 'Poser / désamorcer · ramasser une arme', 'wide'], ['X', 'Lâcher l\'arme · mort : avance rapide'], ['H', 'Lâcher la bombe'], ['F', 'Lampe (nuit)'], ['Cadavre', 'Munitions', 'wide'], ['Espace', 'Sauter', 'wide'], ['C', 'S\'accroupir'], ['Maj', 'Marcher'],
     ['Tab', 'Scores'], ['N', 'Dézoomer la carte'], ['M', 'Couper le son'], ['Échap', 'Pause'],
   ].map(([k, l, w]) => `<div class="nv-key"><kbd class="${w || ''}">${k}</kbd>${l}</div>`).join('');
   const padKeys = [
     ['Stick G', 'Se déplacer (incliner peu = marcher)'], ['Stick D', 'Viser'], ['RT', 'Tirer'], ['LT', 'Viser (ADS)'], ['A', 'Sauter'], ['B', 'S\'accroupir'],
     ['X', 'Recharger'], ['Y', 'Poser / désamorcer (maintenir)'], ['LB', 'Fumigène (maintenir)'], ['RB', 'Flash (maintenir)'], ['← / →', 'Arme (préparation)'],
-    ['↑', 'Dézoomer la carte'], ['↓', 'Lampe (nuit)'], ['Vue', 'Scores'], ['R3', 'Boutique (Compétitif)'], ['Menu', 'Pause'],
+    ['↑', 'Dézoomer la carte'], ['↓', 'Lampe (nuit)'], ['Vue', 'Scores'], ['R3', 'Boutique (Compétitif)'], ['L3', 'Lâcher l\'arme · mort : avance rapide'], ['Menu', 'Pause'],
   ].map(([k, l]) => `<div class="nv-key"><kbd class="wide">${k}</kbd>${l}</div>`).join('');
   const arcs = Array.from({ length: ARC_N }, () =>
     `<svg class="nv-arc" viewBox="0 0 340 340"><defs><radialGradient id="nvdg" cx="170" cy="170" r="${ARC_R}" gradientUnits="userSpaceOnUse">` +
@@ -214,6 +215,7 @@ export function createHud(ctx) {
   for (const el of E.arcs) dmg.push({ el, from: null, t: 9 });
   const killcam = (() => { try { return createKillcam(ctx, root, { esc, ICONS }); } catch (e) { console.warn('[hud] killcam', e); return null; } })();
   const specView = (() => { try { return createSpecView(ctx, root, { esc, ICONS }); } catch (e) { console.warn('[hud] specview', e); return null; } })();
+  const ff = (() => { try { return createFastForward(ctx); } catch (e) { console.warn('[hud] fast-forward', e); return null; } })(); // X held while dead
   const shop = (() => { try { return createShop(ctx); } catch (e) { console.warn('[hud] shop', e); return null; } })(); // competitive buy menu (B)
   const minimap = (() => { try { return createMinimap(ctx, $('.nv-mm canvas'), $('.nv-mm-zone')); } catch (e) { console.warn('[hud] minimap', e); return null; } })();
   const bigmap = (() => { try { return createBigMap(ctx, $('.nv-game') || root); } catch (e) { console.warn('[hud] bigmap', e); return null; } })();
@@ -874,7 +876,7 @@ export function createHud(ctx) {
   let tAcc = 0;
   function update(dt) {
     padNav.update(dt);
-    shop?.update?.(dt);
+    shop?.update?.(dt); ff?.update();
     const g = ctx.game, p = ctx.player, w = ctx.weapon;
     tAcc += dt;
     updateBanner(dt);
@@ -885,7 +887,7 @@ export function createHud(ctx) {
     // spectator first-person view (before the name tags: they must be projected with the camera that gets rendered)
     if (!ctx.paused) { try { specView?.update(dt, { killcam: !!killcam?.active }); } catch (e) { console.warn('[hud] specview', e); } }
     { const sp = !alive ? ctx.player?.spectating : null; const key = sp ? sp.name + '|' + (specView?.mode || '') : '';
-      if (key !== lastSpec) { lastSpec = key; if (sp) html(E.deathH, `Spectateur : <b>${esc(sp.name)}</b> — clic gauche ou Espace : ${isFfa() ? 'joueur' : 'allié'} suivant · V ou clic droit : vue ${specView?.mode === 'fps' ? '3e personne' : 'FPS'}`); } }
+      if (key !== lastSpec) { lastSpec = key; if (sp) html(E.deathH, `Spectateur : <b>${esc(sp.name)}</b> — clic gauche ou Espace : ${isFfa() ? 'joueur' : 'allié'} suivant · V ou clic droit : vue ${specView?.mode === 'fps' ? '3e personne' : 'FPS'}${isFfa() ? '' : ' · maintenir X : avance rapide'}`); } }
 
     // crosshair
     kick = Math.max(0, kick - dt * 60);

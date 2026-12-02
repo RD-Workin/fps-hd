@@ -13,7 +13,7 @@ const BTN = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU:
 // buttons that become keyboard keys while playing: [button, code, key]
 const KEYMAP = [
   [BTN.A, 'Space', ' '], [BTN.B, 'KeyC', 'c'], [BTN.X, 'KeyR', 'r'], [BTN.Y, 'KeyE', 'e'], [BTN.LB, 'KeyG', 'g'], [BTN.RB, 'KeyT', 't'],
-  [BTN.LEFT, 'Digit1', '1'], [BTN.RIGHT, 'Digit2', '2'], [BTN.UP, 'KeyN', 'n'], [BTN.DOWN, 'KeyF', 'f'], [BTN.VIEW, 'Tab', 'Tab'], [BTN.R3, 'KeyB', 'b'],
+  [BTN.LEFT, 'Digit1', '1'], [BTN.RIGHT, 'Digit2', '2'], [BTN.UP, 'KeyN', 'n'], [BTN.DOWN, 'KeyF', 'f'], [BTN.VIEW, 'Tab', 'Tab'], [BTN.R3, 'KeyB', 'b'], [BTN.L3, 'KeyX', 'x'],
 ];
 
 export function createGamepad(ctx) {

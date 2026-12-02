@@ -233,6 +233,14 @@ export function createWeapon(ctx) {
       if (this.current !== id) this.ammo[this.current] = { mag: this.mag, reserve: this.reserve };
       this.ammo[id] = null; this.equip(id, true);
     },
+    // competitive: a weapon picked up from the ground with the ammo it had (null = full); inHand = draw it now
+    take(id, ammo, inHand = true) {
+      if (!WEAPONS[id]) return;
+      if (!inHand) { this.ammo[id] = ammo ? { ...ammo } : null; return; }
+      if (this.current !== id) this.ammo[this.current] = { mag: this.mag, reserve: this.reserve };
+      this.ammo[id] = ammo ? { mag: ammo.mag ?? WEAPONS[id].magSize, reserve: ammo.reserve ?? WEAPONS[id].reserve } : null;
+      this.equip(id, true, true);
+    },
     // competitive: 1 = primary, 2 = pistol (keeps the ammo of the weapon put away)
     selectSlot(slot) {
       const kit = player.kit; const id = slot === 'primary' ? kit?.primary : kit?.secondary;
