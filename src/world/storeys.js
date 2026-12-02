@@ -8,8 +8,9 @@
 //   win: sides with windows (string, e.g. 'SE'), m?: wall material}
 export const SH = 3.4, SLAB = 0.25, LW = 1.2, RUN = 0.4, NSTEP = 11; // storey height, slab, stair lane width, tread, risers
 export const HCHAR = { 0: 'h', 1.5: 'i', 3: 'I' };
+import { ALT } from './maps/index.js';
 
-export const HOUSES = [
+export const HOUSES = ALT ? (ALT.HOUSES || []) : [
   // Vieille-Ville
   { id: 'marche', x0: -126, x1: -112, z0: -6, z1: 2, base: 1.5, floors: 3, roof: true, stair: 'E', doors: [['S', -119], ['W', -2], ['E', 1]], win: 'SW' },        // Maison haute du Marché: NE corner of the Grande Place, over site D; through to the Boulangerie
   { id: 'boulangerie', x0: -112, x1: -100, z0: -6, z1: 2, base: 1.5, floors: 2, roof: true, stair: 'N', doors: [['E', -1], ['S', -106]], win: 'E', skip: 'W' }, // Grande Place -> Marché -> here -> Café / east street (W wall = the Marché's)

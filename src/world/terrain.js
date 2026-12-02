@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { CELL, GX0, GZ0, GW, GH, LEVEL, buildGrid } from './layout.js';
 import { col } from './build.js';
+import { ALT } from './maps/index.js';
+const DECK = ALT?.DECK || {}; // cells under an elevated deck (Gare viaduct arches): char -> deck level
 
 const STAIR = { '^': [0, -1], 'v': [0, 1], '>': [1, 0], '<': [-1, 0] };
 const RISE = 0.3;
@@ -99,6 +101,10 @@ export function buildTerrain(T, G, addSolid) {
       let side = 0, top = 0, bottom = 0; // side: +1 wall inside B cell, -1 inside A cell
       if (sa < 0 && sb < 0) {
         const d = Math.abs(la - lb); if (d < 0.45) continue;
+        if (Math.abs((DECK[A] ?? -99) - lb) < 0.01 || Math.abs((DECK[B] ?? -99) - la) < 0.01) { // deck over an arch: walk on, no parapet (bots: blocked)
+          const line = di ? GX0 + (i + 1) * CELL : GZ0 + (j + 1) * CELL, t0 = (di ? GZ0 + j * CELL : GX0 + i * CELL);
+          ledges.push(di ? [line, t0, d] : [t0, line, d], di); continue;
+        }
         if (d <= LEDGE) { // jump-up ledge: no railing; nav-only wall so bots path around it
           const line = di ? GX0 + (i + 1) * CELL : GZ0 + (j + 1) * CELL, t0 = (di ? GZ0 + j * CELL : GX0 + i * CELL);
           ledges.push(di ? [line, t0, d] : [t0, line, d], di); continue;
@@ -143,6 +149,7 @@ export function buildTerrain(T, G, addSolid) {
     addSolid(new THREE.Box3(new THREE.Vector3(box[0], 0, box[1]), new THREE.Vector3(box[2], 1.5, box[3])), 'concrete', { navOnly: true, navH: 1.5 });
     }
   }
+  if (ALT) return; // alternative maps have no sea front (their dressing closes the edges)
   // quay edge + invisible sea wall
   G.stone.box(-178, -2.5, 56, 178, 0.18, 57.4, col(0xcbbb9c), '', 2);
   // (gap x[-7.4,7.4] = landing-ship ramp, see props.js)

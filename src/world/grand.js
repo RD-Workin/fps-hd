@@ -1,4 +1,5 @@
 // "Port-Cassis — Grande carte": the Citadelle (x[-80,80]) is the centre of a 352 x 120 m coastal town.
+import { ALT } from './maps/index.js'; // alternative map: rooms / sites / objectives come from its data
 // West = Vieille-Ville (x[-176,-80]): maze of 2-4 m alleys on 3 terraces (+3 Haute-Ville, +1.5 Marché, 0 harbour),
 // enterable houses, site D on the Place du Marché. East = Gare de triage (x[80,176]): freight quay, warehouses,
 // rail yard with platforms (+1.5) and parked freight trains, station hall (7 m ceiling), site C on the central platform.
@@ -90,7 +91,7 @@ export const GRAND_CARVES = [
 
 // Enterable rooms: covered floor + thin walls on the listed sides. side: N (z = z0), S (z = z1), W (x = x0), E (x = x1).
 // open: [centre, kind] with kind 'door' (1.6 m), 'win' (1.8 m), 'gate' (3.2 m). ch: covered char (c 0, e +1.5, C +3, H hall 0).
-export const ROOMS = [
+export const ROOMS = ALT ? (ALT.ROOMS || []) : [
   // Vieille-Ville: interiors are carved directly (Halle aux poissons, Café, Maison du Notable)
   // Gare
   { ch: 'c', m: 'corr', x0: 86, x1: 104, z0: 24, z1: 36, y: 0, sides: { N: [[92, 'door'], [99, 'win']], S: [[90, 'gate'], [99, 'gate']], E: [[30, 'door']] } },   // Entrepôt 1
@@ -114,7 +115,7 @@ for (const r of ROOMS) {
 }
 
 // The four bomb sites. Each round activates some of them (see OBJECTIVES); both teams are told which.
-export const ALL_SITES = [
+export const ALL_SITES = ALT ? ALT.SITES.map(s => ({ ...s })) : [
   { name: 'D', x: -136, z: 10, radius: 7, zone: 'Place du Marché' },
   { name: 'A', x: -56, z: -12, radius: 7, zone: "Place de l'Église" },
   { name: 'B', x: 60, z: -6, radius: 7, zone: 'Chantier naval' },
@@ -124,18 +125,18 @@ export const ALL_SITES = [
 // Spawn blocks: two staggered rows of 10 points (x0 + 2k, z) / (x0 + 1 + 2k, z2). yaw 0 looks -z.
 const rows = (x0, z, z2, yaw) => [z, z2].flatMap((zz, r) => Array.from({ length: 10 }, (_, k) => ({ x: x0 + 2 * k + r, z: zz, yaw })));
 // ATK insertions (landing points on the coast) and DEF posts (where each site's defenders start).
-export const INSERTIONS = {
+export const INSERTIONS = ALT ? { port: null } : {
   ouest: rows(-160, 49, 52, 0),               // Port de pêche
   port: null,                                 // layout.SPAWNS.ATK (quay in front of the landing ship)
   est: rows(134, 49, 52, 0),                  // quai de fret
 };
-export const POSTS = {
+export const POSTS = ALT ? { A: null, B: null } : {
   D: rows(-166, -45, -43, Math.PI),           // Rue Haute
   A: null, B: null,                           // layout.SPAWNS.DEF (citadel yard) for the classic A/B pair
   C: rows(130, -50, -46, Math.PI),            // Place de la Gare
 };
 // Objective sets by number of active sites. insertion = ATK spawn; def = DEF spawn source per site.
-export const OBJECTIVES = {
+export const OBJECTIVES = ALT ? { 2: [{ sites: ['A', 'B'], insertion: ['port'] }] } : {
   2: [
     { sites: ['A', 'B'], insertion: ['port'] },
     { sites: ['D', 'A'], insertion: ['ouest'] },
@@ -148,7 +149,7 @@ export const OBJECTIVES = {
   4: [{ sites: ['D', 'A', 'B', 'C'], insertion: ['ouest', 'port', 'est'] }],
 };
 // Region (x range) that matters for each objective set: shadows are fitted to it (texel density as on the Citadelle).
-export const REGION = { D: [-176, -40], A: [-90, 10], B: [10, 90], C: [40, 176] };
+export const REGION = ALT ? { A: [ALT.BOUNDS.minX, ALT.BOUNDS.maxX], B: [ALT.BOUNDS.minX, ALT.BOUNDS.maxX] } : { D: [-176, -40], A: [-90, 10], B: [10, 90], C: [40, 176] };
 
 export const GRAND_LABELS = [
   ['Place Haute', -155, -47], ['Rue Haute', -112, -42], ['Jardins du Cloître', -165, -28], ['Parvis Saint-Roch', -134, -24], ['Notable', -110, -28],
