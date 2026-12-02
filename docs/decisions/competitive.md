@@ -21,7 +21,16 @@ Statut : FAIT (build vert). Fichiers : src/game/comp.js, src/hud/shop.js, src/we
 - Bots : teamBuy par camp (pistolet en manche 1, éco si l'équipe n'a pas de quoi s'équiper, force après deux défaites, sinon
   achat complet), un seul sniper par équipe, kit pour un défenseur sur deux, grenades avec le reste. Stats de tir dérivées de
   l'arme (botWeaponStats dans bots/bot.js).
-- Limites connues : pas de ramassage d'arme au sol ni de revente ; les modèles 3e personne et la killcam montrent le fusil
-  ou le sniper ; pas de grenade explosive ni incendiaire.
+- Armes en 3e personne (src/soldiers/weapons3p.js) : les mêmes modèles procéduraux que la vue FPS, sans les mains ni le
+  patch de profondeur, à l'échelle 0,88, fusionnés par matériau (version proche < 10 m) et en un seul maillage à couleurs de
+  sommets au-delà et pour les passes ombre / AO. Le fusil du soldier.glb reste celui du NV-4. HDSoldier.setWeapon(id) ;
+  pistolet tenu à deux mains bras tendus, main gauche sous le garde-main de chaque arme.
+- Killcam et vue spectateur FPS (hud/fpview.js) : modèle FPS de l'arme du tueur ou de l'allié suivi, lunette pour SR-3 / SR-8,
+  fiche arme (silhouette, nom, type, caractéristiques ; icônes partagées dans hud/weaponicons.js), son de l'arme.
+- Boutique : pas de flou d'arrière-plan ni de transition (clignotait sur le canvas 3D), textes réécrits seulement s'ils
+  changent, curseur déplacé directement par les événements souris (gain 2,2) et testé sur des rectangles mesurés à l'ouverture.
+- Limites connues : pas de ramassage d'arme au sol ni de revente ; pas de grenade explosive ni incendiaire ; la foule
+  instanciée (grandes batailles, > 60 m) garde le fusil.
+- Scripts : scripts/weapons/botshot.cjs (bots alignés avec chaque arme), killcamshot.cjs (killcam pas à pas).
 - Outils de dev : scripts/weapons/comptest.cjs (captures hanche / visée de chaque arme dans une vraie partie, serveur vite
   sur :5199).
