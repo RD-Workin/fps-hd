@@ -195,6 +195,8 @@ export function createHorde(ctx) {
   // quay edge where zombies climb out of the sea (south, z ≈ 54.6), walkable on the port floor
   let shore = null;
   function shorePoints(nav) {
+    const given = ctx.world?.zombieShore; // alternative maps (Gare): their own emergence points (trench floor)
+    if (given?.length) return given.filter(p => nav.isWalkable(p.x, p.z) && nav.clearance(p.x, p.z) >= 1.5);
     const fa = ctx.world?.nav?.floorAt, b = ctx.world?.coreBounds || ctx.world?.bounds || { minX: -80, maxX: 80, maxZ: 56 };
     const z = b.maxZ - 1.4, out = [];
     for (let x = b.minX + 3; x <= b.maxX - 3; x += 0.5) {
