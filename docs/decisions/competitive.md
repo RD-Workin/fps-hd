@@ -1,0 +1,27 @@
+# Décisions — mode Compétitif (économie + boutique)
+
+Statut : FAIT (build vert). Fichiers : src/game/comp.js, src/hud/shop.js, src/weapon/arsenal.js, src/weapon/models/*.
+- Mode 'comp' = la Recherche & Destruction (bombe, rôles, mi-temps) avec un mode interne `sd.cmode` (comme zombies).
+  `game.mode` renvoie 'comp'. Réglages : FREEZE 12 s, désamorçage 10 s (5 s avec kit), format au menu 4 / 7 / 13 manches
+  gagnantes (changement de camp après format−1 manches). Pas de choix d'arme en freeze : on part avec le pistolet de son camp.
+- Barème économique (constantes ECONOMY dans arsenal.js) : départ 800 $, plafond 16 000 $. Victoire par élimination ou au temps
+  3 250 $, par explosion ou désamorçage 3 500 $. Défaite : 1 400 $ + 500 $ par défaite d'affilée (4 au plus), le compteur baisse
+  de 1 à chaque victoire. Pose ou désamorçage +300 $ pour le joueur, +800 $ à toute l'attaque si elle perd après une pose.
+  Les attaquants encore vivants à la fin du temps ne touchent rien. Tir allié mortel −300 $. Mi-temps : retour à 800 $.
+- Prime par élimination, selon l'arme : pistolets 300, PM 600, fusil à pompe 900, fusils et mitrailleuse 300,
+  SR-3 300, SR-8 100, autre (grenade, explosion) 300.
+- Achat : pendant le freeze et 20 s de manche, à moins de 14 m de son point d'apparition. Touche B ou chiffres (colonne puis
+  article). Le kit (armes, gilet, casque, grenades, kit de désamorçage) est conservé si on survit, perdu à la mort.
+- Armes (noms et modèles originaux, rôles équivalents aux références du genre) :
+  P9 Vesna (ATK, 200 $), G45 Garde (DEF, 200 $), M50 Magnum 700 $ · Frelon 1 050 $, Vega .45 1 200 $ · Brisant (pompe)
+  1 050 $, Enclume (mitrailleuse) 5 200 $ · C-2 2 000 $, KR-7 2 700 $ (ATK), NV-4 3 100 $ (DEF) · SR-3 Éclair 1 700 $,
+  SR-8 4 750 $. Gilet 650 $, gilet + casque 1 000 $ (350 $ le casque seul), kit 400 $ (DEF), flash 200 $ (×2), fumigène 300 $.
+- Armure (core/combat.js) : `pen` de l'arme = part qui traverse ; le gilet absorbe la moitié du reste. Jambes jamais protégées,
+  tête protégée seulement avec casque. Les explosions ignorent l'armure.
+- Bots : teamBuy par camp (pistolet en manche 1, éco si l'équipe n'a pas de quoi s'équiper, force après deux défaites, sinon
+  achat complet), un seul sniper par équipe, kit pour un défenseur sur deux, grenades avec le reste. Stats de tir dérivées de
+  l'arme (botWeaponStats dans bots/bot.js).
+- Limites connues : pas de ramassage d'arme au sol ni de revente ; les modèles 3e personne et la killcam montrent le fusil
+  ou le sniper ; pas de grenade explosive ni incendiaire.
+- Outils de dev : scripts/weapons/comptest.cjs (captures hanche / visée de chaque arme dans une vraie partie, serveur vite
+  sur :5199), scripts/weapons/vmshot.cjs.

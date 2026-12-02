@@ -133,7 +133,22 @@ export function getWeaponTextures() {
   for (let k = 0; k < 4; k++) { rg.beginPath(); rg.arc(64, 64, 44, k * Math.PI / 2 + 0.25, (k + 1) * Math.PI / 2 - 0.25); rg.stroke(); }
   const reticle = tex(rc, true); reticle.wrapS = reticle.wrapT = THREE.ClampToEdgeWrapping;
 
-  cache = { metalNormal, metalRough, metalColor, polyNormal, fabricNormal, camo, reticle };
+  // walnut grain (streaks along U, i.e. along the barrel on the sides) for wooden furniture (models/kr7)
+  let wood;
+  {
+    const c4 = canvas(S), g4 = c4.getContext('2d'), img4 = g4.createImageData(S, S);
+    const wn = fbm(S, 3, 4, 81), wf = fbm(S, 24, 2, 91);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const i = y * S + x;
+      const ring = Math.sin((y / S * 34 + wn[i] * 9) * Math.PI);
+      const k = 0.78 + 0.16 * ring * ring + 0.12 * wf[i] - (ring > 0.93 ? 0.18 : 0);
+      img4.data[i * 4] = 255 * Math.min(1, k); img4.data[i * 4 + 1] = 235 * Math.min(1, k * 0.97); img4.data[i * 4 + 2] = 215 * Math.min(1, k * 0.93); img4.data[i * 4 + 3] = 255;
+    }
+    g4.putImageData(img4, 0, 0);
+    wood = tex(c4, true);
+  }
+
+  cache = { metalNormal, metalRough, metalColor, polyNormal, fabricNormal, camo, reticle, wood };
   return cache;
 }
 

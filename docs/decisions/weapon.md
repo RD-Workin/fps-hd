@@ -41,3 +41,9 @@
   canon (sinon il éclaire l'arme par derrière). Toujours présent la nuit (intensité 0 éteinte) : pas de recompilation.
 - Petit boîtier + lentille sous le garde-main du fusil et du fusil de précision (matériaux du viewmodel).
 - `ctx.player.lampOn` est lu par les bots (une lampe allumée se voit de loin) ; événement `'flashlight' {on}`.
+## Arsenal (mode Compétitif)
+- arsenal.js : ARSENAL (prix, prime, pen, rangeMod, vitesse, dispersion/recul, plombs, pompe, recharge cartouche par cartouche,
+  verrou, lunette, sons), GEAR, SHOP, ECONOMY. Les defs avec `model` sont fusionnées dans WEAPONS ; NV-4 et SR-8 n'y prennent que
+  les champs boutique. Kits construits à la demande (kitFor). models/ : pistol.js (P9, G45, M50), smg.js (Frelon, Vega),
+  heavy.js (Brisant, Enclume), rifles.js (KR-7, C-2, SR-3) ; materials bois/olive/bronzé/alliage dans viewmodel.js.
+- Emplacements 1 = principale, 2 = pistolet (molette aussi) ; moveMul = vitesse/225. Evts 'weapon:bolt' {pump}, 'weapon:shell'.

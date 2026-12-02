@@ -13,6 +13,16 @@ export class Combat {
       ctx.events.emit('friendly:fire', { attacker, target, amount });
       if (attacker.isPlayer && ctx.time - (this._ffToast || -9) > 2) { this._ffToast = ctx.time; ctx.events.emit('hud:toast', { text: `Tir allié sur ${target.name} !`, kind: 'warn' }); }
     }
+    // body armour (competitive mode: target.armor 0..100, target.helmet). opts.pen = share of the damage that goes through
+    // the vest (weapon armour ratio); the vest absorbs half of the rest. Legs are never covered, the head only with a helmet.
+    if (target.armor > 0 && !opts.explosion && opts.part !== 'thigh' && opts.part !== 'shin' && (!opts.headshot || target.helmet)) {
+      const through = amount * (opts.pen ?? 0.775);
+      let absorbed = (amount - through) * 0.5;
+      if (absorbed > target.armor) { absorbed = target.armor; amount = amount - target.armor * 2; } else amount = through;
+      target.armor = Math.max(0, target.armor - absorbed);
+      if (target.armor <= 0) target.helmet = false;
+      opts.armorHit = true;
+    }
     const before = target.health;
     target.health = Math.max(0, target.health - amount);
     // damage dealt to enemies (scoreboard DÉG column): only what the target actually lost, no friendly fire / self damage

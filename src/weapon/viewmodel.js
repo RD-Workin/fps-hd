@@ -198,7 +198,26 @@ function makeMaterials() {
   const sleeveMap = rep(T.camo, 1 / 0.35);
   const sleeve = patchViewmodel(new THREE.MeshStandardMaterial({ color: 0xffffff, map: sleeveMap, roughness: 0.95, metalness: 0, normalMap: rep(T.fabricNormal, 1 / 0.12), normalScale: new THREE.Vector2(0.8, 0.8) }));
   const lens = patchViewmodel(new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xfff4dd, emissiveIntensity: 0.0, roughness: 0.1, metalness: 0.5 }));
-  return { cerakote, steel, polymer, dark, brass, glass, reticle, glove, gloveDark, sleeve, lens };
+  // competitive-mode arsenal (models/*.js): walnut furniture, OD-green polymer, blued steel, anodised alloy, red shell hulls
+  const wood = patchViewmodel(new THREE.MeshStandardMaterial({
+    color: 0x5e3b22, map: rep(T.wood, 1 / 0.3), roughness: 0.55, roughnessMap: metalRough, metalness: 0.0,
+    normalMap: rep(T.polyNormal, R), normalScale: new THREE.Vector2(0.25, 0.25),
+  }), { color: 0xa87a4e, amount: 0.8, metal: 0.0, width: 0.003 });
+  const olive = patchViewmodel(new THREE.MeshStandardMaterial({
+    color: 0x4a4d36, roughness: 0.95, roughnessMap: metalRough, metalness: 0.0,
+    normalMap: rep(T.polyNormal, R * 2), normalScale: new THREE.Vector2(0.6, 0.6),
+  }), { color: 0x77775e, amount: 0.7, metal: 0.0, width: 0.002 });
+  const blued = patchViewmodel(new THREE.MeshStandardMaterial({
+    color: 0x30353c, map: metalColor, roughness: 0.5, roughnessMap: metalRough, metalness: 0.9,
+    normalMap: metalNormal, normalScale: new THREE.Vector2(0.3, 0.3), envMapIntensity: 1.4,
+  }), { color: 0xa3a6aa, amount: 1.0, metal: 1.0, width: 0.0016 });
+  const alloy = patchViewmodel(new THREE.MeshStandardMaterial({
+    color: 0x8a8d91, roughness: 0.42, roughnessMap: metalRough, metalness: 0.92,
+    normalMap: metalNormal, normalScale: new THREE.Vector2(0.12, 0.12), envMapIntensity: 1.3,
+  }), { color: 0xd0d2d4, amount: 0.6, metal: 1.0, width: 0.0014 });
+  const hull = patchViewmodel(new THREE.MeshStandardMaterial({ color: 0x9a1c16, roughness: 0.55, metalness: 0.0 }));
+  const sightDot = patchDepthOnly(new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 1.6, 0.45), toneMapped: false }));
+  return { cerakote, steel, polymer, dark, brass, glass, reticle, glove, gloveDark, sleeve, lens, wood, olive, blued, alloy, hull, sightDot };
 }
 
 // ---------- the model ----------
@@ -401,7 +420,8 @@ export function addRightHand(b, M) {
     b.cyl(M.sleeve, 0.042, 0.042, 0.04, 0.052, -0.163, 0.225, 'z', 16, false, 0.5, -0.33, 0);
 }
 // gloved left hand under the handguard at z0 + forearm
-export function addLeftHand(b, M, z0 = -0.36) {
+export function addLeftHand(b, M, z0 = -0.36, dy = 0) {
+    if (dy) b.base.makeTranslation(0, dy, 0);
     b.box(M.glove, 0.064, 0.03, 0.09, 0.004, -0.044, z0, 0, 0, -0.08, 0.013);         // palm under the handguard
     b.box(M.gloveDark, 0.05, 0.008, 0.07, 0.006, -0.06, z0, 0, 0, -0.08, 0.004);
     // fingers curling up the right side
@@ -417,4 +437,5 @@ export function addLeftHand(b, M, z0 = -0.36) {
     b.limb(M.glove, [-0.01, -0.06, z0 + 0.04], [-0.04, -0.09, z0 + 0.1], 0.025, 0.029);
     b.limb(M.sleeve, [-0.045, -0.095, z0 + 0.11], [-0.17, -0.25, z0 + 0.4], 0.035, 0.05);
     b.cyl(M.sleeve, 0.04, 0.04, 0.035, -0.048, -0.098, z0 + 0.115, 'z', 16, false, 0.6, 0.38, 0);
+    b.base.identity();
 }
