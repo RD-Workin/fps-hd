@@ -13,6 +13,7 @@ import { createAudio } from './audio/index.js';
 import { createGrenades } from './grenades/index.js';
 import { preloadSoldiers } from './soldiers/index.js';
 import { chunkStatics } from './core/chunks.js';
+import { createGamepad } from './core/gamepad.js';
 
 // ---- renderer / scene / camera (shared) ----
 const app = document.getElementById('app');
@@ -42,6 +43,8 @@ const ctx = {
   effects: null,    // set by weapon module (impacts/tracers/muzzle), optional for others
 };
 ctx.combat = new Combat(ctx);
+ctx.gamepad = createGamepad(ctx); // manette: drives ctx.input in game, ctx.gamepad.nav in menus (core/gamepad.js)
+ctx.input.padRecent = () => ctx.gamepad.connected && ctx.gamepad.lastUse > (ctx.lastMouseUse ?? -1e9);
 ctx.player = new Player(ctx);
 
 preloadSoldiers(renderer);        // start fetching the HD soldier glb right away
@@ -65,7 +68,8 @@ window.__ctx = ctx; // debug
 const warmShaders = () => { try { renderer.compileAsync(scene, camera).catch(() => {}); } catch { /* old three */ } };
 setTimeout(warmShaders, 0);
 preloadSoldiers(renderer)?.then(() => setTimeout(warmShaders, 500));
-ctx.events.on('world:night', () => setTimeout(warmShaders, 0)); // Ops de nuit changes the light count: recompile in the menu
+ctx.events.on('world:night', () => setTimeout(warmShaders, 0));
+ctx.events.on('world:weather', () => setTimeout(warmShaders, 0)); // rain shaders // Ops de nuit changes the light count: recompile in the menu
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
@@ -73,6 +77,8 @@ addEventListener('resize', () => {
   ctx.world.resize?.(innerWidth, innerHeight);
 });
 
+// last device used (mouse / keyboard vs gamepad): JOUER / REPRENDRE then uses pointer lock or gamepad play
+for (const t of ['mousedown', 'keydown']) addEventListener(t, e => { if (e.isTrusted) ctx.lastMouseUse = performance.now(); }, { capture: true });
 // Pause handling: the HUD shows the menu while not locked.
 document.addEventListener('pointerlockchange', () => {
   ctx.paused = !ctx.input.locked;
@@ -108,6 +114,7 @@ const clock = new THREE.Clock();
 function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(clock.getDelta(), 1 / 20);
+  ctx.gamepad.update(dt);
   if (!ctx.paused) {
     ctx.time += dt;
     ctx.player.update(dt);

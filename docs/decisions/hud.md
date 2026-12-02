@@ -51,3 +51,10 @@
 ## Ops de nuit
 - Réglage « Ambiance » JOUR / OPS DE NUIT (`nova.hud` → `night`), appliqué en direct (`world.setNight`), sous-titre du menu
   « VIEILLE VILLE · OPS DE NUIT ». Pastille « LAMPE F » au-dessus des munitions (allumée/éteinte), touche F dans les commandes.
+
+## Réglages et manette
+- Carte « PARTIE » (réglages de la partie, + Météo, ALÉATOIRE = tirée à chaque JOUER / RECOMMENCER) ; bouton RÉGLAGES →
+  panneau `.nv-opts` à onglets : GRAPHISMES (qualité BASSE/MOYENNE/HAUTE, résolution de rendu, champ de vision `ctx.fovHip`,
+  compteur), COMMANDES (sensibilité, axe Y inversé, touches), MANETTE (état, sensibilité, aide à la visée, vibrations,
+  schéma), SON (volume, musique). Tout dans `nova.hud`.
+- Menus à la manette : `hud/padnav.js` (focus spatial `.nv-pf`, A / B / LB-RB / Menu), lit `ctx.gamepad.nav`.

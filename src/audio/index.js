@@ -1,5 +1,5 @@
 // Audio module: procedural Web Audio sound design (no files). See docs/decisions/audio.md.
-import { buildSfx, windLoop } from './sounds.js';
+import { buildSfx, windLoop, rainLoop } from './sounds.js';
 import { buildMusic } from './music.js';
 import MusicWorker from './music.worker.js?worker&inline';
 import { impulseResponse } from './dsp.js';
@@ -56,6 +56,7 @@ export function createAudio(ctx) {
     const musicDuck = mk(master, 1), ambDuck = mk(muffle, 1);
     buses = { sfx: mk(muffle, 0.9), ui: mk(master, 0.7), music: mk(musicDuck, MUSIC_GAIN * audio.musicVolume), amb: mk(ambDuck, AMB_GAIN), muffle, musicDuck, ambDuck };
     bank.wind = [toBuffer(windLoop(sr, makeWindRng()))];
+    bank.rain = [toBuffer(rainLoop(sr, makeWindRng()))];
     const ir = impulseResponse(sr); const irb = ac.createBuffer(2, ir[0].length, sr); irb.copyToChannel(ir[0], 0); irb.copyToChannel(ir[1], 1);
     const conv = ac.createConvolver(); conv.buffer = irb; buses.reverb = mk(conv, 1); conv.connect(buses.sfx);
     applyMaster();
@@ -89,7 +90,7 @@ export function createAudio(ctx) {
   function play(name, o = {}) {
     if (ac.state !== 'running') return null;
     const list = bank[name]; if (!list?.length) return null;
-    const buf = list[(Math.random() * list.length) | 0];
+    const buf = list[o.variant != null ? Math.min(list.length - 1, o.variant) : (Math.random() * list.length) | 0];
     const is3d = !!o.pos; const v = grab(name, is3d, o.prio ?? 1, o.max ?? 6); if (!v) return null;
     const now = ac.currentTime, t = now + (o.delay || 0);
     const rate = (o.rate || 1) * (1 + (Math.random() * 2 - 1) * (o.pitchVar ?? 0.04));
@@ -145,7 +146,7 @@ export function createAudio(ctx) {
       if (v > 0 && !this.src && bank[name] && ac.state === 'running') { const s = ac.createBufferSource(); s.buffer = bank[name][0]; s.loop = true; s.connect(g); s.start(); this.src = s; }
     }, tick(dt) { if (this.target === 0 && this.src && (this.offT += dt) > 6) { try { this.src.stop(); this.src.disconnect(); } catch { /* ignore */ } this.src = null; } } };
   }
-  const menuBed = makeLoop('mus:menu', buses.music), windBed = makeLoop('wind', buses.amb);
+  const menuBed = makeLoop('mus:menu', buses.music), windBed = makeLoop('wind', buses.amb), rainBed = makeLoop('rain', buses.amb);
   audio.playUi = n => play(n === 'hover' ? 'uiHover' : 'uiClick', { bus: 'ui', send: 0, prio: 3, gainVar: 0.05 });
 
   // ---------------- events
@@ -195,6 +196,9 @@ export function createAudio(ctx) {
   E.on('flag:taken', p => { if (me(p?.actor)) play('pickup', { bus: 'ui', prio: 4 }); else if (p?.team === P()?.team) play('keypad', { bus: 'ui', rate: 0.7, prio: 4 }); });
   E.on('flag:returned', p => { if (p?.actor && me(p.actor)) play('pickup', { bus: 'ui', prio: 3 }); });
   E.on('flag:captured', p => stinger(p?.weScored ? 'mus:roundWin' : 'mus:roundLoss', { gain: 0.6 }));
+  // météo: thunder (delay = distance / speed of sound), debris (jars, crates)
+  E.on('weather:thunder', p => { const close = (p?.dist ?? 1000) < 700; play('thunder', { variant: close ? 1 : 0, gain: close ? 1.2 : 0.8, delay: p?.delay ?? 1, prio: 7, send: 0.35, max: 2 }); });
+  E.on('world:debris', p => play(p?.sound === 'crate' ? 'crackCrate' : 'shatterJar', { pos: p?.position || null, gain: 0.9, prio: 3, max: 4, send: 0.2, pitchVar: 0.08 }));
   E.on('bomb:exploded', p => {
     const pos = p?.position || ctx.game?.bomb?.position; const d = pos ? camPos.distanceTo(pos) : 30;
     play('explosion', { pos: pos ? pos.clone().setY(1) : null, gain: 1.4, prio: 9, send: 0.5, occlude: false, max: 2 });
@@ -280,6 +284,9 @@ export function createAudio(ctx) {
       const inMenu = !g?.started || g?.phase === 'menu' || g?.phase === 'over';
       menuBed.set(inMenu ? 0.55 : 0, inMenu ? 1.2 : 0.5); menuBed.tick(dt);
       windBed.set(inMenu ? 0 : (ctx.paused ? 0.5 : 1), 1.5); windBed.tick(dt);
+      { const W = ctx.world?.weather, r = W?.rain || 0; // météo: rain bed, quieter under a roof (world/weather.js)
+        const v = r ? (0.9 + 0.9 * r) * (1 - 0.55 * (W.covered || 0)) * (inMenu ? 0.55 : ctx.paused ? 0.5 : 1) : 0;
+        rainBed.set(Math.round(v * 20) / 20, 1.2); rainBed.tick(dt); }
       if (ctx.paused) return;
 
       // heartbeat + breathing at low health

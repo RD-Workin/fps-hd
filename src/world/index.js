@@ -17,6 +17,8 @@ import { createShadowCache } from './shadowCache.js';
 import { buildStoreys, storeyFloorAt, HOUSE_HOLDS } from './storeys.js';
 import { createBreakables } from './breakables.js';
 import { createNight } from './night.js';
+import { createWeather } from './weather.js';
+import { createDebris } from './debris.js';
 import { ALT, MAP } from './maps/index.js';
 
 export function createWorld(ctx) {
@@ -106,6 +108,10 @@ export function createWorld(ctx) {
   const post = buildComposer(ctx, { noAO });
   const night = createNight(ctx, { atm, dust, post, glowMat: MAT.glow, lights: K.lights, floorAt: T.floorAt, noAO });
   scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh) { o.updateMatrix(); o.updateMatrixWorld(true); } if (o.isMesh) o.userData.static = true; });
+  // light destructibles (jars, crates): instanced, NOT static (instances vanish when shot, so no chunking / shadow bake)
+  const debris = createDebris(ctx, { navColliders, floorAt: T.floorAt, Tx, bounds: BOUNDS, avoid: [...SPAWNS.ATK, ...SPAWNS.DEF, ...Object.values(INSERTIONS).flat(), ...Object.values(POSTS).flat(), ...ALL_SITES, ...Object.values(CTF.bases).map(([x, z]) => ({ x, z }))].filter(Boolean), breakables });
+  // weather (rain / storm / fog) over the day or night lighting: weather.js
+  const weather = createWeather(ctx, { atm, night, mats: [MAT.plaster, MAT.stone, MAT.concrete, MAT.roof, MAT.wood, MAT.metal, MAT.paint, groundMat], dust, noAO, bounds: BOUNDS });
 
   // ---------- shadows: static map cached; dynamic casters (soldiers, bomb) composited over it at a capped rate on HIGH ----------
   // The world (~700 k shadow triangles) is rendered into the 4096 map ONCE (and on quality change). On HIGH, every 2nd
@@ -118,26 +124,30 @@ export function createWorld(ctx) {
   function renderShadowsThisFrame() {
     frame++;
     if (shadowDirty) { SH.beginBake(); shadowDirty = false; return; }
-    if (quality === 'high' && frame % 2 === 0) SH.beginDynamic();
+    if (quality !== 'low' && frame % 2 === 0) SH.beginDynamic();
   }
 
   // ---------- quality ----------
-  let quality = 'high', maxPR = 1;
+  let quality = 'high', maxPR = 1, renderScale = 1;
   function applyPixelRatio(pr) {
     renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight);
     post.composer.setPixelRatio(pr); post.composer.setSize(innerWidth, innerHeight);
   }
+  // BASSE: no AO / bloom, 2048 shadows, static shadows only, pr 1 · MOYENNE: bloom, 4096 shadows + soldiers' shadows, pr
+  // <= 1.25, no AO (the AO pre-pass is the 2nd full scene render) · HAUTE: everything, pr <= 1.5. renderScale (menu
+  // « Résolution de rendu », 0.5..1) scales the pixel ratio on top (below 1 = upscaled, for weak laptops).
   function setQuality(q) {
-    quality = q === 'low' ? 'low' : 'high';
-    const hi = quality === 'high';
-    post.gtao.enabled = hi; post.bloom.enabled = hi;
-    maxPR = hi ? Math.min(devicePixelRatio, 1.5) : 1; // PERF.md: LOW <= 1.0, HIGH <= 1.5
+    quality = q === 'low' ? 'low' : q === 'medium' ? 'medium' : 'high';
+    const hi = quality === 'high', mid = quality === 'medium';
+    post.gtao.enabled = hi; post.bloom.enabled = hi || mid;
+    maxPR = (hi ? Math.min(devicePixelRatio, 1.5) : mid ? Math.min(devicePixelRatio, 1.25) : 1) * renderScale; // PERF.md: LOW <= 1.0, HIGH <= 1.5
     DR.reset(maxPR); applyPixelRatio(maxPR);
-    const sz = hi ? 4096 : 2048;
+    const sz = hi || mid ? 4096 : 2048;
     if (atm.sun.shadow.mapSize.x !== sz) { atm.sun.shadow.mapSize.set(sz, sz); atm.sun.shadow.map?.dispose(); atm.sun.shadow.map = null; }
     SH.reset(); dust.visible = night.dustVisible(hi); shadowDirty = true;
     if (night.on) night.set(true, quality); // lamp light slots follow the quality (4 / 8)
     world.quality = quality;
+    weather.setQuality(quality, dust.visible);
   }
   // ---------- dynamic resolution (HIGH on HiDPI screens only): never below 1.0 (native CSS resolution) ----------
   // When the frame time stays above ~20 ms the supersampling is lowered by 0.25 steps, and raised back after a long calm
@@ -196,16 +206,24 @@ export function createWorld(ctx) {
       holdsHigh: Object.fromEntries(ALL_SITES.map(s => [s.name, HOUSE_HOLDS.filter(h => Math.hypot(h.x - s.x, h.z - s.z) < 50)])), grid: { x0: GX0, z0: GZ0, w: GW, h: GH, cell: CELL, rows: T.g.map(r => r.join('')) } },
     sun: atm.sun, quality, post, shadows: SH, // post / shadows: debug & perf bench access
     setQuality,
-    breakables, roofStairs,
+    setRenderScale(s) { renderScale = Math.min(1, Math.max(0.5, +s || 1)); setQuality(quality); return renderScale; },
+    get renderScale() { return renderScale; },
+    breakables, roofStairs, debris,
+    // Météo (weather.js): 'clear' | 'rain' | 'storm' | 'fog'. visibility (m) caps the bots' sight.
+    weather,
+    setWeather(k) { return weather.set(k); },
+    get visibility() { return weather.visibility; },
     // Ops de nuit: night lighting variant (see night.js). Changing it changes the light count -> shaders recompile:
     // call from the menu (main.js warms the shaders up again on 'world:night').
     get night() { return night.on; },
     nightRig: night,
     noAO, // transparent / fake-volume meshes other modules add (flashlight beams) must stay out of the AO pre-pass
-    setNight(on) { night.set(on, quality); dust.visible = night.dustVisible(quality === 'high'); return night.on; },
+    setNight(on) { const was = night.on; night.set(on, quality); dust.visible = night.dustVisible(quality === 'high'); if (night.on !== was) weather.onNight(dust.visible); return night.on; },
     litAt: (p) => night.litAt(p),
     update(dt) {
       night.update(dt);
+      weather.update(dt);
+      debris.update(dt);
       uTime.value += dt;
       if (waterMat?.normalMap) waterMat.normalMap.offset.set(uTime.value * 0.02, uTime.value * 0.013);
       seaMat.normalMap.offset.set(uTime.value * 0.004, uTime.value * 0.006);

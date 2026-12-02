@@ -107,3 +107,27 @@
   Zombies : `world.zombieShore` (points dans la tranchée) remplace le bord sud.
 - Tests : `scripts/maps/maptest.cjs <carte>` (routes, tenues, voies CTF, spawns sur la grille et reliés),
   `scripts/maps/modetest.cjs <carte> [s]` (R&D, CTF, Zombies, Mêlée simulés), `scripts/maps/shots.cjs <carte> <dossier>`.
+
+## Météo (`weather.js`) — DÉGAGÉ / PLUIE / ORAGE / BROUILLARD
+- `world.setWeather(k)` ('clear'|'rain'|'storm'|'fog'), `world.weather.kind`, `world.visibility` (m : 120 pluie, 95 orage,
+  48 brouillard, ∞ dégagé ; plafonne la vue des bots, `bots/bot.js` perceive). Émet `world:weather` (main.js re-préchauffe les shaders).
+- Se combine avec la nuit : instantané de l'éclairage de base (soleil, hémi, env, exposition, brouillard) pris après chaque
+  bascule jour/nuit (`weather.onNight`), météo appliquée par-dessus. Aucune recompilation : uniforms / intensités / scalaires.
+- Ciel couvert = fond uni couleur du brouillard (dômes masqués). Sol mouillé : rugosité ×0,5 et albédo ×0,8 sur pierre,
+  enduit, béton, toits, bois, métal, sol.
+- Pluie : 1 draw call de traînées instanciées (9 000 HAUTE/MOYENNE, 3 500 BASSE), ancrées au monde dans une boîte de 44 m
+  autour de la caméra ; coupées sous les toits / auvents / dans les maisons par une carte de hauteurs des colliders
+  (0,5 m, Float32, construite au 1er usage, lue dans le vertex shader). Éclaboussures (HAUTE) : 1 draw call, 900 couronnes
+  posées sur la même carte. Orage : éclairs (pic hémi + fond) toutes les 7–21 s, `weather:thunder {delay, dist}` pour le son.
+- `world.weather.covered` (0..1, caméra sous un toit) : le son de pluie baisse à l'intérieur.
+
+## Éléments destructibles légers (`debris.js`)
+- Jarres (112), pots (74), caisses légères (80) générés au chargement (graine fixe) contre les murs hauts (> 2,4 m) :
+  rue libre ≥ 3,2 m devant, ≥ 6 m des spawns / postes / sites / socles CTF, ≥ 2,2 m des portes cassables, sol plat.
+- Jarre / pot : 1 balle ; caisse : 45 PV. Explosion de la bombe : rayon 12 m. Éclats (600 max, 1 draw call) qui rebondissent
+  sur le sol et s'écartent du mur. `world:debris {kind, sound, position}` (son). Tout revient à `round:start`.
+- Rendu : 2 `BatchedMesh` (argile, bois), culling par objet, pas d'ombre portée (carte d'ombre cuite). Mesuré : +4 draw
+  calls et +32 k triangles par image (couleur + AO).
+- Physique : boîte déplacée à y = −1000 quand l'objet casse (pas de reconstruction de la grille, indexée en XZ). Le collider
+  de nav reste (les bots contournent les éclats ; ni re-nav ni minimap à refaire).
+- Qualité MOYENNE (nouvelle) : bloom, ombres 4096 + ombres des soldats, pr ≤ 1,25, sans AO. `world.setRenderScale(0.5..1)`.

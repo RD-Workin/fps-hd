@@ -164,7 +164,7 @@ export class Bot {
           this.lastKnownT = t; this.alertT = t;
         }
       }
-      if (blind || d > D.view * S.view) continue;
+      if (blind || d > D.view * S.view || d > (ctx.world?.visibility ?? Infinity)) continue; // fog / rain (world/weather.js)
       const known = this.isVisible(e);
       // Ops de nuit: an unlit enemy is only noticed close by; lamps, street lights and muzzle flashes give it away
       const ns = night ? nightSight(this, e, d, dx, dz, t, S) : null;

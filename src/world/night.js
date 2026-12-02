@@ -83,7 +83,7 @@ export function createNight(ctx, { atm, dust, post, glowMat, lights, floorAt, no
   }
 
   const n = {
-    on: false, lamps,
+    on: false, lamps, sky, // sky: night dome (weather.js hides it under clouds)
     // 0..1: how much a world position is lit by the fixtures (used by bot perception)
     litAt(p) {
       if (!this.on) return 1;
