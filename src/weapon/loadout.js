@@ -64,7 +64,7 @@ export function createLoadout(ctx, defs, onPick) {
     sync(current) { cards.forEach(c => c.classList.toggle('sel', c.dataset.id === current)); },
     update() {
       const g = ctx.game;
-      const want = !!(g && g.phase === 'freeze' && ctx.player.alive && !ctx.paused);
+      const want = !!(g && g.phase === 'freeze' && ctx.player.alive && !ctx.paused && g.mode !== 'comp'); // competitive: the shop replaces it
       if (want !== open) { open = want; el.classList.toggle('on', open); }
     },
   };

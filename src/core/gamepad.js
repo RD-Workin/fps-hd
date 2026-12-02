@@ -5,7 +5,7 @@
 // all keep their own listeners), the right stick feeds input.mouseDX/DY, the triggers fire / aim.
 //   LS move (light tilt = walk) · RS aim · RT fire · LT aim down sights · A jump · B crouch · X reload · Y plant / defuse
 //   (hold) + spectator view · LB smoke · RB flash · D-pad ← → weapon (buy time), ↑ map zoom, ↓ lamp · View scores (hold) ·
-//   Menu pause. Light aim slow-down over an enemy (« Aide à la visée », off in the settings).
+//   Menu pause. R3 buy menu (Compétitif, hud/shop.js: then ← → = items 1 / 2, B / R3 closes). Light aim slow-down over an enemy (« Aide à la visée », off in the settings).
 // Without pointer lock the game is paused: playing with the pad uses input.padLocked instead (input.requestLock() picks
 // it when the pad was used last). In menus the HUD reads gamepad.nav (edge-triggered directions / buttons).
 const DEAD = 0.16;
@@ -13,7 +13,7 @@ const BTN = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU:
 // buttons that become keyboard keys while playing: [button, code, key]
 const KEYMAP = [
   [BTN.A, 'Space', ' '], [BTN.B, 'KeyC', 'c'], [BTN.X, 'KeyR', 'r'], [BTN.Y, 'KeyE', 'e'], [BTN.LB, 'KeyG', 'g'], [BTN.RB, 'KeyT', 't'],
-  [BTN.LEFT, 'Digit1', '1'], [BTN.RIGHT, 'Digit2', '2'], [BTN.UP, 'KeyN', 'n'], [BTN.DOWN, 'KeyF', 'f'], [BTN.VIEW, 'Tab', 'Tab'],
+  [BTN.LEFT, 'Digit1', '1'], [BTN.RIGHT, 'Digit2', '2'], [BTN.UP, 'KeyN', 'n'], [BTN.DOWN, 'KeyF', 'f'], [BTN.VIEW, 'Tab', 'Tab'], [BTN.R3, 'KeyB', 'b'],
 ];
 
 export function createGamepad(ctx) {

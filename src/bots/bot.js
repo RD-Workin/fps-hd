@@ -5,6 +5,7 @@ import { SoldierModel, DIM } from '../soldiers/index.js';
 import { SKILLS } from './skill.js';
 import { nightSight, NIGHT_SIGHT } from './lamps.js';
 import { friends } from '../core/teams.js';
+import { ARSENAL } from '../weapon/arsenal.js';
 const NORMAL = SKILLS.normal;
 
 export const DIFFICULTY = {
@@ -18,6 +19,28 @@ export const SNIPER = {
   ...DIFFICULTY, accuracy: 0.6, damage: 85, headDamage: 150, headshotChance: 0.16, burst: [1, 1], shotInterval: 1.45, pause: [0.15, 0.5],
   mag: 5, reload: 3.0, falloffStart: 999, reaction: [0.35, 0.7],
 };
+// Competitive arsenal (weapon/arsenal.js) -> bot weapon stats, built on top of DIFFICULTY / SNIPER. Bot damage keeps the bench
+// ratio of the NV-4 (bots 25 body / 60 head for a 30-damage rifle) so the balance of the other modes carries over.
+const ARSENAL_STATS = {};
+export function botWeaponStats(id) {
+  if (ARSENAL_STATS[id]) return ARSENAL_STATS[id];
+  const d = ARSENAL[id]; if (!d) return null;
+  const B = d.bot || {};
+  let st;
+  if (B.sniper) st = { ...SNIPER, ...(d.model ? { damage: B.damage, headDamage: B.headDamage, shotInterval: B.shotInterval, mag: B.mag, reload: B.reload } : {}) };
+  else if (!d.model) st = DIFFICULTY; // NV-4
+  else {
+    st = { ...DIFFICULTY, damage: d.dmg * 25 / 30, headDamage: d.dmg * d.headMult * 0.6, mag: d.magSize, reload: d.reloadEmpty,
+      shotInterval: B.interval ?? d.interval, burst: B.burst ?? DIFFICULTY.burst, accuracy: B.accuracy ?? DIFFICULTY.accuracy, rangeK: B.rangeK ?? 55 };
+    if (B.shotgun) { // 9 pellets: the share that lands falls with distance (one shot up close)
+      const full = d.dmg * d.pellets * 25 / 30;
+      st.dmgAt = (dist, head) => full * THREE.MathUtils.clamp(1.15 - dist / 14, 0.05, 1) * (head ? 1.4 : 1);
+      st.rangeK = 999;
+    }
+  }
+  st.pen = d.pen;
+  return (ARSENAL_STATS[id] = st);
+}
 const UP = new THREE.Vector3(0, 1, 0);
 const rand = (a, b) => a + Math.random() * (b - a);
 const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
@@ -38,8 +61,16 @@ export class Bot {
     this.percT = Math.random() * 0.12; this.resetAI();
   }
   get skill() { return this.mgr.skillFor?.(this) ?? NORMAL; }
-  get wstats() { return this.weapon === 'sniper' ? SNIPER : DIFFICULTY; }
-  setWeapon(id) { this.weapon = id === 'sniper' ? 'sniper' : 'rifle'; this.model.setWeapon?.(this.weapon); this.mag = this.wstats.mag; this.reloadT = -1; }
+  get wstats() { return this.ws || (this.weapon === 'sniper' ? SNIPER : DIFFICULTY); }
+  // 'rifle' | 'sniper', or any competitive arsenal id (this.weaponId; this.weapon stays 'rifle' | 'sniper' for the AI / audio)
+  setWeapon(id) {
+    const d = ARSENAL[id];
+    this.weaponId = d ? id : id === 'sniper' ? 'sniper' : 'rifle';
+    this.weapon = d ? (d.cat === 'sniper' ? 'sniper' : 'rifle') : id === 'sniper' ? 'sniper' : 'rifle';
+    this.weaponDef = d || null;
+    this.ws = d?.model ? botWeaponStats(id) : null;
+    this.model.setWeapon?.(this.weapon); this.mag = this.wstats.mag; this.reloadT = -1;
+  }
   get eyeHeight() { return this.height - 0.15; }
   getEyePosition(out = new THREE.Vector3()) { return out.copy(this.position).setY(this.position.y + this.eyeHeight); }
 
@@ -380,7 +411,7 @@ export class Bot {
     if (this.burstLeft <= 0) { this.burstLeft = Math.round(rand(...D.burst) + (dist < 10 && !sniper ? 3 : 0)); this.shotIdx = 0; this.aimHead = Math.random() < D.headshotChance * S.headshot * 2.5; }
     // probability-based hit model
     const tMin = Math.min(0.9, D.trackMin * S.trackMin), track = tMin + (1 - tMin) * THREE.MathUtils.clamp((t - this.trackStart) / (D.trackTime * S.trackTime), 0, 1);
-    const distF = sniper ? THREE.MathUtils.clamp(1.1 - dist / 120, 0.5, 1.05) * (dist < 8 ? 0.7 : 1) : THREE.MathUtils.clamp(1.15 - dist / 55, 0.3, 1.1);
+    const distF = sniper ? THREE.MathUtils.clamp(1.1 - dist / 120, 0.5, 1.05) * (dist < 8 ? 0.7 : 1) : THREE.MathUtils.clamp(1.15 - dist / (D.rangeK ?? 55), 0.3, 1.1);
     const moveF = this.moveSpeed > 3 ? 0.55 : this.moveSpeed > 1 ? 0.8 : this.crouching ? 1.15 : 1;
     const ts = tg.moveSpeed ?? 0; const tMoveF = ts > 4 ? 0.75 : ts > 2 ? 0.88 : 1;
     const burstF = Math.max(0.6, 1 - this.shotIdx * 0.07);
@@ -410,9 +441,9 @@ export class Bot {
         this.nextShot = t + D.shotInterval * rand(0.95, 1.15) + (this.burstLeft <= 0 ? rand(...D.pause) * S.pause * (dist < 10 ? 0.5 : 1) : 0);
         return;
       }
-      const dmg = (head ? D.headDamage : D.damage) * (dist > D.falloffStart ? 0.85 : 1);
+      const dmg = D.dmgAt ? D.dmgAt(dist, head) : (head ? D.headDamage : D.damage) * (dist > D.falloffStart ? 0.85 : 1);
       const dir = _c.subVectors(end, eye).normalize();
-      this.ctx.combat.applyDamage(tg, dmg, this, { headshot: head, fromPos: eye.clone() });
+      this.ctx.combat.applyDamage(tg, dmg, this, { headshot: head, fromPos: eye.clone(), pen: D.pen ?? this.weaponDef?.pen, weapon: this.weaponId });
       tg.onHit?.(this);
       fx?.blood?.(end.clone(), dir.clone());
     } else {

@@ -588,3 +588,5 @@
 .nv-seg button.nv-pf { outline-offset: -2px; }
 .nv-hud .nv-btn.nv-pf { outline: 0 !important; box-shadow: none !important; filter: brightness(1.3) saturate(1.15); transform: translateY(-2px); }
 .nv-hud .nv-btn.sec.nv-pf { background: rgba(64, 217, 255, .32); color: #fff; }
+/* Compétitif: format row only in that mode */
+.nv-menu:not(.m-comp) [data-only="comp"] { display: none; }

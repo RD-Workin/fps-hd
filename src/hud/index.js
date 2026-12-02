@@ -8,6 +8,7 @@ import { createBigMap } from './bigmap.js';
 import { createKillcam } from './killcam.js';
 import { createSpecView } from './specview.js';
 import { createPadNav } from './padnav.js';
+import { createShop } from './shop.js';
 import { foes } from '../core/teams.js';
 import { MAPS, MAP_ID, switchMap } from '../world/maps/index.js';
 
@@ -32,7 +33,7 @@ function arcPath() {
 
 function markup() {
   const keys = [
-    ['Z Q S D', 'Se déplacer', 'wide'], ['Souris', 'Regarder', 'wide'], ['Clic G', 'Tirer', 'wide'], ['Clic D', 'Viser (ADS)', 'wide'], ['R', 'Recharger'], ['1 / 2', 'Arme (préparation)'],
+    ['Z Q S D', 'Se déplacer', 'wide'], ['Souris', 'Regarder', 'wide'], ['Clic G', 'Tirer', 'wide'], ['Clic D', 'Viser (ADS)', 'wide'], ['R', 'Recharger'], ['1 / 2', 'Arme (préparation)'], ['B', 'Boutique (compétitif)'],
     ['G', 'Fumigène (maintenir)'], ['T', 'Flash (maintenir)'], ['Clic D', 'Lancer court', 'wide'],
     ['E', 'Poser / désamorcer'], ['F', 'Lampe (nuit)'], ['Cadavre', 'Munitions', 'wide'], ['Espace', 'Sauter', 'wide'], ['C', 'S\'accroupir'], ['Maj', 'Marcher'],
     ['Tab', 'Scores'], ['N', 'Dézoomer la carte'], ['M', 'Couper le son'], ['Échap', 'Pause'],
@@ -40,7 +41,7 @@ function markup() {
   const padKeys = [
     ['Stick G', 'Se déplacer (incliner peu = marcher)'], ['Stick D', 'Viser'], ['RT', 'Tirer'], ['LT', 'Viser (ADS)'], ['A', 'Sauter'], ['B', 'S\'accroupir'],
     ['X', 'Recharger'], ['Y', 'Poser / désamorcer (maintenir)'], ['LB', 'Fumigène (maintenir)'], ['RB', 'Flash (maintenir)'], ['← / →', 'Arme (préparation)'],
-    ['↑', 'Dézoomer la carte'], ['↓', 'Lampe (nuit)'], ['Vue', 'Scores'], ['Menu', 'Pause'],
+    ['↑', 'Dézoomer la carte'], ['↓', 'Lampe (nuit)'], ['Vue', 'Scores'], ['R3', 'Boutique (Compétitif)'], ['Menu', 'Pause'],
   ].map(([k, l]) => `<div class="nv-key"><kbd class="wide">${k}</kbd>${l}</div>`).join('');
   const arcs = Array.from({ length: ARC_N }, () =>
     `<svg class="nv-arc" viewBox="0 0 340 340"><defs><radialGradient id="nvdg" cx="170" cy="170" r="${ARC_R}" gradientUnits="userSpaceOnUse">` +
@@ -106,7 +107,8 @@ function markup() {
       <div class="nv-card nv-c-keys"><h3>COMMANDES <small>AZERTY</small></h3><div class="nv-keys">${keys}</div></div>
       <div class="nv-card"><h3>PARTIE</h3><div class="nv-set">
         <label>Carte</label><div class="nv-seg" data-set="map">${MAPS.map(m => `<button data-v="${m.id}"${m.id === MAP_ID ? ' class="on"' : ''}>${m.short}</button>`).join('')}</div>
-        <label>Mode de jeu</label><div class="nv-seg nv-seg-mode" data-set="mode"><button data-v="sd">RECHERCHE &amp; DESTRUCTION</button><button data-v="ctf">CAPTURE DU DRAPEAU</button><button data-v="zombie">ZOMBIES</button><button data-v="ffa">MÊLÉE GÉNÉRALE</button></div>
+        <label>Mode de jeu</label><div class="nv-seg nv-seg-mode" data-set="mode"><button data-v="sd">RECHERCHE &amp; DESTRUCTION</button><button data-v="ctf">CAPTURE DU DRAPEAU</button><button data-v="zombie">ZOMBIES</button><button data-v="ffa">MÊLÉE GÉNÉRALE</button><button data-v="comp">COMPÉTITIF</button></div>
+        <label data-only="comp">Format</label><div data-only="comp" class="nv-seg" data-set="cformat"><button data-v="4">COURT · 4 MANCHES</button><button data-v="7">STANDARD · 7</button><button data-v="13">LONG · 13</button></div>
         <label data-zm>Difficulté qui monte par</label><div class="nv-seg" data-zm data-set="zprog"><button data-v="count">NOMBRE</button><button data-v="speed">VITESSE</button><button data-v="both">LES DEUX</button></div>
         <label data-noffa>Bots alliés</label><div class="nv-range" data-noffa><input type="range" data-set="allies" min="0" max="39" step="1"><output></output></div>
         <label data-sd data-noffa>Bots adverses</label><div class="nv-range" data-sd data-noffa><input type="range" data-set="enemies" min="1" max="40" step="1"><output></output></div>
@@ -184,7 +186,7 @@ export function createHud(ctx) {
     sbEnd: $('.nv-sb-end'), sbEndMeta: $('.nv-sb-end .meta'), sbEndTb: $('.nv-sb-end .tb'), scoresBtn: $('[data-act="scores"]'),
     result: $('.nv-result'), statgrid: $('.nv-statgrid'), playBtn: $('[data-act="play"]'), restartBtn: $('[data-act="restart"]'),
     mutes: $$('.nv-mute'), sens: $('[data-set="sens"]'), vol: $('[data-set="vol"]'), quality: $('[data-set="quality"]'), fps: $('[data-set="fps"]'), side: $('[data-set="side"]'), skill: $('[data-set="skill"]'), night: $('[data-set="night"]'), map: $('[data-set="map"]'), lamp: $('.nv-lamp'), subT: $('.nv-sub .sub-t'), allies: $('[data-set="allies"]'), enemies: $('[data-set="enemies"]'), perfwarn: $('.nv-perfwarn'), preset: $('[data-set="preset"]'), rtime: $('[data-set="rtime"]'), obj: $('[data-set="obj"]'), btime: $('[data-set="btime"]'),
-    mode: $('[data-set="mode"]'), zprog: $('[data-set="zprog"]'), ccaps: $('[data-set="ccaps"]'), cmin: $('[data-set="cmin"]'), cstep: $('[data-set="cstep"]'), clives: $('[data-set="clives"]'), fbots: $('[data-set="fbots"]'), flives: $('[data-set="flives"]'), fmin: $('[data-set="fmin"]'),
+    mode: $('[data-set="mode"]'), cformat: $('[data-set="cformat"]'), zprog: $('[data-set="zprog"]'), ccaps: $('[data-set="ccaps"]'), cmin: $('[data-set="cmin"]'), cstep: $('[data-set="cstep"]'), clives: $('[data-set="clives"]'), fbots: $('[data-set="fbots"]'), flives: $('[data-set="flives"]'), fmin: $('[data-set="fmin"]'),
     flags: $('.nv-flags'), flagUs: $('.nv-flags .us'), flagThem: $('.nv-flags .them'), deathK: $('.nv-death .k'), deathR: $('.nv-death .r'),
     weather: $('[data-set="weather"]'), rscale: $('[data-set="rscale"]'), fov: $('[data-set="fov"]'), invY: $('[data-set="invY"]'), padSens: $('[data-set="padSens"]'),
     assist: $('[data-set="assist"]'), vib: $('[data-set="vib"]'), music: $('[data-set="music"]'), opts: $('.nv-opts'), padSt: $('.nv-padst'), optsBtn: $('[data-act="opts"]'),
@@ -203,7 +205,7 @@ export function createHud(ctx) {
   const op = (el, v) => { v = Math.round(v * 100) / 100; if (memo(el, 'op', v)) el.style.opacity = v; };
 
   // ---------------------------------------------------------------- state
-  const settings = { obj: 'auto', night: 'day', skill: 'normal', mode: 'sd', zallies: 3, zprog: 'both', ccaps: 3, cmin: 10, cstep: 0, clives: 0, fbots: 11, flives: 5, fmin: 10, rtime: 0, btime: 0, allies: 9, enemies: 10, side: 'ATK', quality: 'high', weather: 'clear', rscale: 100, fov: 75, invY: 0, padSens: 3.2, assist: 1, vib: 1, sens: +((input?.sensitivity ?? 0.0022) * 1000).toFixed(1), ...load() };
+  const settings = { obj: 'auto', night: 'day', skill: 'normal', mode: 'sd', zallies: 3, zprog: 'both', ccaps: 3, cmin: 10, cstep: 0, clives: 0, fbots: 11, flives: 5, fmin: 10, cformat: 7, rtime: 0, btime: 0, allies: 9, enemies: 10, side: 'ATK', quality: 'high', weather: 'clear', rscale: 100, fov: 75, invY: 0, padSens: 3.2, assist: 1, vib: 1, sens: +((input?.sensitivity ?? 0.0022) * 1000).toFixed(1), ...load() };
   let lastSpec = '';
   const tally = new Map(); // actor -> {kills, deaths}  (fallback when actor.stats missing)
   const me = { shots: 0, hits: 0, hs: 0, kills: 0, deaths: 0, roundKills: 0 };
@@ -212,6 +214,7 @@ export function createHud(ctx) {
   for (const el of E.arcs) dmg.push({ el, from: null, t: 9 });
   const killcam = (() => { try { return createKillcam(ctx, root, { esc, ICONS }); } catch (e) { console.warn('[hud] killcam', e); return null; } })();
   const specView = (() => { try { return createSpecView(ctx, root, { esc, ICONS }); } catch (e) { console.warn('[hud] specview', e); return null; } })();
+  const shop = (() => { try { return createShop(ctx); } catch (e) { console.warn('[hud] shop', e); return null; } })(); // competitive buy menu (B)
   const minimap = (() => { try { return createMinimap(ctx, $('.nv-mm canvas'), $('.nv-mm-zone')); } catch (e) { console.warn('[hud] minimap', e); return null; } })();
   const bigmap = (() => { try { return createBigMap(ctx, $('.nv-game') || root); } catch (e) { console.warn('[hud] bigmap', e); return null; } })();
   // N: minimap zoom cycle — close → wide → whole map (bigmap panel) → close
@@ -327,6 +330,16 @@ export function createHud(ctx) {
       E.tagLine.textContent = `MÊLÉE GÉNÉRALE · ${settings.fbots + 1} JOUEURS · CHACUN POUR SOI`;
       E.desc.textContent = `Tout le monde contre tout le monde ${MT.ffaWhere || 'dans la Citadelle'}, bots compris. Chacun a ${settings.flives} vie${settings.flives > 1 ? 's' : ''} : une mort en coûte une et vous fait réapparaître ailleurs quelques secondes plus tard. Sans vie, vous êtes éliminé. Le dernier encore en lice gagne ; au bout de ${settings.fmin} min, le classement se fait aux vies restantes puis aux éliminations.`;
     }
+    // Compétitif: R&D + economy and shop (format row, texts)
+    const c = settings.mode === 'comp';
+    E.menu.classList.toggle('m-comp', c);
+    try { ctx.game?.setCompFormat?.(settings.cformat); } catch (e) { console.warn('[hud] comp', e); }
+    for (const b of E.cformat.children) b.classList.toggle('on', +b.dataset.v === settings.cformat);
+    if (c) {
+      E.tagLine.textContent = `COMPÉTITIF · ${settings.allies + 1} CONTRE ${settings.enemies} · PREMIER À ${settings.cformat}`;
+      E.desc.textContent = `Recherche & Destruction avec une économie : chaque manche rapporte de l'argent (victoire, défaite, éliminations, pose et désamorçage) et vous achetez armes, gilet, casque, grenades et kit de désamorçage dans la boutique (touche B) pendant la préparation et les 20 premières secondes, près de votre point de départ. Les survivants gardent leur équipement. Pistolets, pistolets-mitrailleurs, fusil à pompe, mitrailleuse, fusils et fusils de précision. Changement de camp à la mi-temps, argent remis à 800 $. Première équipe à ${settings.cformat} manches.`;
+      E.legObj.textContent = 'OBJ poses + désamorçages';
+    }
     if (g?.pendingMode && g.started) E.note.textContent = 'Mode appliqué à la prochaine partie (Recommencer)';
   }
   function reflectAudio() {
@@ -376,6 +389,7 @@ export function createHud(ctx) {
   for (const [k, auto] of [['rtime', 45], ['btime', 20]]) E[k].addEventListener('input', () => { const v = +E[k].value; settings[k] = v <= auto ? 0 : v; save(settings); applySettings(); });
   for (const k of ['rtime', 'btime']) E[k].addEventListener('change', () => { if (ctx.game?.started) toast('Durées appliquées à la prochaine manche'); });
   E.vol.addEventListener('input', () => { ctx.audio?.setVolume?.(E.vol.value / 100); reflectAudio(); });
+  E.cformat.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { settings.cformat = +v; save(settings); applyMode(); if (ctx.game?.started) toast('Format appliqué à la prochaine partie (Recommencer)'); } });
   E.mode.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (!v) return; settings.mode = v; save(settings); applySettings(); if (ctx.game?.started) toast('Mode appliqué à la prochaine partie (Recommencer)'); });
   for (const k of ['ccaps', 'cmin', 'cstep', 'clives']) {
     E[k].addEventListener('input', () => { settings[k] = +E[k].value; save(settings); applyMode(); });
@@ -664,6 +678,7 @@ export function createHud(ctx) {
       const s = stat(a), x = extra.get(a) || { assists: 0, hs: 0 }, isMvp = a === mvp;
       return `<tr class="${a.alive || final ? '' : 'dead'} ${a.isPlayer ? 'me' : ''} ${isMvp ? 'mvp' : ''}"><td class="n"><div class="nm"><span class="rk">${i + 1}</span><span class="st"></span><span class="nmt">${esc(a.name)}</span>` +
         `${isMvp ? '<b class="mvpb">MVP</b>' : ''}${!final && a.hasBomb && isAlly(a) ? ICONS.bomb : ''}${!final && a.hasFlag ? '<b class="flagb">⚑</b>' : ''}` +
+        `${!final && g?.mode === 'comp' && isAlly(a) ? `<small class="lives">${(a.money ?? 0).toLocaleString('fr-FR')} $</small>` : ''}` + // Compétitif: teammates' money
         `${!final && a.ctf ? `<small class="lives${a.ctf.out ? ' out' : ''}">${a.ctf.out ? 'ÉLIMINÉ' : a.ctf.lives + ' VIE' + (a.ctf.lives > 1 ? 'S' : '')}</small>` : ''}</div></td>` +
         `<td class="num">${s.kills}</td><td class="num">${x.assists}</td><td class="num">${s.deaths}</td><td class="num">${x.hs}</td><td class="num">${Math.round(s.damage || 0)}</td>` +
         `<td class="num">${(s.plants || 0) + (s.defuses || 0) + (s.captures || 0) + (s.returns || 0)}</td><td class="num">${s.mvps || 0}</td><td class="num sc">${scoreOf(a)}</td></tr>`;
@@ -859,6 +874,7 @@ export function createHud(ctx) {
   let tAcc = 0;
   function update(dt) {
     padNav.update(dt);
+    shop?.update?.(dt);
     const g = ctx.game, p = ctx.player, w = ctx.weapon;
     tAcc += dt;
     updateBanner(dt);
