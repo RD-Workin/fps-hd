@@ -165,6 +165,25 @@ thin = [s_ for s_ in SOL if s_['tag'] in ('bld', 'terrain') and not s_.get('floo
 WALLMATS = ['plaster_yellow', 'plaster_beige', 'plaster_white', 'plaster_red', 'plaster_peel', 'plaster_worn']
 def cell_of(x, z): return int(math.floor((x - X0) / C)), int(math.floor((z - Z0) / C))
 nf = 0; BSTYLE = []
+# clutter along the walls for the game's photoreal props (hdprops.js): [model, x, y, z, ry] in game coordinates,
+# near the corners of each façade run (doors and shop fronts sit towards the middle), no collider (small, against the wall)
+SCAT = []
+CLUT = {'house': ['trashbag', 'trashbag', 'cardboard_box_01', 'propane_tank', 'metal_jerrycan', 'plastic_crate_03', 'metal_trash_can', 'plastic_monobloc_chair_01', 'cement_bag', 'utility_box_01', 'fire_hydrant'],
+        'shed': ['portable_generator', 'metal_tool_chest', 'hand_truck', 'industrial_storage_cart', 'metal_jerrycan_green', 'compost_bags', 'propane_tank', 'utility_box_02', 'trashbag', 'plastic_crate_01']}
+DEPTH = {'industrial_storage_cart': 0.6, 'compost_bags': 0.5, 'portable_generator': 0.35, 'utility_box_02': 0.25, 'utility_box_01': 0.25}
+def scatter_run(F, Lr, base, kind, rr):
+    R3 = F.to_3x3(); w = R3 @ Vector((0, 0, 1))
+    for u in (0.9, Lr - 0.9):
+        if rr.random() > 0.32: continue
+        n = rr.choice(CLUT[kind]); d = DEPTH.get(n, 0.32)
+        p = F @ Vector((u, 0, d))
+        gx, gz = w.x, -w.y
+        SCAT.append([n, round(p.x, 3), round(base, 3), round(-p.y, 3), round(math.atan2(gx, gz) + (rr.random() - 0.5) * 0.5, 3)])
+        if rr.random() < 0.3 and kind == 'house':
+            SCAT.append(['power_box_01', round((F @ Vector((u + (0.8 if u < 1 else -0.8), 1.2, 0.2))).x, 3), round(base + 1.2, 3), round(-(F @ Vector((u + (0.8 if u < 1 else -0.8), 1.2, 0.2))).y, 3), round(math.atan2(gx, gz), 3)])
+        if rr.random() < 0.35 and kind == 'shed':
+            q = F @ Vector((u + (1.2 if u < 1 else -1.2), 2.9, 0.2))
+            SCAT.append(['exterior_aircon_unit', round(q.x, 3), round(base + 2.9, 3), round(-q.y, 3), round(math.atan2(gx, gz), 3)])
 for bi, s_ in enumerate(blocks):
     x0, y0, z0, x1, y1, z1 = s_['b']; xm, zm = (x0 + x1) / 2, (z0 + z1) / 2
     rr = random.Random(bi * 7919 + int(xm * 13 + zm * 7))
@@ -198,6 +217,7 @@ for bi, s_ in enumerate(blocks):
             if di: org, ud = (P(line, rb, base), (0, 1, 0)) if di > 0 else (P(line, ra, base), (0, -1, 0))
             else: org, ud = (P(ra, line, base), (1, 0, 0)) if dj > 0 else (P(rb, line, base), (-1, 0, 0))
             F = frame_of(org, ud); Lr = rb - ra; Hh = y1 - base
+            if Lr >= 3.0 and kind != 'rampart': scatter_run(F, Lr, base, kind, random.Random(int(F.translation.x * 31 + F.translation.y * 17 + base * 7)))
             if kind == 'house': front(F, Lr, Hh, st, rr, ground=(y0 == 0))
             elif kind == 'shed': shed_front(F, Lr, Hh, rr)
             else: rampart_front(F, Lr, Hh)
@@ -224,6 +244,8 @@ for w in D['walls']:
     F2 = frame_of(org + F.to_3x3() @ Vector((L, 0, -0.2)), (-ud[0], -ud[1], 0)); facade(B, F2, L, hh, m, [dict(u=L - o['u'] - o['w'], v=o['v'], w=o['w'], h=o['h']) for o in ops], depth=0.0, back=False)
 # sea
 B.poly('water', [P(-300, 56, -1.1), P(300, 56, -1.1), P(300, 400, -1.1), P(-300, 400, -1.1)])
+if os.environ.get('SCATTER'):
+    import json as _j; _j.dump(SCAT, open(os.environ['SCATTER'], 'w')); print('SCATTER', len(SCAT))
 objs = B.build()
 print('MAP faces', sum(len(o.data.polygons) for o in objs), 'fronts', nf, 'blocks', len(blocks), 'thin', len(thin))
 bpy.ops.wm.save_as_mainfile(filepath=OUT)

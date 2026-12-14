@@ -196,12 +196,12 @@ export function createKit(G, Tx, T, physics, addSolid, scene) {
   const out = [];
   {
     const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ map: Tx.crate.map, normalMap: Tx.crate.normalMap, roughnessMap: Tx.crate.roughnessMap }), crates.length);
-    crates.forEach(([x, y, z, s, ry], i) => m.setMatrixAt(i, mat4(x, y, z, ry, s * 0.995, s * 0.995, s * 0.995))); out.push(m);
+    crates.forEach(([x, y, z, s, ry], i) => m.setMatrixAt(i, mat4(x, y, z, ry, s * 0.995, s * 0.995, s * 0.995))); m.name = 'props_crates'; out.push(m);
   }
   {
     const g = new THREE.CylinderGeometry(0.3, 0.3, 0.92, 20); g.translate(0, 0.46, 0);
     const m = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ map: Tx.metal.map, normalMap: Tx.metal.normalMap, roughnessMap: Tx.metal.roughnessMap, metalness: 0.4 }), barrels.length);
-    barrels.forEach(([x, z, c, ry, y], i) => { m.setMatrixAt(i, mat4(x, y, z, ry)); m.setColorAt(i, new THREE.Color(c)); }); out.push(m);
+    barrels.forEach(([x, z, c, ry, y], i) => { m.setMatrixAt(i, mat4(x, y, z, ry)); m.setColorAt(i, new THREE.Color(c)); }); m.name = 'props_barrels'; out.push(m);
   }
   {
     const g = new THREE.SphereGeometry(0.5, 10, 6); g.scale(0.56, 0.2, 0.34);
@@ -211,7 +211,7 @@ export function createKit(G, Tx, T, physics, addSolid, scene) {
   for (const m of out) { m.castShadow = m.receiveShadow = true; m.instanceMatrix.needsUpdate = true; scene.add(m); }
     return { waterMat };
   };
-  return { lights, G, Tx, T, F, physics, addSolid, scene, r, W, solid, lift, mat4, col, crate, stack, barrel, sandbags, jersey, lowWall, container, car, truck, tyre, decal, wallDecal,
+  return { crates, barrels, lights, G, Tx, T, F, physics, addSolid, scene, r, W, solid, lift, mat4, col, crate, stack, barrel, sandbags, jersey, lowWall, container, car, truck, tyre, decal, wallDecal,
     lamp, wire, bunting, laundry, stall, palm, arcade, fountain, slab, Crate, Stack, Barrel, Sandbags, Jersey, LowWall, Container, Car, Truck, Stall, Palm, Lamp, Decal, GDecal, P, finish,
     get waterMat() { return waterMat; } };
 }

@@ -218,7 +218,7 @@ def window(B, F, o, shutter='shutter_green', state='open', sill=True, depth=0.32
     bx(frame, u0 + w / 2, v0 + h - t / 2, fd, w, t, 0.06); bx(frame, u0 + w / 2, v0 + t / 2, fd, w, t, 0.06)
     bx(frame, u0 + w / 2, v0 + h / 2, fd, 0.05, h, 0.05)
     tv = v0 + h * 0.78; bx(frame, u0 + w / 2, tv, fd, w, 0.045, 0.05)
-    for k in range(2):  # glazing bars
+    for k in range(0 if GAME else 2):  # glazing bars (browser export: none)
         for g in (0.27, 0.52):
             bx(frame, u0 + w / 2, v0 + h * g, fd - 0.005, w, 0.025, 0.03)
     B.poly('glass', [F @ Vector((u0 + t, v0 + t, fd - 0.01)), F @ Vector((u0 + w - t, v0 + t, fd - 0.01)), F @ Vector((u0 + w - t, v0 + h - t, fd - 0.01)), F @ Vector((u0 + t, v0 + h - t, fd - 0.01))])
@@ -236,7 +236,7 @@ def louvred(B, F, u0, v0, w, h, mat, state):
         bx = lambda cu, cv, su, sv, sw, rot=None: B.box(mat, (cu, cv, 0), (su, sv, sw), rot, M)
         bx(0.04, h / 2, 0.08, h, th); bx(lw - 0.04, h / 2, 0.08, h, th)
         bx(lw / 2, 0.05, lw, 0.1, th); bx(lw / 2, h - 0.05, lw, 0.1, th); bx(lw / 2, h * 0.5, lw, 0.08, th)
-        n = int((h - 0.3) / 0.075)
+        n = int((h - 0.3) / (0.11 if GAME else 0.075))
         for k in range(n):
             vv = 0.12 + k * (h - 0.25) / n
             if abs(vv - h * 0.5) < 0.06: continue
@@ -263,7 +263,7 @@ def balcony(B, F, u0, w, v, out=0.85, iron='iron'):
     bx('stone_trim', uc, v - 0.07, out / 2, W, 0.14, out)
     bx('stone_trim', uc, v - 0.17, out / 2 - 0.03, W - 0.08, 0.06, out - 0.08)
     for s in (-1, 1):  # console brackets (stepped)
-        for k in range(3):
+        for k in range(1 if GAME else 3):
             bx('stone_trim', uc + s * (W / 2 - 0.25), v - 0.26 - k * 0.12, (out - 0.15 - k * 0.2) / 2, 0.16, 0.12, out - 0.15 - k * 0.2)
     rh = 1.0; y0 = v; y1 = v + rh
     for (a, b) in (((uc - W / 2 + 0.05, out - 0.06), (uc + W / 2 - 0.05, out - 0.06)),):
@@ -276,15 +276,21 @@ def balcony(B, F, u0, w, v, out=0.85, iron='iron'):
     fu0, fu1, fw = uc - W / 2 + 0.05, uc + W / 2 - 0.05, out - 0.05
     for vy, sz in ((y1, 0.045), (y0 + 0.08, 0.03), (y1 - 0.18, 0.02)):
         rail((fu0, fw), (fu1, fw), vy, sz); rail((fu0, 0.02), (fu0, fw), vy, sz); rail((fu1, 0.02), (fu1, fw), vy, sz)
-    n = int((fu1 - fu0) / 0.12)
+    sp = 0.2 if GAME else 0.12
+    def bal(cu, cw):  # baluster: browser export = 4 side faces, no caps
+        if not GAME: bx(iron, cu, (y0 + y1) / 2, cw, 0.016, rh, 0.016); return
+        h_ = 0.012; P = lambda a, b, y: F @ Vector((cu + a, y, cw + b))
+        for (a0, b0), (a1, b1) in (((-h_, -h_), (h_, -h_)), ((h_, -h_), (h_, h_)), ((h_, h_), (-h_, h_)), ((-h_, h_), (-h_, -h_))):
+            B.poly(iron, [P(a0, b0, y0), P(a1, b1, y0), P(a1, b1, y1), P(a0, b0, y1)])
+    n = int((fu1 - fu0) / sp)
     for k in range(n + 1):
-        uu = fu0 + k * (fu1 - fu0) / n; bx(iron, uu, (y0 + y1) / 2, fw, 0.016, rh, 0.016)
+        uu = fu0 + k * (fu1 - fu0) / n; bal(uu, fw)
     for side in (fu0, fu1):
-        m = int(fw / 0.12)
+        m = int(fw / sp)
         for k in range(1, m):
-            bx(iron, side, (y0 + y1) / 2, k * fw / m, 0.016, rh, 0.016)
+            bal(side, k * fw / m)
     # scroll band: small rings between the top rails (approximated by short rotated bars)
-    for k in range(n):
+    for k in range(0 if GAME else n):
         uu = fu0 + (k + 0.5) * (fu1 - fu0) / n
         bx(iron, uu, y1 - 0.09, fw, 0.012, 0.11, 0.012, (0, 0, math.radians(35 if k % 2 else -35)))
 
