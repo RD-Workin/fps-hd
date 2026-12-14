@@ -281,6 +281,36 @@ finish('hv', M['velcro'], bone='head')
 for o in bpy.data.objects:
     if o.name.startswith('Soldier.short02'): o.hide_render = True  # hair under the helmet
 
+# balaclava (no face: special-operations look) + ballistic glasses over the eye opening
+EYES = next(o for o in bpy.data.objects if o.name.endswith('low-poly'))
+ev_ = [EYES.matrix_world @ v.co for v in EYES.data.vertices]
+emn = Vector((min(p.x for p in ev_), min(p.y for p in ev_), min(p.z for p in ev_))); emx = Vector((max(p.x for p in ev_), max(p.y for p in ev_), max(p.z for p in ev_)))
+ecx, ecz = (emn.x + emx.x) / 2, (emn.z + emx.z) / 2
+def mask_keep(c):
+    if c.z < hmn.z - 0.1: return False                        # down under the collar
+    return True  # full balaclava: the eyes stay behind the smoked ballistic glasses
+M['mask'] = fabric('mask', (0.055, 0.055, 0.05), weave='Fabric021', wscale=34, rough=0.92, nstr=0.8, dirt=0.08)
+region('balaclava', ['head', 'neck_01', 'spine_03', 'clavicle_l', 'clavicle_r'], 0.0055, M['mask'], keep=mask_keep, thr=0.3, folds=0.0015)
+for o in bpy.data.objects:
+    if o.name.startswith(('Soldier.eyebrow', 'Soldier.teeth', 'Soldier.eyelashes', 'Soldier.low-poly')): o.hide_render = True
+lens = bpy.data.materials.new('lens'); lb = lens.node_tree.nodes['Principled BSDF']
+lb.inputs['Base Color'].default_value = (0.015, 0.017, 0.02, 1); lb.inputs['Roughness'].default_value = 0.04; lb.inputs['Specular IOR Level'].default_value = 0.9
+lb.inputs['Coat Weight'].default_value = 1.0; lb.inputs['Metallic'].default_value = 0.7; lb.inputs['Base Color'].default_value = (0.03, 0.035, 0.04, 1)
+bm = gbm('lens'); R0 = (emx.x - emn.x) / 2 + 0.03; cy = emn.y + R0 * 0.62 - 0.02   # cylinder centre behind the eyes
+rows, cols = 6, 28; vs = []
+for j in range(rows):
+    z = ecz - 0.022 + 0.046 * j / (rows - 1)
+    for i in range(cols):
+        a = math.radians(-78 + 156 * i / (cols - 1)); r = R0 * (1 + 0.15 * abs(math.sin(a)))
+        vs.append(bm.verts.new((ecx + r * math.sin(a), cy - r * 0.62 * math.cos(a) - 0.0, z - 0.004 * math.cos(a) * (j - 2.5) / 2.5)))
+for j in range(rows - 1):
+    for i in range(cols - 1): bm.faces.new((vs[j * cols + i], vs[j * cols + i + 1], vs[(j + 1) * cols + i + 1], vs[(j + 1) * cols + i]))
+lo = finish('lens', lens, bone='head'); s_ = lo.modifiers.new('sol', 'SOLIDIFY'); s_.thickness = 0.002
+for sx in (-1, 1):  # temple arms to the headset
+    cyl('frame', (ecx + sx * R0 * 1.12, cy - R0 * 0.2, ecz + 0.012), (ecx + sx * (R0 * 1.12 + 0.004), cy + 0.06, ecz + 0.016), 0.003, 8)
+box('frame', (ecx, cy - R0 * 0.62 + 0.001, ecz + 0.024), (R0 * 1.5, 0.006, 0.006), (0, 0, 0), bevel=0.002)
+finish('frame', M['polymer'], bone='head')
+
 # ------------------------------------------------------------ pose: arms down, slight bends, weight on one leg
 bpy.context.view_layer.objects.active = ARM; bpy.ops.object.mode_set(mode='POSE')
 def rot(bone, axis, deg):
