@@ -338,7 +338,7 @@ class HDSoldier {
     if (this.w3) this.w3.group.visible = false;
     this.wt = t; this.w3 = null;
     if (t) {
-      if (!this.w3s.has(id)) { const w = makeWeapon3p(t); this.holder.add(w.group); this.w3s.set(id, w); }
+      if (this.w3s.get(id)?.t !== t) { this.w3s.get(id)?.group.removeFromParent(); const w = makeWeapon3p(t); this.holder.add(w.group); this.w3s.set(id, w); }
       this.w3 = this.w3s.get(id); this.w3.group.visible = true;
       if (this.glbMag) this.glbMag.visible = false;
       this.mag = this.w3.mag; this.magRest = t.magRest;

@@ -1,5 +1,8 @@
 # Crédits
 - Squelette, mannequin de base et animations des soldats : **Universal Animation Library** par Quaternius (CC0 1.0) — https://quaternius.com
+- Corps des soldats : **MakeHuman / MPFB2** system assets (CC0 1.0) ; tissus et cuir : **ambientCG** (CC0 1.0). Détails : `public/assets/soldiers/LICENSES.md`.
+- Carte Citadelle HD et props : textures scannées et modèles **Poly Haven** (CC0 1.0). Détails : `public/assets/world/LICENSES.md`.
+- Armes HD : modèles **OpenGameArt** (CC0 1.0). Détails : `public/assets/weapons/LICENSES.md`.
 - Transcodeur KTX2 : Basis Universal (Apache-2.0) via three.js.
 - Moteur : three.js (MIT), Vite (MIT).
-- Tout le reste (modèles, textures, sons, carte, interface) est original et généré par le code de ce dépôt.
+- Le reste (sons, interface, géométrie procédurale de secours) est original et généré par le code de ce dépôt.

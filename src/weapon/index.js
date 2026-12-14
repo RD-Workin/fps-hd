@@ -7,6 +7,7 @@ import { createFlashlight } from './flashlight.js';
 import { createLoadout } from './loadout.js';
 import { createEffects } from './effects.js';
 import { buildModel } from './models/index.js';
+import { hdWeapons, skinViewmodel } from './hdskin.js';
 import { ARSENAL } from './arsenal.js';
 
 const VM_FOV = 56, DRAW_T = 0.55, SCOPE_FOV = 13;
@@ -156,9 +157,11 @@ export function createWeapon(ctx) {
       PUMP_REST: vm.pump ? vm.pump.position.z : 0, MAG_ROT: vm.mag.rotation.clone(),
     };
   };
-  const kits = { rifle: mkKit(WEAPONS.rifle, buildViewmodel()), sniper: mkKit(WEAPONS.sniper, buildSniper()) };
+  // HD look (hdskin.js): each kit's gun body swapped for its CC0 model once weapons.glb is loaded; ADS height follows
+  const skin = (id, k) => { hdWeapons.then(L => { const sy = skinViewmodel(k.vm, id, L); if (sy != null && !k.def.ads) k.ADS.y = -sy; }); return k; };
+  const kits = { rifle: skin('rifle', mkKit(WEAPONS.rifle, buildViewmodel())), sniper: skin('sniper', mkKit(WEAPONS.sniper, buildSniper())) };
   // competitive arsenal: viewmodels built on first use (shared materials: no shader compile, only geometry upload)
-  const kitFor = id => kits[id] || (WEAPONS[id]?.model ? (kits[id] = mkKit(WEAPONS[id], buildModel(WEAPONS[id].model))) : kits.rifle);
+  const kitFor = id => kits[id] || (WEAPONS[id]?.model ? (kits[id] = skin(WEAPONS[id].model, mkKit(WEAPONS[id], buildModel(WEAPONS[id].model)))) : kits.rifle);
   let K = kits.rifle, vm = K.vm;
   // optic reads too dark: tiny emissive lift on viewmodel materials so the gun keeps detail in shade (shared materials)
   for (const k of ['cerakote', 'polymer', 'glove', 'sleeve', 'steel', 'wood', 'olive', 'blued', 'alloy']) { const m = vm.materials[k]; if (m?.emissive) { m.emissive.setRGB(0.018, 0.017, 0.016); } }
