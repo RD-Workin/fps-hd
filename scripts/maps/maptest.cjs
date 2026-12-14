@@ -2,7 +2,7 @@
 // every bot route / hold / CTF lane / spawn is on the nav grid and connected, then plays 40 s of 5v5 R&D and reports errors.
 const { chromium } = require('playwright');
 (async () => {
-  const [map = 'barrage', secs = '40'] = process.argv.slice(2);
+  const [map = 'port', secs = '40'] = process.argv.slice(2);
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-proxy-server'] });
   const p = await b.newPage({ viewport: { width: 480, height: 270 } }); const errs = [];
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errs.push('console: ' + m.text().slice(0, 200)); });

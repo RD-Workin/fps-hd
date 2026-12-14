@@ -7,7 +7,7 @@ const SPOTS = {
     ['site_B', 60, 6, -16, 40, 0, -2], ['quais', -60, 6.5, -8, 20, 5, -8], ['hall_gare', 30, 4.8, -50, -10, 4, -56], ['rue_du_fret', 0, 5, 60, 0, 4, 10], ['arches', 0, 5, -20, 0, 6, -44]],
 };
 (async () => {
-  const [map = 'barrage', out = '/tmp/shots', w = '1600', h = '900'] = process.argv.slice(2);
+  const [map = 'port', out = '/tmp/shots', w = '1600', h = '900'] = process.argv.slice(2);
   require('fs').mkdirSync(out, { recursive: true });
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-proxy-server'] });
   const p = await b.newPage({ viewport: { width: +w, height: +h } });
