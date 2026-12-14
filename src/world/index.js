@@ -20,10 +20,12 @@ import { createNight } from './night.js';
 import { createWeather } from './weather.js';
 import { createDebris } from './debris.js';
 import { ALT, MAP } from './maps/index.js';
+import { loadScans } from './scans.js';
 
 export function createWorld(ctx) {
   const { scene, physics, renderer } = ctx;
   const Tx = buildTextures(renderer);
+  loadScans(Tx, () => { ctx.events?.emit?.('world:scans'); renderer.shadowMap.needsUpdate = true; });
   const uTime = { value: 0 };
   renderer.toneMappingExposure = 1.22; // readability: bright, readable shade
 

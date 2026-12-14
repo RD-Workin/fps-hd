@@ -18,7 +18,12 @@ const { chromium } = require('playwright');
   const only = (process.env.ONLY || '').split(',').filter(Boolean);
   const cam = async (name, x, y, z, lx, ly, lz, wait = 2500) => {
     if (only.length && !only.some(o => name.startsWith(o))) return;
-    await p.evaluate(([x, y, z, lx, ly, lz]) => { const c = window.__ctx; c.paused = true; c.camera.position.set(x, y, z); c.camera.lookAt(lx, ly, lz); c.camera.updateMatrixWorld(); }, [x, y, z, lx, ly, lz]);
+    await p.evaluate(([x, y, z, lx, ly, lz]) => { // through the player's eyes (the HUD / player own the camera)
+      const c = window.__ctx, pl = c.player, dx = lx - x, dz = lz - z;
+      c.paused = false; pl.position.set(x, c.world.nav?.floorAt?.(x, z) ?? 0, z); pl.yaw = Math.atan2(-dx, -dz);
+      pl.pitch = Math.atan2(ly - y, Math.hypot(dx, dz)); if (c.weapon.viewmodel) c.weapon.viewmodel.visible = false;
+      c.bots.list.forEach(b => { if (b !== pl && !window.__line) b.position.set(0, -80, 0); });
+    }, [x, y, z, lx, ly, lz]);
     await p.waitForTimeout(wait);
     await p.screenshot({ path: `${out}/${name}.png` });
   };
@@ -43,8 +48,7 @@ const { chromium } = require('playwright');
     await p.screenshot({ path: `${out}/${name}.png` });
   };
   const sites = await p.evaluate(() => window.__ctx.world.allSites.map(s => ({ n: s.name, x: s.center.x, y: s.center.y || 0, z: s.center.z })));
-  for (const s of sites) await cam('site_' + s.n, s.x + 12, s.y + 5, s.z + 12, s.x, s.y + 1, s.z);
-  await cam('vue_du_dessus', 0, 140, 90, 0, 0, -5, 4000);
+  for (const s of sites) await cam('site_' + s.n, s.x + 9, 1.7, s.z + 9, s.x, 1.2, s.z);
   const sp = await p.evaluate(() => { const s = window.__ctx.world.spawns.ATK[0]; return { x: s.pos.x, z: s.pos.z, yaw: s.yaw }; });
   await cam('rue', sp.x, 1.7, sp.z, sp.x - Math.sin(sp.yaw) * 20, 1.4, sp.z - Math.cos(sp.yaw) * 20);
   await line('soldats', sp.x, sp.z, sp.yaw, 4.2, 'all');
