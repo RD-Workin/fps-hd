@@ -30,7 +30,7 @@ export function createCrowd(A, scene) {
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, {
       uBones: { value: tex }, uBandA: { value: new THREE.Color(teamCol.ATK) }, uBandD: { value: new THREE.Color(teamCol.DEF) },
-      uRimA: { value: new THREE.Color(...rimCol.ATK) }, uRimD: { value: new THREE.Color(...rimCol.DEF) }, uRimK: A.rimK,
+      uRimA: { value: new THREE.Color(...rimCol.ATK) }, uMapD: { value: A.defMap || A.baseMat.map }, uRimD: { value: new THREE.Color(...rimCol.DEF) }, uRimK: A.rimK,
     });
     sh.vertexShader = `uniform highp sampler2D uBones;
 attribute float aSlot; attribute float aTeam; attribute float aBand; attribute vec4 skinIndex; attribute vec4 skinWeight;
@@ -46,8 +46,8 @@ mat4 cBone(float i) { int x = int(i) * 4, y = int(aSlot);
  #endif
  vBand = aBand; vTeam = aTeam;`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed = (cSkin * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = 'uniform vec3 uBandA; uniform vec3 uBandD; uniform vec3 uRimA; uniform vec3 uRimD; uniform float uRimK;\nvarying float vBand; varying float vTeam;\n' + sh.fragmentShader
-      .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb *= mix(vec3(1.0), mix(uBandA, uBandD, vTeam), vBand);')
+    sh.fragmentShader = 'uniform sampler2D uMapD;\nuniform vec3 uBandA; uniform vec3 uBandD; uniform vec3 uRimA; uniform vec3 uRimD; uniform float uRimK;\nvarying float vBand; varying float vTeam;\n' + sh.fragmentShader
+      .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * texture2D(uMapD, vMapUv).rgb, vTeam);\n diffuseColor.rgb *= mix(vec3(1.0), mix(uBandA, uBandD, vTeam), vBand);')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
  float rimF = pow(1.0 - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0), 2.2);
  totalEmissiveRadiance += mix(uRimA, uRimD, vTeam) * rimF * ${A.rimStrength.toFixed(2)} * uRimK * (1.0 - vBand);`);
