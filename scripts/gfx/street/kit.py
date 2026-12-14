@@ -9,6 +9,7 @@ from mathutils import Vector, Matrix
 
 TEX = os.environ.get('KIT_TEX', '/home/claude/dl/tex')
 R = random.Random(7)
+GAME = bool(os.environ.get('GAME'))  # lighter geometry for the browser export
 
 # ---------------------------------------------------------------- materials
 _imgs = {}
@@ -189,7 +190,7 @@ def frame_of(origin, udir):
     u = Vector(udir).normalized(); w = Vector((u.y, -u.x, 0))  # outward normal = u rotated -90° about z
     return Matrix(((u.x, 0, w.x, origin[0]), (u.y, 0, w.y, origin[1]), (0, 1, 0, origin[2]), (0, 0, 0, 1)))
 
-def facade(B, F, length, height, wall, openings, depth=0.32):
+def facade(B, F, length, height, wall, openings, depth=0.32, back=True):
     """Wall plane with recessed openings. openings: dicts u, v, w, h. Builds the front quads around the openings,
     the reveals (jambs, head, sill face) and a back plate so nothing is see-through."""
     us = sorted({0, length, *[o['u'] for o in openings], *[o['u'] + o['w'] for o in openings]})
@@ -207,7 +208,7 @@ def facade(B, F, length, height, wall, openings, depth=0.32):
         B.poly(wall, [P(u1, v0, d), P(u1, v1, d), P(u1, v1, 0), P(u1, v0, 0)])
         B.poly(wall, [P(u0, v1, 0), P(u1, v1, 0), P(u1, v1, d), P(u0, v1, d)])
         B.poly(wall, [P(u0, v0, d), P(u1, v0, d), P(u1, v0, 0), P(u0, v0, 0)])
-        B.poly('frame_dark', [P(u0, v0, d - 0.01), P(u0, v1, d - 0.01), P(u1, v1, d - 0.01), P(u1, v0, d - 0.01)])
+        if back: B.poly('frame_dark', [P(u0, v0, d - 0.01), P(u0, v1, d - 0.01), P(u1, v1, d - 0.01), P(u1, v0, d - 0.01)])
 
 def window(B, F, o, shutter='shutter_green', state='open', sill=True, depth=0.32, frame='frame'):
     u0, v0, w, h = o['u'], o['v'], o['w'], o['h']; fd = -0.1  # frame plane inside the reveal
@@ -239,7 +240,10 @@ def louvred(B, F, u0, v0, w, h, mat, state):
         for k in range(n):
             vv = 0.12 + k * (h - 0.25) / n
             if abs(vv - h * 0.5) < 0.06: continue
-            bx(lw / 2, vv, lw - 0.12, 0.065, 0.008, (math.radians(-35), 0, 0))
+            if GAME:  # browser export: one double-sided quad per slat instead of a 6-face box
+                q = Matrix.Rotation(math.radians(-35), 4, 'X'); hu, hv = (lw - 0.12) / 2, 0.0325
+                B.poly(mat, [M @ (Vector((lw / 2, vv, 0)) + q.to_3x3() @ Vector(p)) for p in ((-hu, -hv, 0), (hu, -hv, 0), (hu, hv, 0), (-hu, hv, 0))])
+            else: bx(lw / 2, vv, lw - 0.12, 0.065, 0.008, (math.radians(-35), 0, 0))
     for side in (0, 1):
         st = state if state != 'half' else ('open' if side == 0 else 'closed')
         hinge_u = u0 if side == 0 else u0 + w

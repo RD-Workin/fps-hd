@@ -20,6 +20,7 @@ import { createWeather } from './weather.js';
 import { createDebris } from './debris.js';
 import { ALT, MAP } from './maps/index.js';
 import { loadScans } from './scans.js';
+import { hdEnabled, loadHDMap } from './hdmap.js';
 
 export function createWorld(ctx) {
   const { scene, physics, renderer } = ctx;
@@ -68,8 +69,11 @@ export function createWorld(ctx) {
   }
 
   // ---------- content ----------
-  buildTerrain(T, G, addSolid);
-  buildBuildings(G, T, addSolid);
+  // terrain + buildings: colliders as always; their procedural look goes to a separate set (GO) that is hidden once the
+  // photoreal Citadelle (hdmap.js) is loaded, and stays as the fallback if it fails / with ?hd=0
+  const GO = {}; for (const k in MAT) GO[k] = new Geo(TILE[k]); GO.groundTop = new Geo(2.4);
+  buildTerrain(T, GO, addSolid);
+  buildBuildings(GO, T, addSolid);
   const B3 = a => new THREE.Box3(new THREE.Vector3(a[0], a[1], a[2]), new THREE.Vector3(a[3], a[4], a[5]));
   const storeyNav = buildStoreys(G, addSolid, B3, col);
   // floor under (x, z): with a height y, the storey of a multi-storey house the actor stands on (else the terrain)
@@ -93,11 +97,18 @@ export function createWorld(ctx) {
     m.name = 'world_' + k; m.userData.static = true; scene.add(m);
     if (k === 'decal') { m.renderOrder = 1; noAO.push(m); }
   }
+  const legacy = new THREE.Group(); legacy.name = 'world_legacy'; scene.add(legacy);
+  for (const k in GO) {
+    if (!GO[k].p.length) continue;
+    const m = GO[k].mesh(k === 'groundTop' ? groundMat : MAT[k], { cast: k !== 'decal' && k !== 'glow' && k !== 'groundTop', receive: true });
+    m.name = 'legacy_' + k; m.userData.static = true; legacy.add(m);
+    if (k === 'decal') { m.renderOrder = 1; noAO.push(m); }
+  }
   // ground plane (level 0) + sea
   const gGeo = new Geo(2.4); const E = 300;
   const ZS = ALT ? E : 56; // Port-Cassis: the sea starts at the quay (z 56)
   gGeo.quad([-E, 0, ZS], [E, 0, ZS], [E, 0, -E], [-E, 0, -E], [0, 1, 0], [-E / 2.4, -ZS / 2.4, E / 2.4, E / 2.4], [1, 1, 1]);
-  const ground = gGeo.mesh(groundMat, { cast: false }); ground.name = 'world_ground'; ground.userData.static = true; scene.add(ground);
+  const ground = gGeo.mesh(groundMat, { cast: false }); ground.name = 'world_ground'; ground.userData.static = true; legacy.add(ground);
   const seaMat = new THREE.MeshStandardMaterial({ color: 0x2f6474, roughness: 0.1, metalness: 0.15, normalMap: Tx.sand.normalMap, normalScale: new THREE.Vector2(0.35, 0.35) });
   seaMat.normalMap = Tx.sand.normalMap.clone(); seaMat.normalMap.repeat.set(40, 40); seaMat.normalMap.needsUpdate = true;
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, 500), seaMat); sea.rotation.x = -Math.PI / 2; sea.position.set(0, -1.1, 306); sea.receiveShadow = true; sea.userData.static = true; if (!ALT) scene.add(sea);
@@ -122,6 +133,12 @@ export function createWorld(ctx) {
   renderer.shadowMap.autoUpdate = false;
   const SH = createShadowCache(renderer, atm.sun, scene);
   let shadowDirty = true, frame = 0;
+  if (!ALT && hdEnabled()) {
+    loadHDMap({ scene, renderer }).then(root => {
+      legacy.visible = false; SH.reset(); shadowDirty = true;
+      const hm = new Set(); root.traverse(o => { if (o.isMesh && !/glass|water/.test(o.material.name)) hm.add(o.material); }); weather.addMats([...hm]); ctx.events?.emit?.('world:hd', root);
+    }).catch(e => console.warn('[world] HD map not loaded, procedural kept', e));
+  }
   function renderShadowsThisFrame() {
     frame++;
     if (shadowDirty) { SH.beginBake(); shadowDirty = false; return; }

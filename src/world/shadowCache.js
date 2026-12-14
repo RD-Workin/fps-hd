@@ -91,6 +91,7 @@ export function createShadowCache(renderer, sun, scene) {
   }
 
   return {
+    reset() { statics = null; }, // static casters changed (e.g. the HD map replaced the procedural one)
     // full static bake this frame: world casters on, dynamic casters hidden, restore caster off
     beginBake() {
       if (!statics) collectStatics();

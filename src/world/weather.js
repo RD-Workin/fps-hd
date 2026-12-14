@@ -172,6 +172,8 @@ export function createWeather(ctx, { atm, night, mats, dust, noAO, bounds }) {
     onNight(dustVisible) { dustBase = dustVisible; base = null; apply(); },
     setQuality(q, dustVisible) { quality = q; dustBase = dustVisible; apply(); },
     roofAt,
+    // materials that arrive later (photoreal map, hdmap.js) join the wet look; the current weather is re-applied
+    addMats(list) { restore(); for (const m of list) if (m?.isMeshStandardMaterial && !wetMats.some(w => w.m === m)) wetMats.push({ m, r: m.roughness, c: m.color.clone() }); base = null; apply(); },
     update(dt) {
       if (!P[kind]) return;
       U.uTime.value += dt;
