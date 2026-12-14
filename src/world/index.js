@@ -10,7 +10,6 @@ import { buildRoofAccess, roofNav, roofFloorAt } from './roofaccess.js';
 import { createKit } from './props.js';
 import { buildShip } from './ship.js';
 import { dressZones } from './zones.js';
-import { dressGrand } from './grandZones.js';
 import { extendKit } from './kit2.js';
 import { buildAtmosphere, buildDistant, buildDust, buildComposer } from './env.js';
 import { createShadowCache } from './shadowCache.js';
@@ -78,7 +77,7 @@ export function createWorld(ctx) {
   const floorAt = (x, z, y) => storeyFloorAt(x, z, y) ?? roofFloorAt(roofLayers, x, z, y) ?? ALT?.deckFloorAt?.(x, z, y) ?? T.floorAt(x, z);
   const K = extendKit(createKit(G, Tx, T, physics, addSolid, scene));
   let altRig = null; // alternative map: its own dressing (rock walls, water, decks, props)
-  if (ALT) altRig = ALT.dress(K, { scene, MAT, Tx, uTime }); else { buildShip(K); dressZones(K); dressGrand(K); }
+  if (ALT) altRig = ALT.dress(K, { scene, MAT, Tx, uTime }); else { buildShip(K); dressZones(K); }
   const breakables = createBreakables(ctx, { T, navColliders, Tx }); // boards / fences / doors that bullets break
   const roofStairs = buildRoofAccess(G, T, physics, addSolid, col); // outdoor stairs up to the walkable flat roofs
   { const R = roofNav(roofStairs, T); roofLayers = R.nav; storeyNav.push(...R.nav); HOUSE_HOLDS.push(...R.holds); } // bots: roofs = one-floor 'houses'
@@ -86,7 +85,7 @@ export function createWorld(ctx) {
   buildDistant(G, scene);
   const noAO = [];
   if (altRig?.noAO) noAO.push(...altRig.noAO); // water surfaces of an alternative map stay out of the AO pre-pass
-  const GB = ALT ? { minX: ALT.BOUNDS.minX - 2, maxX: ALT.BOUNDS.maxX + 2, minZ: ALT.BOUNDS.minZ - 2, maxZ: ALT.BOUNDS.maxZ + 2 } : { minX: -178, maxX: 178, minZ: -66, maxZ: 66 };
+  const GB = ALT ? { minX: ALT.BOUNDS.minX - 2, maxX: ALT.BOUNDS.maxX + 2, minZ: ALT.BOUNDS.minZ - 2, maxZ: ALT.BOUNDS.maxZ + 2 } : { minX: -82, maxX: 82, minZ: -66, maxZ: 66 };
   const groundMat = groundMaterial(Tx, groundMask(T, navColliders, GB, ALT?.SAND), GB);
   for (const k in G) {
     if (!G[k].p.length) continue;
@@ -111,7 +110,7 @@ export function createWorld(ctx) {
   const night = createNight(ctx, { atm, dust, post, glowMat: MAT.glow, lights: K.lights, floorAt: T.floorAt, noAO });
   scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh) { o.updateMatrix(); o.updateMatrixWorld(true); } if (o.isMesh) o.userData.static = true; });
   // light destructibles (jars, crates): instanced, NOT static (instances vanish when shot, so no chunking / shadow bake)
-  const debris = createDebris(ctx, { navColliders, floorAt: T.floorAt, Tx, bounds: BOUNDS, avoid: [...SPAWNS.ATK, ...SPAWNS.DEF, ...Object.values(INSERTIONS).flat(), ...Object.values(POSTS).flat(), ...ALL_SITES, ...Object.values(CTF.bases).map(([x, z]) => ({ x, z }))].filter(Boolean), breakables });
+  const debris = createDebris(ctx, { navColliders, floorAt: T.floorAt, Tx, bounds: BOUNDS, avoid: [...SPAWNS.ATK, ...SPAWNS.DEF, ...Object.values(INSERTIONS).flat(), ...Object.values(POSTS).flat(), ...ALL_SITES, ...Object.values(CTF.bases).map(([x, z]) => ({ x, z })), ...NAV.chokes.map(([x, z]) => ({ x, z })), ...Object.values(NAV.routes).flat(2).map(([x, z]) => ({ x, z }))].filter(Boolean), breakables });
   // weather (rain / storm / fog) over the day or night lighting: weather.js
   const weather = createWeather(ctx, { atm, night, mats: [MAT.plaster, MAT.stone, MAT.concrete, MAT.roof, MAT.wood, MAT.metal, MAT.paint, groundMat], dust, noAO, bounds: BOUNDS });
 

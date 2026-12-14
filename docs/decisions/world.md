@@ -71,7 +71,11 @@
   shaders, préchauffée par main.js sur `'world:night'`. En jeu : +8 lumières ponctuelles (HAUTE) + 1 spot joueur + 3 spots
   des lampes de bots, +3 draw calls (dôme, flaques, faisceaux + reflets des bots = 2).
 
-## Grande carte « Port-Cassis » (v5, chantier Immersion R&D — voir aussi docs/DECISIONS.md)
+## Citadelle seule (v7, décembre 2026)
+
+À la demande du joueur, la carte revient au format de la Citadelle : 160 × 120 m (x[-80,80], z[-64,56]), avec les 3 voies (gauche → site A, centre Place Ronde → Médina, droite → site B). L'extension Vieille-Ville / Gare (sites C et D, insertions ouest / est, 4 sites) est retirée : `grand.js` ne garde que la paire A/B (exports conservés pour un seul chemin de code), `grandZones.js` est supprimé, le menu ne propose plus de choix d'objectifs. Les petits objets destructibles évitent désormais les routes et passages des bots. Le décor photoréaliste (kit Blender, scripts/gfx/street) remplacera ensuite l'habillage procédural.
+
+## (historique) Grande carte « Port-Cassis » (v5, chantier Immersion R&D — voir aussi docs/DECISIONS.md)
 - Grille étendue à x[-176,176] (GX0 -176, GW 176) ; la Citadelle v4 est inchangée au centre. `grand.js` = données de
   l'extension (carves, ROOMS → murs générés, sites, insertions, postes, objectifs, régions), `grandZones.js` = décor.
 - Vieille-Ville (ouest) : 3 terrasses (+3 Haute-Ville, +1,5 Marché, 0 port de pêche), ruelles de 1 à 2 cellules, voûtes

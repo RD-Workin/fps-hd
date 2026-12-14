@@ -272,7 +272,7 @@ export function createHud(ctx) {
     for (const b of E.night.children) b.classList.toggle('on', b.dataset.v === settings.night);
     if (E.subT) E.subT.textContent = [ctx.world?.mapShort || 'PORT-CASSIS', settings.night === 'night' ? 'OPS DE NUIT' : '', WX_LABEL[ctx.world?.weather?.kind] || ''].filter(Boolean).join(' · ');
     // objective sets (2 to 4 sites) exist on Port-Cassis only: the other maps always play A/B
-    for (const el of [E.obj, E.obj?.previousElementSibling]) if (el) el.style.display = MAP_ID === 'port' ? '' : 'none';
+    for (const el of [E.obj, E.obj?.previousElementSibling]) if (el) el.style.display = 'none'; // Citadelle seule: one A/B objective set, nothing to choose
     try { settings.skill = ctx.bots?.setSkill?.(settings.skill) ?? settings.skill; } catch (e) { console.warn('[hud] skill', e); }
     for (const b of E.skill.children) b.classList.toggle('on', b.dataset.v === settings.skill);
     try { ctx.game?.setPreferredSide?.(settings.side); } catch (e) { console.warn('[hud] side', e); }
