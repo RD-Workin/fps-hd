@@ -41,12 +41,25 @@ export function bodyBox(root, skip, hand = HAND()) {
   return { box, meshes };
 }
 // HD model (barrel -Z, up +Y) at life size x VM_K (viewmodels are drawn ~14 % larger than life, weapons3p.js SCALE),
-// its rear (butt / back of the slide) on the procedural body's rear, centred in x / y; per-weapon nudges in FIT
+// placed by its own hand points so that both hands really hold it (first person and soldiers):
+//  grip = top of the pistol grip, where the web of the right hand sits -> the kits' grip top (GRIP_TOP, viewmodel space)
+//  fore = under the handguard / pump / foregrip, where the left palm goes (null: pistols, left hand cups the right one)
+// measured on side silhouettes of each model: [along the barrel (+ = muzzle), up], metres from the model's bbox centre
 const VM_K = 1 / 0.88;
-export const FIT = { // dz (+ = towards the camera), dy, scale multiplier
-  frelon: { dz: -0.06, dy: 0.0, s: 1 }, vega: { dz: -0.03, dy: 0.0, s: 1 }, c2: { dz: 0.0, dy: 0.0, s: 1 }, kr7: { dz: 0.0, dy: 0.0, s: 1 },
-  // pistols: slide top on the procedural slide top (their grip / hand sit lower than the centre of the box)
-  p9: { top: true, dy: -0.005 }, g45: { top: true, dy: -0.005 }, m50: { top: true, dy: -0.005 },
+export const GRIP_TOP = new THREE.Vector3(0, -0.0525, 0.084);
+export const ANCHOR = {
+  rifle:   { grip: [-0.155, 0.03], fore: [0.12, 0.055] },
+  enclume: { grip: [-0.13, 0.035], fore: [0.10, 0.065] },
+  kr7:     { grip: [-0.195, 0.01], fore: [0.08, 0.055] },
+  c2:      { grip: [-0.07, 0.005], fore: [0.10, -0.02] },
+  sr3:     { grip: [-0.075, 0.0], fore: [0.09, -0.01] },
+  sniper:  { grip: [-0.14, -0.01], fore: [0.15, -0.02] },
+  brisant: { grip: [-0.255, 0.015], fore: [0.08, 0.03] },
+  frelon:  { grip: [-0.05, 0.045], fore: [0.045, 0.05] },
+  vega:    { grip: [-0.15, 0.025], fore: [-0.02, 0.05] },
+  p9:      { grip: [-0.04, 0.0], fore: null },
+  g45:     { grip: [-0.07, 0.0], fore: null },
+  m50:     { grip: [-0.065, 0.0], fore: null },
 };
 // inverse of the model's placement frame: translation only (meshopt quantization puts a dequantization scale on the
 // mesh node itself, which must stay in the mesh matrix)
@@ -54,12 +67,21 @@ export function frameInv(src) {
   src.updateWorldMatrix(true, true);
   return new THREE.Matrix4().makeTranslation(-src.matrixWorld.elements[12], -src.matrixWorld.elements[13], -src.matrixWorld.elements[14]);
 }
-export function fitMatrix(src, box, id, k0 = VM_K) {
+// anchor -> model space (glTF: up +Y, barrel -Z)
+const anchorPt = (sb, a) => sb.getCenter(new THREE.Vector3()).add(new THREE.Vector3(0, a[1], -a[0]));
+// placement of the HD model in viewmodel space: { m (model -> vm), top (sight height), fore (left palm point, vm) }
+export function fitMatrix(src, id, k = VM_K) {
   const sb = new THREE.Box3().setFromObject(src).applyMatrix4(frameInv(src)); // model space
-  const f = FIT[id] || {}, k = k0 * (f.s ?? 1);
-  box.getCenter(_c); sb.getCenter(_v);
-  const tx = _c.x - _v.x * k, ty = (f.top ? box.max.y - sb.max.y * k : _c.y - _v.y * k) + (f.dy || 0), tz = box.max.z - sb.max.z * k + (f.dz || 0);
-  return { m: new THREE.Matrix4().makeTranslation(tx, ty, tz).multiply(new THREE.Matrix4().makeScale(k, k, k)), k, top: ty + sb.max.y * k };
+  const A = ANCHOR[id] || { grip: [-0.15, 0.0], fore: null };
+  const g = anchorPt(sb, A.grip);
+  const m = new THREE.Matrix4().makeTranslation(GRIP_TOP.x, GRIP_TOP.y, GRIP_TOP.z).multiply(new THREE.Matrix4().makeScale(k, k, k))
+    .multiply(new THREE.Matrix4().makeTranslation(-g.x, -g.y, -g.z));
+  // muzzle: centre of the vertices in the front 2 cm
+  const fi = frameInv(src), v = new THREE.Vector3(), mz = new THREE.Vector3(); let n = 0;
+  src.traverse(o => { if (!o.isMesh) return; const P = o.geometry.attributes.position, w = new THREE.Matrix4().multiplyMatrices(fi, o.matrixWorld);
+    for (let i = 0; i < P.count; i += 3) { v.fromBufferAttribute(P, i).applyMatrix4(w); if (v.z < sb.min.z + 0.02) { mz.add(v); n++; } } });
+  if (n) mz.divideScalar(n).setZ(sb.min.z); else mz.set(0, g.y + 0.04, sb.min.z);
+  return { m, top: GRIP_TOP.y + (sb.max.y - g.y) * k, fore: A.fore ? anchorPt(sb, A.fore).applyMatrix4(m) : null, muzzle: mz.applyMatrix4(m) };
 }
 
 const vmMats = new Map();
@@ -73,7 +95,18 @@ export function skinViewmodel(vm, id, L = lib) {
   const { box, meshes } = bodyBox(vm.rifle, skip);
   if (box.isEmpty()) return null;
   const procTop = box.max.y;
-  const { m, top } = fitMatrix(src, box, id);
+  const { m, top, fore, muzzle } = fitMatrix(src, id);
+  if (vm.muzzle) vm.muzzle.position.copy(muzzle);
+  // left hand onto the HD handguard: its meshes move in an inner group (the hand group itself is animated by the reload)
+  if (fore && vm.leftHand) {
+    const M = getMaterials(), pad = vm.leftHand.children.find(o => o.material === M.gloveDark) || vm.leftHand;
+    vm.rifle.updateMatrixWorld(true);
+    const palm = new THREE.Box3().setFromObject(pad).getCenter(new THREE.Vector3()).applyMatrix4(new THREE.Matrix4().copy(vm.rifle.matrixWorld).invert());
+    const inner = new THREE.Group(); inner.name = 'hd-hand';
+    for (const c of [...vm.leftHand.children]) inner.add(c);
+    inner.position.copy(fore).sub(palm).applyQuaternion(vm.leftHand.quaternion.clone().invert());
+    vm.leftHand.add(inner);
+  }
   const hd = new THREE.Group(); hd.name = 'hd-' + id; hd.matrixAutoUpdate = false; hd.matrix.copy(m);
   const fi = frameInv(src);
   src.traverse(o => { if (o.isMesh) {

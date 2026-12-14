@@ -32,6 +32,8 @@ for i, wid in enumerate(IDS):
             except RuntimeError: o.modifiers.remove(md)   # disabled / broken modifier in the source file
     if len(ms) > 1: bpy.ops.object.join()
     o = bpy.context.view_layer.objects.active; o.name = 'w_' + wid
+    if wid == 'm50':  # the Desert Eagle source faces backwards (muzzle -Y): turn it around
+        o.rotation_euler.z += math.pi
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     me = o.data
     # stray parts lying beside the gun in the source file (g45: a second part 16 cm to the side): drop the loose

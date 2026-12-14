@@ -10,7 +10,7 @@ import { buildSniper } from '../weapon/sniper.js';
 import { buildViewmodel } from '../weapon/viewmodel.js';
 import { getMaterials } from '../weapon/viewmodel.js';
 import { ARSENAL } from '../weapon/arsenal.js';
-import { hdWeapons, hdLib, bodyBox, fitMatrix, frameInv } from '../weapon/hdskin.js';
+import { hdWeapons, hdLib, fitMatrix, frameInv } from '../weapon/hdskin.js';
 
 export const SCALE = 0.88; // viewmodels are drawn ~14 % larger than life (NV-4 muzzle -0.705 vs -0.62 on the soldier's rifle)
 const GRIP_TOP = new THREE.Vector3(0, -0.0525, 0.084); // viewmodel space
@@ -31,6 +31,38 @@ function worldMat(src) {
     worldMats.set(src, m);
   }
   return worldMats.get(src);
+}
+
+// flat colour of a material for the far version: its colour x the average of its colour map (textured HD materials
+// are white x texture)
+const avgCache = new Map();
+function baseColor(mat) {
+  const col = (mat.color || new THREE.Color(1, 1, 1)).clone(), img = mat.map?.image;
+  if (!img) return col;
+  if (!avgCache.has(img)) {
+    let avg = new THREE.Color(0.3, 0.3, 0.3);
+    try {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 8; const x = cv.getContext('2d', { willReadFrequently: true });
+      x.drawImage(img, 0, 0, 8, 8); const d = x.getImageData(0, 0, 8, 8).data; let r = 0, g = 0, b = 0;
+      for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
+      avg = new THREE.Color().setRGB(r / 64 / 255, g / 64 / 255, b / 64 / 255, THREE.SRGBColorSpace);
+    } catch (e) { /* image not drawable yet: grey */ }
+    avgCache.set(img, avg);
+  }
+  return col.multiply(avgCache.get(img));
+}
+
+// plain float copy of a (meshopt-quantised, possibly interleaved / normalised) geometry
+function toFloat(src) {
+  const g = new THREE.BufferGeometry();
+  for (const [k, at] of Object.entries(src.attributes)) {
+    const n = at.count, s = at.itemSize, a = new Float32Array(n * s);
+    for (let i = 0; i < n; i++) for (let j = 0; j < s; j++) a[i * s + j] = at.getComponent ? at.getComponent(i, j) : [at.getX, at.getY, at.getZ, at.getW][j].call(at, i);
+    g.setAttribute(k, new THREE.BufferAttribute(a, s));
+  }
+  if (src.index) g.setIndex(src.index.clone());
+  for (const gr of src.groups) g.addGroup(gr.start, gr.count, gr.materialIndex);
+  return g;
 }
 
 // merge every gun mesh under `root` (skipping `skip` subtrees and the hand materials), in root space
@@ -64,22 +96,21 @@ function build(id) {
   const pt = v => v.clone().applyMatrix4(toHolder);
   const hasMag = !!kit.mag && !kit.noMag && !hdLib()?.[id]?.w3;
   const skip = new Set([kit.leftHand, kit.rightHand, kit.flash, hasMag ? kit.mag : null, kit.magFresh].filter(Boolean));
-  let body = collect(gun, skip, hand);
+  let body = collect(gun, skip, hand), hdFore = null, hdMuzzle = null;
   // HD look (weapons.glb 'w3_<id>', ~2.5k tris): fitted on the procedural body exactly like the first-person model;
   // it carries its own magazine, so the procedural one is only kept as the reload hand target
   const hd = hdLib()?.[id]?.w3;
   if (hd) {
-    const { box } = bodyBox(gun, new Set([...skip, kit.mag, kit.charger, kit.pump, kit.bolt].filter(Boolean)), hand);
-    const { m } = fitMatrix(hd, box, id), fi = frameInv(hd), lists = new Map();
+    const { m, fore, muzzle } = fitMatrix(hd, id), fi = frameInv(hd), lists = new Map(); hdFore = fore; hdMuzzle = muzzle;
     hd.traverse(o => { if (!o.isMesh) return;
-      const g = o.geometry.clone(); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+      const g = toFloat(o.geometry); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
       if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
       g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(m, fi).multiply(o.matrixWorld));
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       if (mats.length === 1 || !g.groups.length) { const mt = mats[0]; (lists.get(mt) || lists.set(mt, []).get(mt)).push(g.index ? g.toNonIndexed() : g); }
       else for (const gr of g.groups) { // split multi-material meshes per group
         const sub = (g.index ? g.toNonIndexed() : g).clone(), a = {}; const st = gr.start, n = gr.count;
-        for (const k of Object.keys(sub.attributes)) { const at = sub.attributes[k]; a[k] = new THREE.BufferAttribute(at.array.slice(st * at.itemSize, (st + n) * at.itemSize), at.itemSize); }
+        for (const k of Object.keys(sub.attributes)) { const at = sub.attributes[k]; a[k] = new THREE.Float32BufferAttribute(at.array.slice(st * at.itemSize, (st + n) * at.itemSize), at.itemSize); }
         const piece = new THREE.BufferGeometry(); for (const k in a) piece.setAttribute(k, a[k]);
         const mt = mats[gr.materialIndex] || mats[0]; (lists.get(mt) || lists.set(mt, []).get(mt)).push(piece);
       }
@@ -95,17 +126,18 @@ function build(id) {
   }
   // left-hand support point: palm pad of the left hand (or its bounding box)
   let palm = null;
-  if (kit.leftHand) {
+  if (hdFore) palm = pt(hdFore);
+  else if (kit.leftHand) {
     const pad = kit.leftHand.children.find(o => o.material === M.gloveDark) || kit.leftHand;
     const bb = new THREE.Box3().setFromObject(pad); gun.updateMatrixWorld(true);
     palm = pt(bb.getCenter(new THREE.Vector3()).applyMatrix4(new THREE.Matrix4().copy(gun.matrixWorld).invert()));
   }
-  const muzzle = pt(kit.muzzle.position);
+  const muzzle = pt(hdMuzzle || kit.muzzle.position);
   // far version (LOD1+ and the shadow / AO passes): one mesh, material colours baked in the vertices, magazine included
   const lowParts = [];
   const bake = (list, m) => { for (const [g, mat] of list) {
     const c = g.clone(); if (m) c.applyMatrix4(m);
-    const col = mat.color || new THREE.Color(1, 1, 1), n = c.attributes.position.count, a = new Float32Array(n * 3);
+    const col = baseColor(mat), n = c.attributes.position.count, a = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { a[i * 3] = col.r; a[i * 3 + 1] = col.g; a[i * 3 + 2] = col.b; }
     c.setAttribute('color', new THREE.BufferAttribute(a, 3)); lowParts.push(c);
   } };
