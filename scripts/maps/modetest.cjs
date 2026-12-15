@@ -2,7 +2,7 @@
 // game time with fixed 1/30 s steps (no rendering in between), then report the state. Rendering is stopped (ctx.paused).
 const { chromium } = require('playwright');
 (async () => {
-  const [map = 'barrage', secs = '120', modes = 'sd,ctf,zombie,ffa'] = process.argv.slice(2);
+  const [map = 'port', secs = '120', modes = 'sd,ctf,zombie,ffa'] = process.argv.slice(2);
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-proxy-server'] });
   const p = await b.newPage({ viewport: { width: 320, height: 180 } }); const errs = [];
   p.on('pageerror', e => errs.push(e.message + ' ' + (e.stack || '').split('\n').slice(1, 3).join(' ')));

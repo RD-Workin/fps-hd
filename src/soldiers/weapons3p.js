@@ -1,5 +1,5 @@
 // Third-person weapons held by the soldiers: the same procedural models as the first-person view (weapon/models/*,
-// weapon/sniper.js), without the hands, the muzzle flash and the viewmodel depth patch, scaled to the world and merged
+// weapon/sniper.js) — or their HD look from weapons.glb ('w3_<id>') once loaded — without the hands, the muzzle flash and the viewmodel depth patch, scaled to the world and merged
 // per material (a few draw calls per weapon). Geometries and materials are shared by every soldier carrying the weapon.
 // 'rifle' (NV-4) keeps the rifle baked into soldier.glb. Holder frame (HD soldier): forward -Z, up +Y, origin = top of
 // the pistol grip; the viewmodel grip is at (0,-0.1,0.1) tilted -0.32 rad, its top lands at the origin.
@@ -10,6 +10,7 @@ import { buildSniper } from '../weapon/sniper.js';
 import { buildViewmodel } from '../weapon/viewmodel.js';
 import { getMaterials } from '../weapon/viewmodel.js';
 import { ARSENAL } from '../weapon/arsenal.js';
+import { hdWeapons, hdLib, fitMatrix, frameInv } from '../weapon/hdskin.js';
 
 export const SCALE = 0.88; // viewmodels are drawn ~14 % larger than life (NV-4 muzzle -0.705 vs -0.62 on the soldier's rifle)
 const GRIP_TOP = new THREE.Vector3(0, -0.0525, 0.084); // viewmodel space
@@ -30,6 +31,38 @@ function worldMat(src) {
     worldMats.set(src, m);
   }
   return worldMats.get(src);
+}
+
+// flat colour of a material for the far version: its colour x the average of its colour map (textured HD materials
+// are white x texture)
+const avgCache = new Map();
+function baseColor(mat) {
+  const col = (mat.color || new THREE.Color(1, 1, 1)).clone(), img = mat.map?.image;
+  if (!img) return col;
+  if (!avgCache.has(img)) {
+    let avg = new THREE.Color(0.3, 0.3, 0.3);
+    try {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 8; const x = cv.getContext('2d', { willReadFrequently: true });
+      x.drawImage(img, 0, 0, 8, 8); const d = x.getImageData(0, 0, 8, 8).data; let r = 0, g = 0, b = 0;
+      for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
+      avg = new THREE.Color().setRGB(r / 64 / 255, g / 64 / 255, b / 64 / 255, THREE.SRGBColorSpace);
+    } catch (e) { /* image not drawable yet: grey */ }
+    avgCache.set(img, avg);
+  }
+  return col.multiply(avgCache.get(img));
+}
+
+// plain float copy of a (meshopt-quantised, possibly interleaved / normalised) geometry
+function toFloat(src) {
+  const g = new THREE.BufferGeometry();
+  for (const [k, at] of Object.entries(src.attributes)) {
+    const n = at.count, s = at.itemSize, a = new Float32Array(n * s);
+    for (let i = 0; i < n; i++) for (let j = 0; j < s; j++) a[i * s + j] = at.getComponent ? at.getComponent(i, j) : [at.getX, at.getY, at.getZ, at.getW][j].call(at, i);
+    g.setAttribute(k, new THREE.BufferAttribute(a, s));
+  }
+  if (src.index) g.setIndex(src.index.clone());
+  for (const gr of src.groups) g.addGroup(gr.start, gr.count, gr.materialIndex);
+  return g;
 }
 
 // merge every gun mesh under `root` (skipping `skip` subtrees and the hand materials), in root space
@@ -61,10 +94,31 @@ function build(id) {
   // viewmodel -> holder: put the top of the pistol grip at the origin, scale to life size
   const toHolder = new THREE.Matrix4().makeScale(SCALE, SCALE, SCALE).multiply(new THREE.Matrix4().makeTranslation(-GRIP_TOP.x, -GRIP_TOP.y, -GRIP_TOP.z));
   const pt = v => v.clone().applyMatrix4(toHolder);
-  const hasMag = !!kit.mag && !kit.noMag;
+  const hasMag = !!kit.mag && !kit.noMag && !hdLib()?.[id]?.w3;
   const skip = new Set([kit.leftHand, kit.rightHand, kit.flash, hasMag ? kit.mag : null, kit.magFresh].filter(Boolean));
-  const body = collect(gun, skip, hand);
+  let body = collect(gun, skip, hand), hdFore = null, hdMuzzle = null;
+  // HD look (weapons.glb 'w3_<id>', ~2.5k tris): fitted on the procedural body exactly like the first-person model;
+  // it carries its own magazine, so the procedural one is only kept as the reload hand target
+  const hd = hdLib()?.[id]?.w3;
+  if (hd) {
+    const { m, fore, muzzle } = fitMatrix(hd, id), fi = frameInv(hd), lists = new Map(); hdFore = fore; hdMuzzle = muzzle;
+    hd.traverse(o => { if (!o.isMesh) return;
+      const g = toFloat(o.geometry); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+      if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+      g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(m, fi).multiply(o.matrixWorld));
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      if (mats.length === 1 || !g.groups.length) { const mt = mats[0]; (lists.get(mt) || lists.set(mt, []).get(mt)).push(g.index ? g.toNonIndexed() : g); }
+      else for (const gr of g.groups) { // split multi-material meshes per group
+        const sub = (g.index ? g.toNonIndexed() : g).clone(), a = {}; const st = gr.start, n = gr.count;
+        for (const k of Object.keys(sub.attributes)) { const at = sub.attributes[k]; a[k] = new THREE.Float32BufferAttribute(at.array.slice(st * at.itemSize, (st + n) * at.itemSize), at.itemSize); }
+        const piece = new THREE.BufferGeometry(); for (const k in a) piece.setAttribute(k, a[k]);
+        const mt = mats[gr.materialIndex] || mats[0]; (lists.get(mt) || lists.set(mt, []).get(mt)).push(piece);
+      }
+    });
+    body = [...lists].map(([mat, gs]) => { const g = mergeGeometries(gs, false); g.computeBoundingSphere(); return [g, mat]; });
+  }
   let mag = null, magRest = null, magQuat = null, saved0 = null, magQuat0 = null;
+  if (!hasMag && kit.mag && !kit.noMag) magRest = pt(kit.mag.position);
   if (hasMag) {
     const saved = kit.mag.position.clone(); saved0 = saved; magQuat0 = kit.mag.quaternion.clone();
     mag = collect(kit.mag, new Set(), hand); // in mag space
@@ -72,17 +126,18 @@ function build(id) {
   }
   // left-hand support point: palm pad of the left hand (or its bounding box)
   let palm = null;
-  if (kit.leftHand) {
+  if (hdFore) palm = pt(hdFore);
+  else if (kit.leftHand) {
     const pad = kit.leftHand.children.find(o => o.material === M.gloveDark) || kit.leftHand;
     const bb = new THREE.Box3().setFromObject(pad); gun.updateMatrixWorld(true);
     palm = pt(bb.getCenter(new THREE.Vector3()).applyMatrix4(new THREE.Matrix4().copy(gun.matrixWorld).invert()));
   }
-  const muzzle = pt(kit.muzzle.position);
+  const muzzle = pt(hdMuzzle || kit.muzzle.position);
   // far version (LOD1+ and the shadow / AO passes): one mesh, material colours baked in the vertices, magazine included
   const lowParts = [];
   const bake = (list, m) => { for (const [g, mat] of list) {
     const c = g.clone(); if (m) c.applyMatrix4(m);
-    const col = mat.color || new THREE.Color(1, 1, 1), n = c.attributes.position.count, a = new Float32Array(n * 3);
+    const col = baseColor(mat), n = c.attributes.position.count, a = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { a[i * 3] = col.r; a[i * 3 + 1] = col.g; a[i * 3 + 2] = col.b; }
     c.setAttribute('color', new THREE.BufferAttribute(a, 3)); lowParts.push(c);
   } };
@@ -90,12 +145,13 @@ function build(id) {
   if (mag) bake(mag, new THREE.Matrix4().compose(new THREE.Vector3(...[saved0.x, saved0.y, saved0.z]), magQuat0, new THREE.Vector3(1, 1, 1)));
   const low = mergeGeometries(lowParts, false); low.applyMatrix4(toHolder); low.computeBoundingSphere();
   const def = ARSENAL[id];
-  return { id, body, mag, low, magRest, magQuat, palm, muzzle, toHolder, pistol: def?.cat === 'pistol' };
+  return { id, hd: !!hd, body, mag, low, magRest, magQuat, palm, muzzle, toHolder, pistol: def?.cat === 'pistol' };
 }
 
 // shared template for a weapon id (null for the soldier's own rifle unless `any` (weapons on the ground), or an unknown id)
+hdWeapons.then(L => { if (L) cache.clear(); }); // templates built before the HD models arrived are rebuilt on next use
 export function weapon3p(id, any = false) {
-  if (!id || (id === 'rifle' && !any)) return null;
+  if (!id || (id === 'rifle' && !any && !hdLib()?.rifle)) return null; // 'rifle': soldier.glb's own until the HD one is in
   if (!cache.has(id)) {
     let t = null;
     try { t = build(id); } catch (e) { console.warn('[soldiers] weapon', id, e); }
@@ -124,5 +180,5 @@ export function makeWeapon3p(t) {
   const far = new THREE.Mesh(t.low, lowMat); far.castShadow = true; far.receiveShadow = true; group.add(far);
   const showLod = nearOn => { near.visible = nearOn; far.visible = !nearOn; };
   showLod(true);
-  return { group, mag, meshes, far, showLod };
+  return { group, mag, meshes, far, showLod, t };
 }

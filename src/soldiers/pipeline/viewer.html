@@ -1,13 +1,15 @@
 <!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:#000}</style></head><body>
 <script type="module">
-import * as THREE from 'three'; window.__SOLDIER_BASE = '/assets/soldiers/';
+import * as THREE from 'three'; window.__SOLDIER_BASE = new URLSearchParams(location.search).get('base') || '/assets/soldiers/';
 import { SoldierModel, preloadSoldiers } from '../index.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 const q = new URLSearchParams(location.search);
 const renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true;
 document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x8fa3b8);
-const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.03, 200);
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = +(q.get('env') ?? 0.5);
+const camera = new THREE.PerspectiveCamera(+(q.get('fov') || 40), innerWidth / innerHeight, 0.03, 200);
 scene.add(new THREE.HemisphereLight(0xcfe0ff, 0x6b5a45, 1.2));
 const sun = new THREE.DirectionalLight(0xfff1dd, 2.6); sun.position.set(4, 8, 3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.camera.left = -4; sun.shadow.camera.right = 4; sun.shadow.camera.top = 4; sun.shadow.camera.bottom = -4; scene.add(sun);

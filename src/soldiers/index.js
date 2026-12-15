@@ -16,7 +16,7 @@ import { weapon3p, makeWeapon3p } from './weapons3p.js';
 export { DIM };
 export const TEAM_COLORS = { ATK: 0xc8372d, DEF: 0x2f7fe0 };
 // subtle team-coloured fresnel rim (readability pass, same idea as the procedural model); 0 disables
-export const RIM_STRENGTH = 0.45; // integrator: raised for readability (user feedback "on identifie mal")
+export const RIM_STRENGTH = 0.3; // integrator: raised for readability (user feedback "on identifie mal")
 const RIM = { ATK: [0.95, 0.42, 0.16], DEF: [0.18, 0.42, 0.95] };
 // m at the hip FOV (75 deg); scaled by the current FOV so a scoped view keeps the detail. LOD1 (14k tris) at 10 m is ~100 px
 // tall at 1080p, LOD2 (3.7k) at 30 m ~40 px: no visible change, ~3x fewer skinned triangles in a crowded fight (perf pass).
@@ -57,7 +57,9 @@ export function preloadSoldiers(renderer) {
   const BASE = globalThis.__SOLDIER_BASE || './assets/soldiers/'; // the dev viewer overrides it
   const ktx2 = new KTX2Loader().setTranscoderPath(BASE + 'basis/').detectSupport(renderer);
   const loader = new GLTFLoader().setKTX2Loader(ktx2).setMeshoptDecoder(MeshoptDecoder);
-  assetPromise = loader.loadAsync(BASE + 'soldier.glb').then(g => (asset = prepare(g))).catch(e => { console.warn('[soldiers] HD model unavailable, procedural fallback', e); return null; });
+  // v2: one uniform per side. The glb carries the attackers' albedo; the defenders' (same atlas) is a separate WebP.
+  const defAlbedo = new THREE.TextureLoader().loadAsync(BASE + 'soldier_def_albedo.webp').catch(e => { console.warn('[soldiers] defenders albedo unavailable', e); return null; });
+  assetPromise = Promise.all([loader.loadAsync(BASE + 'soldier.glb'), defAlbedo]).then(([g, defMap]) => (asset = prepare(g, defMap))).catch(e => { console.warn('[soldiers] HD model unavailable, procedural fallback', e); return null; });
   return assetPromise;
 }
 
@@ -108,7 +110,7 @@ function mergeArmbands(scene) {
   return true;
 }
 
-function prepare(gltf) {
+function prepare(gltf, defMap = null) {
   const scene = gltf.scene, clips = {};
   for (const [k, n] of Object.entries(CLIPS)) clips[k] = gltf.animations.find(a => a.name === n);
   const mats = {};
@@ -135,6 +137,11 @@ function prepare(gltf) {
         if (RIM_STRENGTH > 0) sh.fragmentShader = 'uniform vec3 uRim; uniform float uRimK;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
           `#include <emissivemap_fragment>\n float rimF = pow(1.0 - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0), 2.2);\n totalEmissiveRadiance += uRim * rimF * ${RIM_STRENGTH.toFixed(2)} * uRimK * (1.0 - vBand);`);
       };
+      if (t === 'DEF' && defMap && m.map) { // same sampling as the glb texture
+        defMap.flipY = m.map.flipY; defMap.colorSpace = m.map.colorSpace; defMap.channel = m.map.channel;
+        defMap.wrapS = m.map.wrapS; defMap.wrapT = m.map.wrapT; defMap.anisotropy = m.map.anisotropy; defMap.needsUpdate = true;
+        m.map = defMap;
+      }
       m.customProgramCacheKey = () => 'soldierBody' + t + (merged ? 'B' : '');
       bodyMats[t] = m;
     }
@@ -166,7 +173,7 @@ function prepare(gltf) {
   // instanced far crowd (crowd.js): LOD2 body + rifle of the source model, base material and team colours
   let lod2Body = null, lod2Rifle = null;
   scene.traverse(o => { if (o.isSkinnedMesh && o.material?.name === 'Soldier' && /LOD2/.test(o.parent?.name || '')) lod2Body = o; if (o.isMesh && o.name === 'Rifle_LOD1') lod2Rifle = o; });
-  return { scene, clips, teamMats, bodyMats, restHand, fingerPose, deathAngle, merged, baseMat: mats.Soldier, lod2Body, lod2Rifle,
+  return { scene, clips, teamMats, bodyMats, defMap: bodyMats.DEF?.map !== mats.Soldier?.map ? bodyMats.DEF?.map : null, restHand, fingerPose, deathAngle, merged, baseMat: mats.Soldier, lod2Body, lod2Rifle,
     teamColors: TEAM_COLORS, rimColors: RIM, rimK: RIM_K, rimStrength: RIM_STRENGTH, crowds: new Map() };
 }
 
@@ -331,7 +338,7 @@ class HDSoldier {
     if (this.w3) this.w3.group.visible = false;
     this.wt = t; this.w3 = null;
     if (t) {
-      if (!this.w3s.has(id)) { const w = makeWeapon3p(t); this.holder.add(w.group); this.w3s.set(id, w); }
+      if (this.w3s.get(id)?.t !== t) { this.w3s.get(id)?.group.removeFromParent(); const w = makeWeapon3p(t); this.holder.add(w.group); this.w3s.set(id, w); }
       this.w3 = this.w3s.get(id); this.w3.group.visible = true;
       if (this.glbMag) this.glbMag.visible = false;
       this.mag = this.w3.mag; this.magRest = t.magRest;

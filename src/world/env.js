@@ -11,8 +11,11 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { rng } from './textures.js';
 import { col } from './build.js';
+import { hdEnabled } from './hdmap.js';
 
-export const SUN_ELEV = 38, SUN_AZ = 245; // degrees; azimuth measured from -z (north) clockwise -> 220 = south-west
+// HD look (photoreal map): lower late-afternoon sun, long shadows, less fill light (contrast), deeper haze
+export const HD_LOOK = hdEnabled();
+export const SUN_ELEV = HD_LOOK ? 26 : 38, SUN_AZ = 245; // degrees; azimuth measured from -z (north) clockwise -> 220 = south-west
 
 export function buildAtmosphere(ctx) {
   const { scene, renderer } = ctx;
@@ -20,21 +23,21 @@ export function buildAtmosphere(ctx) {
   // Sky dome
   const sky = new Sky(); sky.scale.setScalar(900);
   const u = sky.material.uniforms;
-  u.turbidity.value = 5.5; u.rayleigh.value = 1.5; u.mieCoefficient.value = 0.006; u.mieDirectionalG.value = 0.86; u.sunPosition.value.copy(sunDir);
+  u.turbidity.value = HD_LOOK ? 7.5 : 5.5; u.rayleigh.value = HD_LOOK ? 1.2 : 1.5; u.mieCoefficient.value = HD_LOOK ? 0.009 : 0.006; u.mieDirectionalG.value = 0.86; u.sunPosition.value.copy(sunDir);
   scene.add(sky);
   // Environment lighting from the sky
   const pm = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene(); const sky2 = new Sky(); sky2.scale.setScalar(900); sky2.material.uniforms = THREE.UniformsUtils.clone(u); sky2.material.uniforms.sunPosition.value.copy(sunDir); envScene.add(sky2);
-  scene.environment = pm.fromScene(envScene, 0.02, 1, 1000).texture; scene.environmentIntensity = 0.6; // readability pass: brighter shade
+  scene.environment = pm.fromScene(envScene, 0.02, 1, 1000).texture; scene.environmentIntensity = HD_LOOK ? 0.5 : 0.6; // readability pass: brighter shade
   // Real-world reflections: CC0 Poly Haven HDRI (vendored from the three.js repo). Falls back to the sky PMREM.
   new RGBELoader().load('./assets/world/venice_sunset_1k.hdr', (hdr) => {
     hdr.mapping = THREE.EquirectangularReflectionMapping;
     const env = pm.fromEquirectangular(hdr).texture; hdr.dispose(); pm.dispose();
     scene.environment = env; scene.environmentRotation = new THREE.Euler(0, THREE.MathUtils.degToRad(-SUN_AZ + 90), 0);
   }, undefined, () => pm.dispose());
-  scene.fog = new THREE.FogExp2(0xd8c0a0, 0.0022); // lighter haze for readability
+  scene.fog = HD_LOOK ? new THREE.FogExp2(0xc9bba6, 0.0042) : new THREE.FogExp2(0xd8c0a0, 0.0022); // lighter haze for readability
   // Sun
-  const sun = new THREE.DirectionalLight(0xffdcb0, 4.2);
+  const sun = HD_LOOK ? new THREE.DirectionalLight(0xffcf9a, 5.0) : new THREE.DirectionalLight(0xffdcb0, 4.2);
   sun.position.copy(sunDir).multiplyScalar(120); sun.castShadow = true;
   scene.add(sun, sun.target);
   const sc = sun.shadow.camera;
@@ -54,9 +57,9 @@ export function buildAtmosphere(ctx) {
   }
   fitShadow();
   sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.00025; sun.shadow.normalBias = 0.035; sun.shadow.radius = 2;
-  const hemi = new THREE.HemisphereLight(0xcfe0ff, 0xb08a64, 0.95); scene.add(hemi);
+  const hemi = HD_LOOK ? new THREE.HemisphereLight(0xb9cbe6, 0x8a7458, 0.6) : new THREE.HemisphereLight(0xcfe0ff, 0xb08a64, 0.95); scene.add(hemi);
   // bounce fill from the opposite side (no shadow): lifts shaded streets so soldiers stay readable
-  const bounce = new THREE.DirectionalLight(0xffd9b0, 0.55); bounce.position.set(-sunDir.x * 100, 40, -sunDir.z * 100); scene.add(bounce);
+  const bounce = new THREE.DirectionalLight(0xffd9b0, HD_LOOK ? 0.32 : 0.55); bounce.position.set(-sunDir.x * 100, 40, -sunDir.z * 100); scene.add(bounce);
   return { sky, sun, hemi, bounce, sunDir, fitShadow };
 }
 
@@ -111,19 +114,19 @@ export function buildDust(scene, uTime) {
 }
 
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVig: { value: 0.2 }, uNight: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVig: { value: 0.2 }, uNight: { value: 0 }, uHD: { value: HD_LOOK ? 1 : 0 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime, uVig, uNight; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime, uVig, uNight, uHD; varying vec2 vUv;
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb;
       float l = dot(c, vec3(0.299, 0.587, 0.114));
-      c = mix(vec3(l), c, 1.1);                                   // saturation
+      c = mix(vec3(l), c, mix(1.1, 0.94, uHD));                   // saturation (HD: photographic, less candy)
       c = mix(c, c * vec3(1.04, 1.0, 0.94), smoothstep(0.4, 1.0, l)); // warm highlights
-      c = mix(c, c * vec3(0.97, 0.99, 1.03), 1.0 - smoothstep(0.0, 0.35, l)); // slight cool shadows
+      c = mix(c, c * mix(vec3(0.97, 0.99, 1.03), vec3(0.9, 0.97, 1.08), uHD), 1.0 - smoothstep(0.0, 0.35, l)); // cool shadows (teal / orange split in HD)
       c = mix(c, c * vec3(0.8, 0.92, 1.25), uNight * (1.0 - smoothstep(0.0, 0.45, l))); // night: moonlit blue darks
-      c = c + (1.0 - c) * (0.025 - 0.013 * uNight); // shadow lift for readability (less at night: keep the blacks)
-      c = (c - 0.5) * 1.05 + 0.5;
-      vec2 q = vUv - 0.5; c *= 1.0 - (uVig + uNight * 0.3) * dot(q, q) * 1.6;
+      c = c + (1.0 - c) * (0.025 - 0.013 * uNight - 0.012 * uHD); // shadow lift for readability (less at night: keep the blacks)
+      c = (c - 0.5) * (1.05 + 0.07 * uHD) + 0.5;
+      vec2 q = vUv - 0.5; c *= 1.0 - (uVig + uNight * 0.3 + uHD * 0.12) * dot(q, q) * 1.6;
       c += (h(vUv * 1000.0 + fract(uTime)) - 0.5) * (0.018 + 0.012 * uNight); // a touch more grain at night
       gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0); }`,
 };

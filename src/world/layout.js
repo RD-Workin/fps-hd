@@ -3,20 +3,20 @@
 import { GRAND_CARVES, ROOMS, ROOM_WALLS, GRAND_LABELS, GRAND_CHOKES } from './grand.js';
 import { HOUSES, HCHAR, HOUSE_WALLS } from './storeys.js';
 import { ALT } from './maps/index.js'; // alternative map (Barrage / Gare): its data replaces Port-Cassis' below
-export const CELL = 2, GX0 = ALT?.GX0 ?? -176, GZ0 = ALT?.GZ0 ?? -64, GW = ALT?.GW ?? 176, GH = ALT?.GH ?? 64; // x[-176,176] z[-64,64] (grand map, see grand.js)
+export const CELL = 2, GX0 = ALT?.GX0 ?? -80, GZ0 = ALT?.GZ0 ?? -64, GW = ALT?.GW ?? 80, GH = ALT?.GH ?? 64; // x[-80,80] z[-64,64] (the Citadelle)
 // Cell codes: '#' building, '.' floor 0, ';' +1.5, ',' +3, '=' +4.5, ':' +6, covered floors (room / passage under a
 // building mass): 'c' 0, 'e' +1.5, 'C' +3. Stairs '^' 'v' '>' '<' rise toward -z / +z / +x / -x. 'w' sea.
 // A 1.5 m drop between two floors has no railing: players can jump up it (jump apex ~1.2 m + 0.45 step-up), bots can't.
 export const LEVEL = { '.': 0, 'c': 0, 'H': 0, 'h': 0, 'i': 1.5, 'I': 3, ';': 1.5, 'e': 1.5, ',': 3, 'C': 3, '=': 4.5, ':': 6, ...ALT?.LEVEL };
 export const COVERED = { c: 0, e: 1.5, C: 3, H: 0, ...ALT?.COVERED }; // 'H' = tall hall (grand.js HALL_CEIL)
-export const BOUNDS = ALT ? { ...ALT.BOUNDS } : { minX: -176, maxX: 176, minZ: -64, maxZ: 56 };
+export const BOUNDS = ALT ? { ...ALT.BOUNDS } : { minX: -80, maxX: 80, minZ: -64, maxZ: 56 };
 export const CORE_BOUNDS = ALT ? { ...ALT.BOUNDS } : { minX: -80, maxX: 80, minZ: -64, maxZ: 56 }; // the Citadelle (zombie mode stays there)
 
 // v4 "Port-Cassis": open streets around building islands. South = port (ATK), north = citadel (DEF).
 // Left lane -> site A (Place de l'Église, +3). Centre = Place Ronde -> Grand Escalier -> Médina (+3), forks to A and B.
 // Right lane -> site B (Chantier naval, 0), overlooked by the Corniche (+3) and a dock (+1.5).
 const CARVES = ALT ? [...ALT.CARVES, ...ROOMS.map(r => [r.ch, r.x0, r.x1, r.z0, r.z1]), ...HOUSES.map(h => [HCHAR[h.base], h.x0, h.x1, h.z0, h.z1])] : [
-  ['w', -176, 176, 56, 64],
+  ['w', -80, 80, 56, 64],
   // PORT (0): quay, two sheds break the long strip
   ['.', -76, 76, 42, 56], ['#', 14, 24, 42, 48], ['c', -46, -34, 46, 54],
   // front row openings: Montée (steps to the Cour), Halle (covered market), Grand-Rue, Hangar (interior), Quai Est

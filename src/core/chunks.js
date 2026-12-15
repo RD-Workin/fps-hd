@@ -22,10 +22,11 @@ export function chunkStatics(scene, opts = {}) {
   const todo = [];
   scene.traverse(o => {
     if (!o.isMesh || !o.userData.static || o.isSkinnedMesh || CHUNK.skip.has(o.name) || o.parent !== scene) return;
+    if (opts.only && !opts.only.has(o)) return; // a later pass on meshes added after the first one (photoreal map / props)
     const g = o.geometry; if (!g.attributes.position || g.morphAttributes?.position) return;
     if (!g.boundingBox) g.computeBoundingBox();
     _b.copy(g.boundingBox).applyMatrix4(o.matrixWorld);
-    if (Math.max(_b.max.x - _b.min.x, _b.max.z - _b.min.z) < CHUNK.minExtent) return;
+    if (Math.max(_b.max.x - _b.min.x, _b.max.z - _b.min.z) < (opts.minExtent ?? CHUNK.minExtent)) return;
     const tris = (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1);
     if (tris < (opts.minTris ?? CHUNK.minTris)) return;
     // instanced: only plain static props (no per-instance colour, not updated later, e.g. night light pools)

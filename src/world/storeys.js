@@ -11,15 +11,6 @@ export const HCHAR = { 0: 'h', 1.5: 'i', 3: 'I' };
 import { ALT } from './maps/index.js';
 
 export const HOUSES = ALT ? (ALT.HOUSES || []) : [
-  // Vieille-Ville
-  { id: 'marche', x0: -126, x1: -112, z0: -6, z1: 2, base: 1.5, floors: 3, roof: true, stair: 'E', doors: [['S', -119], ['W', -2], ['E', 1]], win: 'SW' },        // Maison haute du Marché: NE corner of the Grande Place, over site D; through to the Boulangerie
-  { id: 'boulangerie', x0: -112, x1: -100, z0: -6, z1: 2, base: 1.5, floors: 2, roof: true, stair: 'N', doors: [['E', -1], ['S', -106]], win: 'E', skip: 'W' }, // Grande Place -> Marché -> here -> Café / east street (W wall = the Marché's)
-  { id: 'grenier', x0: -162, x1: -152, z0: -4, z1: 4, base: 1.5, floors: 3, roof: true, stair: 'N', doors: [['W', 1.5], ['E', 1.5], ['S', -157]], win: 'SEW' }, // Grenier: NW corner of the Grande Place, through house from the west landing
-  { id: 'pecheurs', x0: -112, x1: -100, z0: 36, z1: 44, base: 0, floors: 2, roof: true, stair: 'E', doors: [['S', -109], ['N', -103]], win: 'SNW' }, // over the harbour (west insertion)
-  { id: 'remparts', x0: -140, x1: -128, z0: -58, z1: -48, base: 3, floors: 2, roof: true, stair: 'N', doors: [['S', -134]], win: 'S' }, // Haute-Ville, over Rue Haute and the Place Haute
-  // Gare
-  { id: 'aiguillage', x0: 82, x1: 90, z0: -28, z1: -20, base: 0, floors: 3, roof: true, stair: 'W', doors: [['E', -26]], win: 'SE', m: 'stone' }, // Poste d'aiguillage over the yard
-  { id: 'depot', x0: 120, x1: 132, z0: 24, z1: 36, base: 0, floors: 2, roof: true, stair: 'W', doors: [['N', 128], ['S', 126], ['E', 30]], win: 'NSE', m: 'corr' }, // over the yard and Rue du Triage
   // Citadelle
   { id: 'capitainerie', x0: 14, x1: 24, z0: 42, z1: 48, base: 0, floors: 2, roof: true, stair: 'N', doors: [['S', 21]], win: 'SEW' },    // over the port
 ];

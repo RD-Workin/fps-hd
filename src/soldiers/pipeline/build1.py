@@ -1,4 +1,4 @@
-import sys; sys.path.insert(0, '/tmp/claude-0/sb')
+import sys; sys.path.insert(0, '.')
 import bpy, bmesh, math
 from mathutils import Vector, Matrix
 from geo import *

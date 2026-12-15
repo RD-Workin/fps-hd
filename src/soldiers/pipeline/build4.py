@@ -1,4 +1,4 @@
-import sys; sys.path.insert(0, '/tmp/claude-0/sb')
+import sys; sys.path.insert(0, '.')
 import bpy, bmesh, math
 import numpy as np
 from mathutils import Vector, Matrix
@@ -8,11 +8,12 @@ O = bpy.data.objects; man, rig, sold, rifle, mag = O['Mannequin'], O['Rig'], O['
 # ---------------- textures: albedo*AO, ORM
 from PIL import Image
 L = lambda n: np.asarray(Image.open(f'./tex_{n}.png').convert('L'), dtype=np.float32) / 255
-alb = np.asarray(Image.open('./tex_albedo.png').convert('RGB'), dtype=np.float32) / 255
 ao, ro, me = L('ao'), L('rough'), L('metal')
 ao = np.clip(ao * 1.1, 0, 1)
-alb = np.clip(alb * (0.62 + 0.38 * ao)[..., None] * 1.12, 0, 1)
-Image.fromarray((alb * 255 + .5).astype(np.uint8)).save('./out_albedo.png')
+for team in ('ATK', 'DEF'):
+    alb = np.asarray(Image.open(f'./tex_albedo_{team}.png').convert('RGB'), dtype=np.float32) / 255
+    alb = np.clip(alb * (0.62 + 0.38 * ao)[..., None] * 1.12, 0, 1)
+    Image.fromarray((alb * 255 + .5).astype(np.uint8)).save('./out_albedo.png' if team == 'ATK' else './out_albedo_DEF.png')
 Image.fromarray((np.stack([ao, ro, me], -1) * 255 + .5).astype(np.uint8)).save('./out_orm.png')
 Image.open('./tex_normal.png').convert('RGB').save('./out_normal.png')
 def gltf_mat(name, metal_default=1.0):

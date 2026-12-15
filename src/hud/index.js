@@ -107,7 +107,7 @@ function markup() {
       <div class="nv-card nv-stats"><h3>VOTRE MATCH <small>JOUEUR</small></h3><div class="nv-statgrid"></div></div>
       <div class="nv-card nv-c-keys"><h3>COMMANDES <small>AZERTY</small></h3><div class="nv-keys">${keys}</div></div>
       <div class="nv-card"><h3>PARTIE</h3><div class="nv-set">
-        <label>Carte</label><div class="nv-seg" data-set="map">${MAPS.map(m => `<button data-v="${m.id}"${m.id === MAP_ID ? ' class="on"' : ''}>${m.short}</button>`).join('')}</div>
+        ${MAPS.length > 1 ? `<label>Carte</label><div class="nv-seg" data-set="map">${MAPS.map(m => `<button data-v="${m.id}"${m.id === MAP_ID ? ' class="on"' : ''}>${m.short}</button>`).join('')}</div>` : ''}
         <label>Mode de jeu</label><div class="nv-seg nv-seg-mode" data-set="mode"><button data-v="sd">RECHERCHE &amp; DESTRUCTION</button><button data-v="ctf">CAPTURE DU DRAPEAU</button><button data-v="zombie">ZOMBIES</button><button data-v="ffa">MÊLÉE GÉNÉRALE</button><button data-v="comp">COMPÉTITIF</button></div>
         <label data-only="comp">Format</label><div data-only="comp" class="nv-seg" data-set="cformat"><button data-v="4">COURT · 4 MANCHES</button><button data-v="7">STANDARD · 7</button><button data-v="13">LONG · 13</button></div>
         <label data-zm>Difficulté qui monte par</label><div class="nv-seg" data-zm data-set="zprog"><button data-v="count">NOMBRE</button><button data-v="speed">VITESSE</button><button data-v="both">LES DEUX</button></div>
@@ -272,7 +272,7 @@ export function createHud(ctx) {
     for (const b of E.night.children) b.classList.toggle('on', b.dataset.v === settings.night);
     if (E.subT) E.subT.textContent = [ctx.world?.mapShort || 'PORT-CASSIS', settings.night === 'night' ? 'OPS DE NUIT' : '', WX_LABEL[ctx.world?.weather?.kind] || ''].filter(Boolean).join(' · ');
     // objective sets (2 to 4 sites) exist on Port-Cassis only: the other maps always play A/B
-    for (const el of [E.obj, E.obj?.previousElementSibling]) if (el) el.style.display = MAP_ID === 'port' ? '' : 'none';
+    for (const el of [E.obj, E.obj?.previousElementSibling]) if (el) el.style.display = 'none'; // Citadelle seule: one A/B objective set, nothing to choose
     try { settings.skill = ctx.bots?.setSkill?.(settings.skill) ?? settings.skill; } catch (e) { console.warn('[hud] skill', e); }
     for (const b of E.skill.children) b.classList.toggle('on', b.dataset.v === settings.skill);
     try { ctx.game?.setPreferredSide?.(settings.side); } catch (e) { console.warn('[hud] side', e); }
@@ -380,7 +380,7 @@ export function createHud(ctx) {
     back: () => { if (E.sbEnd.classList.contains('on')) { pinEnd(false); return; } if (menuMode === 'pause') E.playBtn.click(); }, play: () => E.playBtn.click() });
   E.side.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { settings.side = v; save(settings); applySettings(); if (ctx.game?.started) toast('Camp appliqué à la prochaine partie'); } });
   E.skill.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { settings.skill = b.dataset.v; save(settings); applySettings(); if (ctx.game?.started) toast(`Difficulté des ennemis : ${b.textContent}`); } });
-  E.map.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v && v !== MAP_ID) { for (const b of E.map.children) b.classList.toggle('on', b.dataset.v === v); toast('Chargement de la carte…'); setTimeout(() => switchMap(v), 60); } });
+  E.map?.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v && v !== MAP_ID) { for (const b of E.map.children) b.classList.toggle('on', b.dataset.v === v); toast('Chargement de la carte…'); setTimeout(() => switchMap(v), 60); } });
   E.night.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v && v !== settings.night) { settings.night = v; save(settings); applySettings(); if (ctx.game?.started) toast(v === 'night' ? 'Ops de nuit : lampe torche sur F' : 'Retour au jour'); } });
   E.obj.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { settings.obj = v; save(settings); applySettings(); if (ctx.game?.started) toast('Objectifs appliqués à la prochaine manche'); } });
   E.zprog.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { settings.zprog = v; save(settings); applySettings(); if (ctx.game?.started && zmode()) toast('Appliqué à partir de la prochaine vague'); } });

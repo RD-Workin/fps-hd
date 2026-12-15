@@ -10,7 +10,6 @@ import { buildRoofAccess, roofNav, roofFloorAt } from './roofaccess.js';
 import { createKit } from './props.js';
 import { buildShip } from './ship.js';
 import { dressZones } from './zones.js';
-import { dressGrand } from './grandZones.js';
 import { extendKit } from './kit2.js';
 import { buildAtmosphere, buildDistant, buildDust, buildComposer } from './env.js';
 import { createShadowCache } from './shadowCache.js';
@@ -20,10 +19,15 @@ import { createNight } from './night.js';
 import { createWeather } from './weather.js';
 import { createDebris } from './debris.js';
 import { ALT, MAP } from './maps/index.js';
+import { loadScans } from './scans.js';
+import { hdEnabled, loadHDMap } from './hdmap.js';
+import { createHDProps } from './hdprops.js';
+import { chunkStatics } from '../core/chunks.js';
 
 export function createWorld(ctx) {
   const { scene, physics, renderer } = ctx;
   const Tx = buildTextures(renderer);
+  loadScans(Tx, () => { ctx.events?.emit?.('world:scans'); renderer.shadowMap.needsUpdate = true; });
   const uTime = { value: 0 };
   renderer.toneMappingExposure = 1.22; // readability: bright, readable shade
 
@@ -67,24 +71,32 @@ export function createWorld(ctx) {
   }
 
   // ---------- content ----------
-  buildTerrain(T, G, addSolid);
-  buildBuildings(G, T, addSolid);
+  // terrain + buildings: colliders as always; their procedural look goes to a separate set (GO) that is hidden once the
+  // photoreal Citadelle (hdmap.js) is loaded, and stays as the fallback if it fails / with ?hd=0
+  const GO = {}; for (const k in MAT) GO[k] = new Geo(TILE[k]); GO.groundTop = new Geo(2.4);
+  buildTerrain(T, GO, addSolid);
+  buildBuildings(GO, T, addSolid);
   const B3 = a => new THREE.Box3(new THREE.Vector3(a[0], a[1], a[2]), new THREE.Vector3(a[3], a[4], a[5]));
   const storeyNav = buildStoreys(G, addSolid, B3, col);
   // floor under (x, z): with a height y, the storey of a multi-storey house the actor stands on (else the terrain)
   let roofLayers = []; // filled once the roof stairs exist (below)
   const floorAt = (x, z, y) => storeyFloorAt(x, z, y) ?? roofFloorAt(roofLayers, x, z, y) ?? ALT?.deckFloorAt?.(x, z, y) ?? T.floorAt(x, z);
   const K = extendKit(createKit(G, Tx, T, physics, addSolid, scene));
+  const HDP = !ALT && hdEnabled() ? createHDProps() : null; // photoreal props: kit look redirected to the legacy set
+  if (HDP) HDP.wrap(K, GO);
   let altRig = null; // alternative map: its own dressing (rock walls, water, decks, props)
-  if (ALT) altRig = ALT.dress(K, { scene, MAT, Tx, uTime }); else { buildShip(K); dressZones(K); dressGrand(K); }
+  if (ALT) altRig = ALT.dress(K, { scene, MAT, Tx, uTime }); else { buildShip(K); dressZones(K); }
   const breakables = createBreakables(ctx, { T, navColliders, Tx }); // boards / fences / doors that bullets break
-  const roofStairs = buildRoofAccess(G, T, physics, addSolid, col); // outdoor stairs up to the walkable flat roofs
-  { const R = roofNav(roofStairs, T); roofLayers = R.nav; storeyNav.push(...R.nav); HOUSE_HOLDS.push(...R.holds); } // bots: roofs = one-floor 'houses'
+  // roofs are out of play (no outdoor stairs up to them): simpler, denser street-level dressing. ?roofs=1 brings them back
+  const ROOFS = typeof location !== 'undefined' && /[?&]roofs=1\b/.test(location.search);
+  const roofStairs = ROOFS ? buildRoofAccess(G, T, physics, addSolid, col) : []; // outdoor stairs up to the walkable flat roofs
+  if (ROOFS) { const R = roofNav(roofStairs, T); roofLayers = R.nav; storeyNav.push(...R.nav); HOUSE_HOLDS.push(...R.holds); } // bots: roofs = one-floor 'houses'
   const { waterMat } = K.finish();
+  if (HDP) HDP.fromKit(K);
   buildDistant(G, scene);
   const noAO = [];
   if (altRig?.noAO) noAO.push(...altRig.noAO); // water surfaces of an alternative map stay out of the AO pre-pass
-  const GB = ALT ? { minX: ALT.BOUNDS.minX - 2, maxX: ALT.BOUNDS.maxX + 2, minZ: ALT.BOUNDS.minZ - 2, maxZ: ALT.BOUNDS.maxZ + 2 } : { minX: -178, maxX: 178, minZ: -66, maxZ: 66 };
+  const GB = ALT ? { minX: ALT.BOUNDS.minX - 2, maxX: ALT.BOUNDS.maxX + 2, minZ: ALT.BOUNDS.minZ - 2, maxZ: ALT.BOUNDS.maxZ + 2 } : { minX: -82, maxX: 82, minZ: -66, maxZ: 66 };
   const groundMat = groundMaterial(Tx, groundMask(T, navColliders, GB, ALT?.SAND), GB);
   for (const k in G) {
     if (!G[k].p.length) continue;
@@ -92,11 +104,18 @@ export function createWorld(ctx) {
     m.name = 'world_' + k; m.userData.static = true; scene.add(m);
     if (k === 'decal') { m.renderOrder = 1; noAO.push(m); }
   }
+  const legacy = new THREE.Group(); legacy.name = 'world_legacy'; scene.add(legacy);
+  for (const k in GO) {
+    if (!GO[k].p.length) continue;
+    const m = GO[k].mesh(k === 'groundTop' ? groundMat : MAT[k], { cast: k !== 'decal' && k !== 'glow' && k !== 'groundTop', receive: true });
+    m.name = 'legacy_' + k; m.userData.static = true; legacy.add(m);
+    if (k === 'decal') { m.renderOrder = 1; noAO.push(m); }
+  }
   // ground plane (level 0) + sea
   const gGeo = new Geo(2.4); const E = 300;
   const ZS = ALT ? E : 56; // Port-Cassis: the sea starts at the quay (z 56)
   gGeo.quad([-E, 0, ZS], [E, 0, ZS], [E, 0, -E], [-E, 0, -E], [0, 1, 0], [-E / 2.4, -ZS / 2.4, E / 2.4, E / 2.4], [1, 1, 1]);
-  const ground = gGeo.mesh(groundMat, { cast: false }); ground.name = 'world_ground'; ground.userData.static = true; scene.add(ground);
+  const ground = gGeo.mesh(groundMat, { cast: false }); ground.name = 'world_ground'; ground.userData.static = true; legacy.add(ground);
   const seaMat = new THREE.MeshStandardMaterial({ color: 0x2f6474, roughness: 0.1, metalness: 0.15, normalMap: Tx.sand.normalMap, normalScale: new THREE.Vector2(0.35, 0.35) });
   seaMat.normalMap = Tx.sand.normalMap.clone(); seaMat.normalMap.repeat.set(40, 40); seaMat.normalMap.needsUpdate = true;
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, 500), seaMat); sea.rotation.x = -Math.PI / 2; sea.position.set(0, -1.1, 306); sea.receiveShadow = true; sea.userData.static = true; if (!ALT) scene.add(sea);
@@ -109,7 +128,7 @@ export function createWorld(ctx) {
   const night = createNight(ctx, { atm, dust, post, glowMat: MAT.glow, lights: K.lights, floorAt: T.floorAt, noAO });
   scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh) { o.updateMatrix(); o.updateMatrixWorld(true); } if (o.isMesh) o.userData.static = true; });
   // light destructibles (jars, crates): instanced, NOT static (instances vanish when shot, so no chunking / shadow bake)
-  const debris = createDebris(ctx, { navColliders, floorAt: T.floorAt, Tx, bounds: BOUNDS, avoid: [...SPAWNS.ATK, ...SPAWNS.DEF, ...Object.values(INSERTIONS).flat(), ...Object.values(POSTS).flat(), ...ALL_SITES, ...Object.values(CTF.bases).map(([x, z]) => ({ x, z }))].filter(Boolean), breakables });
+  const debris = createDebris(ctx, { navColliders, floorAt: T.floorAt, Tx, bounds: BOUNDS, avoid: [...SPAWNS.ATK, ...SPAWNS.DEF, ...Object.values(INSERTIONS).flat(), ...Object.values(POSTS).flat(), ...ALL_SITES, ...Object.values(CTF.bases).map(([x, z]) => ({ x, z })), ...NAV.chokes.map(([x, z]) => ({ x, z })), ...Object.values(NAV.routes).flat(2).map(([x, z]) => ({ x, z }))].filter(Boolean), breakables });
   // weather (rain / storm / fog) over the day or night lighting: weather.js
   const weather = createWeather(ctx, { atm, night, mats: [MAT.plaster, MAT.stone, MAT.concrete, MAT.roof, MAT.wood, MAT.metal, MAT.paint, groundMat], dust, noAO, bounds: BOUNDS });
 
@@ -120,7 +139,30 @@ export function createWorld(ctx) {
   // frames = micro-stutter). LOW never refreshes (static shadows only).
   renderer.shadowMap.autoUpdate = false;
   const SH = createShadowCache(renderer, atm.sun, scene);
-  let shadowDirty = true, frame = 0;
+  let shadowDirty = true, frame = 0, hdProps = null;
+  if (!ALT && hdEnabled()) {
+    const scat = fetch((import.meta.env?.BASE_URL ?? '/') + 'assets/world/map/scatter.json').then(r => r.ok ? r.json() : []).catch(() => []);
+    Promise.all([loadHDMap({ scene, renderer }), scat.then(l => { HDP.scatter(l); return HDP.load({ scene, renderer }); })]).then(([root, props]) => {
+      for (const n of ['props_crates', 'props_barrels']) { const m = scene.getObjectByName(n); if (m) m.visible = false; }
+      console.log('[world] HD props', props.userData.count, 'tris', props.userData.tris);
+      // map meshes straight under the scene (baked transforms) and split into 48 m tiles: frustum culling per tile
+      const only = new Set(); root.updateMatrixWorld(true);
+      for (const o of [...root.children.flatMap(c => [c, ...c.children])]) if (o.isMesh) { o.matrix.copy(o.matrixWorld); o.matrixWorld.copy(o.matrix); scene.add(o); only.add(o); }
+      chunkStatics(scene, { tile: 48, minExtent: 30, minTris: 2000, only });
+      noAO.push(props); hdProps = props; // props stay out of the AO pre-pass (it was a second full draw of ~240 k triangles)
+      // procedural pieces still in view (the harbour master's house, terrace walls, kiosks): HD scans instead of the
+      // procedural textures (procedural UVs: 1 per 4 m plaster, 1.4 m stone; scans: 3 m plaster, 1.6 m stone)
+      const reskin = async (k, n, rep) => {
+        const m = scene.getObjectByName('world_' + k); if (!m || !root.userData.material) return;
+        const s = await root.userData.material(n); s.vertexColors = true;
+        for (const t of ['map', 'normalMap', 'roughnessMap']) if (s[t]) { s[t] = s[t].clone(); s[t].repeat.set(rep, rep); s[t].needsUpdate = true; }
+        m.material = s; SH.reset(); shadowDirty = true;
+      };
+      reskin('plaster', 'plaster_worn', 4 / 3); reskin('stone', 'stone', 1.4 / 1.6);
+      legacy.visible = false; SH.reset(); shadowDirty = true;
+      const hm = new Set(); root.traverse(o => { if (o.isMesh && !/glass|water/.test(o.material.name)) hm.add(o.material); }); weather.addMats([...hm]); ctx.events?.emit?.('world:hd', root);
+    }).catch(e => console.warn('[world] HD map not loaded, procedural kept', e));
+  }
   function renderShadowsThisFrame() {
     frame++;
     if (shadowDirty) { SH.beginBake(); shadowDirty = false; return; }
@@ -223,6 +265,7 @@ export function createWorld(ctx) {
     update(dt) {
       night.update(dt);
       weather.update(dt);
+      hdProps?.userData.update?.(ctx.camera.position, dt);
       debris.update(dt);
       uTime.value += dt;
       if (waterMat?.normalMap) waterMat.normalMap.offset.set(uTime.value * 0.02, uTime.value * 0.013);

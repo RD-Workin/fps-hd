@@ -60,7 +60,7 @@ ctx.hud = createHud(ctx);         // DOM HUD, minimap, hitmarkers, menus
 ctx.refreshActors = () => { ctx.actors = [ctx.player, ...ctx.bots.list]; };
 ctx.refreshActors();
 ctx.game.init?.();
-window.__ctx = ctx; // debug
+window.__ctx = ctx; window.__THREE = THREE; // debug
 
 // Shader warm-up: compile every material in the scene (incl. hidden ones: muzzle flash, impacts, blood, bomb, explosion,
 // killcam ghost) while the menu is shown, so the first shot / plant / explosion does not freeze the game for a moment.

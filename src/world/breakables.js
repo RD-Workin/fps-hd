@@ -10,13 +10,6 @@ import { ALT } from './maps/index.js';
 // ax: the axis the panel runs along ('x' = spans x at z = p, 'z' = spans z at x = p); a..b its extent.
 // kind: planks (boarded opening, 2.6 m), fence (site hoarding, 2.1 m), door (2.2 m).
 export const BREAKABLES = ALT ? (ALT.BREAKABLES || []) : [
-  // Vieille-Ville (grand.js v6)
-  { kind: 'planks', ax: 'z', p: -136, a: 32, b: 36 },      // Halle aux poissons, west door (from the Cour des Pêcheurs)
-  { kind: 'planks', ax: 'x', p: 39, a: -122, b: -120 },    // Halle aux poissons, small south door
-  { kind: 'fence', ax: 'z', p: -162, a: 30, b: 34 },       // west passage <-> Cour des Pêcheurs
-  { kind: 'door', ax: 'z', p: -101, a: 6, b: 8 },          // Café du Marché, back door (east street)
-  { kind: 'fence', ax: 'x', p: -19, a: -100, b: -84 },     // site hoarding across the east lane + Cour de l'Église (Notable -> Rue de l'Église)
-  { kind: 'fence', ax: 'z', p: -153, a: -22, b: -14 },     // Jardins du Cloître <-> Parvis
 ];
 const SPEC = {
   planks: { h: 2.6, t: 0.14, hp: 160, hex: 0x8a6440 },
