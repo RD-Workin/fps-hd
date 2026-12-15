@@ -87,8 +87,10 @@ export function createWorld(ctx) {
   let altRig = null; // alternative map: its own dressing (rock walls, water, decks, props)
   if (ALT) altRig = ALT.dress(K, { scene, MAT, Tx, uTime }); else { buildShip(K); dressZones(K); }
   const breakables = createBreakables(ctx, { T, navColliders, Tx }); // boards / fences / doors that bullets break
-  const roofStairs = buildRoofAccess(G, T, physics, addSolid, col); // outdoor stairs up to the walkable flat roofs
-  { const R = roofNav(roofStairs, T); roofLayers = R.nav; storeyNav.push(...R.nav); HOUSE_HOLDS.push(...R.holds); } // bots: roofs = one-floor 'houses'
+  // roofs are out of play (no outdoor stairs up to them): simpler, denser street-level dressing. ?roofs=1 brings them back
+  const ROOFS = typeof location !== 'undefined' && /[?&]roofs=1\b/.test(location.search);
+  const roofStairs = ROOFS ? buildRoofAccess(G, T, physics, addSolid, col) : []; // outdoor stairs up to the walkable flat roofs
+  if (ROOFS) { const R = roofNav(roofStairs, T); roofLayers = R.nav; storeyNav.push(...R.nav); HOUSE_HOLDS.push(...R.holds); } // bots: roofs = one-floor 'houses'
   const { waterMat } = K.finish();
   if (HDP) HDP.fromKit(K);
   buildDistant(G, scene);

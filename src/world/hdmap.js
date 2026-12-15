@@ -23,6 +23,45 @@ const DEF = {
   awning_red: { color: 0x9a2a20, rough: 0.85, side: 2 }, awning_green: { color: 0x255a3a, rough: 0.85, side: 2 }, awning_blue: { color: 0x22406e, rough: 0.85, side: 2 },
 };
 
+// Ground / wall surface pass (world space, so it never tiles with the scans): large-scale tone & roughness variation
+// (breaks the texture repeat), oil / tyre stains and rain puddles on the ground (dark, mirror-smooth, flat normal:
+// they pick up the sky / HDRI reflections), soot at the foot of walls. ground = 1 for streets, 0 for walls.
+const NOISE = `
+  float hdH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float hdN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hdH(i), hdH(i + vec2(1, 0)), f.x), mix(hdH(i + vec2(0, 1)), hdH(i + vec2(1, 1)), f.x), f.y); }
+  float hdF(vec2 p){ float a = 0.0, w = 0.5; for (int i = 0; i < 4; i++) { a += w * hdN(p); p = p * 2.03 + 17.1; w *= 0.5; } return a; }`;
+export function surfaceFX(m, { ground = 0, puddles = 0, stains = 0, macro = 0.18 } = {}) {
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    prev?.call(m, sh, r);
+    sh.vertexShader = 'varying vec3 vHdP; varying vec3 vHdN;\n' + sh.vertexShader.replace('#include <project_vertex>',
+      '#include <project_vertex>\n vHdP = (modelMatrix * vec4(transformed, 1.0)).xyz; vHdN = normalize(mat3(modelMatrix) * objectNormal);');
+    sh.fragmentShader = 'varying vec3 vHdP; varying vec3 vHdN;\n' + NOISE + '\n' + sh.fragmentShader
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        float hdUp = smoothstep(0.75, 0.95, vHdN.y) * ${ground.toFixed(2)};
+        vec2 hdXZ = abs(vHdN.y) > 0.5 ? vHdP.xz : vec2(vHdP.x + vHdP.z, vHdP.y);
+        float hdM = hdF(hdXZ * 0.045);
+        diffuseColor.rgb *= 1.0 + (hdM - 0.5) * ${(macro * 2).toFixed(2)};
+        float hdSt = smoothstep(0.58, 0.8, hdF(vHdP.xz * 0.22 + 31.0)) * hdUp * ${stains.toFixed(2)};
+        diffuseColor.rgb *= 1.0 - 0.45 * hdSt;
+        float hdPd = smoothstep(0.6, 0.66, hdF(vHdP.xz * 0.09 + 7.0) + 0.08 * hdN(vHdP.xz * 1.7)) * hdUp * ${puddles.toFixed(2)};
+        float hdWet = max(hdPd, smoothstep(0.5, 0.6, hdF(vHdP.xz * 0.09 + 7.0)) * hdUp * ${puddles.toFixed(2)} * 0.6);
+        diffuseColor.rgb *= 1.0 - 0.35 * hdWet;`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = clamp(roughnessFactor * (1.0 + (hdM - 0.5) * 0.4) - 0.15 * hdSt, 0.04, 1.0);
+        roughnessFactor = mix(roughnessFactor, 0.04, hdPd); roughnessFactor = mix(roughnessFactor, roughnessFactor * 0.55, hdWet - hdPd);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        normal = normalize(mix(normal, normalize(vNormal), hdPd * 0.92));`);
+  };
+  const key = m.customProgramCacheKey?.bind(m);
+  m.customProgramCacheKey = () => (key ? key() : '') + `|hdfx${ground}${puddles}${stains}${macro}`;
+}
+
+const GROUND = {
+  asphalt: { ground: 1, puddles: 1, stains: 1, macro: 0.2 }, concrete: { ground: 1, puddles: 0.8, stains: 0.8, macro: 0.2 },
+  cobble: { ground: 1, puddles: 0.7, stains: 0.3, macro: 0.16 }, quay: { ground: 1, puddles: 0.9, stains: 0.6, macro: 0.2 },
+};
 export function hdEnabled() {
   return !(typeof location !== 'undefined' && /[?&]hd=0\b/.test(location.search));
 }
@@ -43,6 +82,7 @@ export function loadHDMap({ scene, renderer }) {
       if (arm) { m.roughnessMap = arm; if (d.metal) m.metalnessMap = arm; }
     }
     if (d.grime) grime(m, { amount: d.grime, ground: 1.2, streak: 0.22 });
+    if (d.tex) surfaceFX(m, GROUND[name] || { macro: 0.14 });
     m.name = 'hd_' + name; return m;
   };
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);

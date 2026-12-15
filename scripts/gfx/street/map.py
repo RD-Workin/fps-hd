@@ -171,19 +171,36 @@ SCAT = []
 CLUT = {'house': ['trashbag', 'trashbag', 'cardboard_box_01', 'propane_tank', 'metal_jerrycan', 'plastic_crate_03', 'metal_trash_can', 'plastic_monobloc_chair_01', 'cement_bag', 'utility_box_01', 'fire_hydrant'],
         'shed': ['portable_generator', 'metal_tool_chest', 'hand_truck', 'industrial_storage_cart', 'metal_jerrycan_green', 'compost_bags', 'propane_tank', 'utility_box_02', 'trashbag', 'plastic_crate_01']}
 DEPTH = {'industrial_storage_cart': 0.6, 'compost_bags': 0.5, 'portable_generator': 0.35, 'utility_box_02': 0.25, 'utility_box_01': 0.25}
+# city detail pass: small clutter clusters along the walls (jars, crates, cans, sacks...), every ~3.5 m with a chance
+SMALL = {'house': ['planter_pot_clay', 'ceramic_vase_01', 'ceramic_vase_02', 'ceramic_vase_03', 'ceramic_vase_04', 'antique_ceramic_vase_01',
+                   'wicker_basket_01', 'wooden_bucket_01', 'plastic_bottle_gallon', 'can_rusted', 'oil_tin', 'wooden_stool_01',
+                   'folding_wooden_stool', 'plastic_jerrycan', 'cement_bag', 'trashbag', 'cardboard_box_01', 'wooden_crate_01'],
+         'shed': ['ammo_box', 'can_rusted', 'oil_tin', 'plastic_jerrycan', 'small_lpg_tank', 'wooden_crate_02', 'plastic_crate_02',
+                  'metal_jerrycan', 'plastic_bottle_gallon', 'cement_bag', 'WetFloorSign_01', 'wooden_crate_01'],
+         'rampart': ['ammo_box', 'wooden_crate_01', 'cement_bag', 'can_rusted', 'plastic_jerrycan', 'wooden_crate_02']}
+SDEPTH = {'wooden_crate_01': 0.25, 'wooden_crate_02': 0.3, 'wicker_basket_01': 0.25, 'folding_wooden_stool': 0.3, 'wooden_stool_01': 0.28}
 def scatter_run(F, Lr, base, kind, rr):
     R3 = F.to_3x3(); w = R3 @ Vector((0, 0, 1))
+    gx, gz = w.x, -w.y
     for u in (0.9, Lr - 0.9):
-        if rr.random() > 0.32: continue
+        if rr.random() > 0.32 or kind not in CLUT: continue
         n = rr.choice(CLUT[kind]); d = DEPTH.get(n, 0.32)
         p = F @ Vector((u, 0, d))
-        gx, gz = w.x, -w.y
         SCAT.append([n, round(p.x, 3), round(base, 3), round(-p.y, 3), round(math.atan2(gx, gz) + (rr.random() - 0.5) * 0.5, 3)])
         if rr.random() < 0.3 and kind == 'house':
             SCAT.append(['power_box_01', round((F @ Vector((u + (0.8 if u < 1 else -0.8), 1.2, 0.2))).x, 3), round(base + 1.2, 3), round(-(F @ Vector((u + (0.8 if u < 1 else -0.8), 1.2, 0.2))).y, 3), round(math.atan2(gx, gz), 3)])
         if rr.random() < 0.35 and kind == 'shed':
             q = F @ Vector((u + (1.2 if u < 1 else -1.2), 2.9, 0.2))
             SCAT.append(['exterior_aircon_unit', round(q.x, 3), round(base + 2.9, 3), round(-q.y, 3), round(math.atan2(gx, gz), 3)])
+    # clusters of 1-4 small items in between the run ends
+    u = 2.2 + rr.random() * 1.5
+    while u < Lr - 2.0:
+        if rr.random() < 0.5:
+            for k in range(1 + int(rr.random() * 3.5)):
+                n = rr.choice(SMALL.get(kind, SMALL['house'])); d = SDEPTH.get(n, 0.2) + rr.random() * 0.15
+                p = F @ Vector((u + (rr.random() - 0.5) * 0.9, 0, d))
+                SCAT.append([n, round(p.x, 3), round(base, 3), round(-p.y, 3), round(math.atan2(gx, gz) + (rr.random() - 0.5) * 2.0, 3)])
+        u += 3.0 + rr.random() * 1.5
 for bi, s_ in enumerate(blocks):
     x0, y0, z0, x1, y1, z1 = s_['b']; xm, zm = (x0 + x1) / 2, (z0 + z1) / 2
     rr = random.Random(bi * 7919 + int(xm * 13 + zm * 7))

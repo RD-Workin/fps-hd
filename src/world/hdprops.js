@@ -21,7 +21,11 @@ export function createHDProps() {
     const { Car, Jersey, Lamp, Tyres } = K;
     // low-poly foliage blobs on walls and net piles: no photoreal match at this budget, left out of the HD look
     for (const k of ['vine', 'NetPile']) if (K[k]) K[k] = legacy(K[k]);
-    K.Car = (x, z, alongX, c) => { legacy(Car)(x, z, alongX, c); add('covered_car', x, K.F(x, z), z, { ry: alongX ? R : 0, fit: [1.8, 1.45, 4.6] }); };
+    K.Car = (x, z, alongX, c) => { // covered sedans and burnt-out wrecks (CC-BY)
+      legacy(Car)(x, z, alongX, c); const h = hash(x, z, 9);
+      if (h < 0.5) add('covered_car', x, K.F(x, z), z, { ry: alongX ? R : 0, fit: [1.8, 1.45, 4.6] });
+      else add(h < 0.75 ? 'burned_car_a' : 'burned_car_b', x, K.F(x, z), z, { ry: (alongX ? R : 0) + (hash(x, z, 8) < 0.5 ? Math.PI : 0), fit: [1.8, 1.25, 4.5] });
+    };
     K.Jersey = (x, z, alongX, L = 3) => {
       legacy(Jersey)(x, z, alongX, L);
       const n = Math.max(1, Math.round(L / 1.55)), l = L / n;
@@ -33,14 +37,68 @@ export function createHDProps() {
       if (L) { L.x = x; L.z = z; L.y = y + 3.55; }
       add('street_lamp_01', x, y, z, { ry: ang, s: [1.08, 1.08, 1.08] });
     };
+    // city detail pass: cartoon dressing -> photoreal models (colliders unchanged, foliage / bunting / slabs dropped)
+    const { Pot, Planter, Bench, CafeTable, Container, Truck, Palm, Cypress, Tree, fountain } = K;
+    // square fountain -> the zellige wall fountain (CC-BY) in the basin footprint; the procedural basin and water hidden
+    if (fountain) K.fountain = (fx, fz) => { const n = K.scene.children.length; legacy(fountain)(fx, fz); for (const o of K.scene.children.slice(n)) o.visible = false; };
+    // palms (Date Palm / Arabic Palmtree, CC-BY) for the procedural palms, cypresses and plane trees (trunk colliders kept)
+    const palmAt = (x, z, h) => add(hash(x, z) < 0.65 ? 'date_palm' : 'arabic_palmtree', x, K.F(x, z), z,
+      { ry: hash(x, z, 1) * 6.28, s: Array(3).fill((h / (hash(x, z) < 0.65 ? 8.5 : 7)) * (0.9 + hash(x, z, 2) * 0.25)) });
+    K.Palm = (x, z, h = 7) => { legacy(Palm)(x, z, h); palmAt(x, z, h + 1); };
+    K.Cypress = (x, z, h = 7) => { legacy(Cypress)(x, z, h); palmAt(x, z, h + 1); };
+    K.Tree = (x, z, h = 6, rad) => { legacy(Tree)(x, z, h, rad); palmAt(x, z, h + 2); };
+    // shipping containers (CC-BY): blue -> 'container_b', others -> 'container_a' (length along x in the model)
+    K.Container = (x0, z0, alongX, c, y = 0, collide = true) => {
+      legacy(Container)(x0, z0, alongX, c, y, collide);
+      const L = 6.1, D = 2.44, H = 2.6, cx = x0 + (alongX ? L : D) / 2, cz = z0 + (alongX ? D : L) / 2, yb = K.F(cx, cz) + y;
+      if (c === 0x2f5f8f) add('container_b', cx, yb, cz, { ry: alongX ? R : 0, fit: [D, H, L] });
+      else add('container_a', cx, yb, cz, { ry: (alongX ? 0 : R) + (hash(cx, cz) < 0.5 ? Math.PI : 0), fit: [L, H, D] });
+    };
+    // military truck (2.5 x 8 along z) -> a Humvee and a technical pick-up nose to tail on its footprint
+    K.Truck = (x, z, c) => {
+      legacy(Truck)(x, z, c); const y = K.F(x, z), flip = hash(x, z) < 0.5 ? Math.PI : 0;
+      add(hash(x, z, 1) < 0.5 ? 'hmmwv' : 'hmmwv_iraq', x, y, z + 1.6, { ry: flip, fit: [2.3, hash(x, z, 1) < 0.5 ? 1.84 : 4.0, 4.6] });
+      add('technical_truck', x, y, z - 2.5, { ry: flip });
+    };
+    for (const k of ['Bush', 'Floor', 'bunting', 'flowers']) if (K[k]) K[k] = legacy(K[k]);
+    const JARS = ['antique_ceramic_vase_01', 'ceramic_vase_01', 'ceramic_vase_02', 'ceramic_vase_04', 'planter_pot_clay', 'ceramic_vase_03'];
+    const OLD = ['old_pot_a', 'old_pot_c', 'old_pot_d', 'old_pot_f']; // terracotta jars at real size (CC-BY)
+    K.Pot = (x, z, s = 1, hex) => {
+      legacy(Pot)(x, z, s, hex); const y = K.F(x, z), n = 1 + Math.floor(hash(x, z) * 2.6);
+      for (let i = 0; i < n; i++) { const a = hash(x, z, i) * 6.28, d = i ? 0.28 : 0, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d, m = JARS[Math.floor(hash(px, pz, 2) * JARS.length)];
+        if (hash(px, pz, 5) < 0.5) { add(OLD[Math.floor(hash(px, pz, 6) * OLD.length)], px, y, pz, { ry: hash(px, pz, 3) * 6.28, s: Array(3).fill((0.85 + hash(px, pz, 4) * 0.3) * (i ? 0.75 : 1)) }); continue; }
+        add(m, px, y, pz, { ry: hash(px, pz, 3) * 6.28, s: Array(3).fill(s * (1.5 + hash(px, pz, 4) * 0.6) * (i ? 0.8 : 1)) }); }
+    };
+    K.Planter = (x0, z0, x1, z1, plant = 'bush', h = 0.6) => {
+      legacy(Planter)(x0, z0, x1, z1, plant === 'cypress' ? 'bush' : plant, h); // no tall cypress without its tree
+      const x = (x0 + x1) / 2, z = (z0 + z1) / 2, ax = (x1 - x0) >= (z1 - z0), L = Math.max(x1 - x0, z1 - z0), W = Math.min(x1 - x0, z1 - z0);
+      add(hash(x, z) < 0.5 ? 'planter_box_01' : 'planter_box_02', x, K.F(x, z), z, { ry: ax ? 0 : R, fit: [L, h + 0.15, W] });
+    };
+    K.Bench = (x, z, ry = 0) => { legacy(Bench)(x, z, ry); add('painted_wooden_bench', x, K.F(x, z), z, { ry, fit: [1.7, 0.9, 0.55] }); };
+    K.CafeTable = (x, z, parasol = -1) => { legacy(CafeTable)(x, z, parasol); add('outdoor_table_chair_set_01', x, K.F(x, z), z, { ry: hash(x, z) * 6.28 }); };
     K.Tyres = (x, z, n = 3) => {
       legacy(Tyres)(x, z, n); const y = K.F(x, z);
       for (let i = 0; i < n; i++) add(i === n - 1 && hash(x, z) < 0.4 ? 'rusted_wheel_rim_01' : 'old_tyre', x + (hash(x, z, i) - 0.5) * 0.08, y + 0.145 + i * 0.29, z, { rx: R, ry: hash(x, z, i + 5) * 6, s: i === n - 1 && hash(x, z) < 0.4 ? [1.6, 1.6, 1.6] : [1.6, 1.6, 1.6], centre: true });
     };
   }
 
+  // landmarks (CC-BY models): blind Moorish arcades on long free facades (found by scanning the colliders: tall wall
+  // behind, 3 m of free street in front; set 0.3 m off the wall, no collider), the zellige fountain in the square's
+  // basin, the dock gantry crane as an out-of-bounds backdrop east of the port
+  const ARCADES = [['z', 1, -26, 4], ['z', -1, -6, 16], ['x', 1, 34, -42], ['z', -1, -36, -25], ['z', 1, 14, 14]];
+  function landmarks(K) {
+    const k = 14 / 16.96;
+    for (const [ax, sg, wl, t0] of ARCADES) {
+      const t = t0 + 7, x = ax === 'x' ? wl + sg * 0.3 : t, z = ax === 'x' ? t : wl + sg * 0.3;
+      add('arcade', x, K.F(x, z), z, { ry: ax === 'x' ? R : 0, s: [k, k, k] });
+    }
+    add('zellige_fountain', 1.5, K.F(1.5, 21.5), 21.5, { ry: R, s: [1.15, 1.15, 1.15] });
+    add('gantry_crane', 90, 0, 47, { ry: R });
+  }
+
   // after K.finish(): the instanced crates / barrels become models
   function fromKit(K) {
+    landmarks(K);
     for (const [x, yc, z, s, ry] of K.crates) {
       const h = hash(x, z + yc), y0 = yc - s / 2, c = Math.cos(ry), sn = Math.sin(ry);
       const at = (u, v) => [x + c * u + sn * v, z - sn * u + c * v]; // local (u along x, v along z) -> world
@@ -60,7 +118,13 @@ export function createHDProps() {
   }
 
   // clutter along the walls (map.py): [model, x, y, z, ry]
-  function scatter(list) { for (const [n, x, y, z, ry] of list) add(n, x, y, z, { ry }); }
+  function scatter(list) {
+    for (const [n, x, y, z, ry] of list) {
+      // a few low rubble heaps (photoscan, CC-BY) instead of the clutter: shell-hit corners, kept knee-high
+      if (hash(x, z, 11) < 0.045) { add('rubble_pile', x, y, z, { ry: hash(x, z, 12) * 6.28, s: [0.55, 0.4, 0.55] }); continue; }
+      add(n, x, y, z, { ry });
+    }
+  }
 
   function load({ scene, renderer }) {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
