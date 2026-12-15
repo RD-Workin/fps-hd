@@ -58,6 +58,42 @@ export function surfaceFX(m, { ground = 0, puddles = 0, stains = 0, macro = 0.18
   m.customProgramCacheKey = () => (key ? key() : '') + `|hdfx${ground}${puddles}${stains}${macro}`;
 }
 
+// Port / landing concrete: a second scan (cracked slabs) blended in by a world-space mask, cast slabs 5 m wide with
+// dark expansion joints and a tone per slab, dirt along the joints, a stronger normal map. Runs before surfaceFX's
+// tone / stains / puddles code (same map_fragment hook); surfaceFX's puddle normal flattening still runs after it.
+function concreteFX(m, col2, nor2, slab = 5) {
+  const prev = m.onBeforeCompile, S = slab.toFixed(1);
+  m.normalScale = new THREE.Vector2(1.7, 1.7);
+  m.onBeforeCompile = (sh, r) => {
+    prev?.call(m, sh, r);
+    sh.uniforms.uC2 = { value: col2 }; sh.uniforms.uN2 = { value: nor2 };
+    sh.fragmentShader = 'uniform sampler2D uC2; uniform sampler2D uN2;\n' + sh.fragmentShader
+      .replace('#include <map_fragment>', `
+        float cUp = smoothstep(0.75, 0.95, vHdN.y);
+        vec2 cS = vHdP.xz / ${S} + vec2(0.31, 0.17); vec2 cF = fract(cS);
+        vec2 cO = vec2(hdH(floor(cS) + 2.1), hdH(floor(cS) + 7.9)) * cUp; // each cast slab samples its own part of the scan
+        diffuseColor *= texture2D(map, vMapUv + cO);
+        vec2 cUv = vMapUv * 0.77 + vec2(0.37, 0.11) + cO.yx;
+        float cMask = smoothstep(0.45, 0.6, hdF(vHdP.xz * 0.055 + 3.0)) * cUp;
+        vec3 c2 = texture2D(uC2, cUv).rgb;
+        diffuseColor.rgb = mix(diffuseColor.rgb, c2 * dot(diffuseColor.rgb, vec3(0.33)) / max(dot(c2, vec3(0.33)), 0.05) * 0.5 + c2 * 0.5, cMask);
+        float cD = min(min(cF.x, 1.0 - cF.x), min(cF.y, 1.0 - cF.y)) * ${S};
+        float cJ = (1.0 - smoothstep(0.008, 0.03, cD)) * cUp;
+        float cB = (1.0 - smoothstep(0.03, 0.35, cD)) * cUp;
+        diffuseColor.rgb *= mix(1.0, 0.86 + 0.26 * hdH(floor(cS) + 5.3), cUp);
+        diffuseColor.rgb *= (1.0 - 0.6 * cJ) * (1.0 - 0.14 * cB * hdN(vHdP.xz * 3.0));`)
+      .replace('#include <normal_fragment_maps>', `
+        vec3 mapN = texture2D(normalMap, vNormalMapUv + cO).xyz * 2.0 - 1.0;
+        vec3 mapN2 = texture2D(uN2, cUv).xyz * 2.0 - 1.0;
+        mapN = normalize(mix(mapN, mapN2, cMask)); mapN.xy *= normalScale;
+        normal = normalize(tbn * mapN);`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = min(1.0, roughnessFactor + 0.2 * cJ);`);
+  };
+  const key = m.customProgramCacheKey?.bind(m);
+  m.customProgramCacheKey = () => (key ? key() : '') + '|concrete' + S;
+}
+
 const GROUND = {
   asphalt: { ground: 1, puddles: 1, stains: 1, macro: 0.2 }, concrete: { ground: 1, puddles: 0.8, stains: 0.8, macro: 0.2 },
   cobble: { ground: 1, puddles: 0.7, stains: 0.3, macro: 0.16 }, quay: { ground: 1, puddles: 0.9, stains: 0.6, macro: 0.2 },
@@ -83,6 +119,10 @@ export function loadHDMap({ scene, renderer }) {
     }
     if (d.grime) grime(m, { amount: d.grime, ground: 1.2, streak: 0.22 });
     if (d.tex) surfaceFX(m, GROUND[name] || { macro: 0.14 });
+    if (name === 'concrete' && m.map) { // after surfaceFX: its hooks keep their include tokens for this one
+      const [c2, n2] = await Promise.all([tex(BASE + 'concrete2_col.webp', true), tex(BASE + 'concrete2_nor.webp')]);
+      if (c2 && n2) concreteFX(m, c2, n2);
+    }
     m.name = 'hd_' + name; return m;
   };
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
