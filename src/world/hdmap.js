@@ -99,6 +99,7 @@ export function loadHDMap({ scene, renderer }) {
         o.userData.static = true; o.matrixAutoUpdate = false;
       }
       root.updateMatrixWorld(true); root.traverse(o => { o.matrixAutoUpdate = false; });
+      root.userData.material = material; // index.js reskins the procedural plaster / stone left in view with these scans
       scene.add(root);
       resolve(root);
     }, undefined, reject);

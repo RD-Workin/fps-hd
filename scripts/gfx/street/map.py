@@ -134,6 +134,7 @@ def front(F, length, Hh, st, rr, ground):
         if v < Hh - 1: bx('stone_trim', length / 2, v, 0.05, length, 0.14, 0.1)
     for k, (hh, out) in enumerate(((0.1, 0.1), (0.12, 0.2), (0.08, 0.3))): bx('stone_trim', length / 2, Hh - 0.35 + k * 0.1, out / 2, length, hh, out)
     if rr.random() < 0.4: downpipe(B, F @ Vector((0.25, 0.05, 0.12)), F @ Vector((0.25, Hh - 0.3, 0.12)))
+    return ops
 
 def shed_front(F, length, Hh, rr):
     facade(B, F, length, Hh, 'corr', [])
@@ -179,6 +180,52 @@ SMALL = {'house': ['planter_pot_clay', 'ceramic_vase_01', 'ceramic_vase_02', 'ce
                   'metal_jerrycan', 'plastic_bottle_gallon', 'cement_bag', 'WetFloorSign_01', 'wooden_crate_01'],
          'rampart': ['ammo_box', 'wooden_crate_01', 'cement_bag', 'can_rusted', 'plastic_jerrycan', 'wooden_crate_02']}
 SDEPTH = {'wooden_crate_01': 0.25, 'wooden_crate_02': 0.3, 'wicker_basket_01': 0.25, 'folding_wooden_stool': 0.3, 'wooden_stool_01': 0.28}
+SMALL['military'] = ['ammo_box', 'ammo_box', 'metal_jerrycan_green', 'wooden_military_crate', 'old_military_crate', 'cement_bag', 'plastic_jerrycan', 'can_rusted']
+CLUT['military'] = ['sandbag_wall', 'sandbag_wall', 'portable_generator', 'metal_jerrycan_green', 'wooden_military_crate', 'cement_bag', 'utility_box_02', 'old_military_crate', 'trashbag']
+DEPTH['sandbag_wall'] = 0.32
+SDEPTH.update({'wooden_military_crate': 0.3, 'old_military_crate': 0.3})
+# the story: the defenders hold the citadel and both bomb sites (A: Place de l'Église -56,-12; B: Chantier naval 60,-6),
+# their supplies are stacked along the walls there; the rest of the town is civilian (jars, crates, sacks, laundry)
+def military(x, z): return z < -30 or math.hypot(x + 56, z + 12) < 16 or math.hypot(x - 60, z + 6) < 18
+def block_at(x, z, y):
+    for b_ in blocks:
+        b = b_['b']
+        if b[0] - 0.05 <= x <= b[3] + 0.05 and b[2] - 0.05 <= z <= b[5] + 0.05 and b[1] - 0.1 <= y <= b[4]: return b
+    return None
+def emit(n, p, ry): SCAT.append([n, round(p.x, 3), round(p.z, 3), round(-p.y, 3), round(ry, 3)])
+def dress_front(F, Lr, Hh, ops, mil=False):
+    # facade details on upper floors: split AC units next to windows, wall lamps over doors and shops, security
+    # cameras in the defenders' zone, then cables / washing lines strung to the facade across the street
+    R3 = F.to_3x3(); w = R3 @ Vector((0, 0, 1)); gx, gz = w.x, -w.y; ry = math.atan2(gx, gz)
+    o0 = F @ Vector((0, 0, 0)); rr = random.Random(int(o0.x * 131 + o0.y * 71 + o0.z * 3))
+    for o in ops:
+        if o['k'] in ('win', 'bal') and o['v'] > 3.5 and rr.random() < 0.22:
+            u = o['u'] + o['w'] + 0.5 if rr.random() < 0.5 else o['u'] - 0.5
+            if 0.5 < u < Lr - 0.5: emit('exterior_aircon_unit', F @ Vector((u, o['v'] + (0.15 if o['k'] == 'win' else 1.0), 0.2)), ry)
+        if o['k'] in ('shop', 'door') and rr.random() < 0.5:
+            emit('security_camera_01' if mil and rr.random() < 0.4 else 'industrial_wall_lamp', F @ Vector((o['u'] + o['w'] / 2, o['v'] + o['h'] + 0.35, 0.07)), ry)
+    # lines across the street (only from facades facing +x / +z, so each line is made once)
+    if Hh < 5.5 or not (gx > 0.5 or gz > 0.5): return
+    u = 1.5 + rr.random() * 3
+    while u < Lr - 1.0:
+        v = rr.uniform(3.9, min(Hh - 0.6, 8.5)); a = F @ Vector((u, v, 0.05)); d = 0.5
+        while d < 11:
+            q = F @ Vector((u, v, d)); b = block_at(q.x, -q.y, q.z)
+            if b: break
+            d += 0.25
+        if 3.0 < d < 11:
+            q = F @ Vector((u + rr.uniform(-1.2, 1.2), v + rr.uniform(-0.6, 0.4), d - 0.05))
+            kd = '~laundry' if not mil and rr.random() < 0.7 else '~cable'
+            SCAT.append([kd, round(a.x, 3), round(a.z, 3), round(-a.y, 3), round(q.x, 3), round(q.z, 3), round(-q.y, 3)])
+        u += 2.8 + rr.random() * 3.5
+def dress_rampart(F, Lr, Hh):
+    # citadel walls: floodlights and cameras watching the approaches
+    R3 = F.to_3x3(); w = R3 @ Vector((0, 0, 1)); ry = math.atan2(w.x, -w.y)
+    o0 = F @ Vector((0, 0, 0)); rr = random.Random(int(o0.x * 37 + o0.y * 91))
+    u = 2 + rr.random() * 4
+    while u < Lr - 1:
+        emit('security_light' if rr.random() < 0.6 else 'security_camera_01', F @ Vector((u, min(Hh - 0.6, 3.6), 0.25)), ry)
+        u += 7 + rr.random() * 6
 def scatter_run(F, Lr, base, kind, rr):
     R3 = F.to_3x3(); w = R3 @ Vector((0, 0, 1))
     gx, gz = w.x, -w.y
@@ -234,8 +281,9 @@ for bi, s_ in enumerate(blocks):
             if di: org, ud = (P(line, rb, base), (0, 1, 0)) if di > 0 else (P(line, ra, base), (0, -1, 0))
             else: org, ud = (P(ra, line, base), (1, 0, 0)) if dj > 0 else (P(rb, line, base), (-1, 0, 0))
             F = frame_of(org, ud); Lr = rb - ra; Hh = y1 - base
-            if Lr >= 3.0 and kind != 'rampart': scatter_run(F, Lr, base, kind, random.Random(int(F.translation.x * 31 + F.translation.y * 17 + base * 7)))
-            if kind == 'house': front(F, Lr, Hh, st, rr, ground=(y0 == 0))
+            if Lr >= 3.0 and kind != 'rampart': scatter_run(F, Lr, base, 'military' if military(xm, zm) and kind == 'house' else kind, random.Random(int(F.translation.x * 31 + F.translation.y * 17 + base * 7)))
+            if kind == 'rampart' and Lr >= 4: dress_rampart(F, Lr, Hh)
+            if kind == 'house': dress_front(F, Lr, Hh, front(F, Lr, Hh, st, rr, ground=(y0 == 0)), mil=military(xm, zm))
             elif kind == 'shed': shed_front(F, Lr, Hh, rr)
             else: rampart_front(F, Lr, Hh)
             nf += 1

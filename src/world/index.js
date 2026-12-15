@@ -150,6 +150,15 @@ export function createWorld(ctx) {
       for (const o of [...root.children.flatMap(c => [c, ...c.children])]) if (o.isMesh) { o.matrix.copy(o.matrixWorld); o.matrixWorld.copy(o.matrix); scene.add(o); only.add(o); }
       chunkStatics(scene, { tile: 48, minExtent: 30, minTris: 2000, only });
       noAO.push(props); hdProps = props; // props stay out of the AO pre-pass (it was a second full draw of ~240 k triangles)
+      // procedural pieces still in view (the harbour master's house, terrace walls, kiosks): HD scans instead of the
+      // procedural textures (procedural UVs: 1 per 4 m plaster, 1.4 m stone; scans: 3 m plaster, 1.6 m stone)
+      const reskin = async (k, n, rep) => {
+        const m = scene.getObjectByName('world_' + k); if (!m || !root.userData.material) return;
+        const s = await root.userData.material(n); s.vertexColors = true;
+        for (const t of ['map', 'normalMap', 'roughnessMap']) if (s[t]) { s[t] = s[t].clone(); s[t].repeat.set(rep, rep); s[t].needsUpdate = true; }
+        m.material = s; SH.reset(); shadowDirty = true;
+      };
+      reskin('plaster', 'plaster_worn', 4 / 3); reskin('stone', 'stone', 1.4 / 1.6);
       legacy.visible = false; SH.reset(); shadowDirty = true;
       const hm = new Set(); root.traverse(o => { if (o.isMesh && !/glass|water/.test(o.material.name)) hm.add(o.material); }); weather.addMats([...hm]); ctx.events?.emit?.('world:hd', root);
     }).catch(e => console.warn('[world] HD map not loaded, procedural kept', e));

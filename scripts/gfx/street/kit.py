@@ -138,13 +138,13 @@ class Builder:
     """Accumulates geometry per material into bmeshes; build() makes one object per material.
     UVs: world box projection per face (dominant normal axis), scaled by the material tile."""
     def __init__(self, name):
-        self.name = name; self.bms = {}
+        self.name = name; self.bms = {}; self.keep = {}
     def bm(self, mat):
         if mat not in self.bms: self.bms[mat] = bmesh.new()
         return self.bms[mat]
     def poly(self, mat, pts):
         bm = self.bm(mat); vs = [bm.verts.new(p) for p in pts]
-        try: bm.faces.new(vs)
+        try: f = bm.faces.new(vs); f.normal_update(); self.keep.setdefault(mat, []).append((f, f.normal.copy()))
         except ValueError: pass
     def box(self, mat, c, s, rot=None, M=None, bevel=0.0):
         """Box centred at c with size s (x, y, z), optional rotation (Euler tuple) and parent matrix M."""
@@ -169,6 +169,10 @@ class Builder:
         for mat, bm in self.bms.items():
             m, tile = MATS[mat]
             bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+            # lone quads (façade panels, reveals, plates) have no neighbours to agree with: recalc flips some of them
+            # into the wall at random (seen in game as black / see-through panels). Their authored winding is right.
+            for f, n in self.keep.get(mat, []):
+                if f.is_valid and f.normal.dot(n) < 0: f.normal_flip()
             uv = bm.loops.layers.uv.verify()
             for f in bm.faces:
                 n = f.normal; ax = max(range(3), key=lambda i: abs(n[i]))
@@ -182,7 +186,7 @@ class Builder:
             for p in me.polygons: p.use_smooth = mat in smooth
             o = bpy.data.objects.new(f'{self.name}_{mat}', me); o.data.materials.append(m)
             bpy.context.scene.collection.objects.link(o); objs.append(o)
-        self.bms = {}; return objs
+        self.bms = {}; self.keep = {}; return objs
 
 # ---------------------------------------------------------------- façade pieces (façade frame: origin at the façade's
 # bottom-left, u along the façade, v up, w out of the wall; F maps (u, v, w) to world)
