@@ -7,6 +7,7 @@
   `green_metal_rust` (2K JPG maps taken from the zuujis-cc0 GitHub mirrors), resized / normalised by `scripts/gfx/scans.py`.
 - `map/citadelle.glb` + `map/*.webp` — HD Citadelle built by `scripts/gfx/street/map.py` (geometry original); PBR materials from
   **Poly Haven** / **ambientCG** scans (CC0 1.0).
+- `map/*_{col,nor,arm}.webp` (scripts/gfx/street/mapscans.py) — Poly Haven scans, CC0 1.0; port ground: `concrete_floor_damaged_01` + `cracked_concrete`, plaster: `plastered_stone_wall` among others.
 - `props/props.glb` — 38 models from **Poly Haven** (https://polyhaven.com/models, **CC0 1.0**; copies from the zuujis-cc0 GitHub
   mirrors), decimated / re-packed by `scripts/gfx/props_hd/build.py`: Barrel_01/02, barrel_03, cardboard_box_01, cement_bag,
   compost_bags, concrete_road_barrier(_02), covered_car, exterior_aircon_unit, fire_hydrant, hand_truck,

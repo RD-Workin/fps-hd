@@ -13,11 +13,13 @@ SETS = {  # material: (poly haven id, hue shift, saturation x, value x, tint)
   'roof': ('clay_roof_tiles_02', 0, 1, 1, None), 'shutter_blue': ('wood_peeling_paint_weathered', 0, 1.2, 1.25, None),
   'shutter_green': ('wood_peeling_paint_weathered', -0.12, 1.1, 1.2, None), 'shutter_wood': ('wood_shutter', 0, 1, 1, None),
   'door': ('rough_pine_door', 0, 1, 1, None), 'rollshutter': ('rusty_metal_shutter', 0, 1, 1, None), 'rollshutter2': ('painted_metal_shutter', 0, 1, 1, None),
-  'iron': ('rusty_metal_02', 0, 0.35, 0.35, None), 'asphalt': ('asphalt_02', 0, 1, 1, None), 'concrete': ('concrete_floor_worn_001', 0, 1, 1, None),
+  'iron': ('rusty_metal_02', 0, 0.35, 0.35, None), 'asphalt': ('asphalt_02', 0, 1, 1, None), 'concrete': ('concrete_floor_damaged_01', 0, 0.45, 1.22, None),
+  'concrete2': ('cracked_concrete', 0, 0.45, 1.05, None),  # second layer blended over 'concrete' in world space (hdmap.js)
   'corr': ('worn_corrugated_iron', 0, 1, 1, None), 'quay': ('concrete_wall_008', 0, 1, 1, None),
 }
 TARGET = {'plaster_beige': (201, 178, 146)}  # dark scan -> rescaled to this mean colour (keeps its relief / stains)
-CONTRAST = {'stone': 1.8}  # clean ashlar scan: stronger joints / weathering so it doesn't read as a flat block
+CONTRAST = {'stone': 1.8, 'concrete': 1.12}  # clean ashlar / dull slab scans: stronger joints and weathering
+NORSIZE = {'concrete': 1024, 'concrete2': 1024}  # ground the player looks at all game long: sharper relief
 ONLY = sys.argv[3].split(',') if len(sys.argv) > 3 else None
 for key, (pid, dh, sx, vx, tint) in SETS.items():
     if ONLY and key not in ONLY: continue
@@ -32,6 +34,6 @@ for key, (pid, dh, sx, vx, tint) in SETS.items():
         a = np.asarray(out, dtype=np.float32); m = a.reshape(-1, 3).mean(0)
         a = (a - m) * 1.4 + m; out = Image.fromarray(np.clip(a / m * np.array(TARGET[key]), 0, 255).astype(np.uint8))
     out.save(f'{OUT}/{key}_col.webp', quality=82, method=6)
-    Image.open(f'{RAW}/{pid}_nor_gl.jpg').convert('RGB').resize((512, 512), Image.LANCZOS).save(f'{OUT}/{key}_nor.webp', quality=85, method=6)
+    Image.open(f'{RAW}/{pid}_nor_gl.jpg').convert('RGB').resize((NORSIZE.get(key, 512),) * 2, Image.LANCZOS).save(f'{OUT}/{key}_nor.webp', quality=85, method=6)
     Image.open(f'{RAW}/{pid}_arm.jpg').convert('RGB').resize((256, 256), Image.LANCZOS).save(f'{OUT}/{key}_arm.webp', quality=80, method=6)
     print(key, pid)
