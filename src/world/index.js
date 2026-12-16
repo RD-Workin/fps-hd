@@ -23,6 +23,7 @@ import { loadScans } from './scans.js';
 import { hdEnabled, loadHDMap } from './hdmap.js';
 import { createHDProps } from './hdprops.js';
 import { chunkStatics } from '../core/chunks.js';
+import { releaseHidden, prewarm } from './gpuMemory.js';
 
 export function createWorld(ctx) {
   const { scene, physics, renderer } = ctx;
@@ -158,9 +159,19 @@ export function createWorld(ctx) {
         for (const t of ['map', 'normalMap', 'roughnessMap']) if (s[t]) { s[t] = s[t].clone(); s[t].repeat.set(rep, rep); s[t].needsUpdate = true; }
         m.material = s; SH.reset(); shadowDirty = true;
       };
-      reskin('plaster', 'plaster_worn', 4 / 3); reskin('stone', 'stone', 1.4 / 1.6);
+      const reskins = [reskin('plaster', 'plaster_worn', 4 / 3), reskin('stone', 'stone', 1.4 / 1.6)];
       legacy.visible = false; SH.reset(); shadowDirty = true;
-      const hm = new Set(); root.traverse(o => { if (o.isMesh && !/glass|water/.test(o.material.name)) hm.add(o.material); }); weather.addMats([...hm]); ctx.events?.emit?.('world:hd', root);
+      const hm = new Set(); root.traverse(o => { if (o.isMesh && !/glass|water/.test(o.material.name)) hm.add(o.material); }); weather.addMats([...hm]);
+      // video memory: free what only the hidden procedural look used, then upload / compile the HD map and props
+      // during the menu instead of at first sight in game (gpuMemory.js)
+      Promise.all(reskins).catch(() => {}).then(() => {
+        const hiddenRoots = [legacy, ...['props_crates', 'props_barrels'].map(n => scene.getObjectByName(n))];
+        const freed = releaseHidden(scene, hiddenRoots);
+        console.log('[world] freed', freed.textures, 'textures (~' + freed.mb + ' MB) and', freed.geometries, 'geometries of the hidden procedural look');
+        world.hiddenRoots = hiddenRoots;
+        return prewarm(renderer, scene, ctx.camera, { skip: hiddenRoots, onDone: r => { window.__prewarmed = r; console.log('[world] prewarmed', r.textures, 'textures,', r.materials, 'materials'); } });
+      });
+      ctx.events?.emit?.('world:hd', root);
     }).catch(e => console.warn('[world] HD map not loaded, procedural kept', e));
   }
   function renderShadowsThisFrame() {
@@ -280,6 +291,12 @@ export function createWorld(ctx) {
       SH.end();
     },
     resize(w, h) { post.composer.setSize(w, h); },
+    // WebGL context restored (main.js): every GPU resource is gone; three re-uploads textures / buffers by itself, the
+    // shadow bake and its copy are rebuilt here, then everything is uploaded / compiled again a few per frame
+    onContextRestored() {
+      SH.reset(); shadowDirty = true; atm.rebuildEnv(); // the sky / HDRI reflections were a render target too
+      prewarm(renderer, scene, ctx.camera, { skip: world.hiddenRoots || [] });
+    },
   };
   setQuality(quality);
   return world;

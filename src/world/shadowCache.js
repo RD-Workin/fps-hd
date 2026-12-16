@@ -14,19 +14,27 @@ const MAX_RECTS = 1024;
 const _s = new THREE.Sphere(), _m = new THREE.Matrix4();
 
 export function createShadowCache(renderer, sun, scene) {
-  const shadowMap = renderer.shadowMap;
   let staticRT = null, needCopy = false, statics = null, partial = false, valid = false;
   let prev = [], cur = [];
   const hidden = [];
 
   // keep three's per-update clear out of a partial refresh (WebGLShadowMap calls renderer.clear() after binding the map)
-  const shadowRender = shadowMap.render.bind(shadowMap), noClear = () => {};
-  shadowMap.render = (...a) => {
-    if (!partial) return shadowRender(...a);
-    const clear = renderer.clear, hooks = scene.userData.passHooks; renderer.clear = noClear;
-    if (hooks) for (const h of hooks) h('shadow'); // e.g. soldiers switch to their shadow LOD
-    try { shadowRender(...a); } finally { renderer.clear = clear; partial = false; if (hooks) for (const h of hooks) h(null); }
-  };
+  // A WebGL context restore gives the renderer a NEW WebGLShadowMap object: hook() re-wraps whichever is current.
+  const noClear = () => {};
+  let shadowMap = null;
+  function hook() {
+    if (shadowMap === renderer.shadowMap) return shadowMap;
+    shadowMap = renderer.shadowMap;
+    const shadowRender = shadowMap.render.bind(shadowMap);
+    shadowMap.render = (...a) => {
+      if (!partial) return shadowRender(...a);
+      const clear = renderer.clear, hooks = scene.userData.passHooks; renderer.clear = noClear;
+      if (hooks) for (const h of hooks) h('shadow'); // e.g. soldiers switch to their shadow LOD
+      try { shadowRender(...a); } finally { renderer.clear = clear; partial = false; if (hooks) for (const h of hooks) h(null); }
+    };
+    return shadowMap;
+  }
+  hook();
 
   // copy of the packed-depth bake (colour only: the depth buffer is rebuilt from it through gl_FragDepth)
   const copy = new FullScreenQuad(new THREE.ShaderMaterial({
@@ -91,9 +99,9 @@ export function createShadowCache(renderer, sun, scene) {
   }
 
   return {
-    reset() { statics = null; }, // static casters changed (e.g. the HD map replaced the procedural one)
     // full static bake this frame: world casters on, dynamic casters hidden, restore caster off
     beginBake() {
+      hook();
       if (!statics) collectStatics();
       for (const o of statics) o.castShadow = true;
       restore.castShadow = false;
@@ -102,6 +110,7 @@ export function createShadowCache(renderer, sun, scene) {
     },
     // dynamic refresh: repair last footprints from the bake, draw the live casters
     beginDynamic() {
+      hook();
       const map = sun.shadow.map; if (!map) return;
       if (needCopy) { // first refresh after a bake: keep a copy of the baked map
         const w = map.width, h = map.height;
@@ -128,7 +137,11 @@ export function createShadowCache(renderer, sun, scene) {
     },
     end() { partial = false; if (hidden.length) { for (const o of hidden) o.castShadow = true; hidden.length = 0; } },
     // quality change / new map size: forget the bake (index.js re-bakes on the next frame)
-    reset() { staticRT?.dispose(); staticRT = null; needCopy = false; valid = false; prev.length = 0; restore.castShadow = false; if (statics) for (const o of statics) o.castShadow = true; },
+    // Also forgets the static caster list: the photoreal map / props arrive after the first bake, and a stale list left
+    // them out of the "static" set, so every dynamic refresh re-drew the whole HD map into the shadow map (~530 k
+    // triangles every other frame). (There used to be two reset() keys in this object; the second one, without this
+    // line, silently won.)
+    reset() { staticRT?.dispose(); staticRT = null; needCopy = false; valid = false; prev.length = 0; restore.castShadow = false; if (statics) for (const o of statics) o.castShadow = true; statics = null; },
     get staticRT() { return staticRT; },
   };
 }

@@ -13,7 +13,10 @@ const { chromium } = require('playwright');
   p.on('pageerror', e => console.log('ERR', e.message));
   await p.goto(url, { waitUntil: 'commit', timeout: 120000 });
   await p.waitForFunction(() => window.__ctx && window.__ctx.bots, null, { timeout: 120000 });
-  await p.waitForTimeout(8000);
+  // photoreal map + props loaded (and, on builds that have it, the prewarm done: gpuMemory.js)
+  await p.waitForFunction(() => { const s = window.__ctx.scene, l = s.getObjectByName('world_legacy'); return s.getObjectByName('world_props_hd') && l && !l.visible; }, null, { timeout: 300000, polling: 1000 }).catch(() => console.log('HD map not loaded'));
+  await p.waitForFunction(() => window.__prewarmed, null, { timeout: 60000, polling: 1000 }).catch(() => {});
+  await p.waitForTimeout(3000);
   const r = await p.evaluate(async ([al, en, q, frames, POS, NOSOLD, WX]) => {
     const ctx = window.__ctx, R = ctx.renderer, gl = R.getContext(), px = new Uint8Array(4);
     const sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);

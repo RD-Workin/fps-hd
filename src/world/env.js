@@ -30,11 +30,17 @@ export function buildAtmosphere(ctx) {
   const envScene = new THREE.Scene(); const sky2 = new Sky(); sky2.scale.setScalar(900); sky2.material.uniforms = THREE.UniformsUtils.clone(u); sky2.material.uniforms.sunPosition.value.copy(sunDir); envScene.add(sky2);
   scene.environment = pm.fromScene(envScene, 0.02, 1, 1000).texture; scene.environmentIntensity = HD_LOOK ? 0.5 : 0.6; // readability pass: brighter shade
   // Real-world reflections: CC0 Poly Haven HDRI (vendored from the three.js repo). Falls back to the sky PMREM.
+  let hdrSrc = null; // kept (CPU copy) to rebuild the PMREM after a WebGL context loss (render targets are lost)
   new RGBELoader().load('./assets/world/venice_sunset_1k.hdr', (hdr) => {
-    hdr.mapping = THREE.EquirectangularReflectionMapping;
+    hdr.mapping = THREE.EquirectangularReflectionMapping; hdrSrc = hdr;
     const env = pm.fromEquirectangular(hdr).texture; hdr.dispose(); pm.dispose();
     scene.environment = env; scene.environmentRotation = new THREE.Euler(0, THREE.MathUtils.degToRad(-SUN_AZ + 90), 0);
   }, undefined, () => pm.dispose());
+  const rebuildEnv = () => {
+    const g = new THREE.PMREMGenerator(renderer);
+    scene.environment = hdrSrc ? g.fromEquirectangular(hdrSrc).texture : g.fromScene(envScene, 0.02, 1, 1000).texture;
+    hdrSrc?.dispose(); g.dispose();
+  };
   scene.fog = HD_LOOK ? new THREE.FogExp2(0xc9bba6, 0.0042) : new THREE.FogExp2(0xd8c0a0, 0.0022); // lighter haze for readability
   // Sun
   const sun = HD_LOOK ? new THREE.DirectionalLight(0xffcf9a, 5.0) : new THREE.DirectionalLight(0xffdcb0, 4.2);
@@ -60,7 +66,7 @@ export function buildAtmosphere(ctx) {
   const hemi = HD_LOOK ? new THREE.HemisphereLight(0xb9cbe6, 0x8a7458, 0.6) : new THREE.HemisphereLight(0xcfe0ff, 0xb08a64, 0.95); scene.add(hemi);
   // bounce fill from the opposite side (no shadow): lifts shaded streets so soldiers stay readable
   const bounce = new THREE.DirectionalLight(0xffd9b0, HD_LOOK ? 0.32 : 0.55); bounce.position.set(-sunDir.x * 100, 40, -sunDir.z * 100); scene.add(bounce);
-  return { sky, sun, hemi, bounce, sunDir, fitShadow };
+  return { sky, sun, hemi, bounce, sunDir, fitShadow, rebuildEnv };
 }
 
 // Hills ring, out-of-bounds skyline, landmarks (bell tower N, cranes E, water tower W). No colliders.
