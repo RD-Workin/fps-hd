@@ -301,8 +301,8 @@ export function createAudio(ctx) {
         if (w.reloading && !w.def?.shell) { // shotgun: one 'weapon:shell' sound per shell instead
           const rp = w.reloadProgress || 0;
           if (reloadStage === 0 && rp >= 0.1) { play('magOut', { prio: 4 }); reloadStage = 1; }
-          if (reloadStage === 1 && rp >= 0.52) { play('magIn', { prio: 4 }); reloadStage = 2; }
-          if (reloadStage === 2 && rp >= 0.78) { if (!w.def?.bolt) play('charge', { prio: 4, rate: w.def?.cat === 'pistol' ? 1.35 : 1 }); reloadStage = 3; } // sniper: bolt sound comes from 'weapon:bolt'
+          if (reloadStage === 1 && rp >= 0.58) { play('magIn', { prio: 4 }); reloadStage = 2; }
+          if (reloadStage === 2 && rp >= 0.69) { if (!w.def?.bolt && w.emptyReload) play('charge', { prio: 4, rate: w.def?.cat === 'pistol' ? 1.35 : 1 }); reloadStage = 3; } // sniper: bolt sound comes from 'weapon:bolt'
         }
         wasReloading = !!w.reloading;
         if (inp?.firePressed && w.mag === 0 && !w.reloading && p?.alive) play('dryFire', { prio: 3, max: 1 });

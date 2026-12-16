@@ -165,7 +165,7 @@ blocks = [s_ for s_ in SOL if s_['tag'] == 'bld' and min(s_['b'][3] - s_['b'][0]
 thin = [s_ for s_ in SOL if s_['tag'] in ('bld', 'terrain') and not s_.get('floor') and s_ not in blocks]
 WALLMATS = ['plaster_yellow', 'plaster_beige', 'plaster_white', 'plaster_red', 'plaster_peel', 'plaster_worn']
 def cell_of(x, z): return int(math.floor((x - X0) / C)), int(math.floor((z - Z0) / C))
-nf = 0; BSTYLE = []
+nf = 0; BSTYLE = []; NBLIND = [0]
 # clutter along the walls for the game's photoreal props (hdprops.js): [model, x, y, z, ry] in game coordinates,
 # near the corners of each façade run (doors and shop fronts sit towards the middle), no collider (small, against the wall)
 SCAT = []
@@ -271,6 +271,20 @@ for bi, s_ in enumerate(blocks):
                 base = max(y0, yb) if y0 > 0 else yb
                 if base >= y1 - 1.0: base = None
             cells.append((t, t2, base)); t = t2
+        # sides with no street in front (another building, a covered passage, a step up to the top): a blind wall all
+        # the same, so the block is never open / see-through where it rises above its neighbour or the view reaches it
+        blind = []
+        for t, t2, b_ in cells:
+            if b_ is not None: continue
+            if blind and abs(blind[-1][1] - t) < 1e-6: blind[-1][1] = t2
+            else: blind.append([t, t2])
+        for ra, rb in blind:
+            yb = y0
+            if di: org, ud = (P(line, rb, yb), (0, 1, 0)) if di > 0 else (P(line, ra, yb), (0, -1, 0))
+            else: org, ud = (P(ra, line, yb), (1, 0, 0)) if dj > 0 else (P(rb, line, yb), (-1, 0, 0))
+            Fb = frame_of(org, ud); Lb = rb - ra
+            B.poly({'house': st['wall'], 'shed': 'corr', 'rampart': 'rampart'}[kind], [Fb @ Vector((0, 0, 0)), Fb @ Vector((Lb, 0, 0)), Fb @ Vector((Lb, y1 - yb, 0)), Fb @ Vector((0, y1 - yb, 0))])
+            NBLIND[0] += 1
         # merge consecutive cells with the same base
         runs_ = []
         for t, t2, b_ in cells:
@@ -312,7 +326,7 @@ B.poly('water', [P(-300, 56, -1.1), P(300, 56, -1.1), P(300, 400, -1.1), P(-300,
 if os.environ.get('SCATTER'):
     import json as _j; _j.dump(SCAT, open(os.environ['SCATTER'], 'w')); print('SCATTER', len(SCAT))
 objs = B.build()
-print('MAP faces', sum(len(o.data.polygons) for o in objs), 'fronts', nf, 'blocks', len(blocks), 'thin', len(thin))
+print('MAP faces', sum(len(o.data.polygons) for o in objs), 'blind', NBLIND[0], 'fronts', nf, 'blocks', len(blocks), 'thin', len(thin))
 bpy.ops.wm.save_as_mainfile(filepath=OUT)
 GLB = os.environ.get('GLB')
 if GLB:
