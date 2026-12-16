@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { createLife } from './hdlife.js';
 
 const BASE = (import.meta.env?.BASE_URL ?? '/') + 'assets/world/props/';
@@ -148,9 +149,13 @@ export function createHDProps() {
   }
 
   function load({ scene, renderer }) {
-    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    // textures are KTX2 / UASTC (scripts/gfx/ktx2/compress.mjs): kept compressed on the GPU (BC7 / ASTC / ETC2), 4x less
+    // video memory than the WebP they replace; the transcoder is the one shipped with the soldiers
+    const ktx2 = new KTX2Loader().setTranscoderPath((import.meta.env?.BASE_URL ?? '/') + 'assets/soldiers/basis/').setWorkerLimit(2).detectSupport(renderer);
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(ktx2);
     const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy?.() || 1);
     return new Promise((resolve, reject) => loader.load(BASE + 'props.glb', (gltf) => {
+      ktx2.dispose(); // transcoder workers: not needed any more
       const lib = {};
       gltf.scene.updateMatrixWorld(true);
       for (const root of gltf.scene.children) {
@@ -163,6 +168,13 @@ export function createHDProps() {
       }
       const byModel = {};
       const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3(), P = new THREE.Matrix4();
+      // spatial tiles (48 m) let frustum culling skip instances, but cost one draw call per model PART per tile: a
+      // pick-up with 23 materials in 4 tiles was ~70 draw calls for 4 trucks. Models whose instances total < 80 k
+      // triangles (and are not small clutter, which fades out by tile) are one InstancedMesh per part for the whole map:
+      // the GPU draws a few thousand triangles off screen, the CPU saves ~300 draw calls per frame (docs/PERF.md).
+      const total = {};
+      for (const r of req) { const L = lib[r.n]; if (L) total[r.n] = (total[r.n] || 0) + L.parts.reduce((t, p) => t + (p.g.index ? p.g.index.count : p.g.attributes.position.count) / 3, 0); }
+      const tiled = n => lib[n].size[1] < 0.8 || total[n] > 80000;
       for (const r of req) {
         const L = lib[r.n]; if (!L) continue;
         const [w, h, d] = L.size;
@@ -170,7 +182,7 @@ export function createHDProps() {
         M.compose(V.set(...r.p), Q.setFromEuler(E.set(r.rx, r.ry, 0, 'YXZ')), S.set(...s));
         if (r.centre) M.multiply(P.makeTranslation(0, -h / 2, 0));
         // spatial tiles (48 m) so frustum culling works on the instances
-        const key = r.n + '|' + Math.floor(r.p[0] / 48) + ',' + Math.floor(r.p[2] / 48);
+        const key = r.n + '|' + (tiled(r.n) ? Math.floor(r.p[0] / 48) + ',' + Math.floor(r.p[2] / 48) : 'all');
         (byModel[key] ||= []).push(M.clone());
       }
       const group = new THREE.Group(); group.name = 'world_props_hd';

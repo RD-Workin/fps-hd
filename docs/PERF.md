@@ -135,3 +135,43 @@ Mesure : `posecost` (40c40, graine 7, rendu coupé, 15 s), temps de `pose()` des
 +4 draw calls et +32 k triangles par image (couleur + AO). Pluie : +2 draw calls (traînées + éclaboussures), ~40 k
 sommets sans travail CPU par goutte (`WX=rain node scripts/perf/passes.cjs …`). Brouillard : aucun coût (densité du fog).
 Qualité MOYENNE ajoutée entre BASSE et HAUTE (sans AO : la pré-passe normales/profondeur est un 2e rendu de la scène).
+
+## Passe mémoire vidéo, à-coups et écrans noirs (déc. 2026, après la carte HD)
+Symptômes après la carte photoréaliste (PR 52) : lags beaucoup plus forts et écrans noirs par moments. Bancs :
+`scripts/perf/gpumem.cjs` (mémoire de chaque texture / renderbuffer vivant, uploads et shaders compilés en jeu),
+`passes.cjs` (attend maintenant que la carte HD soit chargée), `draws.cjs` (qui fait les draw calls d'une passe),
+`ctxloss.cjs` (perte / restauration du contexte WebGL), `propshots.cjs` (gros plans A/B des objets HD).
+
+| HAUTE, 10c10, mêmes graines | avant | après |
+|---|---|---|
+| Mémoire vidéo des textures (en jeu) | 1 035 Mo | 587 Mo (−43 %) |
+| Draw calls / image (couleur + AO + ombres) | 1 493 | 948 (−37 %) |
+| Rafraîchissement des ombres (1 image sur 2) | 569 draw calls, 737 k triangles | 65, 104 k (−86 %) |
+| Passe couleur | 1 282 draw calls | 735 |
+
+- **Écrans noirs** : pas de NaN / Inf dans le rendu HDR (150 vues tirées au hasard sur la carte, 0 pixel non fini). La
+  cause la plus probable est la **perte du contexte WebGL** (pilote ou processus GPU du navigateur qui lâche) : 1 Go de
+  textures dès le menu, beaucoup pour un GPU intégré / un Mac. Le jeu ne la gérait pas : écran noir, puis à la
+  restauration ombres vides (le `WebGLShadowMap` est un NOUVEL objet après restauration, le cache d'ombres gardait
+  l'ancien) et reflets perdus (le PMREM est une render target). Maintenant : message « Récupération de l'affichage… »
+  (puis « recharge la page » si rien après 8 s), ombres re-cuites, PMREM reconstruit, textures re-préchauffées. Testé :
+  image identique avant / après (`ctxloss.cjs`, `?ctxloss=N` simule une perte N s après le chargement).
+- **Mémoire** (`world/gpuMemory.js`) : les textures et géométries que seul l'ancien rendu procédural caché utilise
+  (scans 2048², textures générées, ~170 Mo) sont libérées une fois la carte HD chargée (three les ré-uploaderait tout seul
+  s'il les redessinait un jour). Les 315 textures des objets HD (`props.glb`) sont en **KTX2 / UASTC**
+  (`scripts/gfx/ktx2/compress.mjs`, transcodé en BC7 / ASTC / ETC2 : 1 octet par texel au lieu de 4) avec un plafond de
+  densité (couleur 768 texels/m, normales 384, ORM 256 : toujours 2× plus fin que les murs de la carte) : 375 → ~95 Mo.
+  Gros plans comparés : 35–42 dB, identiques à l'œil. Coût : `props.glb` passe de 10,7 à 52 Mo à télécharger.
+- **Préchauffage** : la carte HD et les objets arrivent après le préchauffage des shaders du menu ; leurs textures et
+  shaders étaient envoyés au GPU au premier regard, en pleine partie (5–100 ms chacun). Maintenant tout est uploadé et
+  compilé pendant le menu, quelques ms par image, objets cachés compris (`prewarm`).
+- **Ombres** : `shadowCache.reset()` était déclaré deux fois ; la 2e version gardait la liste des objets statiques d'avant
+  la carte HD, donc toute la carte HD était redessinée dans la carte d'ombre une image sur deux. Corrigé, vérifié au
+  texel près (`shadowcheck.cjs` attend maintenant la carte HD : 0 texel différent sur 16,7 M).
+- **Objets HD** : un `InstancedMesh` par partie de modèle ET par tuile de 48 m : le pick-up (23 matériaux) dans 4 tuiles
+  faisait ~70 draw calls pour 4 véhicules. Les modèles dont toutes les instances font < 80 k triangles (hors petit
+  mobilier, qui s'efface par tuile au-delà de 45 m) sont maintenant une seule instance par partie pour toute la carte.
+- Reste au-dessus du budget : ~735 draw calls et ~2 M triangles dans la passe couleur, surtout la carte HD (28
+  matériaux × tuiles de 48 m). Tuiles de 96 m essayées : −190 draw calls mais +245 k triangles ; gardé 48 m. Les
+  textures de la carte (1024², `hdmap.js`, ~130 Mo) et des armes (12 × 1024², ~140 Mo) peuvent passer au même
+  `compress.mjs` (−75 %).

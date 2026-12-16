@@ -77,6 +77,29 @@ addEventListener('resize', () => {
   ctx.world.resize?.(innerWidth, innerHeight);
 });
 
+// WebGL context loss (driver reset, GPU memory exhausted, GPU process crash): without this the canvas just stays black.
+// three keeps the scene; on restore it re-uploads what it needs, the world re-bakes its shadows. Meanwhile a message
+// instead of a black screen, and the frame loop skips rendering. ?ctxloss=N simulates a loss N s after load (test).
+let contextLost = false, lostAt = 0, ctxNote = null;
+const ctxMessage = (text) => {
+  if (!ctxNote) ctxNote = Object.assign(document.createElement('div'), { style: 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:200;background:#0b0d10;color:#d8d2c4;font:600 18px/1.4 system-ui,sans-serif;text-align:center;pointer-events:none' });
+  ctxNote.textContent = text; if (text) document.body.appendChild(ctxNote); else ctxNote.remove();
+};
+renderer.domElement.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault(); // lets the browser restore the context
+  contextLost = true; lostAt = performance.now(); ctx.contextLosses = (ctx.contextLosses || 0) + 1;
+  console.warn('[main] WebGL context lost');
+  ctxMessage('Récupération de l\u2019affichage\u2026');
+  setTimeout(() => { if (contextLost && performance.now() - lostAt > 7900) ctxMessage('L\u2019affichage ne revient pas : recharge la page (F5).'); }, 8000);
+}, false);
+renderer.domElement.addEventListener('webglcontextrestored', () => {
+  console.warn('[main] WebGL context restored after', Math.round(performance.now() - lostAt), 'ms');
+  contextLost = false; ctxMessage('');
+  ctx.world.onContextRestored?.();
+  ctx.events.emit('world:contextRestored');
+}, false);
+{ const m = /[?&]ctxloss=(\d+)/.exec(location.search); if (m) setTimeout(() => { const ext = renderer.getContext().getExtension('WEBGL_lose_context'); ext?.loseContext(); setTimeout(() => ext?.restoreContext(), 1500); }, +m[1] * 1000); }
+
 // last device used (mouse / keyboard vs gamepad): JOUER / REPRENDRE then uses pointer lock or gamepad play
 for (const t of ['mousedown', 'keydown']) addEventListener(t, e => { if (e.isTrusted) ctx.lastMouseUse = performance.now(); }, { capture: true });
 // Pause handling: the HUD shows the menu while not locked.
@@ -133,7 +156,7 @@ function frame() {
   ctx.audio.update?.(dt);
   ctx.hud.update(dt);
   ctx.input.endFrame();
-  ctx.world.render(dt);
+  if (!contextLost) ctx.world.render(dt);
   perfTick(dt, botsMs || 0);
 }
 frame();

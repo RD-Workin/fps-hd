@@ -2,6 +2,8 @@
 # Each model is imported, its meshes joined per material, decimated to a triangle budget, re-centred (base centre at the
 # origin, +Y up in the game) and parented under one empty 'prop_<name>' whose extras hold its size. One GLB out.
 # Usage: python build.py <models dir (name/1k/*.gltf)> out.glb
+# Then compress its textures for the GPU (KTX2 / UASTC, ~4x less video memory; docs/PERF.md "Passe mémoire vidéo"):
+#   DENSITY=1 node /tmp/tools/compress.mjs out.glb public/assets/world/props/props.glb   (see scripts/gfx/ktx2/compress.mjs)
 import bpy, sys, os, glob, math
 from mathutils import Vector
 SRC, OUT = sys.argv[-2], sys.argv[-1]

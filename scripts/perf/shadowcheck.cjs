@@ -7,7 +7,8 @@ const { chromium } = require('playwright');
   const p = await b.newPage({ viewport: { width: 320, height: 180 } });
   p.on('pageerror', e => console.log('ERR', e.message));
   await p.goto(process.argv[2]); await p.waitForFunction(() => window.__ctx && window.__ctx.bots, null, { timeout: 120000 });
-  await p.waitForTimeout(8000);
+  await p.waitForFunction(() => window.__prewarmed, null, { timeout: 300000, polling: 1000 }).catch(() => {}); // HD map + props in (gpuMemory.js)
+  await p.waitForTimeout(3000);
   const r = await p.evaluate(async () => {
     const ctx = window.__ctx, R = ctx.renderer, sun = ctx.world.sun, raf = () => new Promise(r => requestAnimationFrame(r));
     ctx.world.setQuality('high'); ctx.game.setTeamSizes(9, 10); ctx.game.start(); ctx.paused = false;
