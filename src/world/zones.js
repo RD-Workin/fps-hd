@@ -167,10 +167,12 @@ export function dressZones(K) {
   // kiosk perch: pergola on the raised platform, jump up from any side
   lift(4.5, () => { K.pergola(-1.7, -15.7, 1.7, -12.3); });
   Crate(3.2, -14, 1.0);                                                      // easy hop onto the perch
-  Well(0, -6.6); Bench(-4, -20.8, 0); Bench(4, -20.8, 0);
+  fountain(0, -6.6); Bench(-4, -20.8, 0); Bench(4, -20.8, 0);                 // the Médina's zellige fountain (map.py), basin = cover
   Stall(-10, -17, 1, 1); Stall(9.95, -17, -1, 2); Cart(-13, -9.2, 0); Crate(-22.6, -4.6, 1.0); Barrel(21, -9.6, BLUE); Barrel(21.6, -10.4, OCHRE);
   Crate(-21.4, -24.6); Crate(-21.4, -23.4, 1.0); Crate(21.6, -24.6); Stack(22.6, -1.2, 2); Pot(-9.4, -22.6, 1.2); Pot(9.4, -22.6, 1.2); Pot(-8.4, -6.6); Pot(15.4, -6.6);
-  Palm(-6.5, -24, 6.5); Palm(7, -24, 6); Lamp(-23.4, -18, R); Lamp(23.4, -20, -R);
+  Palm(-6.5, -24, 6.5); Palm(7, -24, 6);
+  for (const x of [-5, 5]) for (const z of [-9.8, -3.4]) { Palm(x, z, 6 + ((x + z) & 1) * 0.6); Pot(x + (x < 0 ? -0.9 : 0.9), z + 0.7, 1.1); } // palms around the fountain
+  Lamp(-23.4, -18, R); Lamp(23.4, -20, -R);
   Jersey(-2.2, -24.4, true, 3);                                              // DEF cover at the foot of the citadel stairs
   for (const z of [-17, -9]) laundry(V(-8, 8, z), V(8, 8.2, z + 0.4));
   bunting(V(-10, 8, -12), V(10, 8, -12.5)); bunting(V(-8, 7.6, -2), V(16, 7.6, -5.8));

@@ -19,6 +19,9 @@ scan('concrete', 'concrete_floor_worn_001', 3.0, grime=0.0)
 scan('corr', 'worn_corrugated_iron', 2.4, grime=0.3, streaks=0.4, metal=0.4)
 scan('quay', 'concrete_wall_008', 3.0, grime=0.3, streaks=0.3)
 plain('water', (0.02, 0.05, 0.06), rough=0.05)
+# Moorish fountains: zellige (tiles from the CC-BY 'Moroccan fountain with zellige tiles' model) and the pool water
+plain('zellige_band', (0.2, 0.35, 0.6), rough=0.25, tile=0.6); plain('zellige_green', (0.3, 0.55, 0.4), rough=0.25, tile=1.2)
+plain('pool', (0.03, 0.12, 0.13), rough=0.04, tile=2.0)
 
 D = json.load(open(GRID)); C = D['cell']; X0, Z0, W, H = D['x0'], D['z0'], D['w'], D['h']; ROWS = D['rows']; LEVEL = D['level']
 COV = D['covered']; CEIL = 3.2
@@ -152,14 +155,14 @@ def shed_front(F, length, Hh, rr):
         u = rr.uniform(1, length - 5); B.box('rollshutter', (u + 2, 2.1, 0.05), (4, 4.2, 0.1), None, F)
 
 def rampart_front(F, length, Hh, ledge=False):
-    bat = 0.1; P0 = lambda u, v, w: F @ Vector((u, v, w)); R3 = F.to_3x3()
-    B.poly('rampart', [P0(0, 0, Hh * bat), P0(length, 0, Hh * bat), P0(length, Hh, 0), P0(0, Hh, 0)])
-    # the battered face leans out of the block line: close its ends (and the ledge on top of a filled foot),
-    # otherwise the wedge between it and the neighbouring face is open and the view goes into the block
-    polyN('rampart', [P0(0, 0, 0), P0(0, 0, Hh * bat), P0(0, Hh, 0)], R3 @ Vector((-1, 0, 0)))
-    polyN('rampart', [P0(length, 0, 0), P0(length, 0, Hh * bat), P0(length, Hh, 0)], R3 @ Vector((1, 0, 0)))
-    if ledge: polyN('stone', [P0(0, 0, 0), P0(length, 0, 0), P0(length, 0, Hh * bat), P0(0, 0, Hh * bat)], R3 @ Vector((0, 1, 0)))
-    B.box('stone', ((length) / 2, Hh * 0.4, Hh * bat * 0.6 + 0.05), (length, 0.35, 0.3), None, F)
+    # vertical face on the block line (= its collider) with a sloping talus at the foot (1.4 m high, 0.3 m out):
+    # a battered face leaning a metre out of the collider let players walk into the wall's foot
+    P0 = lambda u, v, w: F @ Vector((u, v, w)); R3 = F.to_3x3(); th, to = min(1.4, Hh * 0.5), 0.3
+    B.poly('rampart', [P0(0, th, 0), P0(length, th, 0), P0(length, Hh, 0), P0(0, Hh, 0)])
+    B.poly('rampart', [P0(0, 0, to), P0(length, 0, to), P0(length, th, 0), P0(0, th, 0)])
+    polyN('rampart', [P0(0, 0, 0), P0(0, 0, to), P0(0, th, 0)], R3 @ Vector((-1, 0, 0)))
+    polyN('rampart', [P0(length, 0, 0), P0(length, 0, to), P0(length, th, 0)], R3 @ Vector((1, 0, 0)))
+    B.box('stone', (length / 2, Hh * 0.4, 0.1), (length, 0.35, 0.3), None, F)
     n = max(1, int(length / 1.6))
     for k in range(n): B.box('rampart', ((k + 0.5) * length / n, Hh + 0.7, -0.4), (0.95, 1.4, 0.8), None, F)
 
@@ -340,6 +343,42 @@ for w in D['walls']:
 B.poly('water', [P(-300, 56, -1.1), P(300, 56, -1.1), P(300, 400, -1.1), P(-300, 400, -1.1)])
 if os.environ.get('SCATTER'):
     import json as _j; _j.dump(SCAT, open(os.environ['SCATTER'], 'w')); print('SCATTER', len(SCAT))
+
+# ---------------------------------------------------------------- Moorish fountains (Place Ronde, Médina)
+# octagonal basin faced with a zellige frieze under a limestone rim, a zellige-tiled column carrying two stone bowls,
+# water in the three of them, and a zellige medallion in the paving around. The kit keeps the 3.2 m basin collider.
+FOUNTAINS = [(1.5, 21.5, 0.0), (0.0, -6.6, 3.0)]
+def fountain(fx, fz, Y):
+    oc = lambda r, k: (fx + r * math.cos(math.pi / 8 + k * math.pi / 4), fz + r * math.sin(math.pi / 8 + k * math.pi / 4))
+    up = Vector((0, 0, 1))
+    def wall(mat, r0, y0, r1, y1, out=True):   # frustum side faces, r0 at y0 -> r1 at y1
+        for k in range(8):
+            a0, a1, b0, b1 = oc(r0, k), oc(r0, k + 1), oc(r1, k), oc(r1, k + 1)
+            m = ((a0[0] + a1[0]) / 2 - fx, (a0[1] + a1[1]) / 2 - fz); n = Vector((m[0], -m[1], 0)).normalized() * (1 if out else -1)
+            polyN(mat, [P(a0[0], a0[1], y0), P(a1[0], a1[1], y0), P(b1[0], b1[1], y1), P(b0[0], b0[1], y1)], n)
+    def ring(mat, r0, r1, y, n=up):              # flat octagonal ring (r0 < r1), or a disc when r0 = 0
+        for k in range(8):
+            if r0 <= 0: polyN(mat, [P(fx, fz, y), P(*oc(r1, k), y), P(*oc(r1, k + 1), y)], n)
+            else: polyN(mat, [P(*oc(r0, k), y), P(*oc(r0, k + 1), y), P(*oc(r1, k + 1), y), P(*oc(r1, k), y)], n)
+    R0 = 1.72
+    ring('zellige_green', R0 + 0.02, R0 + 0.75, Y + 0.012)                 # medallion in the paving
+    ring('stone_trim', R0 + 0.75, R0 + 0.95, Y + 0.014)                      # its stone border
+    wall('zellige_band', R0, Y, R0, Y + 0.6)                               # basin: zellige frieze
+    wall('stone_trim', R0 + 0.05, Y + 0.6, R0 + 0.05, Y + 0.8)             # limestone rim
+    ring('stone_trim', R0 - 0.26, R0 + 0.05, Y + 0.8)
+    wall('stone_trim', R0 - 0.26, Y + 0.5, R0 - 0.26, Y + 0.8, out=False)
+    ring('pool', 0, R0 - 0.26, Y + 0.62)
+    wall('zellige_green', 0.3, Y + 0.5, 0.26, Y + 1.45)                    # column
+    wall('stone_trim', 0.3, Y + 1.35, 1.0, Y + 1.62)                       # lower bowl
+    wall('stone_trim', 1.0, Y + 1.62, 1.0, Y + 1.7); ring('stone_trim', 0.9, 1.0, Y + 1.7)
+    wall('stone_trim', 0.9, Y + 1.6, 0.9, Y + 1.7, out=False); ring('pool', 0, 0.9, Y + 1.64)
+    ring('stone_trim', 0, 0.3, Y + 1.35, Vector((0, 0, -1)))
+    wall('zellige_green', 0.15, Y + 1.64, 0.13, Y + 2.05)                  # upper stem and bowl
+    wall('stone_trim', 0.15, Y + 2.0, 0.45, Y + 2.15); ring('stone_trim', 0.38, 0.45, Y + 2.15)
+    wall('stone_trim', 0.38, Y + 2.08, 0.38, Y + 2.15, out=False); ring('pool', 0, 0.38, Y + 2.1)
+    ring('stone_trim', 0, 0.15, Y + 2.0, Vector((0, 0, -1)))
+    wall('stone_trim', 0.1, Y + 2.1, 0.1, Y + 2.3); wall('stone_trim', 0.1, Y + 2.3, 0.0, Y + 2.48)  # finial
+for f_ in FOUNTAINS: fountain(*f_)
 objs = B.build()
 print('MAP faces', sum(len(o.data.polygons) for o in objs), 'blind', NBLIND[0], 'fronts', nf, 'blocks', len(blocks), 'thin', len(thin))
 bpy.ops.wm.save_as_mainfile(filepath=OUT)
