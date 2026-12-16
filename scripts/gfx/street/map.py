@@ -33,6 +33,11 @@ def cx(i): return X0 + i * C
 def cz(j): return Z0 + j * C
 R = random.Random(11)
 B = Builder('map')
+def polyN(mat, pts, n):
+    # quad facing n (Blender coords): lone faces keep their winding (kit.Builder), so set it from the intended side
+    a, b, c = pts[0], pts[1], pts[2]
+    if (b - a).cross(c - b).dot(Vector(n)) < 0: pts = list(reversed(pts))
+    B.poly(mat, pts)
 
 # ---------------------------------------------------------------- zones (floor material + building style)
 def zone(x, z, y):
@@ -87,21 +92,24 @@ for j in range(H):
 # ---------------------------------------------------------------- retaining walls between walkable levels + quay
 for j in range(H):
     for i in range(W):
-        y = lev(i, j)
+        y = lev(i, j); st_ = ch(i, j) in STAIR
+        if st_: y = stair_levels(ch(i, j), i, j)[0]   # a flight's steps are solid from its foot: wall below that only
         if y is None: continue
         for di, dj in ((1, 0), (0, 1), (-1, 0), (0, -1)):
             n = ch(i + di, j + dj); yn = LEVEL.get(n)
-            if n == 'w' and y == 0:   # quay face down to the water + coping stones
+            if n in STAIR: yn = stair_levels(n, i + di, j + dj)[0]   # beside a flight: the side wall down to its foot
+            if n == 'w' and y == 0 and not st_:   # quay face down to the water + coping stones
                 z = cz(j) + C
-                B.poly('quay', [P(cx(i), z, 0), P(cx(i) + C, z, 0), P(cx(i) + C, z, -2.5), P(cx(i), z, -2.5)])
+                polyN('quay', [P(cx(i), z, 0), P(cx(i) + C, z, 0), P(cx(i) + C, z, -2.5), P(cx(i), z, -2.5)], (0, -1, 0))
                 B.box('stone_trim', ((cx(i) + C / 2), -(z - 0.25), 0.09), (C, 0.5, 0.18))
                 continue
             if yn is None or yn >= y: continue
             # this cell is higher: vertical stone face from yn to y on the shared edge, coping on top
             if di: xe = cx(i) + (C if di > 0 else 0); a0, a1 = P(xe, cz(j), y), P(xe, cz(j) + C, y)
             else: ze = cz(j) + (C if dj > 0 else 0); a0, a1 = P(cx(i), ze, y), P(cx(i) + C, ze, y)
-            B.poly('stone', [a0, a1, a1 - Vector((0, 0, y - yn)), a0 - Vector((0, 0, y - yn))])
+            polyN('stone', [a0, a1, a1 - Vector((0, 0, y - yn)), a0 - Vector((0, 0, y - yn))], (di, -dj, 0))
             mid = (a0 + a1) / 2; nrm = Vector((di, -dj, 0))
+            if st_ or n in STAIR: continue   # no coping on / against a flight
             B.box('stone_trim', mid - nrm * 0.15 + Vector((0, 0, 0.06)), (abs(a1.x - a0.x) + 0.3 * abs(dj) + 0.02, abs(a1.y - a0.y) + 0.3 * abs(di) + 0.02, 0.12))
 
 def front(F, length, Hh, st, rr, ground):
@@ -143,9 +151,14 @@ def shed_front(F, length, Hh, rr):
     if length > 6 and rr.random() < 0.6:                                                # roller door
         u = rr.uniform(1, length - 5); B.box('rollshutter', (u + 2, 2.1, 0.05), (4, 4.2, 0.1), None, F)
 
-def rampart_front(F, length, Hh):
-    bat = 0.1; P0 = lambda u, v, w: F @ Vector((u, v, w))
+def rampart_front(F, length, Hh, ledge=False):
+    bat = 0.1; P0 = lambda u, v, w: F @ Vector((u, v, w)); R3 = F.to_3x3()
     B.poly('rampart', [P0(0, 0, Hh * bat), P0(length, 0, Hh * bat), P0(length, Hh, 0), P0(0, Hh, 0)])
+    # the battered face leans out of the block line: close its ends (and the ledge on top of a filled foot),
+    # otherwise the wedge between it and the neighbouring face is open and the view goes into the block
+    polyN('rampart', [P0(0, 0, 0), P0(0, 0, Hh * bat), P0(0, Hh, 0)], R3 @ Vector((-1, 0, 0)))
+    polyN('rampart', [P0(length, 0, 0), P0(length, 0, Hh * bat), P0(length, Hh, 0)], R3 @ Vector((1, 0, 0)))
+    if ledge: polyN('stone', [P0(0, 0, 0), P0(length, 0, 0), P0(length, 0, Hh * bat), P0(0, 0, Hh * bat)], R3 @ Vector((0, 1, 0)))
     B.box('stone', ((length) / 2, Hh * 0.4, Hh * bat * 0.6 + 0.05), (length, 0.35, 0.3), None, F)
     n = max(1, int(length / 1.6))
     for k in range(n): B.box('rampart', ((k + 0.5) * length / n, Hh + 0.7, -0.4), (0.95, 1.4, 0.8), None, F)
@@ -295,11 +308,13 @@ for bi, s_ in enumerate(blocks):
             if di: org, ud = (P(line, rb, base), (0, 1, 0)) if di > 0 else (P(line, ra, base), (0, -1, 0))
             else: org, ud = (P(ra, line, base), (1, 0, 0)) if dj > 0 else (P(rb, line, base), (-1, 0, 0))
             F = frame_of(org, ud); Lr = rb - ra; Hh = y1 - base
+            if base > y0 + 0.05:   # street above the block's foot (beside a flight of steps, a raised terrace): close below it
+                B.poly({'house': st['wall'], 'shed': 'corr', 'rampart': 'rampart'}[kind], [F @ Vector((0, y0 - base, 0)), F @ Vector((Lr, y0 - base, 0)), F @ Vector((Lr, 0, 0)), F @ Vector((0, 0, 0))])
             if Lr >= 3.0 and kind != 'rampart': scatter_run(F, Lr, base, 'military' if military(xm, zm) and kind == 'house' else kind, random.Random(int(F.translation.x * 31 + F.translation.y * 17 + base * 7)))
             if kind == 'rampart' and Lr >= 4: dress_rampart(F, Lr, Hh)
             if kind == 'house': dress_front(F, Lr, Hh, front(F, Lr, Hh, st, rr, ground=(y0 == 0)), mil=military(xm, zm))
             elif kind == 'shed': shed_front(F, Lr, Hh, rr)
-            else: rampart_front(F, Lr, Hh)
+            else: rampart_front(F, Lr, Hh, ledge=base > y0 + 0.05)
             nf += 1
     m = {'house': 'stone_trim', 'shed': 'zinc', 'rampart': 'rampart'}[kind]
     B.poly(m, [P(x0, z0, y1), P(x1, z0, y1), P(x1, z1, y1), P(x0, z1, y1)])
