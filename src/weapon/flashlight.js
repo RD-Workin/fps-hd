@@ -35,7 +35,7 @@ export function createFlashlight(ctx, kits) {
     g.add(new THREE.Mesh(mountG, M.dark || M.steel));
     const lens = new THREE.Mesh(new THREE.CircleGeometry(0.0145, 16), lensMat); lens.position.z = -0.0695; lens.rotation.y = Math.PI; g.add(lens);
     g.traverse(o => { o.frustumCulled = false; o.renderOrder = 11; });
-    k.vm.rifle.add(g); mounts.push(g);
+    k.vm.rifle.add(g); mounts.push(g); k.vm.lamp = g; // moved under the HD handguard by index.js (fitKit)
   }
 
   const fl = {

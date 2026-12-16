@@ -6,8 +6,9 @@
 //   price $, reward $ per kill, pen = armour ratio (share of the damage that goes through a vest), rangeMod (damage x per 12.7 m),
 //   speed (move speed, 225 = rifle baseline), spread {base, move, air, bloom, maxBloom, recover, ads}, recoil {pitch, yaw, climb},
 //   pellets + pelletCone (shotgun), pump (s, pump-action cycle), shell {start, per, end} (shell-by-shell reload), bolt (s), scope,
-//   scopeFov, model (models/index.js), adsZ (ADS depth; ADS height comes from the model's sightY), chargeHand / chargePull
+//   scopeFov, model (models/index.js), adsZ (ADS depth; ADS height comes from the model's sightY), chargeHand / chargePull,
 //   (left hand offset to the charging handle / slide during a reload), chargeTravel, lockBack (slide stays back when empty),
+//   adsEyeGrip (HD models: eye distance behind the grip when aiming; default 0.13, pistols 0.3; sight line from hdskin.js VM_FIT)
 //   sound {name, rate, gain}, bot {accuracy, rangeK, burst, interval, ...} (bots/bot.js).
 export const ARSENAL = {
   // ---------------------------------------------------------------- pistols
@@ -44,7 +45,7 @@ export const ARSENAL = {
     price: 1050, reward: 600, magSize: 30, reserve: 100, maxReserve: 100, loot: 30, interval: 0.075, auto: true,
     dmg: 29, headMult: 4, pen: 0.575, rangeMod: 0.8, speed: 240, reloadTac: 2.6, reloadEmpty: 2.8,
     spread: { base: 0.009, move: 0.016, air: 0.06, bloom: 0.006, maxBloom: 0.05, recover: 0.09, ads: 0.4 }, recoil: { pitch: 0.008, yaw: 0.006, climb: 0.002 },
-    model: 'frelon', base: [0.14, -0.12, -0.38], brot: [0, 0.04, 0], adsZ: -0.24, adsFov: 62,
+    model: 'frelon', base: [0.14, -0.12, -0.38], brot: [0, 0.04, 0], adsZ: -0.24, adsFov: 62, adsEyeGrip: 0.22,
     magHand: [0, -0.14, 0.28], palm: [0, -0.059, -0.15], chargeHand: [0, 0.1, 0.03], chargePull: 0.07, chargeTravel: 0.05,
     sound: { name: 'rifle', rate: 1.22, gain: 0.75 }, bot: { accuracy: 0.5, rangeK: 34, burst: [4, 8], interval: 0.075 },
   },

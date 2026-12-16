@@ -164,7 +164,7 @@ export function createEffects(ctx) {
   const casings = new THREE.InstancedMesh(casingGeo, new THREE.MeshStandardMaterial({ color: 0xc9a45a, metalness: 0.6, roughness: 0.4, emissive: 0x3a2a10 }), 40);
   casings.count = 0; casings.frustumCulled = false; casings.castShadow = false; scene.add(casings);
   const cs = []; let csI = 0;
-  const mags = []; let magProto = null;
+  const mags = [], magProtos = new Map(); // one world copy per weapon's mag (HD mags differ)
 
   let shake = 0, shakeT = 0;
   const e = {
@@ -279,12 +279,20 @@ export function createEffects(ctx) {
       csI = (csI + 1) % 40; casings.count = Math.min(40, Math.max(casings.count, cs.length));
     },
     dropMag(src, at, v) { // src: viewmodel mag group; spawns a world-space copy that falls and lies on the floor
-      if (!magProto) {
-        magProto = src.clone(true);
-        magProto.traverse(o => { if (o.isMesh) { const m = o.material.clone(); m.onBeforeCompile = () => {}; m.customProgramCacheKey = () => 'wm'; o.material = m; o.castShadow = true; } });
+      let proto = magProtos.get(src);
+      if (!proto) {
+        proto = src.clone(true);
+        proto.traverse(o => { if (o.isMesh) { const m = o.material.clone(); m.onBeforeCompile = () => {}; m.customProgramCacheKey = () => 'wm'; o.material = m; o.castShadow = true; } });
+        magProtos.set(src, proto);
       }
-      let m = mags.find(x => !x.o.visible);
-      if (!m) { if (mags.length < 4) { m = { o: magProto.clone(true) }; scene.add(m.o); mags.push(m); } else m = mags.reduce((a, b) => (a.t > b.t ? a : b)); }
+      let m = mags.find(x => !x.o.visible && x.proto === proto);
+      if (!m) {
+        if (mags.length < 6) { m = { o: proto.clone(true), proto }; scene.add(m.o); mags.push(m); }
+        else {
+          m = mags.find(x => !x.o.visible) || mags.reduce((a, b) => (a.t > b.t ? a : b));
+          if (m.proto !== proto) { scene.remove(m.o); m.o = proto.clone(true); m.proto = proto; scene.add(m.o); }
+        }
+      }
       m.o.position.copy(at); src.getWorldQuaternion(m.o.quaternion);
       m.v = v.clone(); m.w = new THREE.Vector3(rnd(-4, 4), rnd(-2, 2), rnd(2, 6)); m.t = 0; m.o.visible = true;
       const g = physics.raycast(m.o.position, V.set(0, -1, 0), 4); m.floor = g ? g.point.y : 0;

@@ -22,8 +22,19 @@
 - Child of ctx.camera, own projection (VM_FOV 56° via VM_PROJ) + NDC z squeezed => never clips walls. vmWorld(obj) maps a
   viewmodel point into the world (tracer/casing/smoke start). Debug: weapon._base / _brot (current kit, Vector3).
 - Springs: recoil, mouse sway, figure-8 bob, land dip, strafe roll, crouch cant, breathing, draw (0.55 s) on equip.
-- Reload choreography on reloadProgress (audio cues 0.10 magOut / 0.52 magIn / 0.78 charge, skipped for sniper); old mag
-  dropped as a world mesh. Sniper bolt: lift, back (casing ejected at 0.42), forward, lock; gun cants, right hand rides the knob.
+- Reload (reloadPose, reloadProgress): gun comes up and rolls right to show the magwell. Tactical: left hand grabs the HD mag,
+  pulls it out and stows it, brings a fresh one, inserts, seats (0.6), back on the handguard. Empty: the mag drops free at 0.1
+  (world mesh, per-weapon copy), hand fetches a fresh one, seats it, palm smacks it home (bolt release, gun jolt) or, SR-8,
+  the right hand works the bolt. Audio cues 0.10 magOut / 0.58 magIn / 0.69 charge (empty only, not the sniper).
+  Sniper bolt: lift, back (casing ejected at 0.42), forward, lock; gun cants, right hand rides the knob.
+- HD fit (hdskin.js VM_FIT, measured on side views of weapons.glb with scripts/weapons/lab): per weapon the left palm point
+  (underside of the handguard / pump), the sight line [rear, front] and the magazine box. index.js fitKit: ADS turns the gun
+  so the sight line is the view axis (front post on the crosshair), eye `adsEyeGrip` behind the grip (0.13, pistols 0.3,
+  >= 8 cm from the rear sight); the reload path (mag grab point, pull / insert distances) comes from the split HD mag.
+  Pistols whose model has only the base plate (M50) keep the procedural mag body (procMag). Tiny loose blocks sticking out of a
+  model sideways are dropped at load (M50). Weapon light moved under the HD handguard.
+- Checks: `node scripts/weapons/vmlab.cjs outdir [ids]` (lab page, no map, ~15 s per weapon: hip, ADS, reload frames, sheet_<id>.png;
+  TAC=1 tactical reload), `node scripts/weapons/vmshots.cjs` (same in the real game, slow under swiftshader).
 ## API (contract + extras)
 - name, current ('rifle'|'sniper'), mag, magSize, reserve, reloading, reloadProgress, spread, aiming, adsK, scoped, cycling,
   sensScale, equip(id, switched), resetForRound(), startReload(), canFire(), fire(), defs, viewmodel, effects.

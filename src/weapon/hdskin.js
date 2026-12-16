@@ -16,11 +16,22 @@ export const hdWeapons = (typeof location !== 'undefined' && /[?&]hd=0\b/.test(l
     g.scene.updateMatrixWorld(true);
     for (const o of g.scene.children) {
       const m = o.name.match(/^(w3?)_(.+)$/); if (!m) continue;
+      dropStrays(o);
       (lib[m[2]] ||= {})[m[1]] = o;
     }
     res(lib);
   }, undefined, e => { console.warn('[weapon] HD models unavailable', e); res(null); }));
 export const hdLib = () => lib;
+// tiny loose blocks sticking out sideways from a model (m50: a 16-triangle box 2 cm left of the frame) are dropped: they
+// read as a floating box in first person and shift the bbox centre the model is placed by
+function dropStrays(root) {
+  const meshes = []; root.traverse(o => { if (o.isMesh) meshes.push(o); });
+  const tris = o => (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+  const box = o => new THREE.Box3().setFromObject(o), main = new THREE.Box3();
+  for (const o of meshes) if (tris(o) > 100) main.union(box(o));
+  if (main.isEmpty()) return;
+  for (const o of meshes) { const b = box(o); if (tris(o) <= 24 && (b.min.x < main.min.x - 0.01 || b.max.x > main.max.x + 0.01)) o.parent.remove(o); }
+}
 
 const HAND = () => { const M = getMaterials(); return new Set(['glove', 'gloveDark', 'sleeve', 'reticle', 'sightDot'].map(k => M[k]).filter(Boolean)); };
 const _b = new THREE.Box3(), _v = new THREE.Vector3(), _c = new THREE.Vector3(), _s = new THREE.Vector3();
@@ -61,6 +72,27 @@ export const ANCHOR = {
   g45:     { grip: [-0.07, 0.0], fore: null },
   m50:     { grip: [-0.065, 0.0], fore: null },
 };
+// First person only (anchor coordinates, as ANCHOR; soldiers keep ANCHOR.fore for their arm IK):
+//  palm  = underside of the handguard / pump where the left palm rests (the hand's pad goes just below it)
+//  sight = [rear, front]: rear aperture / notch centre and front post tip (scopes: eyepiece and objective centre).
+//          ADS turns and moves the gun so that this line is the view axis (front post on the crosshair).
+//  mag   = [along0, along1, up0, up1] box of the magazine: loose parts of the model inside it, plus (cut) the triangles of
+//          the other parts inside it below `cut` (magazines modelled in one piece with the receiver), become the animated mag
+// measured on side views of weapons.glb (scripts/weapons/lab, lab.side(id, window, magBox))
+export const VM_FIT = {
+  rifle:   { palm: [0.10, 0.034], sight: [[-0.171, 0.128], [0.236, 0.129]], mag: [-0.095, 0.005, -0.14, 0.06] },
+  enclume: { palm: [0.10, 0.026], sight: [[-0.215, 0.125], [0.185, 0.128]], mag: [-0.152, 0.0, -0.15, 0.06] },
+  kr7:     { palm: [0.14, 0.045], sight: [[0.07, 0.124], [0.405, 0.125]], mag: [-0.066, 0.095, -0.14, 0.05], cut: 0.04 },
+  c2:      { palm: [0.07, 0.035], sight: [[-0.135, 0.118], [0.30, 0.118]], mag: [-0.06, 0.03, -0.12, 0.0] },
+  sr3:     { palm: [0.11, -0.014], sight: [[-0.22, 0.088], [-0.03, 0.088]], mag: [-0.04, 0.045, -0.11, -0.02] },
+  sniper:  { palm: [0.19, -0.016], sight: [[-0.30, 0.152], [0.0, 0.152]], mag: null },
+  brisant: { palm: [0.09, 0.018], sight: [[-0.10, 0.093], [0.49, 0.084]], mag: null },
+  frelon:  { palm: [0.05, 0.043], sight: [[-0.125, 0.153], [0.095, 0.15]], mag: [-0.065, 0.0, -0.2, -0.0], cut: -0.035 },
+  vega:    { palm: [-0.04, 0.015], sight: [[-0.21, 0.139], [0.0, 0.142]], mag: [-0.145, -0.095, -0.15, 0.045] },
+  p9:      { palm: null, sight: [[-0.065, 0.057], [0.085, 0.055]], mag: [-0.09, -0.015, -0.06, 0.03] },
+  g45:     { palm: null, sight: [[-0.07, 0.076], [0.10, 0.075]], mag: [-0.11, -0.02, -0.08, 0.05], minTris: 30 },
+  m50:     { palm: null, sight: [[-0.075, 0.076], [0.13, 0.078]], mag: [-0.11, -0.04, -0.083, -0.065], minTris: 100, procMag: true },
+};
 // inverse of the model's placement frame: translation only (meshopt quantization puts a dequantization scale on the
 // mesh node itself, which must stay in the mesh matrix)
 export function frameInv(src) {
@@ -81,13 +113,58 @@ export function fitMatrix(src, id, k = VM_K) {
   src.traverse(o => { if (!o.isMesh) return; const P = o.geometry.attributes.position, w = new THREE.Matrix4().multiplyMatrices(fi, o.matrixWorld);
     for (let i = 0; i < P.count; i += 3) { v.fromBufferAttribute(P, i).applyMatrix4(w); if (v.z < sb.min.z + 0.02) { mz.add(v); n++; } } });
   if (n) mz.divideScalar(n).setZ(sb.min.z); else mz.set(0, g.y + 0.04, sb.min.z);
-  return { m, top: GRIP_TOP.y + (sb.max.y - g.y) * k, fore: A.fore ? anchorPt(sb, A.fore).applyMatrix4(m) : null, muzzle: mz.applyMatrix4(m) };
+  return { m, sb, top: GRIP_TOP.y + (sb.max.y - g.y) * k, fore: A.fore ? anchorPt(sb, A.fore).applyMatrix4(m) : null, muzzle: mz.applyMatrix4(m) };
+}
+
+// split each mesh of an HD model into body / magazine index buffers (same vertex buffers): see VM_FIT.mag.
+// Returns Map(mesh -> { body, mag }) (mag null when nothing selected); cached per model.
+const splits = new Map();
+export function splitMag(src, id) {
+  if (splits.has(src)) return splits.get(src);
+  const F = VM_FIT[id], out = new Map(); splits.set(src, out);
+  const fi = frameInv(src), sb = new THREE.Box3().setFromObject(src).applyMatrix4(fi), c = sb.getCenter(new THREE.Vector3()), v = new THREE.Vector3();
+  src.traverse(o => {
+    if (!o.isMesh) return;
+    if (!F?.mag) { out.set(o, { body: o.geometry, mag: null }); return; }
+    const [a0, a1, u0, u1] = F.mag, cut = F.cut ?? null, minTris = F.minTris ?? 12, tol = 0.004;
+    const g = o.geometry, P = g.attributes.position, I = g.index, n = I ? I.count : P.count, ix = i => I ? I.getX(i) : i;
+    const m = new THREE.Matrix4().multiplyMatrices(fi, o.matrixWorld);
+    const A = new Float32Array(P.count), U = new Float32Array(P.count);
+    for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m); A[i] = -(v.z - c.z); U[i] = v.y - c.y; }
+    // loose parts: union-find over welded positions
+    const key = new Map(), wid = new Int32Array(P.count);
+    for (let i = 0; i < P.count; i++) { const k = `${P.getX(i).toFixed(5)},${P.getY(i).toFixed(5)},${P.getZ(i).toFixed(5)}`; let w = key.get(k); if (w === undefined) key.set(k, w = key.size); wid[i] = w; }
+    const par = new Int32Array(key.size); for (let i = 0; i < par.length; i++) par[i] = i;
+    const f = x => { while (par[x] !== x) x = par[x] = par[par[x]]; return x; };
+    for (let t = 0; t < n; t += 3) { const r = f(wid[ix(t)]); par[f(wid[ix(t + 1)])] = r; par[f(wid[ix(t + 2)])] = r; }
+    const comp = new Map(); // root -> { tris, inside }
+    for (let t = 0; t < n; t += 3) {
+      const r = f(wid[ix(t)]); let e = comp.get(r); if (!e) comp.set(r, e = { tris: 0, inside: true });
+      e.tris++;
+      if (e.inside) for (let k = 0; k < 3; k++) { const i = ix(t + k); if (A[i] < a0 - tol || A[i] > a1 + tol || U[i] < u0 - tol || U[i] > u1 + tol) { e.inside = false; break; } }
+    }
+    const body = [], mag = [];
+    for (let t = 0; t < n; t += 3) {
+      const e = comp.get(f(wid[ix(t)]));
+      let inMag = e.inside && e.tris >= minTris;
+      if (!inMag && cut !== null) {
+        const i0 = ix(t), i1 = ix(t + 1), i2 = ix(t + 2), ca = (A[i0] + A[i1] + A[i2]) / 3, cu = (U[i0] + U[i1] + U[i2]) / 3;
+        inMag = ca > a0 && ca < a1 && cu > u0 && cu < Math.min(u1, cut);
+      }
+      (inMag ? mag : body).push(ix(t), ix(t + 1), ix(t + 2));
+    }
+    const sub = idx => { const q = new THREE.BufferGeometry(); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); q.setIndex(idx); q.boundingBox = g.boundingBox; q.boundingSphere = g.boundingSphere; return q; };
+    out.set(o, mag.length ? { body: sub(body), mag: sub(mag) } : { body: g, mag: null });
+  });
+  return out;
 }
 
 const vmMats = new Map();
 const vmMat = src => { if (!vmMats.has(src)) { const m = patchViewmodel(src.clone()); m.envMapIntensity = 1.1; vmMats.set(src, m); } return vmMats.get(src); };
 
-// swap the first-person body of a kit; returns the new sight height (or null)
+// swap the first-person body of a kit. Returns null, or the fitted points (vm.rifle space) used by index.js:
+// { sightY, rear, front (sight line), palm (left-hand pad rest, null = keep the kit's), mag: { grab, top, bottom, h } | null }
+const PAD_DROP = 0.031; // from the glove pad (gloveDark, under the palm) up to the palm surface (viewmodel.js addLeftHand)
 export function skinViewmodel(vm, id, L = lib) {
   const src = L?.[id]?.w; if (!src || vm.hd) return null;
   const moving = [vm.mag, vm.magFresh, vm.charger, vm.pump, vm.bolt].filter(Boolean);
@@ -95,28 +172,53 @@ export function skinViewmodel(vm, id, L = lib) {
   const { box, meshes } = bodyBox(vm.rifle, skip);
   if (box.isEmpty()) return null;
   const procTop = box.max.y;
-  const { m, top, fore, muzzle } = fitMatrix(src, id);
+  const { m, sb, top, muzzle } = fitMatrix(src, id);
+  const F = VM_FIT[id] || {}, pt = a => anchorPt(sb, a).applyMatrix4(m);
   if (vm.muzzle) vm.muzzle.position.copy(muzzle);
-  // left hand onto the HD handguard: its meshes move in an inner group (the hand group itself is animated by the reload)
-  if (fore && vm.leftHand) {
+  // left hand: its pad just under the HD handguard / pump. Its meshes move in an inner group (the hand group itself is
+  // animated by the reload, about this palm point)
+  let palm = null;
+  if (F.palm && vm.leftHand) {
     const M = getMaterials(), pad = vm.leftHand.children.find(o => o.material === M.gloveDark) || vm.leftHand;
     vm.rifle.updateMatrixWorld(true);
-    const palm = new THREE.Box3().setFromObject(pad).getCenter(new THREE.Vector3()).applyMatrix4(new THREE.Matrix4().copy(vm.rifle.matrixWorld).invert());
+    const cur = new THREE.Box3().setFromObject(pad).getCenter(new THREE.Vector3()).applyMatrix4(new THREE.Matrix4().copy(vm.rifle.matrixWorld).invert());
+    palm = pt(F.palm); palm.x += 0.006; palm.y -= PAD_DROP;
     const inner = new THREE.Group(); inner.name = 'hd-hand';
     for (const c of [...vm.leftHand.children]) inner.add(c);
-    inner.position.copy(fore).sub(palm).applyQuaternion(vm.leftHand.quaternion.clone().invert());
+    inner.position.copy(palm).sub(cur).applyQuaternion(vm.leftHand.quaternion.clone().invert());
     vm.leftHand.add(inner);
   }
   const hd = new THREE.Group(); hd.name = 'hd-' + id; hd.matrixAutoUpdate = false; hd.matrix.copy(m);
-  const fi = frameInv(src);
+  const fi = frameInv(src), parts = splitMag(src, id), magMeshes = [];
   src.traverse(o => { if (o.isMesh) {
-    const c = new THREE.Mesh(o.geometry, Array.isArray(o.material) ? o.material.map(vmMat) : vmMat(o.material));
-    c.matrixAutoUpdate = false; c.matrix.copy(o.matrixWorld).premultiply(fi); // relative to the model root
+    const mat = Array.isArray(o.material) ? o.material.map(vmMat) : vmMat(o.material), local = new THREE.Matrix4().copy(o.matrixWorld).premultiply(fi);
+    const { body, mag } = parts.get(o);
+    const c = new THREE.Mesh(body, mat);
+    c.matrixAutoUpdate = false; c.matrix.copy(local); // relative to the model root
     c.frustumCulled = false; c.renderOrder = 10; c.receiveShadow = true; c.userData.hd = true; hd.add(c);
+    if (mag) magMeshes.push([mag, mat, local]);
   } });
   vm.rifle.add(hd);
   for (const o of meshes) o.visible = false;
   for (const g of moving) g.traverse(o => { if (o.isMesh) o.visible = false; });
+  if (vm.reticle) vm.reticle.visible = false; // procedural red-dot reticle: none of the HD models has that optic
+  // HD magazine: moved into the kit's mag / fresh-mag groups (rifle space -> group space), so the reload moves it
+  let magInfo = null;
+  if (magMeshes.length && vm.mag) {
+    vm.mag.updateMatrix();
+    const toMag = new THREE.Matrix4().copy(vm.mag.matrix).invert().multiply(m), bb = new THREE.Box3();
+    for (const g of [vm.mag, vm.magFresh].filter(Boolean)) for (const [geo, mat, local] of magMeshes) {
+      const c = new THREE.Mesh(geo, mat); c.matrixAutoUpdate = false; c.matrix.copy(local).premultiply(toMag);
+      c.frustumCulled = false; c.renderOrder = 10; c.userData.hd = true; g.add(c);
+      if (g === vm.mag) { geo.computeBoundingBox(); bb.union(geo.boundingBox.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(m, local))); }
+    }
+    if (F.procMag) for (const g of [vm.mag, vm.magFresh].filter(Boolean)) g.traverse(o => { if (o.isMesh && !o.userData.hd) o.visible = true; });
+    const cut = Math.min(F.mag[3], F.cut ?? 9), well = pt([0, cut]).y, h = bb.max.y - bb.min.y;
+    const low = Math.min(well, bb.max.y);
+    magInfo = { grab: new THREE.Vector3((bb.min.x + bb.max.x) / 2, bb.min.y + 0.35 * (low - bb.min.y), (bb.min.z + bb.max.z) / 2),
+      top: bb.max.y, bottom: bb.min.y, well: low, h, centerZ: (bb.min.z + bb.max.z) / 2 };
+  }
   vm.hd = hd;
-  return (vm.sightY || 0) + THREE.MathUtils.clamp(top - procTop, -0.03, 0.03);
+  return { sightY: (vm.sightY || 0) + THREE.MathUtils.clamp(top - procTop, -0.03, 0.03),
+    rear: F.sight ? pt(F.sight[0]) : null, front: F.sight ? pt(F.sight[1]) : null, palm, mag: magInfo };
 }
