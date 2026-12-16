@@ -13,6 +13,7 @@ let lib = null;
 export const hdWeapons = (typeof location !== 'undefined' && /[?&]hd=0\b/.test(location.search)) ? Promise.resolve(null)
   : new Promise(res => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(URL, g => {
     lib = {};
+    fixHeightMaps(g.scene);
     g.scene.updateMatrixWorld(true);
     for (const o of g.scene.children) {
       const m = o.name.match(/^(w3?)_(.+)$/); if (!m) continue;
@@ -22,6 +23,20 @@ export const hdWeapons = (typeof location !== 'undefined' && /[?&]hd=0\b/.test(l
     res(lib);
   }, undefined, e => { console.warn('[weapon] HD models unavailable', e); res(null); }));
 export const hdLib = () => lib;
+// The M50 Magnum's source model ships HEIGHT maps (grey, ~127) in the normal-map slot of its slide, frame and grip. Read
+// as a normal map, grey 127 decodes to a ~zero vector: normalize(0) is NaN on real GPUs (Metal / D3D; the software
+// renderer returns 0), the NaN pixels on the gun go through the bloom blur and black out a large area of the screen
+// that follows the gun. A height map is a bump map: moved to that slot (flat ones then simply do nothing).
+function fixHeightMaps(root) {
+  const done = new Set();
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    for (const m of [].concat(o.material)) {
+      if (done.has(m) || !m.normalMap || !/height/i.test(m.normalMap.name || '')) continue;
+      done.add(m); m.bumpMap = m.normalMap; m.bumpScale = 1; m.normalMap = null; m.needsUpdate = true;
+    }
+  });
+}
 // tiny loose blocks sticking out sideways from a model (m50: a 16-triangle box 2 cm left of the frame) are dropped: they
 // read as a floating box in first person and shift the bbox centre the model is placed by
 function dropStrays(root) {
