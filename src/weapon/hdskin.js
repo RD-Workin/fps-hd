@@ -174,6 +174,17 @@ export function splitMag(src, id) {
   return out;
 }
 
+// aim of a fitted kit (skinViewmodel result): ADS position [x, y, z] of the viewmodel root and its pitch, so that the sight
+// line is the view axis (front post on the crosshair), eye `adsEyeGrip` m behind the grip (default 0.13, pistols 0.3),
+// never closer than 8 cm to the rear sight / eyepiece. Shared by the player's weapon and the killcam / spectator views.
+export function aimFit(def, f) {
+  if (!f?.rear || !f?.front) return null;
+  const d = new THREE.Vector3().subVectors(f.front, f.rear), th = Math.atan(d.y / d.z);
+  const r = f.rear.clone().applyAxisAngle(new THREE.Vector3(1, 0, 0), th);
+  const relief = Math.max(0.08, GRIP_TOP.z - r.z + (def?.adsEyeGrip ?? (def?.cat === 'pistol' ? 0.3 : 0.13)));
+  return { ads: [-r.x, -r.y, -relief - r.z], pitch: th };
+}
+
 const vmMats = new Map();
 const vmMat = src => { if (!vmMats.has(src)) { const m = patchViewmodel(src.clone()); m.envMapIntensity = 1.1; vmMats.set(src, m); } return vmMats.get(src); };
 

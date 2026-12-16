@@ -33,6 +33,8 @@
   >= 8 cm from the rear sight); the reload path (mag grab point, pull / insert distances) comes from the split HD mag.
   Pistols whose model has only the base plate (M50) keep the procedural mag body (procMag). Tiny loose blocks sticking out of a
   model sideways are dropped at load (M50). Weapon light moved under the HD handguard.
+- Killcam and spectator FPS views (hud/fpview.js) skin their own viewmodels the same way (skinViewmodel + aimFit): same HD
+  weapon, hands and sight picture as the player's.
 - Checks: `node scripts/weapons/vmlab.cjs outdir [ids]` (lab page, no map, ~15 s per weapon: hip, ADS, reload frames, sheet_<id>.png;
   TAC=1 tactical reload), `node scripts/weapons/vmshots.cjs` (same in the real game, slow under swiftshader).
 ## API (contract + extras)

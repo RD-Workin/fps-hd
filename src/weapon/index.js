@@ -7,7 +7,7 @@ import { createFlashlight } from './flashlight.js';
 import { createLoadout } from './loadout.js';
 import { createEffects } from './effects.js';
 import { buildModel } from './models/index.js';
-import { hdWeapons, skinViewmodel, GRIP_TOP } from './hdskin.js';
+import { hdWeapons, skinViewmodel, aimFit } from './hdskin.js';
 import { ARSENAL } from './arsenal.js';
 
 const VM_FOV = 56, DRAW_T = 0.55, SCOPE_FOV = 13;
@@ -173,13 +173,8 @@ export function createWeapon(ctx) {
   // HD fit -> aim, hand and reload points of a kit
   const fitKit = (k, f) => {
     const def = k.def, pistol = def.cat === 'pistol';
-    if (f.rear && f.front) { // sight line on the view axis: pitch so it is level; eye `eyeGrip` m behind the grip (shoulder
-      // stock / arms' length), never closer than 8 cm to the rear sight or eyepiece
-      const d = _v.copy(f.front).sub(f.rear), th = Math.atan(d.y / d.z);
-      const r = f.rear.clone().applyAxisAngle(new THREE.Vector3(1, 0, 0), th);
-      const relief = Math.max(0.08, GRIP_TOP.z - r.z + (def.adsEyeGrip ?? (pistol ? 0.3 : 0.13)));
-      k.ADS.set(-r.x, -r.y, -relief - r.z); k.ADSR = th;
-    } else if (!def.ads) k.ADS.y = -f.sightY;
+    const aim = aimFit(def, f); // sight line on the view axis (hdskin.js)
+    if (aim) { k.ADS.set(...aim.ads); k.ADSR = aim.pitch; } else if (!def.ads) k.ADS.y = -f.sightY;
     if (f.palm) {
       if (!f.mag) k.MH.add(k.PALM).sub(f.palm);
       k.PALM.copy(f.palm);

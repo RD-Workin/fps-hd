@@ -32,6 +32,8 @@ const { chromium } = require('playwright');
   await p.addStyleTag({ content: '.nv-game { display: block !important; visibility: visible !important; opacity: 1 !important; } .nv-kc.on { opacity: 1 !important; }' });
   let shot = 0;
   for (let k = 0; k < 40 && shot < 3; k++) { const s = await step(12, true); if (s.kc) { const vis = await p.evaluate(() => { const e = document.querySelector('.nv-kc .info'); const cs = getComputedStyle(e); let n = e, h = []; while (n) { const c = getComputedStyle(n); if (c.display === 'none' || c.visibility === 'hidden' || +c.opacity === 0) h.push(n.className); n = n.parentElement; } return h.join(' / ') + ' | ' + e.textContent; }); console.log(vis); await p.screenshot({ path: `${out}/killcam_${wid}_${shot++}.png` }); } }
+  console.log('models', await p.evaluate(() => { const c = window.__ctx, vr = c.hud?.killcam?.rig?.vmRoot; const hd = []; c.camera.traverse(o => { if (o.name?.startsWith('hd-') && o.parent?.visible) hd.push(o.name); });
+    return JSON.stringify({ bots: c.bots.list.map(b => [b.name, b.model.isHD, b.weaponId]), viewmodelHD: hd }); }));
   console.log('shots', shot, 'errors', JSON.stringify([...new Set(errs)].slice(0, 10)));
   await b.close();
 })();
