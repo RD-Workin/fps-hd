@@ -20,6 +20,7 @@ const DEF = {
   asphalt: { tex: 1 }, concrete: { tex: 1 }, corr: { tex: 1, metal: 0.4, grime: 0.3 }, quay: { tex: 1, grime: 0.3 },
   glass: { color: 0x0d0f11, rough: 0.05, metal: 0.2 }, frame: { color: 0xc8c2b4, rough: 0.55 }, frame_dark: { color: 0x221c16, rough: 0.6 },
   zinc: { color: 0x8c8f90, rough: 0.4, metal: 0.85 }, cable: { color: 0x050505, rough: 0.6 },
+  zellige_band: { tex: 1 }, zellige_green: { tex: 1 }, pool: { color: 0x1b4044, rough: 0.03, metal: 0.25 }, // Moorish fountains
   awning_red: { color: 0x9a2a20, rough: 0.85, side: 2 }, awning_green: { color: 0x255a3a, rough: 0.85, side: 2 }, awning_blue: { color: 0x22406e, rough: 0.85, side: 2 },
 };
 

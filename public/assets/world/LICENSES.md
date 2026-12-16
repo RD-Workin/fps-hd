@@ -35,5 +35,6 @@
   - "U.S. Army HMMWV (Iraq)" by 42manako — https://sketchfab.com/3d-models/us-army-hmmwv-iraq-6801c8b642424558a7d4a6ff9931e110
   - "TOYOTA DO AFEGANISTÃO (low poly)" by lm9241221 — https://sketchfab.com/3d-models/toyota-do-afeganistao-low-poly-9dccb441c7064a11bf87446ab4f4e09b
   - "Moroccan Fountain with Zellige Tiles" by zeroual.elmehdi — https://sketchfab.com/3d-models/moroccan-fountain-with-zellige-tiles-197f11ee39e64209ac546c2c371e4f8a
+    (also its zellige tile textures, re-used on the fountains built by map.py: map/zellige_band_*, map/zellige_green_*)
   - "Rubble Pile - Photoscan (Optimized)" by GameDevNick — https://sketchfab.com/3d-models/rubble-pile-photoscan-optimized-5986d1487d9443b883d67b121c2c903c
   - "Sandbag Wall 02" by PieterSnauwaert — https://sketchfab.com/3d-models/sandbag-wall-02-6ab8f2c7db3d46f49b5b58ae0b686e2e

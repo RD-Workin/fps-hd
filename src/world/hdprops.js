@@ -18,11 +18,15 @@ const hash = (x, z, k = 0) => { const s = Math.sin(x * 12.9898 + z * 78.233 + k 
 export function createHDProps() {
   const req = []; // { n: model, p: [x, y, z], ry, rx, fit: [w, h, d] | null, s: [sx, sy, sz], centre }
   const lines = [], smokes = []; // washing lines / cables (map.py) and smoke columns (wrecks, rubble) for hdlife.js
-  const add = (n, x, y, z, o = {}) => req.push({ n, p: [x, y, z], ry: o.ry ?? 0, rx: o.rx ?? 0, fit: o.fit ?? null, s: o.s ?? null, centre: !!o.centre });
+  const add = (n, x, y, z, o = {}) => req.push({ n, p: [x, y, z], ry: o.ry ?? 0, rx: o.rx ?? 0, fit: o.fit ?? null, s: o.s ?? null, centre: !!o.centre, col: o.col ?? null });
 
   // run a kit prop with its procedural look sent to the legacy set GO (colliders / lights unchanged)
+  let KIT = null; // the kit (its addSolid: physics + nav) for the colliders of the models that the kit never had
+  // swap the colliders a kit call added (fn) for others: the photoreal model is not the procedural shape
+  const reshape = (fn, boxes) => { const ph = KIT.physics.colliders, n0 = ph.length; fn(); const mat = ph[n0]?.material ?? 'wood'; ph.splice(n0);
+    for (const b of boxes) KIT.addSolid(new THREE.Box3(new THREE.Vector3(b[0], b[1], b[2]), new THREE.Vector3(b[3], b[4], b[5])), b[6] ?? mat, { noNav: true }); };
   function wrap(K, GO) {
-    const G = K.G;
+    const G = K.G; KIT = K;
     const legacy = (fn) => (...a) => { const save = {}; for (const k in G) { save[k] = G[k]; if (GO[k]) G[k] = GO[k]; } try { return fn(...a); } finally { Object.assign(G, save); } };
     const { Car, Jersey, Lamp, Tyres } = K;
     // low-poly foliage blobs on walls and net piles: no photoreal match at this budget, left out of the HD look
@@ -52,7 +56,7 @@ export function createHDProps() {
     };
     // city detail pass: cartoon dressing -> photoreal models (colliders unchanged, foliage / bunting / slabs dropped)
     const { Pot, Planter, Bench, CafeTable, Container, Truck, Palm, Cypress, Tree, fountain } = K;
-    // square fountain -> the zellige wall fountain (CC-BY) in the basin footprint; the procedural basin and water hidden
+    // square fountains: the procedural basin and water hidden, the Moorish fountain is part of the map (map.py)
     if (fountain) K.fountain = (fx, fz) => { const n = K.scene.children.length; legacy(fountain)(fx, fz); for (const o of K.scene.children.slice(n)) o.visible = false; };
     // palms (Date Palm / Arabic Palmtree, CC-BY) for the procedural palms, cypresses and plane trees (trunk colliders kept)
     const palmAt = (x, z, h) => add(hash(x, z) < 0.65 ? 'date_palm' : 'arabic_palmtree', x, K.F(x, z), z,
@@ -69,10 +73,16 @@ export function createHDProps() {
     };
     // military truck (2.5 x 8 along z) -> a Humvee and a technical pick-up nose to tail on its footprint
     K.Truck = (x, z, c) => {
-      legacy(Truck)(x, z, c); const y = K.F(x, z), flip = hash(x, z) < 0.5 ? Math.PI : 0;
+      const y = K.F(x, z), flip = hash(x, z) < 0.5 ? Math.PI : 0, sg = 1;
+      // colliders on the two vehicles (the 3.2 m truck box stood a metre above them): Humvee 2.3 x 1.9 x 4.6, pick-up 2 x 1.9 x 5
+      const zz = (a, b) => [z + sg * a, z + sg * b].sort((p, q) => p - q);
+      const [h0, h1] = zz(-0.7, 3.9), [t0, t1] = zz(-5.0, -0.1);
+      reshape(() => legacy(Truck)(x, z, c), [[x - 1.15, y, h0, x + 1.15, y + 1.9, h1, 'metal'], [x - 1.0, y, t0, x + 1.0, y + 1.9, t1, 'metal']]);
       add(hash(x, z, 1) < 0.5 ? 'hmmwv' : 'hmmwv_iraq', x, y, z + 1.6, { ry: flip, fit: [2.3, hash(x, z, 1) < 0.5 ? 1.84 : 4.0, 4.6] });
       add('technical_truck', x, y, z - 2.5, { ry: flip });
     };
+    if (K.Tent) { const T0 = K.Tent; K.Tent = (x, z, alongX = true) => { const y = K.F(x, z), [hx, hz] = alongX ? [2.4, 1.6] : [1.6, 2.4], ax = alongX ? 1 : 0.62, az = alongX ? 0.62 : 1, bx = alongX ? 1 : 0.28, bz = alongX ? 0.28 : 1;
+      reshape(() => T0(x, z, alongX), [[x - hx * ax, y, z - hz * az, x + hx * ax, y + 0.85, z + hz * az, 'dirt'], [x - hx * bx, y + 0.85, z - hz * bz, x + hx * bx, y + 1.7, z + hz * bz, 'dirt']]); }; }
     for (const k of ['Bush', 'Floor', 'bunting', 'flowers']) if (K[k]) K[k] = legacy(K[k]);
     // pergolas: keep the timber frame, drop the cartoon flower blobs (leaf set -> legacy)
     for (const k of ['Pergola', 'pergola']) if (K[k]) { const P0 = K[k]; K[k] = (...a) => { const s = G.leaf; if (GO.leaf) G.leaf = GO.leaf; try { return P0(...a); } finally { G.leaf = s; } }; }
@@ -81,15 +91,18 @@ export function createHDProps() {
     K.Pot = (x, z, s = 1, hex) => {
       legacy(Pot)(x, z, s, hex); const y = K.F(x, z), n = 1 + Math.floor(hash(x, z) * 2.6);
       for (let i = 0; i < n; i++) { const a = hash(x, z, i) * 6.28, d = i ? 0.28 : 0, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d, m = JARS[Math.floor(hash(px, pz, 2) * JARS.length)];
-        if (hash(px, pz, 5) < 0.5) { add(OLD[Math.floor(hash(px, pz, 6) * OLD.length)], px, y, pz, { ry: hash(px, pz, 3) * 6.28, s: Array(3).fill((0.85 + hash(px, pz, 4) * 0.3) * (i ? 0.75 : 1)) }); continue; }
-        add(m, px, y, pz, { ry: hash(px, pz, 3) * 6.28, s: Array(3).fill(s * (1.5 + hash(px, pz, 4) * 0.6) * (i ? 0.8 : 1)) }); }
+        if (hash(px, pz, 5) < 0.5) { add(OLD[Math.floor(hash(px, pz, 6) * OLD.length)], px, y, pz, { ry: hash(px, pz, 3) * 6.28, s: Array(3).fill((0.85 + hash(px, pz, 4) * 0.3) * (i ? 0.75 : 1)), col: 'glass' }); continue; }
+        add(m, px, y, pz, { ry: hash(px, pz, 3) * 6.28, s: Array(3).fill(s * (1.5 + hash(px, pz, 4) * 0.6) * (i ? 0.8 : 1)), col: 'glass' }); }
     };
     K.Planter = (x0, z0, x1, z1, plant = 'bush', h = 0.6) => {
-      legacy(Planter)(x0, z0, x1, z1, plant === 'cypress' ? 'bush' : plant, h); // no tall cypress without its tree
-      const x = (x0 + x1) / 2, z = (z0 + z1) / 2, ax = (x1 - x0) >= (z1 - z0), L = Math.max(x1 - x0, z1 - z0), W = Math.min(x1 - x0, z1 - z0);
+      const x = (x0 + x1) / 2, z = (z0 + z1) / 2, yb = K.F(x, z);
+      // no tall cypress without its tree; the collider stops at the stone box (the greenery it stood for is not drawn)
+      reshape(() => legacy(Planter)(x0, z0, x1, z1, plant === 'cypress' ? 'bush' : plant, h), [[x0, yb, z0, x1, yb + h + 0.15, z1, 'concrete']]);
+      const ax = (x1 - x0) >= (z1 - z0), L = Math.max(x1 - x0, z1 - z0), W = Math.min(x1 - x0, z1 - z0);
       add(hash(x, z) < 0.5 ? 'planter_box_01' : 'planter_box_02', x, K.F(x, z), z, { ry: ax ? 0 : R, fit: [L, h + 0.15, W] });
     };
-    K.Bench = (x, z, ry = 0) => { legacy(Bench)(x, z, ry); add('painted_wooden_bench', x, K.F(x, z), z, { ry, fit: [1.7, 0.9, 0.55] }); };
+    K.Bench = (x, z, ry = 0) => { const yb = K.F(x, z), [hx, hz] = Math.abs(Math.sin(ry)) > 0.5 ? [0.28, 0.86] : [0.86, 0.28];
+      reshape(() => legacy(Bench)(x, z, ry), [[x - hx, yb, z - hz, x + hx, yb + 0.92, z + hz, 'wood']]); add('painted_wooden_bench', x, K.F(x, z), z, { ry, fit: [1.7, 0.9, 0.55] }); };
     K.CafeTable = (x, z, parasol = -1) => { legacy(CafeTable)(x, z, parasol); add('outdoor_table_chair_set_01', x, K.F(x, z), z, { ry: hash(x, z) * 6.28 }); };
     K.Tyres = (x, z, n = 3) => {
       legacy(Tyres)(x, z, n); const y = K.F(x, z);
@@ -106,8 +119,13 @@ export function createHDProps() {
     for (const [ax, sg, wl, t0] of ARCADES) {
       const t = t0 + 7, x = ax === 'x' ? wl + sg * 0.3 : t, z = ax === 'x' ? t : wl + sg * 0.3;
       add('arcade', x, K.F(x, z), z, { ry: ax === 'x' ? R : 0, s: [k, k, k] });
+      const y = K.F(x, z), o0 = wl, o1 = wl + sg * 0.6, a0 = t - 7, a1 = t + 7; // collider from the wall to the column fronts
+      if (ax === 'x') KIT.addSolid(new THREE.Box3(new THREE.Vector3(Math.min(o0, o1), y, a0), new THREE.Vector3(Math.max(o0, o1), y + 3.0, a1)), 'concrete', {});
+      else KIT.addSolid(new THREE.Box3(new THREE.Vector3(a0, y, Math.min(o0, o1)), new THREE.Vector3(a1, y + 3.0, Math.max(o0, o1))), 'concrete', {});
     }
-    add('zellige_fountain', 1.5, K.F(1.5, 21.5), 21.5, { ry: R, s: [1.15, 1.15, 1.15] });
+    // the zellige wall fountain (CC-BY) against the Médina's south wall, between the citadel stairs and the corner
+    { const x = -12, z = -25.14, y = K.F(x, z); add('zellige_fountain', x, y, z, { ry: R, s: [1.15, 1.15, 1.15] });
+      KIT.addSolid(new THREE.Box3(new THREE.Vector3(x - 0.75, y, -26), new THREE.Vector3(x + 0.75, y + 1.0, z + 0.85)), 'concrete', {}); }
     add('gantry_crane', 90, 0, 47, { ry: R });
     // the harbour master's house took a shell during the landing: rubble at its foot, smoke from the top floor
     add('rubble_pile', 13.4, 0, 42.8, { ry: 0.6, s: [0.6, 0.45, 0.6] }); add('rubble_pile', 24.6, 0, 47.2, { ry: 2.1, s: [0.5, 0.38, 0.5] });
@@ -141,10 +159,10 @@ export function createHDProps() {
       if (r[0][0] === '~') { lines.push(r); continue; }
       const [n, x, y, z, ry] = r;
       // a few low rubble heaps (photoscan, CC-BY) instead of the clutter: shell-hit corners, kept knee-high
-      if (n === 'sandbag_wall') { add(n, x, y, z, { ry: ry + R, fit: [0.62, 0.78, 2.3] }); continue; } // low sandbag wall along the facade
+      if (n === 'sandbag_wall') { add(n, x, y, z, { ry: ry + R, fit: [0.62, 0.78, 2.3], col: 'dirt' }); continue; } // low sandbag wall along the facade
       if (hash(x, z, 11) < 0.045 && !/lamp|camera|aircon|security|power_box/.test(n)) {
         add('rubble_pile', x, y, z, { ry: hash(x, z, 12) * 6.28, s: [0.55, 0.4, 0.55] }); if (hash(x, z, 14) < 0.3) smokes.push([x, y + 0.3, z, 0.45]); continue; }
-      add(n, x, y, z, { ry });
+      add(n, x, y, z, { ry, col: /lamp|camera|aircon|security|power_box|can_rusted|oil_tin|bottle|branches|cement|ammo_box|bucket|basket/.test(n) ? null : (/crate|ladder|stool|chair|bench|table/.test(n) ? 'wood' : /bag/.test(n) ? 'dirt' : 'metal') });
     }
   }
 
@@ -181,6 +199,11 @@ export function createHDProps() {
         const s = r.fit ? [r.fit[0] / w, r.fit[1] / h, r.fit[2] / d] : (r.s || [1, 1, 1]);
         M.compose(V.set(...r.p), Q.setFromEuler(E.set(r.rx, r.ry, 0, 'YXZ')), S.set(...s));
         if (r.centre) M.multiply(P.makeTranslation(0, -h / 2, 0));
+        if (r.col && KIT && h * s[1] > 0.42) { // a collider on the model's footprint (kept a little inside it), up to its top
+          const bx = new THREE.Box3(); for (const cx of [-0.42, 0.42]) for (const cy of [0, 1]) for (const cz of [-0.42, 0.42]) bx.expandByPoint(V.set(cx * w, cy * h, cz * d).applyMatrix4(M));
+          if ((bx.max.x - bx.min.x) * (bx.max.z - bx.min.z) > 0.05) KIT.addSolid(bx, r.col, {});
+          V.set(...r.p);
+        }
         // spatial tiles (48 m) so frustum culling works on the instances
         const key = r.n + '|' + (tiled(r.n) ? Math.floor(r.p[0] / 48) + ',' + Math.floor(r.p[2] / 48) : 'all');
         (byModel[key] ||= []).push(M.clone());
