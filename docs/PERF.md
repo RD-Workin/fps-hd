@@ -175,3 +175,11 @@ Symptômes après la carte photoréaliste (PR 52) : lags beaucoup plus forts et 
   matériaux × tuiles de 48 m). Tuiles de 96 m essayées : −190 draw calls mais +245 k triangles ; gardé 48 m. Les
   textures de la carte (1024², `hdmap.js`, ~130 Mo) et des armes (12 × 1024², ~140 Mo) peuvent passer au même
   `compress.mjs` (−75 %).
+
+### Écran noir qui suit l'arme (magnum, déc. 2026)
+Un seul pixel NaN / Inf dans l'image HDR traverse la chaîne de flou du bloom et revient en tache noire sur presque tout
+l'écran (`scripts/perf/nanguard.cjs` : 16 pixels NaN devant la caméra → 129 600 pixels noirs sur 129 600). L'entrée du
+bloom (le filtre passe-haut) lit maintenant ces pixels comme noirs et plafonne le reste (`world/env.js`) : même test,
++20 pixels noirs. Source trouvée sur le M50 Magnum : son modèle range des cartes de HAUTEUR (gris ~127) dans l'emplacement
+des cartes de normales de la culasse, de la carcasse et de la poignée ; lues comme normales, elles donnent un vecteur
+quasi nul, NaN sur GPU (pas en rendu logiciel). Elles passent en bump map (`weapon/hdskin.js`).

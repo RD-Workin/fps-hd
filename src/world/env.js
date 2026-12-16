@@ -162,6 +162,13 @@ export function buildComposer(ctx, extras) {
     gtao.setSize(w * renderer.getPixelRatio(), h * renderer.getPixelRatio()); }
   composer.addPass(gtao);
   const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.22, 0.5, 0.92); composer.addPass(bloom);
+  // NaN / Inf guard: one bad pixel (a broken normal map, a specular peak above the half-float range) goes through the
+  // bloom's blur chain and comes back as a large black blob over the screen. Its entry (the high-pass) now reads such
+  // pixels as black and caps the rest, so at worst a few pixels are wrong, never a patch of the screen.
+  { const m = bloom.materialHighPassFilter;
+    m.fragmentShader = m.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );',
+      'vec4 texel = texture2D( tDiffuse, vUv ); texel.rgb = any(isnan(texel.rgb)) || any(isinf(texel.rgb)) ? vec3(0.0) : min(texel.rgb, vec3(1000.0));');
+    m.needsUpdate = true; }
   composer.addPass(new OutputPass());
   const grade = new ShaderPass(GradeShader); composer.addPass(grade);
   const smaa = new SMAAPass(w * renderer.getPixelRatio(), h * renderer.getPixelRatio()); composer.addPass(smaa);
