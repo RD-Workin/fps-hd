@@ -1,5 +1,7 @@
 // Rotating minimap. Static layer (walls/props/sites) is pre-rendered once into an offscreen canvas
 // and rebuilt only if the collider set changes. Dynamic layer redrawn at ~30 Hz.
+import { viewActor } from './viewactor.js';
+
 const SIZE = 220;           // CSS px
 const PPM0 = 3.3;           // display pixels per meter at zoom 1 (view radius ≈ 33 m)
 
@@ -86,7 +88,8 @@ export function createMinimap(ctx, canvas, zoneEl) {
   function draw() {
     const p = ctx.player; if (!p) return;
     const PPM = PPM0 * zoom;
-    const yaw = p.yaw || 0, px = p.position.x, pz = p.position.z;
+    const v = viewActor(ctx); // map centre: the player, or the actor he spectates once dead (p keeps the point of view of the team)
+    const yaw = v.yaw || 0, px = v.position.x, pz = v.position.z;
     const cs = Math.cos(yaw), sn = Math.sin(yaw);
     const toMini = (x, z, out) => { const dx = x - px, dz = z - pz; out.x = C + (dx * cs - dz * sn) * PPM; out.y = C + (dx * sn + dz * cs) * PPM; return out; };
     const pt = { x: 0, y: 0 };
@@ -138,7 +141,7 @@ export function createMinimap(ctx, canvas, zoneEl) {
     const actors = ctx.actors || [];
     // enemies (only while recently firing)
     for (const a of actors) {
-      if (a === p || a.team === p.team || !a.alive) continue;
+      if (a === v || a === p || a.team === p.team || !a.alive) continue;
       const since = now - (a.lastShotTime ?? -1e9);
       if (since < 0 || since > 2) continue;
       toMini(a.position.x, a.position.z, pt);
@@ -162,7 +165,7 @@ export function createMinimap(ctx, canvas, zoneEl) {
     }
     // allies
     for (const a of actors) {
-      if (a === p || a.team !== p.team) continue;
+      if (a === v || a.team !== p.team) continue; // spectating: the player's own body shows as a cross
       toMini(a.position.x, a.position.z, pt);
       const dx = pt.x - C, dy = pt.y - C, d = Math.hypot(dx, dy), lim = R - 6;
       let edge = false; if (d > lim) { pt.x = C + dx / d * lim; pt.y = C + dy / d * lim; edge = true; }
@@ -222,14 +225,14 @@ export function createMinimap(ctx, canvas, zoneEl) {
         }
         g.strokeStyle = 'rgba(0,0,0,.75)'; g.lineWidth = 1; g.fillStyle = col;
         g.beginPath(); g.moveTo(pt.x - 2, pt.y + 6); g.lineTo(pt.x - 2, pt.y - 7); g.lineTo(pt.x + 6, pt.y - 4); g.lineTo(pt.x - 2, pt.y - 1); g.closePath(); g.fill(); g.stroke();
-        if (F.state === 'carried' && F.carrier && F.carrier !== p) { // carrier dot, even an enemy one
+        if (F.state === 'carried' && F.carrier && F.carrier !== v) { // carrier dot, even an enemy one
           g.fillStyle = F.carrier.team === p.team ? '#40d9ff' : '#ff4a3a'; g.beginPath(); g.arc(pt.x - 2, pt.y + 6, 3, 0, Math.PI * 2); g.fill(); g.stroke();
         }
       }
     }
     g.restore();
 
-    // player arrow
+    // arrow of the player / spectated actor
     g.save(); g.translate(C, C);
     g.fillStyle = '#ffffff'; g.strokeStyle = 'rgba(0, 30, 45, .9)'; g.lineWidth = 1.5;
     g.beginPath(); g.moveTo(0, -8); g.lineTo(6, 6); g.lineTo(0, 3); g.lineTo(-6, 6); g.closePath();
@@ -253,12 +256,12 @@ export function createMinimap(ctx, canvas, zoneEl) {
       zoneTimer -= dt;
       if (zoneTimer <= 0 && zoneEl && ctx.player) {
         zoneTimer = 0.5;
-        const z = zoneName(ctx.player.position) || '';
+        const z = zoneName(viewActor(ctx).position) || '';
         if (z !== lastZone) { lastZone = z; zoneEl.textContent = z; }
       }
     },
     rebuild() { sig = ''; sigTimer = 0; },
     setZoom(z) { zoom = z; acc = 1; },
-    get yaw() { return ctx.player?.yaw || 0; },
+    get yaw() { return viewActor(ctx)?.yaw || 0; },
   };
 }
