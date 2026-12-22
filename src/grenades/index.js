@@ -1,4 +1,6 @@
 // Grenades module: frag, smoke (fumigène) and flash grenades for the player and the bots. See docs/decisions/grenades.md.
+import { createArms } from '../weapon/arms.js';
+import { hold as holdOf, copyHold, blendHold, CURL } from '../soldiers/hands.js';
 import { friends } from '../core/teams.js';
 // ctx.grenades = {
 //   busy (player is holding / throwing one), clouds, inventory(actor) -> {frag, smoke, flash}, blocksSight(a, b) -> bool,
@@ -133,6 +135,17 @@ export function createGrenades(ctx) {
   const hand = buildHand(); fp.add(hand);
   const fpG = { frag: protos.frag.clone(true), smoke: protos.smoke.clone(true), flash: protos.flash.clone(true) };
   for (const k in fpG) { fpG[k].position.set(-0.005, 0.03, -0.01); fpG[k].rotation.set(0.25, 0, -0.15); hand.add(fpG[k]); }
+  // the arms of the player's soldier (weapon/arms.js) replace the simple hand: right hand around the body, the left one pulls the pin
+  const arms = createArms(ctx, camera, { world: true }), simpleHand = hand.children.filter(o => !Object.values(fpG).includes(o));
+  const HOLD = holdOf([0.03, 0.026, 0.004], [-0.1, 0.42, -0.9], [-0.9, 0.05, -0.35], [30, 44, 22, 38, 48, 24, 42, 50, 24, 46, 52, 24, 22, 26, 16]);
+  const PIN = holdOf([-0.05, 0.075, 0.05], [0.62, 0.05, -0.78], [0.6, -0.75, 0.2], 'pinch'), PIN_OUT = holdOf([-0.24, -0.02, 0.1], [0.5, 0.1, -0.86], [0.7, -0.7, 0.1], 'pinch'), AWAY = holdOf([-0.4, -0.5, 0.15], [0.4, 0.3, -0.86], [0.8, -0.5, 0.1], 'relax'), left = holdOf([0, 0, 0], [0, 0, -1], [1, 0, 0], 'relax');
+  function poseArms() {
+    const on = arms.ready(); arms.group.visible = on; for (const o of simpleHand) o.visible = !on; if (!on) return;
+    const k = P.state === 'raise' ? P.t / RAISE_T : 1, away = P.state === 'raise' ? 0 : Math.min(1, P.t / 0.25);
+    copyHold(left, AWAY); if (P.state !== 'throw') { blendHold(left, PIN, Math.min(1, k * 1.6)); blendHold(left, PIN_OUT, Math.max(0, k * 4 - 3)); blendHold(left, AWAY, P.state === 'hold' ? away : 0); }
+    HOLD.curl.set(P.state === 'throw' && P.t > 0.05 ? CURL.relax : HOLD0); hand.updateMatrix(); arms.solve(left, HOLD, hand.matrix, hand.quaternion);
+  }
+  const HOLD0 = Float32Array.from(HOLD.curl);
   // trajectory preview: line + landing ring
   const PREV_N = 90;
   const prevGeo = new THREE.BufferGeometry(); prevGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(PREV_N * 3), 3));
@@ -416,14 +429,14 @@ export function createGrenades(ctx) {
   function updatePlayer(dt) {
     const p = ctx.player;
     if (P.state !== 'idle' && (!p.alive || (ctx.game && ctx.game.phase !== 'live'))) { P.state = 'idle'; ctx.weapon?.redraw?.(); }
-    if (P.state === 'idle') { fp.visible = false; prevLine.visible = false; ring.visible = false; return; }
+    if (P.state === 'idle') { fp.visible = arms.group.visible = false; prevLine.visible = false; ring.visible = false; return; }
     P.t += dt;
     if (P.state === 'raise' && P.t >= RAISE_T) { P.state = 'hold'; P.t = 0; fpG[P.kind].userData.ring.visible = false; events.emit('grenade:pin', { actor: p, kind: P.kind }); }
     if (P.state === 'hold' && P.release && P.t > 0.05) {
       P.state = 'throw'; P.t = 0;
       throwFrom(p, P.kind, playerThrowVel(new THREE.Vector3()));
     }
-    if (P.state === 'throw' && P.t >= THROW_T) { P.state = 'idle'; ctx.weapon?.redraw?.(); fp.visible = false; prevLine.visible = false; ring.visible = false; return; }
+    if (P.state === 'throw' && P.t >= THROW_T) { P.state = 'idle'; ctx.weapon?.redraw?.(); fp.visible = arms.group.visible = false; prevLine.visible = false; ring.visible = false; return; }
     // hand animation (camera space)
     let x = 0.19, y = -0.17, z = -0.45, rx = 0, rz = 0;
     if (P.state === 'raise') { const k = 1 - Math.pow(1 - P.t / RAISE_T, 3); y -= (1 - k) * 0.22; rx = -(1 - k) * 0.6; }
@@ -431,7 +444,7 @@ export function createGrenades(ctx) {
     else if (P.state === 'throw') { const k = P.t / THROW_T; y += 0.05 * Math.sin(k * Math.PI) - k * 0.1; z -= k * 0.25; rx = 0.9 * k; rz = 0.2 * k; }
     hand.position.set(x, y, z); hand.rotation.set(rx, 0.2, rz);
     fpG[P.kind].visible = P.state !== 'throw' || P.t < 0.06;
-    fp.visible = true;
+    fp.visible = true; poseArms();
     // trajectory preview while holding
     if (P.state === 'hold') {
       const o = handPos(p, new THREE.Vector3()), v = playerThrowVel(new THREE.Vector3());

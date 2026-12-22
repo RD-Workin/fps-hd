@@ -9,6 +9,7 @@ import { createEffects } from './effects.js';
 import { buildModel } from './models/index.js';
 import { hdWeapons, skinViewmodel, aimFit } from './hdskin.js';
 import { ARSENAL } from './arsenal.js';
+import { createArms, armHolds, hideKitHands, pouchTurn } from './arms.js';
 
 const VM_FOV = 56, DRAW_T = 0.55, SCOPE_FOV = 13;
 // Weapon definitions. Rifle = full-auto NV-4; sniper = bolt-action SR-8 with a full-screen scope.
@@ -74,8 +75,6 @@ function boltPose(b, out) {
   const back = smooth(0.24, 0.42, b) * (1 - smooth(0.5, 0.68, b));
   const reach = smooth(0.0, 0.12, b) * (1 - smooth(0.84, 1.0, b));
   out.lift = lift; out.back = back; out.reach = reach;
-  out.rhx = (0.026 + 0.004 * lift) * reach; out.rhy = (0.07 + 0.022 * lift) * reach; out.rhz = (-0.03 + 0.09 * back) * reach;
-  out.rhrx = 0.25 * reach; out.rhrz = (-0.5 - 0.4 * lift) * reach;
   // gun cants to show the bolt and jolts at open / close
   const cant = smooth(0.0, 0.15, b) * (1 - smooth(0.8, 1.0, b));
   const jo = Math.exp(-Math.pow((b - 0.42) / 0.03, 2)), jc = Math.exp(-Math.pow((b - 0.7) / 0.03, 2));
@@ -89,10 +88,10 @@ function boltPose(b, out) {
 // inserts and seats it, back on the handguard. Empty: the mag drops free (0.1) while the hand goes for a fresh one; after
 // seating, the palm smacks the mag home (bolt release, gun jolt) or, bolt-action, the right hand works the bolt.
 // Audio cues (audio/index.js): 0.10 magOut, 0.58 magIn, 0.69 charge (empty only: bolt drops on the smack).
-// returns gun offsets {px,py,pz, rx,ry,rz}, left-hand offsets {hx,hy,hz, hrx,hry,hrz} and the magazine state:
+// returns gun offsets {px,py,pz, rx,ry,rz}, left-hand offsets {hx,hy,hz}, hand state {onMag, pouch} and the magazine state:
 // mag 'seated' | 'hand' (old mag rides the hand) | 'gone'; fresh 1 when the new mag rides the hand; magK (0..1 seat bump)
 const MAG_POUCH = new THREE.Vector3(-0.2, -0.34, 0.1), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _h = new THREE.Vector3(), _g = new THREE.Vector3();
-const HR_REST = [0, 0, 0], HR_MAG = [0.3, 0, -0.3], HR_POUCH = [0.7, 0.2, -0.9];
+const HR_REST = [0, 0], HR_MAG = [1, 0], HR_POUCH = [1, 1]; // left hand: on a magazine, turned to the belt (0..1)
 function seg(t, t0, t1) { return smooth(t0, t1, t); }
 function reloadPose(t, out, def, K) {
   const empty = !!out.empty, isBolt = !!def.bolt, pistol = def.cat === 'pistol';
@@ -103,7 +102,7 @@ function reloadPose(t, out, def, K) {
   const k = pistol ? 0.7 : 1;
   out.px = -0.03 * present * k; out.py = (0.075 * present + 0.012 * seat + 0.01 * slap) * k; out.pz = (-0.15 * present - 0.008 * slap) * k;
   out.rx = (0.2 * present + 0.05 * seat + 0.04 * slap) * k; out.ry = 0.1 * present * k; out.rz = (-0.45 * present + 0.04 * slap) * k;
-  // ---- left hand path: [t0, t1, target offset (null = rest), wrist rotation]; each leg eases from the previous target.
+  // ---- left hand path: [t0, t1, target offset (null = rest), hand state]; each leg eases from the previous target.
   // Empty mags (not bolt-action): after seating, the palm drops and smacks the mag home (bolt release), gun jolts.
   const TAP = _h.copy(MH).addScaledVector(K.PULL, 0.035);
   const legs = empty ? [
@@ -115,14 +114,14 @@ function reloadPose(t, out, def, K) {
     [0.0, 0.11, MH, HR_MAG], [0.12, 0.2, OUT, HR_MAG], [0.2, 0.36, MAG_POUCH, HR_POUCH],
     [0.42, 0.55, BELOW, HR_MAG], [0.55, 0.6, MH, HR_MAG], [0.64, 0.82, null, HR_REST],
   ];
-  let hx = 0, hy = 0, hz = 0, r0 = HR_REST[0], r1 = HR_REST[1], r2 = HR_REST[2];
+  let hx = 0, hy = 0, hz = 0, r0 = 0, r1 = 0;
   for (const [t0, t1, p, r] of legs) {
     const u = seg(t, t0, t1); if (u <= 0) break;
     const px = p ? p.x : 0, py = p ? p.y : 0, pz = p ? p.z : 0;
     hx += (px - hx) * u; hy += (py - hy) * u; hz += (pz - hz) * u;
-    r0 += (r[0] - r0) * u; r1 += (r[1] - r1) * u; r2 += (r[2] - r2) * u;
+    r0 += (r[0] - r0) * u; r1 += (r[1] - r1) * u;
   }
-  out.hx = hx; out.hy = hy; out.hz = hz; out.hrx = r0; out.hry = r1; out.hrz = r2;
+  out.hx = hx; out.hy = hy; out.hz = hz; out.onMag = r0; out.pouch = r1;
   // ---- magazines
   out.mag = empty ? (t < 0.1 ? 'seated' : t < 0.6 ? 'gone' : 'seated') : (t < 0.12 ? 'seated' : t < 0.38 ? 'hand' : t < 0.6 ? 'gone' : 'seated');
   out.fresh = t >= 0.38 && t < 0.6 ? 1 : 0;
@@ -151,11 +150,12 @@ function shellPose(st, u, out) {
     hx = lerp(PORT[0], POUCH[0], away); hy = lerp(PORT[1], POUCH[1], away) + 0.022 * push - 0.03 * smooth(0.6, 0.75, u) * (1 - smooth(0.8, 0.9, u)); hz = lerp(PORT[2], POUCH[2], away);
     shell = u > 0.36 && u < 0.88 ? 1 : 0;
   }
-  out.hx = hx; out.hy = hy; out.hz = hz; out.hrx = 0.5 * roll; out.hry = 0; out.hrz = -0.9 * roll; out.shell = shell;
+  out.hx = hx; out.hy = hy; out.hz = hz; out.onMag = roll; out.pouch = 0; out.shell = shell;
   out.px = -0.02 * roll; out.py = 0.03 * roll; out.pz = 0.01 * roll; out.rx = 0.12 * roll; out.ry = 0.05 * roll; out.rz = -0.42 * roll;
   return out;
 }
 
+const PROC_KNOB = new THREE.Vector3(0.054, -0.022, 0.072); // bolt knob of the procedural bolt-action kits
 export function createWeapon(ctx) {
   const { camera, player, events } = ctx;
   const root = new THREE.Group(); camera.add(root);
@@ -166,16 +166,15 @@ export function createWeapon(ctx) {
     root.add(vm.rifle); vm.rifle.visible = false;
     vm.rifle.add(vm.magFresh); vm.magFresh.visible = false;
     return {
-      def, vm, FEEL: { ...FEEL, ...def.feel }, MAG_REST: vm.mag.position.clone(), PALM: new THREE.Vector3(...def.palm), RPALM: new THREE.Vector3(0.027, -0.1, 0.1),
+      def, vm, FEEL: { ...FEEL, ...def.feel }, MAG_REST: vm.mag.position.clone(), PALM: new THREE.Vector3(...def.palm), 
       BASE: new THREE.Vector3(...def.base), BROT: new THREE.Vector3(...def.brot),
       ADS: def.ads ? new THREE.Vector3(...def.ads) : new THREE.Vector3(0, -(vm.sightY || 0), def.adsZ ?? -0.15),
       BOLT_REST: vm.bolt ? vm.bolt.position.clone() : null, CHARGER_REST: vm.charger ? vm.charger.position.z : 0,
-      PUMP_REST: vm.pump ? vm.pump.position.z : 0, MAG_ROT: vm.mag.rotation.clone(), ADSR: 0, KNOB: new THREE.Vector3(),
+      PUMP_REST: vm.pump ? vm.pump.position.z : 0, MAG_ROT: vm.mag.rotation.clone(), ADSR: 0, knobAt: PROC_KNOB.clone(), holds: armHolds(def.id, def, new THREE.Vector3(...def.palm)),
       // reload path (hand offsets from its rest, vm.rifle space): mag grab point, pull direction and distances
       MH: new THREE.Vector3(...def.magHand), PULL: new THREE.Vector3(0, -1, 0), PULL_D: 0.1, INSERT_D: 0.06, hdMag: false,
     };
   };
-  const PROC_KNOB = new THREE.Vector3(0.054, -0.022, 0.072); // knob of the procedural bolt: boltPose() is written for it
   // HD fit -> aim, hand and reload points of a kit
   const fitKit = (k, f) => {
     const def = k.def, pistol = def.cat === 'pistol';
@@ -187,7 +186,8 @@ export function createWeapon(ctx) {
       // weapon light (Ops de nuit): under the handguard, ahead of the left hand (mount top against the handguard)
       if (k.vm.lamp) k.vm.lamp.position.set(0, f.palm.y + 0.031 - 0.028, f.palm.z - 0.11);
     }
-    if (f.bolt) { k.BOLT_REST.copy(f.bolt.axis); k.KNOB.copy(f.bolt.knob).sub(PROC_KNOB); }
+    if (f.bolt) { k.BOLT_REST.copy(f.bolt.axis); k.knobAt.copy(f.bolt.knob); }
+    k.holds = armHolds(def.id, def, k.PALM, f);
     if (f.mag) {
       const g = f.mag;
       k.hdMag = true;
@@ -228,6 +228,8 @@ export function createWeapon(ctx) {
   const scope = createScope();
   const flashlight = createFlashlight(ctx, kits); // Ops de nuit: weapon light (F)
 
+  // the player's arms on the weapon (arms.js): hands of the soldier of his side
+  const arms = createArms(ctx, camera), ast = { h: new THREE.Vector3(), mag: 0, pouch: 0, pump: 0, reach: 0, lift: 0, back: 0, knob: null, axis: null };
   // springs: position (m) and rotation (rad) offsets of the whole viewmodel
   const pos = new Spring(240, 22), rot = new Spring(220, 18), sway = new Spring(120, 16), land = new Spring(160, 14);
   let cooldown = 0, flashT = 0, flashF = 0, reloadT = 0, reloadDur = 2, emptyReload = false, drawT = 1, bobT = 0, bobAmp = 0, breathe = 0;
@@ -462,7 +464,7 @@ export function createWeapon(ctx) {
     },
     animate(dt, inp) {
       if (dt <= 0) return;
-      const { BASE, BROT, ADS, PALM, RPALM, MAG_REST, def, FEEL: feel } = K;
+      const { BASE, BROT, ADS, PALM, MAG_REST, def, FEEL: feel } = K;
       flashT -= dt; flashF--; if (flashT <= 0 && flashF < 0) vm.flash.visible = false; // always shown >= 1 rendered frame
       drawT = Math.min(1, drawT + dt / feel.draw);
       // muzzle smoke after sustained fire
@@ -520,17 +522,11 @@ export function createWeapon(ctx) {
         vm.bolt.rotation.z = bp ? 1.05 * bp.lift : 0;
         vm.bolt.position.z = K.BOLT_REST.z + (bp ? 0.09 * bp.back : 0);
         if (vm.boltTail) vm.boltTail.position.z = vm.bolt.position.z;
-        const rh = vm.rightHand;
-        if (bp) {
-          rh.rotation.set(bp.rhrx, 0, bp.rhrz); _q.setFromEuler(rh.rotation);
-          rh.position.copy(RPALM).applyQuaternion(_q).negate().add(RPALM).add(_v.set(bp.rhx, bp.rhy, bp.rhz)).addScaledVector(K.KNOB, bp.reach);
-        } else { rh.position.set(0, 0, 0); rh.rotation.set(0, 0, 0); }
       }
       // left hand + magazines
       if (r) {
-        // rotate the hand about its palm, not the rifle origin
-        vm.leftHand.rotation.set(r.hrx, r.hry, r.hrz); _q.setFromEuler(vm.leftHand.rotation);
-        vm.leftHand.position.copy(PALM).applyQuaternion(_q).negate().add(PALM).add(_v.set(r.hx, r.hy, r.hz));
+        pouchTurn(r.pouch, _q); // the hand (and the magazine in it) turns towards the belt
+        vm.leftHand.quaternion.copy(_q); vm.leftHand.position.copy(PALM).applyQuaternion(_q).negate().add(PALM).add(_v.set(r.hx, r.hy, r.hz));
         if (vm.noMag) { // shotgun: the shell rides the hand
           vm.mag.visible = !!r.shell;
           if (r.shell) { vm.mag.position.set(PALM.x + r.hx + 0.004, PALM.y + r.hy + 0.012, PALM.z + r.hz - 0.01); vm.mag.rotation.set(-1.2, 0, 0); }
@@ -561,9 +557,17 @@ export function createWeapon(ctx) {
         root.rotation.y = (root.rotation.y - BROT.y) * m + BROT.y * (1 - k);
         root.rotation.z = (root.rotation.z - BROT.z) * m + BROT.z * (1 - k);
       }
+      // arms: shoulders with the camera, hands on the weapon where the reload / bolt / pump puts them
+      if (arms.ready()) {
+        if (!vm.armed) { vm.armed = true; hideKitHands(vm); }
+        ast.h.set(r ? r.hx : 0, r ? r.hy : 0, r ? r.hz : 0); ast.mag = r ? r.onMag : 0; ast.pouch = r ? r.pouch : 0; ast.pump = 0.085 * pumpBack;
+        const b = bp && def.bolt ? bp : null; ast.reach = b ? b.reach : 0; ast.lift = b ? b.lift : 0; ast.back = b ? b.back : 0;
+        ast.knob = K.knobAt; ast.axis = K.BOLT_REST;
+        arms.pose(K.holds, root, vm.rifle, ast);
+      }
       // scope: recoil nudges the overlay; the gun is hidden behind the full-screen scope
       if (scopeK > 0) scope.setKick(pos.x.x * 6, -pos.x.y * 18 - rot.x.x * 3);
-      root.visible = player.alive && scopeK < 0.97 && !ctx.grenades?.busy;
+      root.visible = player.alive && scopeK < 0.97 && !ctx.grenades?.busy; arms.group.visible = root.visible && !!vm.armed;
     },
   };
   // competitive: weapon slots (1 primary, 2 pistol, wheel toggles); applied in update()

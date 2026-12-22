@@ -10,6 +10,7 @@ import { ARSENAL } from '../weapon/arsenal.js';
 import { WEAPONS } from '../weapon/index.js';
 import { createScope } from '../weapon/scope.js';
 import { hdWeapons, skinViewmodel, aimFit } from '../weapon/hdskin.js';
+import { createArms, armHolds, hideKitHands } from '../weapon/arms.js';
 
 export const FOV = 75, VM_FOV = 56, SCOPE_FOV = 20; // VM_FOV mirrors weapon/index.js (viewmodel projection)
 
@@ -17,6 +18,7 @@ export function createFpView(ctx, hudRoot) {
   const THREE = ctx.THREE;
   const vmRoot = new THREE.Group(); vmRoot.visible = false; ctx.camera.add(vmRoot);
   const mInv = new THREE.Matrix4();
+  const arms = createArms(ctx, ctx.camera), ast = { h: new THREE.Vector3() }; // arms of the watched soldier's side
   let kits = null, scope = null;
 
   // HD look, as the player's weapon (weapon/index.js): body swapped for the CC0 model, left hand on its handguard, aim on its
@@ -24,6 +26,7 @@ export function createFpView(ctx, hudRoot) {
   const skin = (id, K) => {
     hdWeapons.then(L => {
       const f = skinViewmodel(K.vm, ARSENAL[id]?.model || id, L); if (!f) return;
+      if (f.palm) K.holds = armHolds(id, K.def, f.palm, f);
       const aim = aimFit(K.def, f);
       if (aim) { K.ads = aim.ads; K.adsR = aim.pitch; } else if (!K.def?.ads) K.ads = [0, -f.sightY, K.def?.adsZ ?? -0.15];
     }).catch(e => console.warn('[fpview] HD', id, e));
@@ -37,7 +40,7 @@ export function createFpView(ctx, hudRoot) {
       try {
         const vm = build(); vm.rifle.visible = false; vmRoot.add(vm.rifle);
         if (vm.magFresh) vm.magFresh.visible = false;
-        kits[id] = skin(id, { vm, def: WEAPONS[id], ads: WEAPONS[id].ads, adsR: 0 });
+        kits[id] = skin(id, { vm, def: WEAPONS[id], ads: WEAPONS[id].ads, adsR: 0, holds: armHolds(id, WEAPONS[id], new THREE.Vector3(...WEAPONS[id].palm)) });
       } catch (e) { console.warn('[fpview] viewmodel', id, e); }
     }
     try { scope = createScope(); scope.el.style.zIndex = 'auto'; hudRoot.parentNode?.insertBefore(scope.el, hudRoot); } catch { scope = null; }
@@ -53,7 +56,7 @@ export function createFpView(ctx, hudRoot) {
       const vm = buildModel(id); vm.rifle.visible = false; vmRoot.add(vm.rifle);
       if (vm.magFresh) vm.magFresh.visible = false;
       const def = WEAPONS[id];
-      K[id] = skin(id, { vm, def, ads: def?.ads || [0, -(vm.sightY || 0), def?.adsZ ?? -0.15], adsR: 0 });
+      K[id] = skin(id, { vm, def, ads: def?.ads || [0, -(vm.sightY || 0), def?.adsZ ?? -0.15], adsR: 0, holds: armHolds(id, def, new THREE.Vector3(...def.palm)) });
     } catch (e) { console.warn('[fpview] viewmodel', id, e); }
     return K[id];
   }
@@ -72,11 +75,11 @@ export function createFpView(ctx, hudRoot) {
   }
 
   // per-view state (killcam replay or one spectated teammate)
-  const newState = wid => ({ wid, kit: kitFor(wid) || getKits()[wid] || null, ads: 0, kick: 0, kickYaw: 0, vmKick: 0, flashF: 0, bob: 0, bobAmp: 0, dip: 0, scoped: false });
+  const newState = (wid, team = 'ATK') => ({ wid, team, kit: kitFor(wid) || getKits()[wid] || null, ads: 0, kick: 0, kickYaw: 0, vmKick: 0, flashF: 0, bob: 0, bobAmp: 0, dip: 0, scoped: false });
   function show(S) { if (S?.kit) { S.kit.vm.rifle.visible = true; S.kit.vm.flash.visible = false; vmRoot.visible = true; } }
   function hide(S) {
     if (S?.kit) { S.kit.vm.rifle.visible = false; S.kit.vm.flash.visible = false; }
-    vmRoot.visible = false; scope?.setK(0);
+    vmRoot.visible = arms.group.visible = false; scope?.setK(0);
     const cam = ctx.camera;
     const F = ctx.fovHip || FOV; if (cam.fov !== F) { cam.fov = F; cam.updateProjectionMatrix(); } // weapon.update owns the fov again from the next frame
   }
@@ -108,6 +111,12 @@ export function createFpView(ctx, hudRoot) {
       vmRoot.position.set(B[0] + (A[0] - B[0]) * a + bx, B[1] + (A[1] - B[1]) * a + by - d * 0.09, B[2] + (A[2] - B[2]) * a + S.vmKick * 0.035);
       vmRoot.rotation.set(R[0] * m + (S.kit.adsR || 0) * a + S.vmKick * 0.05 * m - d * 0.35, R[1] * m + Math.sin(S.bob * 0.5) * 0.008 * S.bobAmp * m, R[2] * m + d * 0.5);
       if (vm.flash.visible && --S.flashF < 0) vm.flash.visible = false;
+      if (arms.ready(S.team)) { // reload seen by a spectator: the left hand goes down to the belt and back
+        if (!vm.armed) { vm.armed = true; hideKitHands(vm); }
+        ast.h.set(-0.12, -0.26, 0.2).multiplyScalar(d); ast.mag = Math.min(1, d * 2); ast.pouch = d;
+        arms.pose(S.kit.holds, vmRoot, vm.rifle, ast);
+      }
+      arms.group.visible = vmRoot.visible && !!vm.armed;
     }
     S.scoped = sniper && !vmRoot.visible;
     return scopeK;

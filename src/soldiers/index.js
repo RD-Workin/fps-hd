@@ -1,9 +1,10 @@
-// HD soldier model (drop-in for bots/model.js SoldierModel). ONE rigged model for both teams, only the armband colour
-// changes. Asset: public/assets/soldiers/soldier.glb (CC0 skeleton + animations from Quaternius' Universal Animation
-// Library, gear/uniform/rifle/textures built by src/soldiers/pipeline/*.py in Blender; meshopt + KTX2, 3 LODs).
-// Layered animation: locomotion clips (lower body, phase-synced, strafing by hips twist) + procedural upper body
-// (aim pitch, rifle placement, 2-bone arm IK, hand orientation, recoil, reload), Death01 clip oriented away from the killer.
-// While the asset loads (or if it fails) the procedural model from bots/model.js is shown.
+// HD soldiers (drop-in for bots/model.js SoldierModel). v4: one real, artist-made soldier per side (Microsoft Rocketbox,
+// MIT; attackers in desert camouflage, defenders in navy tactical gear), team colour on both upper arms. Assets:
+// public/assets/soldiers/soldier_{atk,def}.glb, built by scripts/gfx/soldier4 (same skeleton for both: the clips are in
+// the attackers' file; 3 LODs, KTX2, meshopt). Layered animation: motion-captured walk / run / sprint (lower body,
+// phase-synced, strafing by hips twist) + procedural upper body (combat stance, aim pitch, weapon placement, 2-bone arm
+// IK and finger poses from hands.js, recoil, and a reload that depends on the weapon), death clip oriented away from the
+// killer. While the assets load (or if they fail) the procedural model from bots/model.js is shown.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { track } from '../core/loading.js';
@@ -14,6 +15,9 @@ import { SoldierModel as ProceduralSoldier, DIM, RIM_K } from '../bots/model.js'
 import { createCrowd } from './crowd.js';
 import { weapon3p, makeWeapon3p } from './weapons3p.js';
 import { hdWeapons } from '../weapon/hdskin.js';
+import { ARSENAL } from '../weapon/arsenal.js';
+import { setTop, wpos, wquat, rotateWorld, setWorldQuat, solveIK } from './ik.js';
+import { handRig, hold, copyHold, blendHold, handWorld, poseFingers, forearmTwist } from './hands.js';
 
 export { DIM };
 export const TEAM_COLORS = { ATK: 0xc8372d, DEF: 0x2f7fe0 };
@@ -59,205 +63,111 @@ export function preloadSoldiers(renderer) {
   const BASE = globalThis.__SOLDIER_BASE || './assets/soldiers/'; // the dev viewer overrides it
   const ktx2 = new KTX2Loader().setTranscoderPath(BASE + 'basis/').detectSupport(renderer);
   const loader = new GLTFLoader().setKTX2Loader(ktx2).setMeshoptDecoder(MeshoptDecoder);
-  // v2: one uniform per side. The glb carries the attackers' albedo; the defenders' (same atlas) is a separate WebP.
-  const defAlbedo = new THREE.TextureLoader().loadAsync(BASE + 'soldier_def_albedo.webp').catch(e => { console.warn('[soldiers] defenders albedo unavailable', e); return null; });
-  assetPromise = Promise.all([loader.loadAsync(BASE + 'soldier.glb', track('soldier.glb')), defAlbedo]).then(([g, defMap]) => (asset = prepare(g, defMap))).catch(e => { console.warn('[soldiers] HD model unavailable, procedural fallback', e); return null; });
+  const load = f => loader.loadAsync(BASE + f, track(f));
+  assetPromise = Promise.all([load('soldier_atk.glb'), load('soldier_def.glb')]).then(([a, d]) => (asset = prepare(a, d))).catch(e => { console.warn('[soldiers] HD model unavailable, procedural fallback', e); return null; });
   return assetPromise;
 }
 
 const sanitize = n => THREE.PropertyBinding.sanitizeNodeName(n);
-const CLIPS = { idle: 'Idle_Loop', walk: 'Walk_Loop', jog: 'Jog_Fwd_Loop', sprint: 'Sprint_Loop', cidle: 'Crouch_Idle_Loop', cwalk: 'Crouch_Fwd_Loop', death: 'Death01', grip: 'Pistol_Idle_Loop' };
+const CLIPS = ['idle', 'walk', 'jog', 'sprint', 'cidle', 'cwalk', 'death'];
 // metres travelled per locomotion cycle (clips are in place) and the speed at which each clip is fully weighted
-const LOCO = { walk: { dist: 2.0, speed: 1.5 }, jog: { dist: 3.2, speed: 3.6 }, sprint: { dist: 4.1, speed: 6.0 }, cwalk: { dist: 2.4, speed: 1.3 } };
+const LOCO = { walk: { dist: 1.496, speed: 1.4 }, jog: { dist: 2.357, speed: 3.1 }, sprint: { dist: 3.504, speed: 5.8 }, cwalk: { dist: 2.0, speed: 1.3 } };
 const LOOPS = ['idle', 'walk', 'jog', 'sprint', 'cidle', 'cwalk'];
-const FINGERS = ['f_index', 'f_middle', 'f_ring', 'f_pinky', 'thumb'];
 
-// band flag in the body shader: albedo tinted with the team colour where aBand = 1 (armband vertices)
-function patchBand(sh) {
-  sh.vertexShader = 'attribute float aBand;\nvarying float vBand;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vBand = aBand;');
-  sh.fragmentShader = 'uniform vec3 uBand;\nvarying float vBand;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb *= mix(vec3(1.0), uBand, vBand);');
-}
-// merge each LOD's armband SkinnedMesh into its body SkinnedMesh (float attributes + aBand). Returns false (nothing
-// changed) if the asset does not match the expected layout.
-function mergeArmbands(scene) {
-  const pairs = [];
-  scene.traverse(o => {
-    if (!o.isSkinnedMesh || o.material?.name !== 'Armband') return;
-    const body = o.parent?.children.find(c => c.isSkinnedMesh && c.material?.name === 'Soldier');
-    if (!body) return;
-    const sb = body.skeleton, sa = o.skeleton;
-    const same = sb.bones.length === sa.bones.length && sb.bones.every((b, i) => b === sa.bones[i]) && body.bindMatrix.equals(o.bindMatrix)
-      && sb.boneInverses.every((m, i) => m.equals(sa.boneInverses[i]) || m.elements.every((v, k) => Math.abs(v - sa.boneInverses[i].elements[k]) < 1e-6))
-      && body.material.map === o.material.map;
-    if (same) pairs.push([body, o]);
-  });
-  if (!pairs.length) return false;
-  for (const [body, band] of pairs) {
-    const ga = body.geometry, gb = band.geometry, na = ga.attributes.position.count, nb = gb.attributes.position.count;
-    const g = new THREE.BufferGeometry();
-    for (const name of ['position', 'normal', 'uv', 'tangent', 'skinIndex', 'skinWeight']) {
-      const A = ga.attributes[name], B = gb.attributes[name]; if (!A || !B) continue;
-      const k = A.itemSize, out = name === 'skinIndex' ? new Uint16Array((na + nb) * k) : new Float32Array((na + nb) * k);
-      const get = ['getX', 'getY', 'getZ', 'getW'];
-      for (let i = 0; i < na; i++) for (let c = 0; c < k; c++) out[i * k + c] = A[get[c]](i);
-      for (let i = 0; i < nb; i++) for (let c = 0; c < k; c++) out[(na + i) * k + c] = B[get[c]](i);
-      g.setAttribute(name, new THREE.BufferAttribute(out, k));
-    }
-    const flag = new Float32Array(na + nb); flag.fill(1, na); g.setAttribute('aBand', new THREE.BufferAttribute(flag, 1));
-    const ia = ga.index.array, ib = gb.index.array, idx = new Uint32Array(ia.length + ib.length);
-    idx.set(ia); for (let i = 0; i < ib.length; i++) idx[ia.length + i] = ib[i] + na;
-    g.setIndex(new THREE.BufferAttribute(na + nb < 65536 ? Uint16Array.from(idx) : idx, 1));
-    body.geometry = g; band.removeFromParent();
+// one team's soldier: materials (team rim light), LOD meshes, hands. The first-person arms ('Arms' mesh of the same file,
+// weapon/arms.js) are split off the third-person model.
+function prepareTeam(gltf, team) {
+  const scene = gltf.scene; let base = null, lod2Body = null;
+  scene.updateMatrixWorld(true);
+  const armsScene = cloneSkinned(scene);
+  for (const [root, keep] of [[scene, false], [armsScene, true]]) {
+    const drop = []; root.traverse(o => { if (o.isMesh && /^Arms/.test(o.name) !== keep) drop.push(o); });
+    for (const o of drop) o.removeFromParent();
   }
-  return true;
-}
-
-function prepare(gltf, defMap = null) {
-  const scene = gltf.scene, clips = {};
-  for (const [k, n] of Object.entries(CLIPS)) clips[k] = gltf.animations.find(a => a.name === n);
-  const mats = {};
+  const rim = new THREE.Color(...RIM[team]);
   scene.traverse(o => {
-    if (o.isMesh) {
-      o.castShadow = true; o.receiveShadow = true;
-      const m = o.material; mats[m.name] = m;
-      if (m.normalMap) m.normalScale.multiplyScalar(0.7); // keep the loader's Y sign
-      m.envMapIntensity = 0.8;
-    }
+    if (!o.isMesh) return;
+    o.castShadow = true; o.receiveShadow = true;
+    if (!base) { base = o.material; base.envMapIntensity = 0.8; base.side = THREE.FrontSide; }
+    if (/LOD2/.test(o.name)) lod2Body = o;
   });
-  // Perf (40c40): the armband is merged into the body mesh of each LOD (same skeleton, same texture, identity bind
-  // offset — checked at load) and tinted in the body shader through a per-vertex flag: one draw call and one skeleton
-  // update less per soldier and per pass.
-  const merged = mergeArmbands(scene);
-  const teamMats = {}, bodyMats = {};
-  for (const t of ['ATK', 'DEF']) {
-    if (mats.Armband) { const m = mats.Armband.clone(); m.color.setHex(TEAM_COLORS[t]); teamMats[t] = m; }
-    if (mats.Soldier) {
-      const m = mats.Soldier.clone(), rim = new THREE.Color(...RIM[t]), band = new THREE.Color(TEAM_COLORS[t]);
-      m.onBeforeCompile = sh => {
-        sh.uniforms.uRim = { value: rim }; sh.uniforms.uRimK = RIM_K; sh.uniforms.uBand = { value: band };
-        patchBand(sh);
-        if (RIM_STRENGTH > 0) sh.fragmentShader = 'uniform vec3 uRim; uniform float uRimK;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
-          `#include <emissivemap_fragment>\n float rimF = pow(1.0 - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0), 3.0);\n totalEmissiveRadiance += uRim * rimF * ${RIM_STRENGTH.toFixed(2)} * uRimK * (1.0 - vBand) * mix(0.12, 1.0, smoothstep(7.0, 26.0, length(vViewPosition)));`);
-      };
-      if (t === 'DEF' && defMap && m.map) { // same sampling as the glb texture
-        defMap.flipY = m.map.flipY; defMap.colorSpace = m.map.colorSpace; defMap.channel = m.map.channel;
-        defMap.wrapS = m.map.wrapS; defMap.wrapT = m.map.wrapT; defMap.anisotropy = m.map.anisotropy; defMap.needsUpdate = true;
-        m.map = defMap;
-      }
-      m.customProgramCacheKey = () => 'soldierBody' + t + (merged ? 'B' : '');
-      bodyMats[t] = m;
-    }
-  }
-  // grip finger pose (first frame of the pistol idle, same for both hands) + death fall direction in body frame
-  const tmp = cloneSkinned(scene), mixer = new THREE.AnimationMixer(tmp);
-  const bone = n => tmp.getObjectByName(sanitize(n));
-  const restHand = {}, fingerPose = {}, foreHand = {};
-  tmp.updateMatrixWorld(true);
+  const mat = base.clone();
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uRim = { value: rim }; sh.uniforms.uRimK = RIM_K;
+    if (RIM_STRENGTH > 0) sh.fragmentShader = 'uniform vec3 uRim; uniform float uRimK;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>\n float rimF = pow(1.0 - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0), 3.0);\n totalEmissiveRadiance += uRim * rimF * ${RIM_STRENGTH.toFixed(2)} * uRimK * mix(0.12, 1.0, smoothstep(7.0, 26.0, length(vViewPosition)));`);
+  };
+  mat.customProgramCacheKey = () => 'soldierBody';
+  scene.traverse(o => { if (o.isMesh) o.material = mat; });
+  // hands and forearms in the rest pose
+  const tmp = cloneSkinned(scene), bone = n => tmp.getObjectByName(sanitize(n)); tmp.updateMatrixWorld(true);
+  const hands = handRig(bone);
   for (const s of ['L', 'R']) {
-    const h = bone(`DEF-hand.${s}`), m1 = bone(`DEF-f_middle.01.${s}`);
-    const q = h.getWorldQuaternion(new THREE.Quaternion()).invert();
-    const p = h.getWorldPosition(new THREE.Vector3());
-    restHand[s] = {
-      finger: m1.getWorldPosition(new THREE.Vector3()).sub(p).normalize().applyQuaternion(q),
-      palm: new THREE.Vector3(0, -1, 0).applyQuaternion(q), // T-pose palms face down
-    };
+    const f = bone(`DEF-forearm.${s}`), h = bone(`DEF-hand.${s}`);
+    hands[s].rel = h.quaternion.clone(); hands[s].armAxis = h.position.clone().normalize(); // forearm axis, forearm space
+    hands[s].lens = [bone(`DEF-upper_arm.${s}`).getWorldPosition(new THREE.Vector3()).distanceTo(f.getWorldPosition(new THREE.Vector3())), f.getWorldPosition(new THREE.Vector3()).distanceTo(h.getWorldPosition(new THREE.Vector3()))];
   }
-  // the left hand closed on the handguard (the pistol pose left it open, thumb up): each joint bent from the rest pose
-  // towards the palm, the thumb laid forward along the rail
-  { const wp = b => b.getWorldPosition(new THREE.Vector3()), palm = new THREE.Vector3(0, -1, 0), D = Math.PI / 180, H = bone('DEF-hand.L'), along = wp(bone('DEF-f_middle.01.L')).sub(wp(H)).normalize();
-    for (const f of FINGERS) ['01', '02', '03'].forEach((i, k) => {
-      const b = bone(`DEF-${f}.${i}.L`); if (!b) return; const thumb = f.includes('thumb'), n = b.children.find(c => c.isBone), dir = (n ? wp(n).sub(wp(b)) : along.clone()).normalize();
-      const axis = dir.clone().cross(thumb ? along.clone().addScaledVector(palm, 0.35) : palm).normalize(), ang = (thumb ? [38, 14, 10] : [38, 48, 30])[k] * D;
-      const Q = b.getWorldQuaternion(new THREE.Quaternion()), bend = Q.clone().invert().multiply(new THREE.Quaternion().setFromAxisAngle(axis, ang)).multiply(Q);
-      foreHand[sanitize(`DEF-${f}.${i}.L`)] = b.quaternion.clone().multiply(bend); }); }
-  let a = mixer.clipAction(clips.grip); a.play(); mixer.update(0); tmp.updateMatrixWorld(true);
-  for (const s of ['L', 'R']) for (const f of FINGERS) for (const i of ['01', '02', '03']) {
-    const n = `DEF-${f}.${i}.${s}`, b = bone(n); if (b) fingerPose[sanitize(n)] = b.quaternion.clone();
-  }
-  a.stop(); a = mixer.clipAction(clips.death); a.play(); mixer.update(0); tmp.updateMatrixWorld(true);
-  const h0 = bone('DEF-head').getWorldPosition(new THREE.Vector3());
-  mixer.update(clips.death.duration); tmp.updateMatrixWorld(true);
-  const h1 = bone('DEF-head').getWorldPosition(new THREE.Vector3());
-  const d = h1.sub(h0); // model frame (faces +Z) -> body frame (faces -Z): rotate PI around Y
-  const deathAngle = Math.atan2(-d.x, -d.z);
-  // instanced far crowd (crowd.js): LOD2 body + rifle of the source model, base material and team colours
-  let lod2Body = null, lod2Rifle = null;
-  scene.traverse(o => { if (o.isSkinnedMesh && o.material?.name === 'Soldier' && /LOD2/.test(o.parent?.name || '')) lod2Body = o; if (o.isMesh && o.name === 'Rifle_LOD1') lod2Rifle = o; });
-  return { scene, clips, teamMats, bodyMats, defMap: bodyMats.DEF?.map !== mats.Soldier?.map ? bodyMats.DEF?.map : null, restHand, fingerPose, foreHand, deathAngle, merged, baseMat: mats.Soldier, lod2Body, lod2Rifle,
-    teamColors: TEAM_COLORS, rimColors: RIM, rimK: RIM_K, rimStrength: RIM_STRENGTH, crowds: new Map() };
+  // head and neck looking straight ahead, in the body frame (the model faces +Z, the body -Z)
+  const face = n => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI).multiply(bone(n).getWorldQuaternion(new THREE.Quaternion()));
+  return { team, headRest: face('DEF-head'), neckRest: face('DEF-neck'), scene, armsScene, baseMat: base, hands, lod2Body, rimColor: RIM[team], rimK: RIM_K, rimStrength: RIM_STRENGTH };
+}
+function prepare(atk, def) {
+  const A = { ATK: prepareTeam(atk, 'ATK'), DEF: prepareTeam(def, 'DEF'), crowds: new Map() }, clips = {};
+  for (const n of CLIPS) { clips[n] = atk.animations.find(a => a.name === n); clips[n].tracks = clips[n].tracks.filter(t => !/DEF-(f_|thumb)/.test(t.name)); } // fingers: hands.js
+  // death fall direction in the body frame
+  const tmp = cloneSkinned(A.ATK.scene), mixer = new THREE.AnimationMixer(tmp), head = () => { tmp.updateMatrixWorld(true); return tmp.getObjectByName(sanitize('DEF-head')).getWorldPosition(new THREE.Vector3()); };
+  mixer.clipAction(clips.death).play(); mixer.update(0); const h0 = head();
+  mixer.update(clips.death.duration * 0.999); const d = head().sub(h0); // model frame (faces +Z) -> body frame (faces -Z): rotate PI around Y
+  for (const t of ['ATK', 'DEF']) Object.assign(A[t], { clips, deathAngle: Math.atan2(-d.x, -d.z), crowds: A.crowds, all: A });
+  return A;
+}
+/** HD assets once loaded (null before): { ATK, DEF }, used by the first-person arms */
+export const soldierAssets = () => asset;
+
+// ---------------------------------------------------------------- weapon holds (holder frame: metres, barrel -Z, up +Y,
+// origin = top of the pistol grip), see hands.js. c = palm, f = hand direction, p = palm normal
+const GRIP = hold([0.017, -0.036, 0.021], [0.1, -0.12, -1], [-1, 0.05, -0.3], 'trigger');
+const STOCK = hold([0.02, -0.014, 0.015], [0.05, -0.5, -0.86], [-0.9, 0.35, -0.25], 'trigger'); // straight stock (SR-8): hand around its neck
+const SUPPORT = hold([-0.034, -0.046, -0.012], [0.42, -0.25, -0.87], [0.95, 0.12, 0.2], 'support');
+const foreHold = p => hold([p.x - 0.006, p.y - 0.004, p.z + 0.01], [0.5, 0.12, -0.86], [0.35, 0.93, 0.05], 'hold');
+const magHold = m => hold([m.x - 0.014, m.y - 0.045, m.z + 0.012], [0.3, 0.3, -0.9], [0.95, 0.25, 0.25], 'mag');
+const BOLT = hold([0.05, 0.035, -0.005], [-0.25, 0.25, -0.93], [-0.85, -0.5, 0.1], 'pinch');
+const POUCH = hold([-0.12, -0.3, 0.12], [0.5, -0.75, -0.3], [0.8, 0.5, 0.2], 'mag');
+const PORT = hold([-0.004, -0.045, -0.1], [0.45, 0.3, -0.84], [0.35, 0.93, 0.1], 'pinch');
+const smooth = (a, b, t) => { const x = Math.min(1, Math.max(0, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
+// hand holds of a weapon and the way it is reloaded: 'mag' (magazine), 'shell' (one round at a time)
+function holdsFor(t) {
+  const d = ARSENAL[t.id] || {}, H = { right: t.id === 'sniper' ? STOCK : GRIP, left: t.pistol || !t.palm ? SUPPORT : foreHold(t.palm), reload: d.shell ? 'shell' : 'mag', bolt: d.bolt || (d.cat === 'sniper' ? 0.8 : 0), pump: d.pump || 0 };
+  if (t.magRest) { H.mag = magHold(t.magRest); H.below = copyHold(hold([0, 0, 0], [0, 0, -1], [1, 0, 0], 'mag'), H.mag); H.below.c.y -= 0.13; }
+  else { H.mag = PORT; H.below = PORT; }
+  H.port = H.bolt ? hold([0.02, 0.075, -0.05], [0.2, -0.2, -0.95], [0.1, -1, 0], 'pinch') : PORT;
+  return H;
 }
 
 // ---------------------------------------------------------------- small math helpers
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3();
-const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m1 = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
+const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _qa = new THREE.Quaternion(), _qh = new THREE.Quaternion(), _wr = new THREE.Vector3();
+const HL = hold([0, 0, 0], [0, 0, -1], [1, 0, 0], 'relax'), HR = hold([0, 0, 0], [0, 0, -1], [1, 0, 0], 'relax');
 const Y = new THREE.Vector3(0, 1, 0);
 const _frustum = new THREE.Frustum(), _pm = new THREE.Matrix4();
 // Cheaper LODs for the passes that do not need the full mesh: the dynamic shadow refresh draws every soldier at LOD2
 // (~36 texels tall in the 4096 map: same silhouette) and the half-res AO pre-pass at LOD1 at most. The world module calls
 // the hooks in scene.userData.passHooks around those passes; the colour pass keeps the camera LOD.
 const live = new Set();
-// weapons.glb usually lands after the soldiers: those already armed swap the stand-in (their generic built-in rifle or the
+// weapons.glb usually lands after the soldiers: those already armed swap the stand-in (the
 // procedural model) for the real weapon right away instead of at the next round
 hdWeapons.then(L => { if (L) for (const s of live) if (s.weaponId) s.setWeapon(s.weaponId); });
 function passLod(mode) {
   for (const s of live) {
     if (!s.root.parent?.parent) { live.delete(s); continue; } // disposed bot
-    // shadow / AO passes also drop the armband and magazine meshes (2 of the 4 draw calls of a soldier, no visible effect)
+    // shadow / AO passes also drop the magazine mesh (no visible effect)
     s.showLod(mode === 'shadow' ? 2 : mode === 'ao' ? Math.max(1, s.lod) : s.lod, !!mode);
     s.crowd?.pass(mode);
   }
 }
-// rotate a bone by a world-space rotation q
-// Perf: while a soldier is being posed, world transforms are recomputed lazily, only along the chain from its root
-// (_top, whose matrixWorld is current) down to the bone that is read — instead of updating a bone's whole subtree after
-// every rotation and walking up to the scene on every read. Same maths, same results; one full update at the end of pose().
-let _top = null;
-const _chain = [], _wp = new THREE.Vector3(), _ws = new THREE.Vector3();
-function wm(o) {
-  let n = 0, p = o;
-  for (; p && p !== _top; p = p.parent) _chain[n++] = p;
-  if (!p) { o.updateWorldMatrix(true, false); return o.matrixWorld; }
-  for (let i = n - 1; i >= 0; i--) { const c = _chain[i]; if (c.matrixAutoUpdate) c.updateMatrix(); c.matrixWorld.multiplyMatrices(c.parent.matrixWorld, c.matrix); }
-  return o.matrixWorld;
-}
-const wpos = (o, out) => out.setFromMatrixPosition(wm(o));
-const wquat = (o, out) => { wm(o).decompose(_wp, out, _ws); return out; };
-function rotateWorld(bone, q) {
-  wquat(bone.parent, _q1);
-  _q2.copy(_q1).invert().multiply(q).multiply(_q1);
-  bone.quaternion.premultiply(_q2);
-}
-// set a bone's world orientation from a target world quaternion
-function setWorldQuat(bone, q) {
-  wquat(bone.parent, _q1);
-  bone.quaternion.copy(_q1.invert().multiply(q));
-}
-// world quaternion mapping local axes (f, p) onto world axes (F, P)
-function alignQuat(f, p, F, P, out) {
-  const lz = _v1.crossVectors(f, p).normalize(), lp = _v2.crossVectors(lz, f).normalize();
-  _m1.makeBasis(f, lp, lz);
-  const wz = _v3.crossVectors(F, P).normalize(), wp = _v4.crossVectors(wz, F).normalize();
-  _m2.makeBasis(F, wp, wz);
-  return out.setFromRotationMatrix(_m2.multiply(_m1.transpose()));
-}
-// 2-bone IK in world space: upper/lower/end bones, target position, pole direction
-function solveIK(upper, lower, end, target, pole, lenA, lenB) {
-  const a = wpos(upper, new THREE.Vector3()), b = wpos(lower, new THREE.Vector3());
-  const t = target.clone().sub(a); let d = t.length();
-  d = THREE.MathUtils.clamp(d, Math.abs(lenA - lenB) + 1e-3, lenA + lenB - 1e-3);
-  const dir = t.normalize();
-  const cosA = THREE.MathUtils.clamp((lenA * lenA + d * d - lenB * lenB) / (2 * lenA * d), -1, 1), sinA = Math.sqrt(1 - cosA * cosA);
-  const pp = pole.clone().addScaledVector(dir, -pole.dot(dir)); if (pp.lengthSq() < 1e-8) pp.set(0, -1, 0); pp.normalize();
-  const elbow = a.clone().addScaledVector(dir, cosA * lenA).addScaledVector(pp, sinA * lenA);
-  rotateWorld(upper, _q1.clone().setFromUnitVectors(b.sub(a).normalize(), elbow.clone().sub(a).normalize()));
-  const b2 = wpos(lower, new THREE.Vector3()), c2 = wpos(end, new THREE.Vector3());
-  const goal = a.addScaledVector(dir, d);
-  rotateWorld(lower, new THREE.Quaternion().setFromUnitVectors(c2.sub(b2).normalize(), goal.sub(b2).normalize()));
-}
-
 // ---------------------------------------------------------------- one HD soldier
 class HDSoldier {
-  constructor(team, A, ctx) {
+  constructor(A, ctx) {
     this.A = A; this.ctx = ctx;
     this.root = new THREE.Group(); this.root.name = 'soldier';
     this.pivot = new THREE.Group(); this.pivot.rotation.y = Math.PI; this.root.add(this.pivot);
@@ -267,29 +177,14 @@ class HDSoldier {
     for (const n of ['DEF-hips', 'DEF-spine.001', 'DEF-spine.002', 'DEF-spine.003', 'DEF-neck', 'DEF-head', 'DEF-upper_arm.L', 'DEF-forearm.L', 'DEF-hand.L',
       'DEF-upper_arm.R', 'DEF-forearm.R', 'DEF-hand.R', 'DEF-thigh.L', 'DEF-shin.L', 'DEF-foot.L', 'DEF-thigh.R', 'DEF-shin.R', 'DEF-foot.R'])
       this.b[n.slice(4)] = by(n);
-    this.fingers = Object.keys(A.fingerPose).map(n => [this.model.getObjectByName(n), A.fingerPose[n], A.foreHand[n]]).filter(x => x[0]);
-    // LOD meshes + armband material
-    this.lods = [[], [], []]; this.armbands = []; this.bodies = [];
-    this.model.traverse(o => {
-      if (!o.isMesh) return;
-      const n = (o.name + ' ' + (o.parent?.name || ''));
-      const lvl = /LOD2/.test(n) ? 2 : /LOD1/.test(n) ? 1 : 0;
-      if (o.isSkinnedMesh) this.lods[lvl].push(o);
-      if (o.material?.name === 'Armband') this.armbands.push(o);
-      else if (o.material?.name === 'Soldier') this.bodies.push(o);
-    });
-    // rifle: detach to a holder in the body frame (forward -Z, up +Y, origin = top of pistol grip)
-    const rifle = by('Rifle');
+    this.fingers = {}; for (const h of ['L', 'R']) this.fingers[h] = A.hands[h].joints.map(j => this.model.getObjectByName(j.name));
+    this.curl = { L: new Float32Array(15), R: new Float32Array(15) };
+    this.lods = [[], [], []];
+    this.model.traverse(o => { if (o.isSkinnedMesh) this.lods[/LOD2/.test(o.name) ? 2 : /LOD1/.test(o.name) ? 1 : 0].push(o); });
+    // weapon holder in the body frame (forward -Z, up +Y, origin = top of the pistol grip)
     this.holder = new THREE.Group(); this.root.add(this.holder);
-    if (rifle) {
-      rifle.removeFromParent(); rifle.position.set(0, 0, 0); rifle.rotation.set(0, Math.PI, 0); this.holder.add(rifle);
-      this.mag = rifle.getObjectByName('Mag'); this.magRest = this.mag?.position.clone(); this.magWant = true;
-      this.rifleLods = [[], []];
-      rifle.traverse(o => { if (o.isMesh && o !== this.mag) this.rifleLods[/LOD1/.test(o.name) ? 1 : 0].push(o); });
-    }
     this.muzzle = new THREE.Object3D(); this.muzzle.position.set(0, 0.04, -0.62); this.holder.add(this.muzzle);
-    this.glbMag = this.mag; this.glbMagRest = this.magRest; this.w3 = null; this.w3s = new Map(); this.wt = null;
-    this.setTeam(team);
+    this.mag = null; this.magWant = true; this.w3 = null; this.w3s = new Map(); this.wt = null; this.team = A.team; this.holds = null;
     // animation
     this.mixer = new THREE.AnimationMixer(this.model);
     this.act = {};
@@ -297,11 +192,9 @@ class HDSoldier {
       const a = this.mixer.clipAction(A.clips[k]); a.play(); a.setEffectiveWeight(0); this.act[k] = a;
     }
     this.act.death = this.mixer.clipAction(A.clips.death); this.act.death.setLoop(THREE.LoopOnce, 1); this.act.death.clampWhenFinished = true;
-    this.phase = Math.random(); this.crouch = 0; this.ready = 1; this.recoil = 0; this.speedS = 0; this.twist = 0; this.dead = false;
-    // arm lengths (rest)
+    this.phase = Math.random(); this.crouch = 0; this.ready = 1; this.recoil = 0; this.speedS = 0; this.twist = 0; this.blade = 0; this.cyc = -1; this.dead = false;
     this.model.updateMatrixWorld(true);
-    const len = (a, b) => this.b[a].getWorldPosition(_v1).distanceTo(this.b[b].getWorldPosition(_v2));
-    this.armLen = { L: [len('upper_arm.L', 'forearm.L'), len('forearm.L', 'hand.L')], R: [len('upper_arm.R', 'forearm.R'), len('forearm.R', 'hand.R')] };
+    this.armLen = { L: A.hands.L.lens, R: A.hands.R.lens };
     // hitbox proxies (same conventions as the procedural model: -Y runs along limbs, +Y up the torso/neck)
     const P = () => { const o = new THREE.Object3D(); o.matrixAutoUpdate = false; o.matrixWorldAutoUpdate = false; return o; };
     this.hips = P(); this.spine = P(); this.neck = P();
@@ -327,38 +220,28 @@ class HDSoldier {
     this.stale = false; // off-screen far soldier: skeleton left where it was, re-posed as soon as it comes into view
     this.nodes = []; this.root.traverse(o => o !== this.root && this.nodes.push(o));
     this.proxies = [this.hips, this.spine, this.neck, ...this.arms.flatMap(a => [a.sh, a.el]), ...this.legs.flatMap(l => [l.th, l.kn])];
-    live.add(this);
     const hooks = ctx?.scene && (ctx.scene.userData.passHooks ||= []);
     if (hooks && !hooks.includes(passLod)) hooks.push(passLod);
-    // instanced far crowd (one per scene)
+    // instanced far crowd (one per scene, both teams)
     if (ctx?.scene && CROWD_INSTANCING) {
-      if (!A.crowds.has(ctx.scene)) A.crowds.set(ctx.scene, createCrowd(A, ctx.scene));
+      if (!A.crowds.has(ctx.scene)) A.crowds.set(ctx.scene, createCrowd(A.all, ctx.scene));
       this.crowd = A.crowds.get(ctx.scene);
-      this.crowdBones = this.lods[2].find(o => o.isSkinnedMesh)?.skeleton.bones; this.crowdRifle = this.rifleLods?.[1][0];
-      if (this.crowd && this.crowdBones && this.crowdRifle) this.crowd.add(this); else this.crowd = null;
+      this.crowdBones = this.lods[2][0]?.skeleton.bones; if (!this.crowdBones) this.crowd = null;
     }
-    this.inCrowd = false;
+    this.inCrowd = false; this.enlist();
   }
+  // in the scene (again): counted in the battle size, passes and far crowd (both lists drop the soldiers taken out)
+  enlist() { live.add(this); this.crowd?.add(this); }
 
-  setTeam(team) {
-    this.team = team; const m = this.A.teamMats[team];
-    if (m) for (const o of this.armbands) o.material = m;
-    const bm = this.A.bodyMats[team]; if (bm) for (const o of this.bodies) o.material = bm;
-  }
-  // weapon in hand: 'rifle' = the rifle baked into soldier.glb, anything else = the procedural model (weapons3p.js)
+  // weapon in hand (weapons3p.js) and the way it is held
   setWeapon(id) {
     this.weaponId = id; const t = weapon3p(id);
     if (this.w3) this.w3.group.visible = false;
-    this.wt = t; this.w3 = null;
+    this.wt = t; this.w3 = null; this.mag = null; this.holds = t ? holdsFor(t) : null; this.cyc = -1; this.stale = true; // posed again on the next frame
     if (t) {
-      if (this.w3s.get(id)?.t !== t) { this.w3s.get(id)?.group.removeFromParent(); const w = makeWeapon3p(t); this.holder.add(w.group); this.w3s.set(id, w); }
+      if (this.w3s.get(id)?.t !== t) { this.w3s.get(id)?.group.removeFromParent(); const w = makeWeapon3p(t); this.holder.add(w.group); this.w3s.set(id, w); this.nodes?.push(w.group); w.group.traverse(o => o !== w.group && this.nodes?.push(o)); }
       this.w3 = this.w3s.get(id); this.w3.group.visible = true;
-      if (this.glbMag) this.glbMag.visible = false;
-      this.mag = this.w3.mag; this.magRest = t.magRest;
-      this.muzzle.position.copy(t.muzzle);
-    } else {
-      this.mag = this.glbMag; this.magRest = this.glbMagRest;
-      this.muzzle.position.set(0, 0.04, -0.62);
+      this.mag = this.w3.mag; this.magRest = t.magRest; this.muzzle.position.copy(t.muzzle);
     }
     this.magWant = true;
     if (this.mag) { this.mag.position.copy(this.magRest); this.mag.visible = this.lod < 2; }
@@ -372,12 +255,12 @@ class HDSoldier {
     if (this.mag) { this.mag.position.copy(this.magRest); this.magWant = true; this.mag.visible = this.lod < 2; }
   }
   kill(fallYawLocal) {
-    this.dead = true; this.settled = false;
-    for (const k of LOOPS) this.act[k].stop();
+    this.dead = true; this.settled = false; this.deadT = 0; this.drop = null;
+    if (this.posed) { this.root.updateMatrixWorld(true); this.b['hand.R'].attach(this.holder); } // the weapon stays in the right hand
+    else this.holder.visible = false;
+    for (const k of LOOPS) this.act[k].stop(); // (puts the skeleton back in its rest pose)
     this.pivot.rotation.y = Math.PI + (fallYawLocal - this.A.deathAngle);
     const d = this.act.death; d.reset(); d.setEffectiveWeight(1); d.play();
-    if (this.posed) { this.root.updateMatrixWorld(true); this.b['hand.R'].attach(this.holder); } // rifle stays in the right hand
-    else this.holder.visible = false;
   }
 
   updateLod() {
@@ -403,10 +286,9 @@ class HDSoldier {
   showLod(l, lite = false, force = false) {
     if (l < 0 || (l === this.shown && lite === this.lite && !force)) return;
     const changed = l !== this.shown; this.shown = l; this.lite = lite;
-    const band = this.armbandSet ||= new Set(this.armbands), crowd = this.inCrowd && l === 2; // crowd: drawn instanced
-    this.lods.forEach((arr, i) => arr.forEach(o => (o.visible = i === l && !crowd && !(lite && band.has(o)))));
+    const crowd = this.inCrowd && l === 2; // crowd: drawn instanced
+    this.lods.forEach((arr, i) => arr.forEach(o => (o.visible = i === l && !crowd)));
     if (this.mag) this.mag.visible = this.magWant && !lite && l < 2; // magazine: not drawn beyond 30 m
-    if (this.rifleLods) this.rifleLods.forEach((arr, i) => arr.forEach(o => (o.visible = (l > 0 ? 1 : 0) === i && !crowd && !this.w3)));
     if (this.w3) { this.w3.group.visible = !crowd; this.w3.showLod(l === 0 && !lite); }
     if (changed) for (const o of this.lods[l]) if (o.bindMode === 'attached') o.bindMatrixInverse.copy(o.matrixWorld).invert();
   }
@@ -431,7 +313,7 @@ class HDSoldier {
       const still = this.act.death.paused && r.position.equals(this.deadPos) && r.rotation.y === this.deadYaw;
       if (still && this.settled) return;
       this.settled = still; this.deadPos.copy(r.position); this.deadYaw = r.rotation.y;
-      this.mixer.update(dt); r.updateMatrixWorld(true); this.posedDone(); return;
+      this.mixer.update(dt); r.updateMatrixWorld(true); this.dropWeapon(dt); this.posedDone(); return;
     }
     const ek = k => 1 - Math.exp(-dt * k);
     this.crouch += ((s.crouch || 0) - this.crouch) * ek(10);
@@ -460,16 +342,15 @@ class HDSoldier {
       a.time = (k === 'idle' || k === 'cidle') ? (a.time + dt) % a.getClip().duration : this.phase * a.getClip().duration;
     }
     this.mixer.update(0);
-    r.updateWorldMatrix(true, false); _top = r; // descendants are refreshed lazily (wm) until the full update below
+    r.updateWorldMatrix(true, false); setTop(r); // descendants are refreshed lazily (wm) until the full update below
     const B = this.b;
-    // ---- lower body twist (strafe), upper body stays on the aim direction
+    // ---- lower body twist (strafe), upper body stays on the aim direction. Two-handed long guns: combat stance, left side
+    // forward (feet too when standing still), head back on the target
     const rq = r.getWorldQuaternion(new THREE.Quaternion());
-    const up = Y;
-    if (Math.abs(this.twist) > 1e-3) {
-      rotateWorld(B.hips, new THREE.Quaternion().setFromAxisAngle(up, this.twist));
-      rotateWorld(B['spine.001'], new THREE.Quaternion().setFromAxisAngle(up, -this.twist * 0.75));
-      rotateWorld(B['spine.002'], new THREE.Quaternion().setFromAxisAngle(up, -this.twist * 0.25));
-    }
+    const up = Y, turn = (b, a) => rotateWorld(b, _qa.setFromAxisAngle(up, a)), pistol = !!this.wt?.pistol;
+    this.blade += ((pistol ? 0.14 : 0.5) * this.ready - this.blade) * ek(6);
+    const hipsY = this.twist - this.blade * (0.35 + 0.5 * Math.max(0, 1 - v)), chestY = -this.blade;
+    turn(B.hips, hipsY); turn(B['spine.001'], (chestY - hipsY) * 0.5); turn(B['spine.002'], (chestY - hipsY) * 0.3); turn(B['spine.003'], (chestY - hipsY) * 0.2);
     // ---- aim pitch through the spine (+ lean when running, crouch hunch)
     const right = new THREE.Vector3(1, 0, 0).applyQuaternion(rq);
     const run = wl((v - 3) / 2, 0, 1) * (1 - c);
@@ -478,52 +359,90 @@ class HDSoldier {
     const lean = -0.1 * run - 0.08 * c;
     const sp = (pitch + lean) / 3 + breathe - this.recoil * 0.02;
     for (const n of ['spine.001', 'spine.002', 'spine.003']) rotateWorld(B[n], new THREE.Quaternion().setFromAxisAngle(right, sp));
-    rotateWorld(B.neck, new THREE.Quaternion().setFromAxisAngle(right, -0.12 * this.ready - lean * 0.6 - pitch * 0.15));
-    if (s.headYaw) rotateWorld(B.head, new THREE.Quaternion().setFromAxisAngle(up, s.headYaw * 0.6));
-    // ---- rifle placement in body frame, anchored to the upper chest
-    const chest = r.worldToLocal(wpos(B['spine.003'], new THREE.Vector3()));
-    const h = this.holder, lr = 1 - this.ready, rl = s.reload ?? -1;
-    const pistol = this.wt?.pistol;
+    // head on the target whatever the back does (leaning, crouched, bladed): brought back towards the aim direction
+    for (const [b, k, rest] of [[B.neck, 0.5, this.A.neckRest], [B.head, 0.92, this.A.headRest]]) {
+      const goal = _qh.setFromAxisAngle(right, pitch * 0.75 - 0.06 * this.ready).multiply(_qa.setFromAxisAngle(up, (s.headYaw || 0) * 0.8)).multiply(rq).multiply(rest);
+      setWorldQuat(b, wquat(b, new THREE.Quaternion()).slerp(goal, k));
+    }
+    // ---- weapon placement in body frame, anchored to the shoulder line: stock in the right shoulder, sights at the eye
+    const chest = r.worldToLocal(wpos(B.neck, new THREE.Vector3())), lr = 1 - this.ready, rl = s.reload ?? -1, h = this.holder, W3 = this.holds;
     if (pistol) { // two-handed pistol: arms pushed out toward the target, gun near eye level on the centre line
-      h.position.set(chest.x + 0.05 - 0.02 * lr, chest.y + 0.17 - 0.3 * lr, chest.z - 0.5 + 0.22 * lr + this.recoil * 0.04);
+      h.position.set(chest.x + 0.03 - 0.02 * lr, chest.y + 0.03 - 0.36 * lr, chest.z - 0.5 + 0.2 * lr + this.recoil * 0.04);
       h.rotation.set(pitch - 0.9 * lr + this.recoil * 0.2, 0.02 + 0.2 * lr, 0.05 * lr, 'YXZ');
     } else {
-      h.position.set(chest.x + 0.115 - 0.05 * lr, chest.y + 0.065 - 0.17 * lr, chest.z - 0.36 + 0.06 * lr + this.recoil * 0.05);
-      h.rotation.set(pitch - 0.7 * lr + this.recoil * 0.07, 0.03 + 0.5 * lr, 0.15 * lr, 'YXZ');
+      h.position.set(chest.x + 0.1 - 0.04 * lr, chest.y - 0.02 - 0.2 * lr, chest.z - 0.33 + 0.05 * lr + this.recoil * 0.05);
+      h.rotation.set(pitch - 0.75 * lr + this.recoil * 0.07, 0.03 + 0.6 * lr, 0.15 * lr, 'YXZ');
     }
-    let magOut = 0;
-    if (rl >= 0) {
-      const tilt = Math.sin(Math.min(1, rl * 1.15) * Math.PI);
-      h.rotation.z += 0.6 * tilt; h.rotation.x += 0.2 * tilt; h.position.y -= 0.04 * tilt; h.position.x -= 0.04 * tilt;
-      magOut = rl < 0.15 ? rl / 0.15 : rl < 0.6 ? 1 : rl < 0.75 ? 1 - (rl - 0.6) / 0.15 : 0;
+    // ---- hands on the weapon (targets in its frame), moved by the reload, the bolt or the pump
+    this.magWant = true; if (this.mag) this.mag.position.copy(this.magRest);
+    if (W3) {
+      copyHold(HL, W3.left); copyHold(HR, W3.right);
+      if (rl >= 0) this.reloadPose(rl, h, W3);
+      else if (W3.bolt || W3.pump) { // worked after each shot
+        if (s.fired) this.cyc = -0.15; else if (this.cyc > -1) { this.cyc += dt / (W3.bolt || W3.pump); if (this.cyc >= 1) this.cyc = -1; }
+        const c = this.cyc;
+        if (c > 0 && W3.pump) HL.c.z += 0.085 * smooth(0, 0.4, c) * (1 - smooth(0.5, 0.9, c));
+        else if (c > 0) this.workBolt(c, h);
+      }
     }
-    h.updateMatrixWorld(true);
-    // ---- arms: IK to the grip / handguard (left hand fetches a mag while reloading), then hand orientation + fingers
-    const H = (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(h.matrixWorld);
-    const hq = wquat(h, new THREE.Quaternion());
-    const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(hq), hup = new THREE.Vector3(0, 1, 0).applyQuaternion(hq), hr = new THREE.Vector3(1, 0, 0).applyQuaternion(hq);
-    const rootDown = new THREE.Vector3(0, -1, 0);
-    const wristR = H(0.035, -0.045, 0.055);
-    solveIK(B['upper_arm.R'], B['forearm.R'], B['hand.R'], wristR, right.clone().multiplyScalar(0.6).add(rootDown), ...this.armLen.R);
-    const palm = this.wt?.palm;
-    let wristL = pistol ? H(-0.045, -0.06, 0.05) : palm ? H(palm.x - 0.035, palm.y + 0.01, palm.z + 0.075) : H(-0.035, -0.035, -0.27);
-    if (magOut > 0) {
-      const magWell = this.w3 && this.magRest ? H(this.magRest.x - 0.02, this.magRest.y - 0.07, this.magRest.z) : H(-0.02, -0.12, -0.06), pouch = r.localToWorld(new THREE.Vector3(-0.06, chest.y - 0.28, -0.22));
-      wristL = magWell.lerp(pouch, magOut);
-      if (this.mag) { this.mag.position.copy(this.magRest); this.mag.position.y -= 0.16 * magOut; this.magWant = magOut < 0.9; }
-    } else if (this.mag) { this.mag.position.copy(this.magRest); this.magWant = true; }
     if (this.mag) this.mag.visible = this.magWant && this.lod < 2;
-    solveIK(B['upper_arm.L'], B['forearm.L'], B['hand.L'], wristL, right.clone().multiplyScalar(-0.4).add(rootDown), ...this.armLen.L);
-    const RH = this.A.restHand, q = new THREE.Quaternion();
-    const left = hr.clone().negate(), down = hup.clone().negate();
-    setWorldQuat(B['hand.R'], alignQuat(RH.R.finger, RH.R.palm,
-      fwd.clone().multiplyScalar(0.5).addScaledVector(down, 0.55).addScaledVector(left, 0.4).normalize(), left.clone().addScaledVector(fwd, -0.2).normalize(), q));
-    setWorldQuat(B['hand.L'], alignQuat(RH.L.finger, RH.L.palm,
-      magOut > 0 ? down.clone().addScaledVector(fwd, 0.3).normalize() : fwd.clone().multiplyScalar(0.55).addScaledVector(hr, 0.6).addScaledVector(hup, 0.25).normalize(),
-      hup.clone().multiplyScalar(0.7).addScaledVector(hr, 0.6).normalize(), q));
-    if (this.lod === 0) for (const [b, fq, fore] of this.fingers) b.quaternion.copy(fore && !pistol ? fore : fq);
-    _top = null;
+    h.updateMatrix(); h.matrixWorld.multiplyMatrices(r.matrixWorld, h.matrix);
+    // ---- arms: IK to the wrists, part of the wrist twist in the forearm, hand orientation, fingers
+    const hq = _qh.copy(rq).multiply(h.quaternion), RHx = this.A.hands, q = new THREE.Quaternion(), down = new THREE.Vector3(0, -1, 0);
+    if (W3) for (const [s1, T, pole] of [['R', HR, right.clone().multiplyScalar(0.55).add(down)], ['L', HL, right.clone().multiplyScalar(-0.3).add(down)]]) {
+      const R = RHx[s1], fa = B['forearm.' + s1]; handWorld(R, T, h.matrixWorld, hq, q, _wr);
+      solveIK(B['upper_arm.' + s1], fa, B['hand.' + s1], _wr, pole, ...this.armLen[s1]);
+      fa.quaternion.multiply(forearmTwist(wquat(fa, _qa), q, R.rel, R.armAxis, 0.6, _q2));
+      setWorldQuat(B['hand.' + s1], q);
+      if (this.lod < 2) { // fingers: only when their pose changes
+        const c = this.curl[s1], t = T.curl; let diff = false; for (let i = 0; i < 15; i++) if (Math.abs(c[i] - t[i]) > 0.5) { diff = true; break; }
+        if (diff) { c.set(t); poseFingers(R, this.fingers[s1], t); }
+      }
+    }
+    setTop(null);
     r.updateMatrixWorld(true); this.posedDone();
+  }
+  // reload (k 0..1): the weapon comes up and rolls towards the soldier, the left hand does the work
+  reloadPose(k, h, W3) {
+    const tilt = smooth(0, 0.14, k) * (1 - smooth(0.8, 0.98, k));
+    h.rotation.z += (this.wt.pistol ? 0.3 : 0.45) * tilt; h.rotation.x += 0.28 * tilt; h.position.y -= 0.03 * tilt; h.position.x -= 0.02 * tilt; if (this.wt.pistol) h.position.z += 0.14 * tilt;
+    if (W3.reload === 'shell') { // one round at a time, from the pouch to the port
+      const inK = smooth(0, 0.1, k) * (1 - smooth(0.9, 1, k)), u = (k * 7) % 1, away = smooth(0, 0.35, u) * (1 - smooth(0.4, 0.8, u));
+      blendHold(HL, W3.port, inK); blendHold(HL, POUCH, away * inK * 0.85);
+      if (W3.bolt) { const b = smooth(0, 0.08, k) * (1 - smooth(0.92, 1, k)); if (b > 0 && b < 1) blendHold(HR, BOLT, b * (1 - b) * 4); }
+      return;
+    }
+    // magazine: grabbed, pulled out, stowed; a fresh one comes up, is seated; hand back
+    if (k < 0.62) blendHold(HL, W3.mag, smooth(0, 0.1, k));
+    blendHold(HL, W3.below, smooth(0.11, 0.18, k) * (1 - smooth(0.5, 0.58, k)));
+    blendHold(HL, POUCH, smooth(0.18, 0.32, k) * (1 - smooth(0.36, 0.48, k)));
+    if (k >= 0.62) { copyHold(HL, W3.mag); blendHold(HL, W3.left, smooth(0.64, 0.82, k)); }
+    if (this.mag) {
+      if (k > 0.1 && k < 0.6) this.mag.position.add(_v1.subVectors(HL.c, W3.mag.c));
+      this.magWant = k < 0.32 || k > 0.36;
+    }
+    if (W3.bolt && k > 0.8) this.workBolt((k - 0.8) / 0.2, h);
+  }
+  // killed: the weapon leaves the hand as the body goes down and ends flat on the ground
+  dropWeapon(dt) {
+    const h = this.holder, D = this.drop; if (!h.visible) return;
+    this.deadT += dt;
+    if (!D) {
+      if (this.deadT < 0.4 || h.parent === this.root) return;
+      this.root.attach(h); const f = new THREE.Vector3(0, 0, -1).applyQuaternion(h.quaternion).setY(0); if (f.lengthSq() < 0.05) f.set(0.6, 0, -0.8);
+      const z = f.normalize().negate(), y = new THREE.Vector3().crossVectors(z, Y); // on its side: the weapon's up axis lies in the ground plane
+      this.drop = { t: 0, p: h.position.clone(), q: h.quaternion.clone(), g: new THREE.Quaternion().setFromRotationMatrix(_pm.makeBasis(Y, y.clone(), z)) };
+      return;
+    }
+    D.t = Math.min(1, D.t + dt / 0.38); const k = D.t * D.t;
+    h.position.copy(D.p); h.position.y += (0.035 - D.p.y) * k; h.position.x += 0.1 * D.t; h.quaternion.slerpQuaternions(D.q, D.g, D.t);
+    h.updateMatrixWorld(true);
+  }
+  // bolt-action: the right hand leaves the grip, lifts the handle, pulls it back, pushes it home
+  workBolt(c, h) {
+    const reach = smooth(0, 0.16, c) * (1 - smooth(0.82, 1, c)), back = smooth(0.26, 0.44, c) * (1 - smooth(0.5, 0.68, c)), lift = smooth(0.14, 0.26, c) * (1 - smooth(0.68, 0.8, c));
+    blendHold(HR, BOLT, reach); HR.c.z += 0.075 * back * reach; HR.c.y += 0.018 * lift * reach;
+    h.rotation.z += 0.12 * reach; h.rotation.x += 0.03 * back;
   }
   posedDone() { this.posedRoot.copy(this.root.matrixWorld); this.proxyRoot.copy(this.root.matrixWorld); this.stale = false; this.root.visible = true; this.updateProxies(); }
 
@@ -581,8 +500,9 @@ export class SoldierModel {
     else preloadSoldiers(ctx?.renderer)?.then(A => A && this.upgrade(A));
   }
   upgrade(A) {
-    const hd = new HDSoldier(this.team, A, this.ctx);
-    this.root.remove(this.impl.root); this.impl = hd; this.root.add(hd.root); this.applyWeapon();
+    this.assets = A; const back = this.hd?.[this.team]; // teams swap at half-time: the soldier of each side is kept
+    const hd = back || new HDSoldier(A[this.team], this.ctx); (this.hd ||= {})[this.team] = hd;
+    this.root.remove(this.impl.root); this.impl = hd; this.root.add(hd.root); if (back) { hd.enlist(); hd.reset(); hd.posed = false; hd.stale = true; } this.applyWeapon();
     // Perf: pose() ends with a full matrix update of the soldier, so the renderer's per-pass scene.updateMatrixWorld()
     // (colour + AO passes) can skip the ~130 nodes of each soldier. The facade root itself never moves (identity).
     this.root.updateMatrixWorld(true); this.root.matrixWorldAutoUpdate = false;
@@ -594,7 +514,10 @@ export class SoldierModel {
   get arms() { return this.impl.arms; } get legs() { return this.impl.legs; } get muzzle() { return this.impl.muzzle; }
   get meshes() { return this.impl.meshes; }
   get isHD() { return this.impl instanceof HDSoldier; }
-  setTeam(team) { this.team = team; this.impl.setTeam(team); }
+  setTeam(team) {
+    if (team === this.team && (this.isHD ? this.impl.team === team : true)) { this.impl.setTeam?.(team); return; }
+    this.team = team; if (this.assets) this.upgrade(this.assets); else this.impl.setTeam(team);
+  }
   // id: 'rifle' | 'sniper' | a competitive arsenal id (weapon/arsenal.js)
   setWeapon(id) { this.weaponId = id; this.applyWeapon(); }
   applyWeapon() {
