@@ -1,6 +1,6 @@
 # Décisions — game
 
-Statut : FAIT (S&D complet, self-test 64/64 OK). Fichiers : src/game/index.js, bombModel.js, selftest.js.
+Statut : FAIT (S&D complet, self-test 68/68 OK). Fichiers : src/game/index.js, bombModel.js, selftest.js.
 - Constantes (export RULES) : freeze 4 s, manche 105 s, post 5 s, pose 3 s, désamorçage 6 s, bombe 40 s,
   ramassage 1,2 m, désamorçage ≤1,6 m, souffle : mort <12 m, dégâts dégressifs jusqu'à 20 m. 4 manches gagnantes, swap après manche 3.
 - Roster : joueur + Faucon, Vipère, Loup, Corbeau (ATK) vs Spectre, Cobra, Orage, Lynx, Mistral (DEF).
@@ -18,8 +18,14 @@ Statut : FAIT (S&D complet, self-test 64/64 OK). Fichiers : src/game/index.js, b
   Payloads enrichis : round:end {winner, weWon, reason, mvp, round, score, matchOver}, round:start {round, playerTeam},
   bomb:dropped {position, actor}, bomb:exploded {position, site}, bomb:planted {site, actor, position}, match:end {weWon, score}.
 - Explosion : ctx.effects.explosion(pos) + applyDamage(actor, dmg, null, {fromPos, explosion:true}) + trace brûlée au sol.
-- Visuels : charge procédurale + LCD compte à rebours + LED rouge (clignote plus vite à la fin) + PointLight toujours présent
-  (intensité 0 si caché) ; marqueur de ramassage (anneau + faisceau) ; sac sur le dos d'un bot porteur si bot.yaw existe.
+- Visuels : charge HD `public/assets/weapons/bomb.glb` (scripts/gfx/bomb : modélisée sous Blender, un atlas 1024) + LCD 7 segments +
+  LED rouge (clignote plus vite à la fin) + PointLight toujours présent (intensité 0 si caché) ; marqueur au sol (anneaux + halo, caché aux
+  défenseurs en début de manche) ; version légère `bomb_far` sur le dos du bot porteur.
+- **Bombe au sol en début de manche** (`layBomb`) : état 'dropped' + `bomb.opening`, à 2-8 m devant le groupe du joueur (ou d'un attaquant au
+  hasard), sur un sol dégagé et atteignable. Le joueur attaquant a la priorité 3 s (`PLAYER_FIRST`, `bomb.playerUntil`), puis les bots la prennent.
+- **Bombe lâchée** (`settle`) : reste à l'étage ou sur le toit où elle tombe si un chemin y mène, sinon au sol dessous, sinon case praticable
+  la plus proche. Bots : `brain.fetchers` (le plus proche garde la tâche, remplacé s'il n'avance plus 3 s, un second après 8 s ; après 3
+  échecs `game.rescueBomb` la déplace sous le dernier).
 - Menu : caméra orbitale lente au-dessus de la carte (rAF propre au module) tant que phase==='menu'.
 - Self-test : ouvrir ?gametest puis `await window.__gameSelfTest()` → {ok, failures, log} (acteurs factices).
 TODO / prochain responsable :
@@ -44,5 +50,5 @@ TODO / prochain responsable :
 - Événements : 'flag:taken' {team, actor, from}, 'flag:dropped', 'flag:returned' {team, actor, auto}, 'flag:captured'
   {team, actor, weScored, caps}, 'ctf:overtime', 'ctf:out' {actor}, 'player:respawn' / 'actor:respawn' {actor}.
   round:start / round:end portent mode: 'ctf' (+ caps). stats.captures / stats.returns.
-- `game/respawn.js` (CTF et FFA) : 2 s de protection à la réapparition, perdue en tirant ou en lançant ; +14 PV/s après 6 s sans dégât,
-  joueur et bots. Rien de tout cela en R&D ni en compétitif.
+- `game/respawn.js` : +14 PV/s après 6 s sans dégât, joueur et bots, dans tous les modes sauf le compétitif (zombies : valeurs propres dans
+  zombie.js). CTF, FFA et TDM ont aussi 2 s de protection à la réapparition, perdue en tirant ou en lançant.

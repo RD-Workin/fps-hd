@@ -110,7 +110,7 @@ export function createHud(ctx) {
     sbEnd: $('.nv-sb-end'), sbEndMeta: $('.nv-sb-end .meta'), sbEndTb: $('.nv-sb-end .tb'),
     result: $('.nv-result'), statgrid: $('.nv-statgrid'),
     mutes: $$('.nv-mute'), sens: $('[data-set="sens"]'), vol: $('[data-set="vol"]'), quality: $('[data-set="quality"]'), fps: $('[data-set="fps"]'), side: $('[data-set="side"]'), skill: $('[data-set="skill"]'), night: $('[data-set="night"]'), lamp: $('.nv-lamp'), allies: $('[data-set="allies"]'), enemies: $('[data-set="enemies"]'), perfwarn: $('.nv-perfwarn'), preset: $('[data-set="preset"]'), rtime: $('[data-set="rtime"]'), btime: $('[data-set="btime"]'),
-    mode: $('[data-set="mode"]'), tscore: $('[data-set="tscore"]'), cformat: $('[data-set="cformat"]'), zprog: $('[data-set="zprog"]'), ccaps: $('[data-set="ccaps"]'), cmin: $('[data-set="cmin"]'), cstep: $('[data-set="cstep"]'), clives: $('[data-set="clives"]'), fbots: $('[data-set="fbots"]'), flives: $('[data-set="flives"]'), fmin: $('[data-set="fmin"]'),
+    mode: $('[data-set="mode"]'), tscore: $('[data-set="tscore"]'), cformat: $('[data-set="cformat"]'), zprog: $('[data-set="zprog"]'), ccaps: $('[data-set="ccaps"]'), cmin: $('[data-set="cmin"]'), cstep: $('[data-set="cstep"]'), clives: $('[data-set="clives"]'), fbots: $('[data-set="fbots"]'), fscore: $('[data-set="fscore"]'),
     flags: $('.nv-flags'), flagUs: $('.nv-flags .us'), flagThem: $('.nv-flags .them'), deathK: $('.nv-death .k'), deathR: $('.nv-death .r'),
     weather: $('[data-set="weather"]'), rscale: $('[data-set="rscale"]'), fov: $('[data-set="fov"]'), invY: $('[data-set="invY"]'), padSens: $('[data-set="padSens"]'),
     assist: $('[data-set="assist"]'), vib: $('[data-set="vib"]'), music: $('[data-set="music"]'), opts: $('.nv-opts'), padSt: $('.nv-padst'),
@@ -129,7 +129,7 @@ export function createHud(ctx) {
   const op = (el, v) => { v = Math.round(v * 100) / 100; if (memo(el, 'op', v)) el.style.opacity = v; };
 
   // ---------------------------------------------------------------- state
-  const settings = { obj: 'auto', night: 'day', skill: 'normal', mode: 'sd', zallies: 3, zprog: 'both', ccaps: 3, cmin: 10, cstep: 0, clives: 0, fbots: 11, flives: 5, fmin: 10, cformat: 7, tscore: 5000, rtime: 0, btime: 0, allies: 9, enemies: 10, side: 'ATK', quality: 'high', weather: 'clear', rscale: 100, fov: 75, invY: 0, padSens: 3.2, assist: 1, vib: 1, adsSens: 100, aimT: 0, crouchT: 0, xhColor: 'white', xhLen: 9, xhThick: 2, xhDot: 1, xhDyn: 1, sens: +((input?.sensitivity ?? 0.0022) * 1000).toFixed(1), ...load() };
+  const settings = { obj: 'auto', night: 'day', skill: 'normal', mode: 'sd', zallies: 3, zprog: 'both', ccaps: 3, cmin: 10, cstep: 0, clives: 0, fbots: 11, fscore: 2000, cformat: 7, tscore: 5000, rtime: 0, btime: 0, allies: 9, enemies: 10, side: 'ATK', quality: 'high', weather: 'clear', rscale: 100, fov: 75, invY: 0, padSens: 3.2, assist: 1, vib: 1, adsSens: 100, aimT: 0, crouchT: 0, xhColor: 'white', xhLen: 9, xhThick: 2, xhDot: 1, xhDyn: 1, sens: +((input?.sensitivity ?? 0.0022) * 1000).toFixed(1), ...load() };
   let lastSpec = '';
   const tally = new Map(); // actor -> {kills, deaths}  (fallback when actor.stats missing)
   const me = { shots: 0, hits: 0, hs: 0, kills: 0, deaths: 0, roundKills: 0 };
@@ -264,10 +264,9 @@ const preset = settings.allies + 1 === settings.enemies && [5, 10, 20, 40].inclu
     // Zombies: wave progression
     for (const b of E.zprog.children) b.classList.toggle('on', b.dataset.v === settings.zprog);
     // Mêlée générale
-    try { ctx.game?.setFfaSettings?.({ bots: settings.fbots, lives: settings.flives, minutes: settings.fmin }); } catch (e) { console.warn('[hud] ffa', e); }
-    for (const [el, v, mn, mx, fmt] of [[E.fbots, settings.fbots, 1, 39, v => String(v)], [E.flives, settings.flives, 1, 15, v => String(v)], [E.fmin, settings.fmin, 3, 30, v => v + ' min']]) {
-      el.value = v; el.nextElementSibling.value = fmt(v); el.style.setProperty('--p', ((v - mn) / (mx - mn) * 100) + '%');
-    }
+    try { ctx.game?.setFfaSettings?.({ bots: settings.fbots, score: settings.fscore }); } catch (e) { console.warn('[hud] ffa', e); }
+    E.fbots.value = E.fbots.nextElementSibling.value = settings.fbots; E.fbots.style.setProperty('--p', ((settings.fbots - 1) / 38 * 100) + '%');
+    for (const b of E.fscore.children) b.classList.toggle('on', +b.dataset.v === settings.fscore);
     // Compétitif: format · Match à mort: target score
     try { ctx.game?.setCompFormat?.(settings.cformat); } catch (e) { console.warn('[hud] comp', e); }
     for (const b of E.cformat.children) b.classList.toggle('on', +b.dataset.v === settings.cformat);
@@ -321,15 +320,13 @@ const preset = settings.allies + 1 === settings.enemies && [5, 10, 20, 40].inclu
   E.vol.addEventListener('input', () => { ctx.audio?.setVolume?.(E.vol.value / 100); reflectAudio(); });
   E.cformat.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { settings.cformat = +v; save(settings); applyMode(); if (ctx.game?.started) toast('Format appliqué à la prochaine partie (Recommencer)'); } });
   E.mode.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (!v) return; settings.mode = v; save(settings); applySettings(); if (ctx.game?.started) toast('Mode appliqué à la prochaine partie (Recommencer)'); });
-  E.tscore.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { settings.tscore = +v; save(settings); applyMode(); } });
+  for (const k of ['tscore', 'fscore']) E[k].addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { settings[k] = +v; save(settings); applyMode(); } });
   for (const k of ['ccaps', 'cmin', 'cstep', 'clives']) {
     E[k].addEventListener('input', () => { settings[k] = +E[k].value; save(settings); applyMode(); });
     E[k].addEventListener('change', () => { if (ctx.game?.started) toast('Réglage appliqué à la prochaine manche'); });
   }
-  for (const k of ['fbots', 'flives', 'fmin']) {
-    E[k].addEventListener('input', () => { settings[k] = +E[k].value; save(settings); if (k === 'fbots') E[k].nextElementSibling.value = E[k].value; else applyMode(); });
-    E[k].addEventListener('change', () => { applyMode(); if (ctx.game?.started) toast('Réglage appliqué à la prochaine partie (Recommencer)'); });
-  }
+  E.fbots.addEventListener('input', () => { settings.fbots = +E.fbots.value; save(settings); E.fbots.nextElementSibling.value = E.fbots.value; });
+  E.fbots.addEventListener('change', applyMode); // rebuilds the roster: once, when the slider is released
   for (const b of E.mutes) b.addEventListener('click', () => { ctx.audio?.toggleMute?.(); reflectAudio(); });
   ev.on('audio:muted', ({ muted } = {}) => { reflectAudio(); if (!ctx.paused) toast(muted ? 'Son coupé' : 'Son activé', muted ? 'warn' : ''); });
   ev.on('audio:volume', reflectAudio);
@@ -346,7 +343,7 @@ const preset = settings.allies + 1 === settings.enemies && [5, 10, 20, 40].inclu
     const g = ctx.game;
     if (mode === 'pause') {
       const p = ctx.player, sc = `<b class="u">${g?.score?.us ?? 0}</b> — <b class="t">${g?.score?.them ?? 0}</b>`, b = v => `<b>${v}</b>`;
-      const info = isFfa() ? [['Vies', b(p?.ffa?.out ? 0 : p?.ffa?.lives ?? 0)], ['Éliminations', b(p?.stats?.kills ?? 0)], ['En lice', b(g?.remaining ?? 0)]]
+      const info = isFfa() ? [['Vos points', b(g.scoreOf(p))], ['Objectif', b(g.scoreToWin)], ['Place', b(g.placeOf(p) ? ord(g.placeOf(p)) : '—')], ['Éliminations', b(p?.stats?.kills ?? 0)]]
         : zmode() ? [['Vague', b(g?.zombie?.wave ?? 0)], ['Zombies éliminés', b(g?.zombie?.kills ?? 0)]]
         : isTdm() ? [['Score', sc], ['Objectif', b(g.scoreToWin)], ['Éliminations', b(p?.stats?.kills ?? 0)]]
         : [['Manche', b(g?.round ?? 1)], ['Score', sc], ...(isCtf() ? [['Captures', `<b class="u">${g?.caps?.us ?? 0}</b> — <b class="t">${g?.caps?.them ?? 0}</b>`]] : []),
@@ -369,15 +366,15 @@ const preset = settings.allies + 1 === settings.enemies && [5, 10, 20, 40].inclu
         E.result.querySelector('.note').textContent = `Vague atteinte · zombies éliminés. ` + (best ? 'Nouveau record !' : `Record : vague ${rec.wave}, ${rec.kills} éliminés`);
       }
       if (isFfa()) {
-        const pl = ctx.player?.ffa?.place ?? g?.lastResult?.place ?? 0, w = g?.winner;
+        const pl = g.lastResult?.place ?? g.placeOf(ctx.player) ?? 0, sc = g.lastResult?.score ?? g.score;
         E.result.className = 'nv-result ffa ' + (pl === 1 ? 'win' : 'lose');
-        E.result.querySelector('.r').textContent = pl === 1 ? 'DERNIER SURVIVANT' : `${ord(pl).toUpperCase()} PLACE`;
-        E.result.querySelector('.u').textContent = ord(pl); E.result.querySelector('.t').textContent = ctx.player?.stats?.kills ?? 0;
-        E.result.querySelector('.note').textContent = pl === 1 ? 'Place · éliminations. Personne ne vous a eu' : `Place · éliminations. Vainqueur : ${w?.name || '?'}`;
+        E.result.querySelector('.r').textContent = pl === 1 ? 'VICTOIRE' : `${ord(pl).toUpperCase()} PLACE`;
+        E.result.querySelector('.u').textContent = sc.us; E.result.querySelector('.t').textContent = sc.them;
+        E.result.querySelector('.note').textContent = pl === 1 ? 'Vos points et ceux du deuxième' : `Vos points et ceux du vainqueur, ${g.lastResult?.winner || '?'}`;
       }
       const p = ctx.player, s = p ? stat(p) : me, kills = s.kills ?? me.kills, deaths = s.deaths ?? me.deaths;
       const cells = [
-        [kills, 'Éliminations'], [deaths, 'Morts'], [(kills / Math.max(1, deaths)).toFixed(2), 'Ratio É/M'],
+        [kills, 'Éliminations'], [deaths, 'Morts'], [(kills / Math.max(1, deaths)).toFixed(2).replace('.', ','), 'Éliminations par mort'],
         [me.kills ? Math.round(me.hs / me.kills * 100) + '%' : '0%', 'Tirs à la tête'],
         [me.shots ? Math.round(me.hits / me.shots * 100) + '%' : '—', 'Précision'], [p?.stats?.score ?? kills * 100, 'Score'],
       ];
@@ -412,7 +409,7 @@ const preset = settings.allies + 1 === settings.enemies && [5, 10, 20, 40].inclu
   ev.on('game:resumed', () => showMenu(null));
   ev.on('match:end', ({ weWon } = {}) => {
     endWon = !!weWon;
-    if (isFfa()) { const pl = ctx.player?.ffa?.place ?? 0, w = ctx.game?.winner; banner(pl === 1 ? 'win' : 'lose', 'FIN DE LA MÊLÉE', pl === 1 ? 'DERNIER SURVIVANT' : `${ord(pl).toUpperCase()} PLACE`, `Vainqueur : <b>${esc(w?.isPlayer ? 'vous' : w?.name || '?')}</b> · <b>${w?.stats?.kills ?? 0}</b> élimination${(w?.stats?.kills ?? 0) > 1 ? 's' : ''}`, 3.2, true); }
+    if (isFfa()) { const g = ctx.game, pl = g.placeOf(ctx.player), w = g.winner; banner(weWon ? 'win' : 'lose', 'FIN DE LA MÊLÉE', weWon ? 'VICTOIRE' : `${ord(pl).toUpperCase()} PLACE`, `Vainqueur : <b>${esc(w?.isPlayer ? 'vous' : w?.name || '?')}</b> · <b>${g.scoreOf(w)}</b> points`, 3.2, true); }
     else if (zmode()) banner('lose', 'FIN DE PARTIE', 'SUBMERGÉS', `Vague <b>${ctx.game?.zombie?.wave ?? 0}</b> · <b>${ctx.game?.zombie?.kills ?? 0}</b> zombies éliminés`, 3.2, true);
     else banner(weWon ? 'win' : 'lose', 'FIN DU MATCH', weWon ? 'VICTOIRE' : 'DÉFAITE', `Score final <b>${ctx.game?.score?.us ?? 0} — ${ctx.game?.score?.them ?? 0}</b>`, 3.2, true);
     setTimeout(() => { if (input?.locked) input.exitLock(); else showMenu('end'); }, 3400);
@@ -446,7 +443,7 @@ const preset = settings.allies + 1 === settings.enemies && [5, 10, 20, 40].inclu
     }
     const pt = document.createElement('div');
     pt.className = 'nv-pt';
-    pt.innerHTML = `+${headshot && !isTdm() ? 150 : 100}${headshot ? '<small>TÊTE</small>' : ''}`;
+    pt.innerHTML = `+${headshot && !isTdm() && !isFfa() ? 150 : 100}${headshot ? '<small>TÊTE</small>' : ''}`;
     E.points.appendChild(pt);
     anim(pt, [{ opacity: 0, transform: 'translate(-6px, 6px) scale(.7)' }, { opacity: 1, transform: 'scale(1.15)', offset: 0.12 },
       { opacity: 1, transform: 'translateY(-14px)', offset: 0.7 }, { opacity: 0, transform: 'translateY(-26px)' }], { duration: 1300, easing: 'ease-out' })
@@ -530,7 +527,7 @@ const preset = settings.allies + 1 === settings.enemies && [5, 10, 20, 40].inclu
     const g = ctx.game, atk = (playerTeam || ctx.player?.team) === 'ATK';
     me.roundKills = 0; killerName = ''; hpGhost = lastHp = 100;
     for (const d of dmg) { d.from = null; op(d.el, 0); }
-    if (mode === 'ffa') { const L = g?.settings?.lives ?? 5; banner('alert', 'MÊLÉE GÉNÉRALE', 'CHACUN POUR SOI', `<b>${(ctx.actors || []).length}</b> joueurs · <b>${L}</b> vie${L > 1 ? 's' : ''} chacun · le dernier en lice gagne`, 3); return; }
+    if (mode === 'ffa') { banner('gold', 'MÊLÉE GÉNÉRALE', `PREMIER À ${g.scoreToWin}`, `<b>${(ctx.actors || []).length}</b> joueurs, chacun pour soi · <b>${g.rules.KILL}</b> points par élimination`, 3); return; }
     if (mode === 'tdm') { const n = t => (ctx.actors || []).filter(a => isAlly(a) === t).length; banner('gold', 'MATCH À MORT PAR ÉQUIPE', `PREMIER À ${g.scoreToWin}`, `<b>${n(true)}</b> contre <b>${n(false)}</b> · <b>${g.rules.KILL}</b> points par élimination`, 3); return; }
     if (mode === 'zombie') { banner('alert', 'MODE ZOMBIES', 'TENEZ LA VILLE', ctx.world?.mapText?.zombieBanner || 'Ils sortent de la mer, au <b>port</b> — trouvez une position', 2.8); return; }
     const mp = g?.isMatchPoint ? ' · <b>BALLE DE MATCH</b>' : '';
@@ -567,7 +564,6 @@ const preset = settings.allies + 1 === settings.enemies && [5, 10, 20, 40].inclu
       `${who(actor)} · <b>${c.us} — ${c.them}</b>`, 2.4, true);
   });
   ev.on('ctf:overtime', () => banner('gold', 'TEMPS ÉCOULÉ', 'PROLONGATION', 'La prochaine capture l\'emporte', 2.6, true));
-  ev.on('ffa:out', ({ actor, place } = {}) => { if (actor && !actor.isPlayer) toast(`${actor.name} est éliminé · ${ord(place)} · plus que ${ctx.game?.remaining ?? '?'} en lice`); });
   ev.on('ctf:out', ({ actor } = {}) => { if (actor && !actor.isPlayer) toast(`${actor.name} n'a plus de vie`, isAlly(actor) ? 'warn' : ''); });
   ev.on('bomb:planted', ({ site } = {}) => banner('alert', 'ALERTE', 'CHARGE POSÉE', site ? `Site <b>${esc(site)}</b> — ${ctx.player?.team === 'DEF' ? 'désamorcez-la !' : 'défendez-la !'}` : '', 2.4, true));
   ev.on('bomb:defused', () => toast('Charge désamorcée', 'gold'));
@@ -589,21 +585,17 @@ const preset = settings.allies + 1 === settings.enemies && [5, 10, 20, 40].inclu
     if (td?.offsetHeight) sbRowH = td.offsetHeight + 3; // + border-spacing
     return Math.max(SB_TOP + 6, Math.floor((innerHeight * 0.92 - 130) / (sbRowH || 30)));
   }
-  // Mêlée générale: one ranking for everybody. Still in first (most kills, then lives), then the eliminated by place.
+  // Mêlée générale: one ranking for everybody, by score
   function buildFfaScoreboard(metaEl, tbEl, final) {
-    const g = ctx.game, actors = [...(ctx.actors || [])];
-    const list = final && g?.ranking?.length ? g.ranking : actors.sort((a, b) => (a.ffa?.out ? 1 : 0) - (b.ffa?.out ? 1 : 0) ||
-      (a.ffa?.out ? a.ffa.place - b.ffa.place : stat(b).kills - stat(a).kills || (b.ffa?.lives || 0) - (a.ffa?.lives || 0)));
+    const g = ctx.game, list = g.standings();
     const row = (a, i) => {
-      const s = stat(a), x = extra.get(a) || { assists: 0, hs: 0 }, f = a.ffa, win = final && a === g?.winner;
-      const lv = !f ? '' : f.out ? `<small class="lives out">${ord(f.place)}</small>` : `<small class="lives">${f.lives} VIE${f.lives > 1 ? 'S' : ''}</small>`;
+      const s = stat(a), x = extra.get(a) || { assists: 0, hs: 0 }, win = final && a === g.winner;
       return `<tr class="${a.alive || final ? '' : 'dead'} ${a.isPlayer ? 'me' : ''} ${win ? 'mvp' : ''}"><td class="n"><div class="nm"><span class="rk">${i + 1}</span><span class="st"></span><span class="nmt">${esc(a.name)}</span>` +
-        `${win ? '<b class="mvpb">VAINQUEUR</b>' : ''}${lv}</div></td>` +
-        `<td class="num">${s.kills}</td><td class="num">${x.assists}</td><td class="num">${s.deaths}</td><td class="num">${x.hs}</td><td class="num">${Math.round(s.damage || 0)}</td>` +
-        `<td class="num">${f ? (f.out ? 0 : f.lives) : '—'}</td><td class="num sc">${scoreOf(a)}</td></tr>`;
+        `${win ? '<b class="mvpb">VAINQUEUR</b>' : ''}</div></td>` +
+        `<td class="num">${s.kills}</td><td class="num">${x.assists}</td><td class="num">${s.deaths}</td><td class="num">${x.hs}</td><td class="num">${Math.round(s.damage || 0)}</td><td class="num sc">${g.scoreOf(a)}</td></tr>`;
     };
-    html(metaEl, `MÊLÉE GÉNÉRALE &nbsp; EN LICE <b class="u">${g?.remaining ?? 0}</b> / ${actors.length}` + (final && g?.winner ? ` &nbsp; VAINQUEUR <b class="g">${esc(g.winner.name)}</b>` : ''));
-    html(tbEl, `<div class="cols ffa"><table class="us"><tr><th class="team">CLASSEMENT · CHACUN POUR SOI</th><th>É</th><th>A</th><th>M</th><th>TÊTE</th><th>DÉG</th><th>VIES</th><th>SCORE</th></tr>${list.map(row).join('')}</table></div>`);
+    html(metaEl, `PREMIER À <b>${g.scoreToWin}</b> &nbsp; VOTRE PLACE <b class="u">${ord(g.placeOf(ctx.player))}</b> / ${list.length}` + (final && g.winner ? ` &nbsp; VAINQUEUR <b class="g">${esc(g.winner.name)}</b>` : ''));
+    html(tbEl, `<div class="cols ffa"><table class="us"><tr><th class="team">CLASSEMENT · CHACUN POUR SOI</th><th>É</th><th>A</th><th>M</th><th>TÊTE</th><th>DÉG</th><th>SCORE</th></tr>${list.map(row).join('')}</table></div>`);
   }
   function buildScoreboard(metaEl = E.sbMeta, tbEl = E.sbTb, final = false) {
     const g = ctx.game, p = ctx.player, actors = ctx.actors || [], mvp = final ? matchMvp() : null, tdm = isTdm();
@@ -724,44 +716,36 @@ const preset = settings.allies + 1 === settings.enemies && [5, 10, 20, 40].inclu
     else { text(E.tm, String(Z?.remaining ?? 0)); cls(E.tm, 'low', false); text(E.ph, g.phase === 'over' ? 'FIN DE PARTIE' : 'ZOMBIES RESTANTS'); }
   }
 
-  // Mêlée générale: left = you (kills, lives as icons), right = players still in (icons: alive / respawning / out)
+  // score with a bar towards the target (modes won at a score)
+  function scoreBar(el, name, score, target) {
+    text(el.querySelector('.side'), name); text(el.querySelector('.sc'), String(score));
+    const k = Math.min(100, score / target * 100).toFixed(1) + '%';
+    if (memo(el, 'bar', k)) el.style.setProperty('--k', k);
+  }
+  function scoreClock(g, title, live) {
+    cls(E.clock, 'planted', false); cls(E.flags, 'on', false); cls(E.tm, 'low', false);
+    text(E.rd, title); text(E.tm, fmtTime(g.phase === 'freeze' ? g.phaseTimeLeft : g.elapsed));
+    text(E.ph, g.phase === 'freeze' ? `PRÉPARATION · ${Math.max(1, Math.ceil(g.phaseTimeLeft || 0))}` : g.phase === 'over' ? 'FIN DU MATCH' : live);
+  }
+  // Mêlée générale: left = you, right = the best of the others
   function updateTopFfa(g, p) {
-    const f = p.ffa, lives = f && !f.out ? f.lives : 0, others = (ctx.actors || []).filter(a => !a.isPlayer);
-    text(E.us.querySelector('.side'), 'VOUS'); text(E.them.querySelector('.side'), 'EN LICE');
-    text(E.us.querySelector('.sc'), String(p.stats?.kills ?? 0));
-    text(E.them.querySelector('.sc'), String(g.remaining ?? 0));
-    const st = a => (a.alive ? 1 : a.ffa?.out ? 2 : 0);
-    const sig = 'f' + lives + (p.alive ? 1 : 0) + '|' + others.map(st).join('');
-    if (sig !== aliveSig) {
-      aliveSig = sig;
-      E.us.querySelector('.nv-alive').innerHTML = Array.from({ length: Math.min(lives, 15) }, (_, i) => `<span class="me ${i === 0 && !p.alive ? 'dead' : ''}">${ICONS.person}</span>`).join('');
-      E.them.querySelector('.nv-alive').innerHTML = others.map(a => `<span class="${a.alive ? '' : 'dead'} ${a.ffa?.out ? 'out' : ''}">${ICONS.person}</span>`).join('');
-    }
-    cls(E.clock, 'planted', false); cls(E.flags, 'on', false);
-    text(E.rd, 'MÊLÉE GÉNÉRALE');
-    const rt = g.roundTimeLeft ?? 0;
-    text(E.tm, fmtTime(g.phase === 'freeze' ? g.phaseTimeLeft : rt)); cls(E.tm, 'low', g.phase === 'live' && rt < 30);
-    const lead = g.leader;
-    text(E.ph, g.phase === 'freeze' ? `PRÉPARATION · ${Math.max(1, Math.ceil(g.phaseTimeLeft || 0))}` : g.phase === 'over' ? 'FIN DE LA MÊLÉE'
-      : lead && (lead.stats?.kills || 0) > 0 ? `EN TÊTE : ${lead.isPlayer ? 'VOUS' : lead.name.toUpperCase()} · ${lead.stats.kills}` : 'CHACUN POUR SOI');
+    const r = g.rival, pl = g.placeOf(p);
+    scoreBar(E.us, `VOUS · ${ord(pl)}`, g.scoreOf(p), g.scoreToWin);
+    scoreBar(E.them, r ? r.name.toUpperCase() : '—', g.scoreOf(r), g.scoreToWin);
+    if (aliveSig !== 'f') { aliveSig = 'f'; for (const el of [E.us, E.them]) el.querySelector('.nv-alive').innerHTML = ''; }
+    scoreClock(g, 'MÊLÉE GÉNÉRALE', `PREMIER À ${g.scoreToWin}`);
   }
 
   // Match à mort par équipe: team scores with a bar towards the target, elapsed time (there is no time limit)
   function updateTopTdm(g) {
     const actors = ctx.actors || [], teams = [[E.us, 'ALLIÉS', g.score.us, actors.filter(isAlly)], [E.them, 'ENNEMIS', g.score.them, actors.filter(a => !isAlly(a))]];
-    for (const [el, name, score] of teams) {
-      text(el.querySelector('.side'), name); text(el.querySelector('.sc'), String(score));
-      const k = Math.min(100, score / g.scoreToWin * 100).toFixed(1) + '%';
-      if (memo(el, 'bar', k)) el.style.setProperty('--k', k);
-    }
+    for (const [el, name, score] of teams) scoreBar(el, name, score, g.scoreToWin);
     const sig = 't' + teams.map(t => t[3].map(a => (a.isPlayer ? 'p' : '') + (a.alive ? 1 : 0)).join('')).join('|');
     if (sig !== aliveSig) {
       aliveSig = sig;
       for (const [el, , , list] of teams) el.querySelector('.nv-alive').innerHTML = list.map(a => `<span class="${a.alive ? '' : 'dead'} ${a.isPlayer ? 'me' : ''}">${ICONS.person}</span>`).join('');
     }
-    cls(E.clock, 'planted', false); cls(E.flags, 'on', false); cls(E.tm, 'low', false);
-    text(E.rd, 'MATCH À MORT'); text(E.tm, fmtTime(g.phase === 'freeze' ? g.phaseTimeLeft : g.elapsed));
-    text(E.ph, g.phase === 'freeze' ? `PRÉPARATION · ${Math.max(1, Math.ceil(g.phaseTimeLeft || 0))}` : g.phase === 'over' ? 'FIN DU MATCH' : `PREMIER À ${g.scoreToWin}`);
+    scoreClock(g, 'MATCH À MORT', `PREMIER À ${g.scoreToWin}`);
   }
 
   // CTF: state of both flags + lives left per team, under the score
@@ -783,7 +767,6 @@ const preset = settings.allies + 1 === settings.enemies && [5, 10, 20, 40].inclu
   function updateRespawn(g, p) {
     const s = !g?.started ? null : isFfa() ? p?.ffa : isCtf() ? p?.ctf : isTdm() ? p?.tdm : null;
     if (!s || p.alive) { html(E.deathR, ''); text(E.deathK, 'VOUS ÊTES MORT'); return; }
-    if (s.out && isFfa()) { text(E.deathK, `ÉLIMINÉ · ${ord(s.place || 0).toUpperCase()} PLACE`); html(E.deathR, `Plus de vie — encore <b>${g.remaining}</b> en lice, suivez la fin de la mêlée`); return; }
     if (s.out) { text(E.deathK, 'ÉLIMINÉ POUR LA MANCHE'); html(E.deathR, 'Plus de vie — attendez la manche suivante'); return; }
     text(E.deathK, 'VOUS ÊTES MORT');
     if (s.respawnAt != null) html(E.deathR, `Réapparition dans <b>${Math.max(0, ctx.time < s.respawnAt ? (s.respawnAt - ctx.time) : 0).toFixed(1)} s</b>` + (s.lives != null ? ` · ${s.lives} vie${s.lives > 1 ? 's' : ''} restante${s.lives > 1 ? 's' : ''}` : ''));

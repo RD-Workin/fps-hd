@@ -6,11 +6,12 @@ import { createZombieMode } from './zombie.js';
 import { createFfa } from './ffa.js';
 import { createTdm } from './tdm.js';
 import { createCompetitive } from './comp.js';
+import { createRespawnRules } from './respawn.js';
 import { foes } from '../core/teams.js';
 
 export const RULES = {
   FREEZE: 4, ROUND: 105, POST: 5, PLANT: 3, DEFUSE: 6, BOMB: 40,
-  PICKUP_R: 1.2, DEFUSE_R: 1.6, BLAST_KILL_R: 12, BLAST_MAX_R: 20,
+  PICKUP_R: 1.2, PLAYER_FIRST: 3, DEFUSE_R: 1.6, BLAST_KILL_R: 12, BLAST_MAX_R: 20,
   ROUNDS_TO_WIN: 4, SWAP_AFTER: 3,
 };
 
@@ -148,6 +149,12 @@ function createSearchDestroy(ctx, options = {}) {
     get comp() { return comp; },
     get economy() { return this.cmode ? comp : null; },
     // H: drop the bomb in front of you (both Recherche & Destruction and Compétitif)
+    // brain.js: several bots in a row could not get to the bomb on the ground: it is moved under this one
+    rescueBomb(actor) {
+      if (bomb.state !== 'dropped' || !actor?.alive || actor.team !== 'ATK') return;
+      bomb.position.copy(actor.position); settle(bomb.position); bomb.noPick = null;
+      visuals?.placeAt(bomb.position, Math.random() * 6.28);
+    },
     throwBomb(actor = ctx.player) { if (this.phase === 'live' || this.phase === 'freeze') dropBomb(actor, true); },
     buy(actor, id) { return this.cmode ? comp.buy(actor, id) : { ok: false }; },
     grenadeKit(actor) { return this.cmode ? comp.kitOf(actor).nades : null; },
@@ -270,6 +277,7 @@ function createSearchDestroy(ctx, options = {}) {
             if (this.roundTimeLeft <= 0) endRound('DEF', 'Temps écoulé');
           }
           if (this.phase === 'live') {
+            health.update(dt);
             bombCarryLogic();
             if (ctx.input?.use && ctx.player?.alive) this.actorUse(ctx.player, dt);
             sweepUses();
@@ -294,6 +302,7 @@ function createSearchDestroy(ctx, options = {}) {
 
   const zombie = createZombieMode(ctx, game, { names: ALLY_NAMES });
   const comp = createCompetitive(ctx, game, R);
+  const health = createRespawnRules(ctx, () => ctx.game?.mode === 'sd'); // health comes back out of combat, never in Compétitif
 
   // Put the player's squad on `side` (swaps every actor's team if needed).
   function applySide(side) {
@@ -343,19 +352,18 @@ function createSearchDestroy(ctx, options = {}) {
     if (game.cmode) comp.roundStart(); // kits of the survivors kept, bots buy (before the player's weapon is reset)
     try { ctx.weapon?.resetForRound?.(); } catch (e) { console.warn(e); }
     // bomb
-    Object.assign(bomb, { state: 'carried', carrier: null, position: null, site: null, timeLeft: 0, planter: null, defuser: null });
-    const atk = actors().filter(a => a.team === 'ATK' && a.alive);
-    if (atk.length) giveBomb(atk[Math.random() * atk.length | 0], false);
+    Object.assign(bomb, { state: 'dropped', carrier: null, position: null, site: null, timeLeft: 0, planter: null, defuser: null, noPick: null, opening: true, playerUntil: 0 });
     // far insertions (Vieille-Ville / Gare) need a longer walk: +15 s on the automatic round time
     const far = obj && !(obj.sites.length === 2 && obj.sites.includes('A') && obj.sites.includes('B'));
     game.phase = 'freeze'; game.phaseTimeLeft = R.FREEZE; game.roundTimeLeft = R.ROUND + (far && game.roundTimeSetting == null ? 15 : 0);
     for (const a of actors()) a.frozen = true;
     placeCameraOnPlayer();
-    ev('round:start', { round: game.round, playerTeam: ctx.player.team, objective: obj });
+    ev('round:start', { round: game.round, playerTeam: ctx.player.team, objective: obj }); // (the bots rebuild their nav grid here)
+    layBomb();
     const names = (world().bombSites || []).map(s => s.name), list = names.length > 1 ? names.slice(0, -1).join(', ') + ' ou ' + names[names.length - 1] : names[0];
     if (obj) toast(ctx.player.team === 'ATK' ? `Objectifs : site ${list} — à vous de choisir` : `Renseignement : l'ennemi vise ${list}`);
     if (game.isMatchPoint) toast('Balle de match');
-    if (bomb.carrier?.isPlayer) toast(`Vous avez la bombe — allez sur ${list}`);
+    if (ctx.player.team === 'ATK') toast('La bombe est au sol devant vous : marchez dessus pour la prendre');
   }
 
   // Grande carte: activate the round's bomb sites (rotating, never the same set twice in a row when there is a choice)
@@ -372,6 +380,9 @@ function createSearchDestroy(ctx, options = {}) {
   function goLive() {
     game.phase = 'live'; game.phaseTimeLeft = 0;
     for (const a of actors()) a.frozen = false;
+    // the player gets first refusal on the bomb laid next to him; the bots take it as soon as the delay is over
+    const p = ctx.player;
+    bomb.playerUntil = bomb.opening && p?.alive && p.team === 'ATK' && hdist(p.position, bomb.position) < 15 ? ctx.time + R.PLAYER_FIRST : 0;
     if (game.cmode) comp.goLive();
     ev('round:live', { round: game.round });
   }
@@ -424,7 +435,7 @@ function createSearchDestroy(ctx, options = {}) {
   // ---------------------------------------------------------------- bomb
   function giveBomb(actor, announce = true) {
     for (const a of actors()) a.hasBomb = false;
-    bomb.state = 'carried'; bomb.carrier = actor; actor.hasBomb = true;
+    bomb.state = 'carried'; bomb.carrier = actor; actor.hasBomb = true; bomb.opening = false;
     bomb.position = actor.position.clone();
     if (announce) {
       ev('bomb:pickup', { actor });
@@ -440,27 +451,65 @@ function createSearchDestroy(ctx, options = {}) {
     stopUse(actor);
     bomb.state = 'dropped'; bomb.carrier = null;
     bomb.position = actor.position.clone();
+    bomb.droppedAt = ctx.time; bomb.playerUntil = 0;
     bomb.noPick = throwIt ? { actor, until: ctx.time + 1.5 } : null;
     if (throwIt) { // ahead of the thrower unless a wall is in the way
       const y = actor.yaw ?? 0, dir = new THREE.Vector3(-Math.sin(y), 0, -Math.cos(y));
       const from = actor.position.clone(); from.y += 0.5;
       if (!ctx.physics?.raycast?.(from, dir, 1.8)) bomb.position.addScaledVector(dir, 1.5);
     }
-    snapToWalkable(bomb.position);
+    settle(bomb.position);
     visuals?.placeAt(bomb.position, Math.random() * 6.28);
     ev('bomb:dropped', { position: bomb.position.clone(), actor });
     if (ctx.player.team === 'ATK') toast('La bombe a été lâchée');
   }
 
-  // A dropped bomb must lie on a floor bots can reach: floorAt(x,z) when the spot is walkable nav,
-  // otherwise the nearest walkable nav cell (dead on a crate, a jump spot, the ship, mid-air...).
-  function snapToWalkable(p) {
-    const nav = ctx.bots?.nav, floorAt = ctx.world?.nav?.floorAt;
-    let x = p.x, z = p.z;
-    const walkable = nav?.isWalkable ? nav.isWalkable(x, z) : true;
-    if (!walkable || floorAt?.(x, z) == null) { const q = nav?.snap?.(x, z); if (q) { x = q.x; z = q.z; } }
-    const fy = floorAt?.(x, z);
-    p.set(x, fy != null ? fy : Math.max(0, p.y), z);
+  // Round start: the bomb lies on the ground a few metres in front of the attackers (the player's group when he attacks,
+  // else a random one: the grand map has several insertions), on open floor they can walk to, clear of everybody.
+  function layBomb() {
+    const atk = actors().filter(a => a.team === 'ATK' && a.alive); if (!atk.length) return;
+    const lead = atk.find(a => a.isPlayer) || atk[Math.random() * atk.length | 0];
+    const group = atk.filter(a => hdist(a.position, lead.position) < 15);
+    let fx = 0, fz = 0, cx = 0, cz = 0;
+    for (const a of group) { fx -= Math.sin(a.yaw ?? 0); fz -= Math.cos(a.yaw ?? 0); cx += a.position.x / group.length; cz += a.position.z / group.length; }
+    const L = Math.hypot(fx, fz); if (L > 0.1) { fx /= L; fz /= L; } else { fx = -Math.sin(lead.yaw ?? 0); fz = -Math.cos(lead.yaw ?? 0); }
+    const nav = ctx.bots?.nav, floorAt = world().nav?.floorAt, ph = ctx.physics, y0 = lead.position.y;
+    bomb.home = lead.position.clone(); // a spot every attacker can walk to (see settle)
+    let best = null, bs = Infinity;
+    for (let f = -6; f <= 12; f += 1) for (let s = -8; s <= 8; s += 1) {
+      const x = cx + fx * f - fz * s, z = cz + fz * f + fx * s;
+      const near = Math.min(...atk.map(a => Math.hypot(a.position.x - x, a.position.z - z)));
+      if (near < 2) continue; // nobody starts on it
+      if (nav && (!nav.isWalkable(x, z) || nav.clearance(x, z) < 2)) continue;
+      const y = floorAt ? floorAt(x, z) : y0;
+      if (y == null || Math.abs(y - y0) > 0.7 || (ph?._free && !ph._free(x, y + 0.05, z, 0.4, 1.7, null))) continue;
+      const cost = Math.abs(f - 5) + Math.abs(s) * 0.8 + near * 0.5; // ahead of the group, in its axis, close to somebody
+      if (cost < bs && reachable(x, y, z)) { bs = cost; best = { x, y, z }; }
+    }
+    bomb.position = best ? new THREE.Vector3(best.x, best.y, best.z) : lead.position.clone();
+    if (!best) settle(bomb.position);
+    visuals?.placeAt(bomb.position, Math.atan2(-fx, -fz) + (Math.random() - 0.5) * 0.7); // readable from the group
+  }
+
+  // can an attacker walk from the start of the round (bomb.home) to this point?
+  function reachable(x, y, z) {
+    const nav = ctx.bots?.nav, h = bomb.home; if (!nav?.findPath || !h) return true;
+    return !!nav.findPath(h.x, h.z, x, z, 40000, null, h.y, y);
+  }
+
+  // A dropped bomb must lie where bots can walk: on the storey it fell on (carrier killed upstairs or on a roof) when
+  // that point has a path, otherwise on the ground below, otherwise (on a crate, the ship, mid-air...) on the nearest
+  // walkable cell, and as a last resort back where the attackers started.
+  function settle(p) {
+    const nav = ctx.bots?.nav, floorAt = world().nav?.floorAt;
+    for (const y of [p.y, null]) {
+      let q = p;
+      if (nav?.isWalkable && (!nav.isWalkable(p.x, p.z, y) || floorAt?.(p.x, p.z, y) == null)) q = nav.snap(p.x, p.z, y);
+      if (!q) continue;
+      const fy = floorAt ? floorAt(q.x, q.z, y ?? undefined) : Math.max(0, p.y);
+      if (fy != null && reachable(q.x, fy, q.z)) { p.set(q.x, fy, q.z); return; }
+    }
+    if (bomb.home) p.copy(bomb.home);
   }
 
   function bombCarryLogic() {
@@ -473,6 +522,7 @@ function createSearchDestroy(ctx, options = {}) {
       for (const a of actors()) {
         if (!a.alive || a.team !== 'ATK') continue;
         if (bomb.noPick?.actor === a && ctx.time < bomb.noPick.until) continue;
+        if (!a.isPlayer && ctx.player?.alive && ctx.time < bomb.playerUntil) continue;
         const d = hdist(a.position, bomb.position);
         if (d <= bd && Math.abs(a.position.y - bomb.position.y) < 1.5) { bd = d; best = a; }
       }
@@ -495,7 +545,7 @@ function createSearchDestroy(ctx, options = {}) {
     actor.hasBomb = false;
     Object.assign(bomb, { state: 'planted', carrier: null, site, timeLeft: R.BOMB, planter: actor, defuser: null });
     bomb.position = actor.position.clone();
-    visuals?.placeAt(bomb.position, (actor.yaw || 0) + Math.PI / 2);
+    visuals?.placeAt(bomb.position, actor.yaw || 0); // keypad towards the planter
     ensureStats(actor); actor.stats.score += 50; actor.stats.plants++;
     roundObjective.set(actor, (roundObjective.get(actor) || 0) + 15);
     ev('bomb:planted', { site, actor, position: bomb.position.clone() });
@@ -567,6 +617,8 @@ function createSearchDestroy(ctx, options = {}) {
     if (p.team === 'ATK' && bomb.carrier === p && bomb.state === 'carried') {
       game.useLabel = siteAt(p.position) && game.phase === 'live'
         ? 'Maintenir E pour poser la bombe' : 'Vous avez la bombe — allez sur A ou B';
+    } else if (p.team === 'ATK' && bomb.state === 'dropped' && bomb.opening && hdist(p.position, bomb.position) < 15) {
+      game.useLabel = 'La bombe est au sol — marchez dessus pour la prendre';
     } else if (p.team === 'DEF' && bomb.state === 'planted' && canDefuse(p)) {
       game.useLabel = 'Maintenir E pour désamorcer';
     }

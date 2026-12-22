@@ -20,4 +20,4 @@ Demande de Romain (déc. 2026) : menu d'accueil incompréhensible, le refaire en
 - À l'accueil, l'image du mode cache la carte : `hud.coversScene`, et main.js ne dessine plus la 3D que 2 fois par seconde.
 ## Images et tests
 - `scripts/menu/weapons.cjs` : photos des armes, depuis les modèles du jeu. `scripts/menu/shots.cjs` : images des modes.
-- `scripts/menu/menutest.cjs mouse|flow|pad` : parcours réels à la souris, au clavier et à la manette (serveur vite sur :5199).
+- `scripts/menu/menutest.cjs mouse|flow|ffa|ffalost|pad` : parcours réels à la souris, au clavier et à la manette (serveur vite sur :5199).

@@ -20,8 +20,8 @@ export const MODES = [
     text: s => `Deux équipes, pas de limite de vies. Une élimination rapporte 100 points, la première équipe à ${fmt(s.tscore)} points gagne.` },
   { id: 'ctf', name: 'Capture du drapeau', tag: 'Volez leur drapeau, protégez le vôtre.',
     text: s => `Ramenez le drapeau adverse à votre base pour marquer. ${s.ccaps} capture${s.ccaps > 1 ? 's' : ''} ou le meilleur score après ${s.cmin} min gagnent la manche, en deux manches gagnantes. Chaque mort coûte une vie.` },
-  { id: 'ffa', name: 'Mêlée générale', tag: 'Chacun pour soi, le dernier debout gagne.',
-    text: s => `Tout le monde contre tout le monde, avec ${s.flives} vie${s.flives > 1 ? 's' : ''} chacun. Le dernier en lice gagne, ou le mieux classé au bout de ${s.fmin} min.` },
+  { id: 'ffa', name: 'Mêlée générale', tag: 'Chacun pour soi, le premier au score gagne.',
+    text: s => `Chacun pour soi, bots compris. Chaque élimination rapporte 100 points et vous réapparaissez quelques secondes après chaque mort. Le premier joueur à ${fmt(s.fscore)} points gagne.` },
   { id: 'zombie', name: 'Zombies', tag: 'Tenez le plus de vagues possible.',
     text: () => 'Les morts sortent de la mer par vagues de plus en plus dures. Munitions illimitées, et vos alliés tiennent la position avec vous.' },
 ];
@@ -92,7 +92,7 @@ export function menuMarkup() {
           ${row('tdm', 'Score à atteindre', seg('tscore', [[3000, '3 000'], [5000, '5 000'], [7500, '7 500'], [10000, '10 000']]))}
           ${row('ctf', 'Captures pour gagner', range('ccaps', 1, 7, 1))}
           ${row('ffa', 'Adversaires', range('fbots', 1, 39, 1))}
-          ${row('ffa', 'Vies par joueur', range('flives', 1, 15, 1))}
+          ${row('ffa', 'Score à atteindre', seg('fscore', [[1000, '1 000'], [2000, '2 000'], [3000, '3 000'], [5000, '5 000']]))}
           ${row('zombie', 'La difficulté monte par', seg('zprog', [['count', 'Nombre'], ['speed', 'Vitesse'], ['both', 'Les deux']]))}
           ${row(TEAMS + ' ffa', 'Niveau des ennemis', seg('skill', [['easy', 'Recrue'], ['normal', 'Normal'], ['veteran', 'Vétéran']]), { live: true })}
           ${row(TEAMS + ' zombie', '<span class="al">Bots alliés</span>', range('allies', 0, 39, 1), { adv: TEAMS })}
@@ -106,7 +106,6 @@ export function menuMarkup() {
           ${row('ctf', 'Durée d\'une manche', range('cmin', 3, 20, 1), { adv: 'ctf' })}
           ${row('ctf', 'Attente en plus à chaque mort', range('cstep', 0, 12, 1), { adv: 'ctf' })}
           ${row('ctf', 'Vies par manche', range('clives', 0, 15, 1), { adv: 'ctf' })}
-          ${row('ffa', 'Durée maximale', range('fmin', 3, 30, 1), { adv: 'ffa' })}
         </div>
         <button class="nv-wpn" data-act="goto" data-page="arms"><img alt=""><span><small>Votre arme</small><b></b></span><em>Changer</em></button>
         <p class="nv-shopnote"></p>

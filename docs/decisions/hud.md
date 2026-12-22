@@ -41,22 +41,18 @@
 - Bots' names only from actor.name.
 
 ## Capture du drapeau
-- Menu : « Mode de jeu » (R&D / Capture du drapeau), réglages CTF (captures, durée, pénalité par mort, vies ; 0 = AUTO),
-  lignes data-only="sd|ctf" masquées selon le mode, camp PORT / CITADELLE. settings.mode persisté (nova.hud).
+- Réglages CTF sur l'accueil (captures, durée, pénalité par mort, vies ; 0 = AUTO), camp PORT / CITADELLE (menu.md).
 - En jeu : grand chiffre = captures de la manche, losanges = manches (BO3) ; bandeau .nv-flags (état des deux drapeaux +
   vies restantes par équipe) ; écran de mort avec compte à rebours de réapparition ou « éliminé pour la manche » ;
   minimap : socles, drapeaux, porteurs (ennemis compris) ; tableau : vies, ⚑ porteur, OBJ = captures + drapeaux rendus.
 - Killcam interrompue par 'player:respawn'.
 
 ## Ops de nuit
-- Réglage « Ambiance » JOUR / OPS DE NUIT (`nova.hud` → `night`), appliqué en direct (`world.setNight`), sous-titre du menu
-  « VIEILLE VILLE · OPS DE NUIT ». Pastille « LAMPE F » au-dessus des munitions (allumée/éteinte), touche F dans les commandes.
+- Réglage « Ambiance » JOUR / OPS DE NUIT (`nova.hud` → `night`), appliqué en direct (`world.setNight`).
+  Pastille « LAMPE F » au-dessus des munitions (allumée/éteinte), touche F dans les commandes.
 
 ## Réglages et manette
-- Carte « PARTIE » (réglages de la partie, + Météo, ALÉATOIRE = tirée à chaque JOUER / RECOMMENCER) ; bouton RÉGLAGES →
-  panneau `.nv-opts` à onglets : GRAPHISMES (qualité BASSE/MOYENNE/HAUTE, résolution de rendu, champ de vision `ctx.fovHip`,
-  compteur), COMMANDES (sensibilité, axe Y inversé, touches), MANETTE (état, sensibilité, aide à la visée, vibrations,
-  schéma), SON (volume, musique). Tout dans `nova.hud`.
-- Menus à la manette : `hud/padnav.js` (focus spatial `.nv-pf`, A / B / LB-RB / Menu), lit `ctx.gamepad.nav`.
+- Accueil, pause, fin de partie, pages Armes / Commandes / Réglages : voir menu.md. Tout est gardé dans `nova.hud`.
+- Menus à la manette et au clavier : `hud/padnav.js` (focus spatial `.nv-pf`, A / B / LB-RB / Menu), lit `ctx.gamepad.nav`.
 - Touches : `core/keybinds.js` réécrit la touche physique en code canonique avant tous les modules ; `keys:changed` rafraîchit les libellés.
   Onglet RÉTICULE (couleur, longueur, épaisseur, point, écartement). Réglages dans `nova.hud`, touches dans `nova.keys`.

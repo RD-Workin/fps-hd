@@ -1,7 +1,7 @@
 // Loading screen (markup and style in index.html, so it is on screen before any script runs). The game reports real
 // progress here: bytes of the big files (70 % of the bar), then textures sent to the GPU, shaders, first images.
 // The menu only opens at the end (main.js), so nothing is left to load or compile behind it.
-const BIG = { 'props.glb': 42.7e6, 'citadelle.glb': 4.6e6, 'soldier_atk.glb': 7.8e6, 'soldier_def.glb': 6.9e6, 'weapons.glb': 1.3e6, 'arsenal.glb': 3.2e6, 'sniper.glb': 1.5e6 }; // approximate bytes: weights, and totals when the server gives none
+const BIG = { 'props.glb': 42.7e6, 'citadelle.glb': 4.6e6, 'soldier_atk.glb': 7.8e6, 'soldier_def.glb': 6.9e6, 'weapons.glb': 1.3e6, 'arsenal.glb': 3.2e6, 'sniper.glb': 1.5e6, 'bomb.glb': 0.7e6 }; // approximate bytes: weights, and totals when the server gives none
 const DOWNLOAD = 0.7;
 const el = id => (typeof document === 'undefined' ? null : document.getElementById(id));
 const got = Object.fromEntries(Object.keys(BIG).map(k => [k, 0]));

@@ -1,4 +1,4 @@
-// Menu test: node scripts/menu/menutest.cjs <part> [outdir]   parts: mouse | flow | pad   (vite dev server on :5199)
+// Menu test: node scripts/menu/menutest.cjs <part> [outdir]   parts: mouse | flow | ffa | ffalost | pad   (vite dev server on :5199, or GAME_URL=…)
 // Drives the real page with the mouse, the keyboard and a fake gamepad, checks what the game received. Exit code 1 on failure.
 const { chromium } = require('playwright');
 (async () => {
@@ -11,7 +11,7 @@ const { chromium } = require('playwright');
   const shot = n => p.screenshot({ path: `${out}/${n}.png`, timeout: 60000 });
   await p.addInitScript(() => { localStorage.setItem('nova.hud', JSON.stringify({ quality: 'low', rscale: 50, allies: 4, enemies: 5 })); });
   await p.addInitScript(() => { window.__btn = -1; const pad = () => ({ index: 0, id: 'Test pad', connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === window.__btn, value: +(i === window.__btn) })) }); if (window.__pad !== 0) navigator.getGamepads = () => (window.__usePad ? [pad()] : []); });
-  await p.goto('http://localhost:5199/'); await p.waitForFunction(() => window.__ctx && !window.__ctx.loading, null, { timeout: 240000 });
+  await p.goto(process.env.GAME_URL || 'http://localhost:5199/'); await p.waitForFunction(() => window.__ctx && !window.__ctx.loading, null, { timeout: 240000 });
   await ev(() => { __ctx.world.render = () => {}; }); // the menus are DOM: no software rendering while testing them
 
   if (part === 'mouse') {
@@ -42,6 +42,21 @@ const { chromium } = require('playwright');
     await ev(() => { Object.defineProperty(__ctx.game, 'score', { value: { us: 3000, them: 2100 }, configurable: true }); __ctx.game.lastResult = { weWon: true }; __ctx.game.phase = 'over'; __ctx.input.exitLock(); }); await locked(false); await p.waitForTimeout(400);
     await shot('fin'); ok('end screen', await p.isVisible('.nv-end') && await ev(() => document.querySelector('.nv-result .r').textContent === 'VICTOIRE'));
     await p.click('[data-act=scores]'); ok('final board', await p.isVisible('.nv-sb-end')); await p.keyboard.press('Escape'); await p.waitForTimeout(1200); await p.click('[data-act=replay]'); ok('replay', await locked(true) && await ev(() => __ctx.game.phase !== 'over'));
+  }
+  if (part === 'ffa' || part === 'ffalost') { // Mêlée générale: target score from the menu, then a real win (ffa) or defeat (ffalost)
+    const locked = v => p.waitForFunction(v => __ctx.input.locked === v, v, { timeout: 8000 }).then(() => true, () => false);
+    // kills for the player (0) or for a bot (1) until the match is over
+    const win = who => p.evaluate(async who => { const c = __ctx, g = c.game, a = who ? c.actors.find(x => !x.isPlayer) : c.player;
+      for (let i = 0; i < 600 && g.phase !== 'over'; i++) { const v = c.actors.find(x => x !== a && x !== c.player && x.alive); if (g.phase === 'live' && v) c.combat.applyDamage(v, 999, a); await new Promise(r => setTimeout(r, 30)); } return g.phase; }, who);
+    const end = async () => { await p.waitForSelector('.nv-end', { state: 'visible', timeout: 20000 }).catch(() => {}); return ev(() => document.querySelector('.nv-result').innerText.replace(/\s+/g, ' ')); };
+    await p.click('.nv-modes [data-v=ffa]'); await p.click('[data-set=fscore] [data-v="1000"]');
+    ok('score in the description', /1\s?000 points/.test(await ev(() => document.querySelector('.nv-ph p').textContent))); ok('no more options', !(await p.isVisible('.nv-more'))); await shot('ffa_accueil');
+    await p.click('.nv-play'); ok('target score sent to the game', await locked(true) && await ev(() => __ctx.game.mode === 'ffa' && __ctx.game.scoreToWin === 1000));
+    if (part === 'ffalost') { ok('a bot reaches the target', await win(1) === 'over'); const d = await end(); ok('defeat screen: ' + d, /PLACE/.test(d) && /1000/.test(d)); await shot('ffa_defaite'); }
+    else {
+    await p.waitForTimeout(400); await ev(() => __ctx.input.exitLock()); await locked(false); await p.waitForTimeout(1500); const info = await ev(() => document.querySelector('.nv-pause').innerText); ok('pause: points, target, rank', /Vos points/i.test(info) && /Objectif/i.test(info) && /1000/.test(info) && !/vies/i.test(info)); await shot('ffa_pause');
+    await p.click('.nv-pause [data-act=resume]'); await locked(true); ok('win reaches the target', await win(0) === 'over'); const w = await end(); ok('win screen: ' + w, /VICTOIRE 1000/.test(w)); await shot('ffa_victoire');
+    }
   }
   if (part === 'pad') {
     await ev(() => { window.__usePad = true; dispatchEvent(Object.assign(new Event('gamepadconnected'), { gamepad: navigator.getGamepads()[0] })); });

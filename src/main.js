@@ -15,6 +15,7 @@ import { preloadSoldiers } from './soldiers/index.js';
 import { chunkStatics } from './core/chunks.js';
 import { createGamepad } from './core/gamepad.js';
 import { loading } from './core/loading.js';
+import { bombReady } from './game/bombModel.js';
 import { hdWeapons } from './weapon/hdskin.js';
 
 // ---- renderer / scene / camera (shared) ----
@@ -170,7 +171,7 @@ frame();
 // Before, the menu came first and the temporary procedural map, the downloads and the shaders all ran behind it.
 async function start() {
   const next = () => new Promise(r => { requestAnimationFrame(r); setTimeout(r, 1000); }); // the timeout: tab in the background
-  await loading.wait(Promise.all([ctx.world.ready, preloadSoldiers(renderer), hdWeapons]));
+  await loading.wait(Promise.all([ctx.world.ready, preloadSoldiers(renderer), hdWeapons, bombReady]));
   await next(); // skins and soldiers swapped in by their own callbacks
   loading.step(0.05, 'Préparation des textures');
   const r = await Promise.race([

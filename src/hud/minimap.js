@@ -9,13 +9,14 @@ export function createMinimap(ctx, canvas, zoneEl) {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = canvas.height = Math.round(SIZE * dpr);
   const g = canvas.getContext('2d');
+  const northEl = canvas.parentElement?.querySelector('.nv-mm-n'); // compass "N", on the rim
   const S = PPM0 * dpr;     // offscreen pixels per meter
   let off = null, offOrigin = { x: 0, z: 0 }, offW = 0, offH = 0, sig = '';
   let acc = 1, sigTimer = 0, zoneTimer = 0, lastZone = null;
   const C = SIZE / 2, R = SIZE / 2;
   let zoom = 1; // N: 1 = close (≈ 33 m), 0.36 = wide (≈ 90 m); the whole map is the tactical panel (bigmap.js)
 
-  const sites = () => (ctx.game?.mode === 'tdm' ? [] : ctx.world?.bombSites || []); // nothing to plant in a team deathmatch
+  const sites = () => (['tdm', 'ffa'].includes(ctx.game?.mode) ? [] : ctx.world?.bombSites || []); // modes without objective: nothing to plant
   function signature() {
     const cols = ctx.world?.minimap?.colliders || ctx.physics?.colliders || [];
     return cols.length + ':' + sites().map(s => s.name).join('');
@@ -188,7 +189,7 @@ export function createMinimap(ctx, canvas, zoneEl) {
     const bomb = ctx.game?.bomb;
     if (bomb) {
       let pos = null;
-      if ((bomb.state === 'dropped' || bomb.state === 'planted') && bomb.position) pos = bomb.position;
+      if ((bomb.state === 'dropped' && (!bomb.opening || p.team === 'ATK') || bomb.state === 'planted') && bomb.position) pos = bomb.position;
       else if (bomb.state === 'planted' && bomb.site) pos = ctx.world?.bombSites?.find(s => s.name === bomb.site)?.center;
       else if (bomb.state === 'carried' && bomb.carrier && bomb.carrier !== p && bomb.carrier.team === p.team) pos = bomb.carrier.position;
       if (pos) {
@@ -239,6 +240,8 @@ export function createMinimap(ctx, canvas, zoneEl) {
     g.beginPath(); g.moveTo(0, -8); g.lineTo(6, 6); g.lineTo(0, 3); g.lineTo(-6, 6); g.closePath();
     g.shadowColor = 'rgba(64, 217, 255, .9)'; g.shadowBlur = 8; g.fill(); g.shadowBlur = 0; g.stroke();
     g.restore();
+    // north (-z) on the rim
+    if (northEl) northEl.style.transform = `translate(${(sn * R).toFixed(1)}px, ${(-cs * R).toFixed(1)}px)`;
     // inner ring
     g.strokeStyle = 'rgba(64, 217, 255, .12)'; g.lineWidth = 1;
     g.beginPath(); g.arc(C, C, R * 0.5, 0, Math.PI * 2); g.stroke();
