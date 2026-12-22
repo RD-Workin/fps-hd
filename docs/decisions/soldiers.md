@@ -39,3 +39,5 @@ asset `public/assets/soldiers/soldier.glb` (6.6 MB, meshopt + KTX2) + `basis/` t
   off-screen soldiers posed every other frame; settled corpses skipped; facade root has matrixWorldAutoUpdate=false
   (pose() keeps the soldier's matrices current, the renderer skips them). Fingers only at LOD0. `RIM_STRENGTH = 0.22` subtle team rim.
 - Optional: hit reactions (Hit_Chest is in the glb). Viewer: `/src/soldiers/pipeline/viewer.html?n=4&speed=2.6`.
+- Weapon shown = `setWeapon(id)`, always: soldiers armed before weapons.glb arrives are re-equipped when it does, and the far crowd (crowd.js) has one
+  InstancedMesh per kind of weapon (`low` geometry, ~2.5k tris, less than the built-in rifle) = up to 10 more draw calls in 40c40, none below 41 soldiers.

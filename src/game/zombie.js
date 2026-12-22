@@ -2,6 +2,7 @@
 // Unlimited ammo, melee-only zombies faster than humans, difficulty rising per wave by number and/or speed (menu).
 // Allies follow the player and settle as a group on a strategic spot around the player's position (see assignAllies).
 // See docs/decisions/zombies.md.
+import { armHorde } from '../bots/arms.js';
 import * as THREE from 'three';
 import { createHorde } from '../zombies/index.js';
 
@@ -109,7 +110,7 @@ export function createZombieMode(ctx, game, { names }) {
     game.phase = 'freeze'; game.phaseTimeLeft = ZRULES.FREEZE; game.roundTimeLeft = 0;
     for (const a of squad()) a.frozen = true;
     ev('round:start', { round: 1, playerTeam: ctx.player.team, mode: 'zombie' });
-    for (const b of ctx.bots?.list || []) b.setWeapon?.('rifle'); // against a melee horde: rifles only
+    armHorde(ctx.bots?.list || []);
   };
   Z.stop = detach;
 
@@ -140,7 +141,7 @@ export function createZombieMode(ctx, game, { names }) {
     const pos = new THREE.Vector3(q.x, fa?.(q.x, q.z) ?? p.y, q.z);
     a.spawn?.(pos, ref?.yaw ?? Math.PI, 'ATK'); a.frozen = false;
     if (a.isPlayer) { try { ctx.weapon?.resetForRound?.(); } catch { /* */ } }
-    else a.setWeapon?.('rifle');
+    else a.setWeapon?.(a.weaponId || 'rifle'); // same weapon, full magazine
   }
   function spawnBurst() {
     const H = horde(), S = Z.spec;
