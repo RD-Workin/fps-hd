@@ -21,11 +21,14 @@ export const WEAPONS = {
   sniper: {
     id: 'sniper', name: 'SR-8', label: 'FUSIL DE PRÉCISION', blurb: 'Verrou · 5 coups · 1 balle', magSize: 5, reserve: 20, maxReserve: 30, loot: 5,
     interval: 1.0, auto: false, reloadTac: 2.6, reloadEmpty: 3.3, bolt: 0.82, scope: true, scopeFov: 13, sound: { name: 'sniper' },
-    base: [0.18, -0.19, -0.43], brot: [0, 0.03, 0], ads: [0, -0.078, -0.2], adsFov: 40, magHand: [-0.012, -0.11, 0.335], palm: [0, -0.045, -0.38],
+    base: [0.17, -0.165, -0.42], brot: [0.01, 0.045, -0.03], ads: [0, -0.078, -0.2], adsFov: 40, magHand: [-0.012, -0.11, 0.335], palm: [0, -0.045, -0.38],
+    feel: { sway: 1.5, bob: 1.25, tilt: 1.9, kick: 1.35, draw: 0.44, ads: 15 }, // light rifle: livelier in the hands (see FEEL)
   },
 };
 // competitive arsenal (arsenal.js): weapons with a model are added here, NV-4 / SR-8 only take their shop data
 for (const [id, d] of Object.entries(ARSENAL)) if (d.model) WEAPONS[id] = d; else if (WEAPONS[id]) Object.assign(WEAPONS[id], { cat: d.cat, slot: d.slot, price: d.price, reward: d.reward, pen: d.pen, speed: d.speed });
+// viewmodel liveliness: look lag, walk bob, strafe roll and recoil shove (x default), draw time (s), aim speed (1/s)
+const FEEL = { sway: 1, bob: 1, tilt: 1, kick: 1, draw: DRAW_T, ads: 0 };
 const LEGACY_SPREAD = { base: 0.004, move: 0.02, air: 0.04, bloom: 0.006, maxBloom: 0.045, recover: 0.08, ads: 0.6 };
 const SR8_SPREAD = { base: 0.05, move: 0.04, air: 0.06, scoped: 0.0005, scopedMove: 0.03, scopedAir: 0.08 };
 // damage of one bullet / pellet: SR-8 by body part, NV-4 legacy falloff, arsenal weapons: range modifier per 12.7 m,
@@ -76,8 +79,9 @@ function boltPose(b, out) {
   // gun cants to show the bolt and jolts at open / close
   const cant = smooth(0.0, 0.15, b) * (1 - smooth(0.8, 1.0, b));
   const jo = Math.exp(-Math.pow((b - 0.42) / 0.03, 2)), jc = Math.exp(-Math.pow((b - 0.7) / 0.03, 2));
-  out.gpx = -0.02 * cant; out.gpy = 0.012 * cant; out.gpz = 0.01 * jo - 0.006 * jc;
-  out.grx = 0.08 * cant + 0.02 * jo; out.gry = -0.06 * cant; out.grz = 0.32 * cant - 0.02 * jc;
+  // the pull drags the gun back and lifts the muzzle, the push drives it forward again
+  out.gpx = -0.025 * cant; out.gpy = 0.016 * cant + 0.006 * back; out.gpz = 0.016 * back + 0.014 * jo - 0.014 * jc;
+  out.grx = 0.08 * cant + 0.05 * back + 0.03 * jo - 0.02 * jc; out.gry = -0.06 * cant - 0.04 * back; out.grz = 0.34 * cant - 0.04 * lift - 0.03 * jc;
   return out;
 }
 // Magazine reload (t 0..1 of the reload time). K: kit (MH mag grab offset, PULL dir, PULL_D / INSERT_D, CH bolt catch).
@@ -161,15 +165,16 @@ export function createWeapon(ctx) {
     root.add(vm.rifle); vm.rifle.visible = false;
     vm.rifle.add(vm.magFresh); vm.magFresh.visible = false;
     return {
-      def, vm, MAG_REST: vm.mag.position.clone(), PALM: new THREE.Vector3(...def.palm), RPALM: new THREE.Vector3(0.027, -0.1, 0.1),
+      def, vm, FEEL: { ...FEEL, ...def.feel }, MAG_REST: vm.mag.position.clone(), PALM: new THREE.Vector3(...def.palm), RPALM: new THREE.Vector3(0.027, -0.1, 0.1),
       BASE: new THREE.Vector3(...def.base), BROT: new THREE.Vector3(...def.brot),
       ADS: def.ads ? new THREE.Vector3(...def.ads) : new THREE.Vector3(0, -(vm.sightY || 0), def.adsZ ?? -0.15),
       BOLT_REST: vm.bolt ? vm.bolt.position.clone() : null, CHARGER_REST: vm.charger ? vm.charger.position.z : 0,
-      PUMP_REST: vm.pump ? vm.pump.position.z : 0, MAG_ROT: vm.mag.rotation.clone(), ADSR: 0,
+      PUMP_REST: vm.pump ? vm.pump.position.z : 0, MAG_ROT: vm.mag.rotation.clone(), ADSR: 0, KNOB: new THREE.Vector3(),
       // reload path (hand offsets from its rest, vm.rifle space): mag grab point, pull direction and distances
       MH: new THREE.Vector3(...def.magHand), PULL: new THREE.Vector3(0, -1, 0), PULL_D: 0.1, INSERT_D: 0.06, hdMag: false,
     };
   };
+  const PROC_KNOB = new THREE.Vector3(0.054, -0.022, 0.072); // knob of the procedural bolt: boltPose() is written for it
   // HD fit -> aim, hand and reload points of a kit
   const fitKit = (k, f) => {
     const def = k.def, pistol = def.cat === 'pistol';
@@ -181,6 +186,7 @@ export function createWeapon(ctx) {
       // weapon light (Ops de nuit): under the handguard, ahead of the left hand (mount top against the handguard)
       if (k.vm.lamp) k.vm.lamp.position.set(0, f.palm.y + 0.031 - 0.028, f.palm.z - 0.11);
     }
+    if (f.bolt) { k.BOLT_REST.copy(f.bolt.axis); k.KNOB.copy(f.bolt.knob).sub(PROC_KNOB); }
     if (f.mag) {
       const g = f.mag;
       k.hdMag = true;
@@ -346,7 +352,7 @@ export function createWeapon(ctx) {
       }
       events.emit('weapon:fire', { origin: _o.clone(), dir: _d.clone(), weapon: def.id, sound: def.sound });
       // viewmodel kick: back + up, random roll/yaw (rifle: stronger on the first shots; sniper: one big shove)
-      const f = heavy ? 2.4 : def.id === 'm50' ? 1.9 : def.cat === 'pistol' ? 1.4 : this.shotIndex < 3 ? 1.25 : 1;
+      const f = heavy ? 2.4 * K.FEEL.kick : def.id === 'm50' ? 1.9 : def.cat === 'pistol' ? 1.4 : this.shotIndex < 3 ? 1.25 : 1;
       pos.impulse((Math.random() - 0.5) * 0.12, 0.18 * f, 0.95 * f);
       rot.impulse(1.6 * f + Math.random() * 0.4, (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 1.6 * (sniper ? 0.4 : 1));
       chargerKick = 1; fireHeat = Math.min(1, fireHeat + (sniper ? 0.55 : 0.06));
@@ -381,7 +387,7 @@ export function createWeapon(ctx) {
       sprintK += ((player.sprinting && !this.reloading ? 1 : 0) - sprintK) * (1 - Math.exp(-dt * (player.sprinting ? 9 : 18)));
       this.sprintK = sprintK;
       this.aiming = !!inp.aimDown && player.alive && !this.reloading && drawT > 0.6 && sprintK < 0.5 && !this.cycling && !ctx.grenades?.busy;
-      this.adsK += ((this.aiming ? 1 : 0) - this.adsK) * (1 - Math.exp(-dt * (sniper ? 12 : 16)));
+      this.adsK += ((this.aiming ? 1 : 0) - this.adsK) * (1 - Math.exp(-dt * (K.FEEL.ads || (sniper ? 12 : 16))));
       if (this.adsK < 0.001) this.adsK = 0;
       scopeK = sniper ? smooth(0.55, 0.95, this.adsK) : 0;
       this.scoped = scopeK > 0.9;
@@ -455,19 +461,19 @@ export function createWeapon(ctx) {
     },
     animate(dt, inp) {
       if (dt <= 0) return;
-      const { BASE, BROT, ADS, PALM, RPALM, MAG_REST, def } = K;
+      const { BASE, BROT, ADS, PALM, RPALM, MAG_REST, def, FEEL: feel } = K;
       flashT -= dt; flashF--; if (flashT <= 0 && flashF < 0) vm.flash.visible = false; // always shown >= 1 rendered frame
-      drawT = Math.min(1, drawT + dt / DRAW_T);
+      drawT = Math.min(1, drawT + dt / feel.draw);
       // muzzle smoke after sustained fire
       fireHeat = Math.max(0, fireHeat - dt * (inp.fireDown ? 0.05 : 0.22));
       smokeT -= dt;
       if (fireHeat > 0.25 && !inp.fireDown && smokeT <= 0 && !this.scoped) { smokeT = 0.07; vmWorld(vm.muzzle, _mz); ctx.effects?.smoke?.(_mz, { alpha: 0.12 * fireHeat }); }
       // look sway (lag behind the camera)
       const mx = THREE.MathUtils.clamp(inp.mouseDX, -60, 60), my = THREE.MathUtils.clamp(inp.mouseDY, -60, 60);
-      sway.t.set(-mx * 0.00045, my * 0.00045, 0); sway.update(dt);
+      sway.t.set(-mx * 0.00045 * feel.sway, my * 0.00045 * feel.sway, 0); sway.update(dt);
       // movement bob: figure-8 synced with player.headBob, amplitude eases with speed
       const speed = player.alive && player.onGround ? Math.min(1, player.moveSpeed / 5.6) : 0;
-      bobAmp += (speed - bobAmp) * Math.min(1, dt * 6); bobT = player.headBob;
+      bobAmp += (speed * feel.bob - bobAmp) * Math.min(1, dt * 6); bobT = player.headBob;
       breathe += dt;
       // land dip
       if (!wasGround && player.onGround) land.impulse(0, Math.max(-1.6, Math.min(-0.3, lastVy * 0.12)), 0);
@@ -495,7 +501,7 @@ export function createWeapon(ctx) {
       root.rotation.set(
         BROT.x + rot.x.x * 0.03 + sway.x.y * 2.2 + land.x.y * 0.04 + Math.sin(breathe * 1.6) * 0.004 + (r ? r.rx : 0) + (bp ? bp.grx : 0) - draw * 0.9 - dryT * 0.02,
         BROT.y + rot.x.y * 0.02 + sway.x.x * 2.6 + Math.sin(bobT * 0.5) * 0.008 * bobAmp + (r ? r.ry : 0) + (bp ? bp.gry : 0) + draw * 0.4,
-        BROT.z + rot.x.z * 0.02 + sway.x.x * 3.2 - lateral * 0.012 + Math.sin(bobT * 0.5) * 0.012 * bobAmp + (r ? r.rz : 0) + (bp ? bp.grz : 0) + draw * 0.35 + crouch * 0.06);
+        BROT.z + rot.x.z * 0.02 + sway.x.x * 3.2 - lateral * 0.012 * feel.tilt + Math.sin(bobT * 0.5) * 0.012 * bobAmp + (r ? r.rz : 0) + (bp ? bp.grz : 0) + draw * 0.35 + crouch * 0.06);
       if (sprintK > 0.001) { // sprint: gun lowered across the chest, swinging with the stride
         const s = smooth(0, 1, sprintK), sw = Math.sin(bobT) * s;
         root.position.x += -0.035 * s + sw * 0.022; root.position.y += -0.055 * s - Math.abs(Math.cos(bobT)) * 0.014 * s; root.position.z += 0.05 * s;
@@ -512,10 +518,11 @@ export function createWeapon(ctx) {
       if (vm.bolt) {
         vm.bolt.rotation.z = bp ? 1.05 * bp.lift : 0;
         vm.bolt.position.z = K.BOLT_REST.z + (bp ? 0.09 * bp.back : 0);
+        if (vm.boltTail) vm.boltTail.position.z = vm.bolt.position.z;
         const rh = vm.rightHand;
         if (bp) {
           rh.rotation.set(bp.rhrx, 0, bp.rhrz); _q.setFromEuler(rh.rotation);
-          rh.position.copy(RPALM).applyQuaternion(_q).negate().add(RPALM).add(_v.set(bp.rhx, bp.rhy, bp.rhz));
+          rh.position.copy(RPALM).applyQuaternion(_q).negate().add(RPALM).add(_v.set(bp.rhx, bp.rhy, bp.rhz)).addScaledVector(K.KNOB, bp.reach);
         } else { rh.position.set(0, 0, 0); rh.rotation.set(0, 0, 0); }
       }
       // left hand + magazines

@@ -8,20 +8,28 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { patchViewmodel, getMaterials } from './viewmodel.js';
 
-const URL = (import.meta.env?.BASE_URL ?? '/') + 'assets/weapons/weapons.glb';
+const BASE = (import.meta.env?.BASE_URL ?? '/') + 'assets/weapons/';
+// weapons.glb = the whole arsenal; sniper.glb = the SR-8 (scripts/gfx/sniper_hd/build.mjs), a textured scan-quality model with
+// its moving parts as named meshes (mag, bolt, bolt_handle). If it fails to load, the SR-8 keeps its older weapons.glb look.
+const loadGlb = f => new Promise((res, rej) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(BASE + f, res, undefined, rej));
 let lib = null;
 export const hdWeapons = (typeof location !== 'undefined' && /[?&]hd=0\b/.test(location.search)) ? Promise.resolve(null)
-  : new Promise(res => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(URL, g => {
-    lib = {};
+  : Promise.all([loadGlb('weapons.glb'), loadGlb('sniper.glb').catch(e => { console.warn('[weapon] sniper.glb unavailable', e); return null; })]).then(([g, sr8]) => {
+    const L = {};
     fixHeightMaps(g.scene);
     g.scene.updateMatrixWorld(true);
     for (const o of g.scene.children) {
       const m = o.name.match(/^(w3?)_(.+)$/); if (!m) continue;
       dropStrays(o);
-      (lib[m[2]] ||= {})[m[1]] = o;
+      (L[m[2]] ||= {})[m[1]] = o;
     }
-    res(lib);
-  }, undefined, e => { console.warn('[weapon] HD models unavailable', e); res(null); }));
+    if (sr8) {
+      sr8.scene.updateMatrixWorld(true);
+      const w = sr8.scene.getObjectByName('w_sniper'), w3 = sr8.scene.getObjectByName('w3_sniper');
+      if (w && w3) { L.sniper = { w, w3 }; ANCHOR.sniper = SR8.anchor; VM_FIT.sniper = SR8.fit; }
+    }
+    return lib = L;
+  }).catch(e => { console.warn('[weapon] HD models unavailable', e); return null; });
 export const hdLib = () => lib;
 // The M50 Magnum's source model ships HEIGHT maps (grey, ~127) in the normal-map slot of its slide, frame and grip. Read
 // as a normal map, grey 127 decodes to a ~zero vector: normalize(0) is NaN on real GPUs (Metal / D3D; the software
@@ -108,6 +116,12 @@ export const VM_FIT = {
   g45:     { palm: null, sight: [[-0.07, 0.076], [0.10, 0.075]], mag: [-0.11, -0.02, -0.08, 0.05], minTris: 30 },
   m50:     { palm: null, sight: [[-0.075, 0.076], [0.13, 0.078]], mag: [-0.11, -0.04, -0.083, -0.065], minTris: 100, procMag: true },
 };
+// SR-8 of sniper.glb: points in the model's OWN axes (own: bore on x = 0), not from its bbox centre.
+//  bolt = [along, up] of the bolt axis, knob = [along, up, right] of its handle knob (right hand while the bolt is worked)
+const SR8 = {
+  anchor: { own: true, grip: [-0.335, 0.0], fore: [0.02, 0.02] },
+  fit: { palm: [0.02, 0.026], sight: [[-0.256, 0.086], [-0.155, 0.086]], mag: [-0.245, -0.155, -0.045, 0.004], named: true, bolt: [-0.225, 0.0507], knob: [-0.2246, 0.0225, 0.036] },
+};
 // inverse of the model's placement frame: translation only (meshopt quantization puts a dequantization scale on the
 // mesh node itself, which must stay in the mesh matrix)
 export function frameInv(src) {
@@ -115,12 +129,12 @@ export function frameInv(src) {
   return new THREE.Matrix4().makeTranslation(-src.matrixWorld.elements[12], -src.matrixWorld.elements[13], -src.matrixWorld.elements[14]);
 }
 // anchor -> model space (glTF: up +Y, barrel -Z)
-const anchorPt = (sb, a) => sb.getCenter(new THREE.Vector3()).add(new THREE.Vector3(0, a[1], -a[0]));
+const anchorPt = (sb, a, own = false) => (own ? new THREE.Vector3() : sb.getCenter(new THREE.Vector3())).add(new THREE.Vector3(a[2] ?? 0, a[1], -a[0]));
 // placement of the HD model in viewmodel space: { m (model -> vm), top (sight height), fore (left palm point, vm) }
 export function fitMatrix(src, id, k = VM_K) {
   const sb = new THREE.Box3().setFromObject(src).applyMatrix4(frameInv(src)); // model space
   const A = ANCHOR[id] || { grip: [-0.15, 0.0], fore: null };
-  const g = anchorPt(sb, A.grip);
+  const g = anchorPt(sb, A.grip, A.own);
   const m = new THREE.Matrix4().makeTranslation(GRIP_TOP.x, GRIP_TOP.y, GRIP_TOP.z).multiply(new THREE.Matrix4().makeScale(k, k, k))
     .multiply(new THREE.Matrix4().makeTranslation(-g.x, -g.y, -g.z));
   // muzzle: centre of the vertices in the front 2 cm
@@ -128,11 +142,12 @@ export function fitMatrix(src, id, k = VM_K) {
   src.traverse(o => { if (!o.isMesh) return; const P = o.geometry.attributes.position, w = new THREE.Matrix4().multiplyMatrices(fi, o.matrixWorld);
     for (let i = 0; i < P.count; i += 3) { v.fromBufferAttribute(P, i).applyMatrix4(w); if (v.z < sb.min.z + 0.02) { mz.add(v); n++; } } });
   if (n) mz.divideScalar(n).setZ(sb.min.z); else mz.set(0, g.y + 0.04, sb.min.z);
-  return { m, sb, top: GRIP_TOP.y + (sb.max.y - g.y) * k, fore: A.fore ? anchorPt(sb, A.fore).applyMatrix4(m) : null, muzzle: mz.applyMatrix4(m) };
+  return { m, sb, top: GRIP_TOP.y + (sb.max.y - g.y) * k, fore: A.fore ? anchorPt(sb, A.fore, A.own).applyMatrix4(m) : null, muzzle: mz.applyMatrix4(m) };
 }
 
 // split each mesh of an HD model into body / magazine index buffers (same vertex buffers): see VM_FIT.mag.
 // Returns Map(mesh -> { body, mag }) (mag null when nothing selected); cached per model.
+const partName = o => o.name.replace(/^lo_/, ''); // named moving parts (sniper.glb)
 const splits = new Map();
 export function splitMag(src, id) {
   if (splits.has(src)) return splits.get(src);
@@ -140,6 +155,7 @@ export function splitMag(src, id) {
   const fi = frameInv(src), sb = new THREE.Box3().setFromObject(src).applyMatrix4(fi), c = sb.getCenter(new THREE.Vector3()), v = new THREE.Vector3();
   src.traverse(o => {
     if (!o.isMesh) return;
+    if (F?.named) { out.set(o, partName(o) === 'mag' ? { body: null, mag: o.geometry } : { body: o.geometry, mag: null }); return; }
     if (!F?.mag) { out.set(o, { body: o.geometry, mag: null }); return; }
     const [a0, a1, u0, u1] = F.mag, cut = F.cut ?? null, minTris = F.minTris ?? 12, tol = 0.004;
     const g = o.geometry, P = g.attributes.position, I = g.index, n = I ? I.count : P.count, ix = i => I ? I.getX(i) : i;
@@ -215,7 +231,7 @@ function wearHD(m) {
   m.customProgramCacheKey = () => 'vmhd' + (wood ? 'w' : '');
   return m;
 }
-const vmMat = src => { if (!vmMats.has(src)) { const m = wearHD(patchViewmodel(src.clone())); m.envMapIntensity = 1.1; vmMats.set(src, m); } return vmMats.get(src); };
+const vmMat = src => { if (!vmMats.has(src)) { const m = /^sr8_/.test(src.name) ? patchViewmodel(src.clone()) : wearHD(patchViewmodel(src.clone())); /* the SR-8 textures carry their own wear */ m.envMapIntensity = 1.1; vmMats.set(src, m); } return vmMats.get(src); };
 
 // swap the first-person body of a kit. Returns null, or the fitted points (vm.rifle space) used by index.js:
 // { sightY, rear, front (sight line), palm (left-hand pad rest, null = keep the kit's), mag: { grab, top, bottom, h } | null }
@@ -228,7 +244,7 @@ export function skinViewmodel(vm, id, L = lib) {
   if (box.isEmpty()) return null;
   const procTop = box.max.y;
   const { m, sb, top, muzzle } = fitMatrix(src, id);
-  const F = VM_FIT[id] || {}, pt = a => anchorPt(sb, a).applyMatrix4(m);
+  const F = VM_FIT[id] || {}, own = !!ANCHOR[id]?.own, pt = a => anchorPt(sb, a, own).applyMatrix4(m);
   if (vm.muzzle) vm.muzzle.position.copy(muzzle);
   // left hand: its pad just under the HD handguard / pump. Its meshes move in an inner group (the hand group itself is
   // animated by the reload, about this palm point)
@@ -244,14 +260,16 @@ export function skinViewmodel(vm, id, L = lib) {
     vm.leftHand.add(inner);
   }
   const hd = new THREE.Group(); hd.name = 'hd-' + id; hd.matrixAutoUpdate = false; hd.matrix.copy(m);
-  const fi = frameInv(src), parts = splitMag(src, id), magMeshes = [];
+  const fi = frameInv(src), parts = splitMag(src, id), magMeshes = [], boltMeshes = [];
   src.traverse(o => { if (o.isMesh) {
     const mat = Array.isArray(o.material) ? o.material.map(vmMat) : vmMat(o.material), local = new THREE.Matrix4().copy(o.matrixWorld).premultiply(fi);
     const { body, mag } = parts.get(o);
-    const c = new THREE.Mesh(body, mat);
-    c.matrixAutoUpdate = false; c.matrix.copy(local); // relative to the model root
-    c.frustumCulled = false; c.renderOrder = 10; c.receiveShadow = true; c.userData.hd = true; hd.add(c);
     if (mag) magMeshes.push([mag, mat, local]);
+    if (!body) return;
+    const c = new THREE.Mesh(body, mat);
+    c.name = o.name; c.matrixAutoUpdate = false; c.matrix.copy(local); // relative to the model root
+    c.frustumCulled = false; c.renderOrder = 10; c.receiveShadow = true; c.userData.hd = true; hd.add(c);
+    if (F.bolt && /^bolt/.test(o.name)) boltMeshes.push(c);
   } });
   vm.rifle.add(hd);
   for (const o of meshes) o.visible = false;
@@ -273,7 +291,18 @@ export function skinViewmodel(vm, id, L = lib) {
     magInfo = { grab: new THREE.Vector3((bb.min.x + bb.max.x) / 2, bb.min.y + 0.35 * (low - bb.min.y), (bb.min.z + bb.max.z) / 2),
       top: bb.max.y, bottom: bb.min.y, well: low, h, centerZ: (bb.min.z + bb.max.z) / 2 };
   }
+  // HD bolt: the handle turns and slides with vm.bolt (pivot on the bolt axis), the cocking piece (vm.boltTail) only slides
+  let bolt = null;
+  if (boltMeshes.length && vm.bolt) {
+    const axis = pt(F.bolt);
+    vm.boltTail = new THREE.Group(); vm.rifle.add(vm.boltTail);
+    vm.bolt.position.copy(axis); vm.boltTail.position.copy(axis);
+    const to = new THREE.Matrix4().makeTranslation(-axis.x, -axis.y, -axis.z).multiply(m);
+    for (const c of boltMeshes) { c.matrix.premultiply(to); (c.name === 'bolt' ? vm.boltTail : vm.bolt).add(c); }
+    bolt = { axis, knob: pt(F.knob) };
+    if (vm.eject) vm.eject.position.copy(axis).add(_v.set(0.02, 0.012, 0));
+  }
   vm.hd = hd;
   return { sightY: (vm.sightY || 0) + THREE.MathUtils.clamp(top - procTop, -0.03, 0.03),
-    rear: F.sight ? pt(F.sight[0]) : null, front: F.sight ? pt(F.sight[1]) : null, palm, mag: magInfo };
+    rear: F.sight ? pt(F.sight[0]) : null, front: F.sight ? pt(F.sight[1]) : null, palm, mag: magInfo, bolt };
 }

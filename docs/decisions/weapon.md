@@ -33,6 +33,11 @@
   >= 8 cm from the rear sight); the reload path (mag grab point, pull / insert distances) comes from the split HD mag.
   Pistols whose model has only the base plate (M50) keep the procedural mag body (procMag). Tiny loose blocks sticking out of a
   model sideways are dropped at load (M50). Weapon light moved under the HD handguard.
+- SR-8 = `sniper.glb` (scripts/gfx/sniper_hd/build.mjs, Poly Haven CC0, textured, own wear: no wearHD), loaded next to weapons.glb,
+  whose old bulky `sniper` is only the fallback. Named meshes: `mag`, `bolt_handle` (turns + slides, vm.bolt), `bolt` (slides,
+  vm.boltTail). Points in the model's own axes (hdskin.js SR8: grip, palm, sight, bolt axis, knob); K.KNOB shifts the bolt hand to
+  the real knob. Glass is a plain blend, never `transmission` (it redraws the scene). Gun = 3.6 % of the screen at the hip (was 16 %).
+- `def.feel` (index.js FEEL): per-weapon look lag, walk bob, strafe roll, recoil shove, draw time, aim speed. SR-8 only for now.
 - Killcam and spectator FPS views (hud/fpview.js) skin their own viewmodels the same way (skinViewmodel + aimFit): same HD
   weapon, hands and sight picture as the player's.
 - Hands: gloves of the soldier model, posed and baked into `handdata.js` by `scripts/weapons/hands/bake.mjs` (right on the grip, left

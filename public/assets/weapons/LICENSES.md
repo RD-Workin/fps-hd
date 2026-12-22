@@ -13,8 +13,11 @@ from **CC0 1.0** models published on **OpenGameArt** (copies taken from the zuuj
 | `brisant` | Shotgun — https://opengameart.org/content/shotgun-1 |
 | `c2` | Machine Gun — https://opengameart.org/content/machine-gun |
 | `sr3` | Soviet Special Sniper Rifle 3D — https://opengameart.org/content/soviet-special-sniper-rifle-3d |
-| `sniper` | Sniper Rifle KSR-29 — https://opengameart.org/content/sniper-rifle-ksr-29 |
+| `sniper` (fallback only, see below) | Sniper Rifle KSR-29 — https://opengameart.org/content/sniper-rifle-ksr-29 |
 | `kr7` | AK-47 model from the zuujis-cc0 OpenGameArt 3D mirrors (CC0 1.0) |
 | `rifle`, `enclume` | M4A1 assault rifle (PBR) — https://opengameart.org/content/m4a1-assault-rifle (`enclume` kit-bashed into a belt-fed LMG) |
 
 Walnut texture: `dark_wood` scan by **Poly Haven** (CC0 1.0, https://polyhaven.com). Hands, gloves and sleeves stay procedural.
+
+`sniper.glb` (the SR-8 in use, 'w_sniper' + 'w3_sniper') is built by `scripts/gfx/sniper_hd/build.mjs` from **Bolt Action Rifle 7.62**
+by **Poly Haven** (CC0 1.0, https://polyhaven.com/a/bolt_action_rifle_7_62): fore-end shortened, wood darkened, textures reduced.
