@@ -18,7 +18,6 @@ import { createBreakables } from './breakables.js';
 import { createNight } from './night.js';
 import { createWeather } from './weather.js';
 import { createDebris } from './debris.js';
-import { ALT, MAP } from './maps/index.js';
 import { loadScans, HD_NEED } from './scans.js';
 import { hdEnabled, loadHDMap, DETAIL } from './hdmap.js';
 import { buildGroundMask, createHDDetail } from './hddetail.js';
@@ -30,7 +29,7 @@ export function createWorld(ctx) {
   const { scene, physics, renderer } = ctx;
   const Tx = buildTextures(renderer);
   const scansDone = () => { ctx.events?.emit?.('world:scans'); renderer.shadowMap.needsUpdate = true; };
-  const scans = loadScans(Tx, scansDone, !ALT && hdEnabled() ? HD_NEED : {});
+  const scans = loadScans(Tx, scansDone, hdEnabled() ? HD_NEED : {});
   const uTime = { value: 0 };
   renderer.toneMappingExposure = 1.22; // readability: bright, readable shade
 
@@ -83,12 +82,11 @@ export function createWorld(ctx) {
   const storeyNav = buildStoreys(G, addSolid, B3, col);
   // floor under (x, z): with a height y, the storey of a multi-storey house the actor stands on (else the terrain)
   let roofLayers = []; // filled once the roof stairs exist (below)
-  const floorAt = (x, z, y) => storeyFloorAt(x, z, y) ?? roofFloorAt(roofLayers, x, z, y) ?? ALT?.deckFloorAt?.(x, z, y) ?? T.floorAt(x, z);
+  const floorAt = (x, z, y) => storeyFloorAt(x, z, y) ?? roofFloorAt(roofLayers, x, z, y) ?? T.floorAt(x, z);
   const K = extendKit(createKit(G, Tx, T, physics, addSolid, scene));
-  const HDP = !ALT && hdEnabled() ? createHDProps() : null; // photoreal props: kit look redirected to the legacy set
+  const HDP = hdEnabled() ? createHDProps() : null; // photoreal props: kit look redirected to the legacy set
   if (HDP) HDP.wrap(K, GO);
-  let altRig = null; // alternative map: its own dressing (rock walls, water, decks, props)
-  if (ALT) altRig = ALT.dress(K, { scene, MAT, Tx, uTime }); else { buildShip(K); dressZones(K); }
+  buildShip(K); dressZones(K);
   const breakables = createBreakables(ctx, { T, navColliders, Tx }); // boards / fences / doors that bullets break
   // roofs are out of play (no outdoor stairs up to them): simpler, denser street-level dressing. ?roofs=1 brings them back
   const ROOFS = typeof location !== 'undefined' && /[?&]roofs=1\b/.test(location.search);
@@ -98,9 +96,8 @@ export function createWorld(ctx) {
   if (HDP) HDP.fromKit(K);
   buildDistant(G, scene);
   const noAO = [];
-  if (altRig?.noAO) noAO.push(...altRig.noAO); // water surfaces of an alternative map stay out of the AO pre-pass
-  const GB = ALT ? { minX: ALT.BOUNDS.minX - 2, maxX: ALT.BOUNDS.maxX + 2, minZ: ALT.BOUNDS.minZ - 2, maxZ: ALT.BOUNDS.maxZ + 2 } : { minX: -82, maxX: 82, minZ: -66, maxZ: 66 };
-  const groundMat = groundMaterial(Tx, groundMask(T, navColliders, GB, ALT?.SAND), GB);
+  const GB = { minX: -82, maxX: 82, minZ: -66, maxZ: 66 };
+  const groundMat = groundMaterial(Tx, groundMask(T, navColliders, GB), GB);
   for (const k in G) {
     if (!G[k].p.length) continue;
     const m = G[k].mesh(k === 'groundTop' ? groundMat : MAT[k], { cast: k !== 'decal' && k !== 'glow' && k !== 'groundTop', receive: true });
@@ -116,12 +113,12 @@ export function createWorld(ctx) {
   }
   // ground plane (level 0) + sea
   const gGeo = new Geo(2.4); const E = 300;
-  const ZS = ALT ? E : 56; // Port-Cassis: the sea starts at the quay (z 56)
+  const ZS = 56; // the sea starts at the quay (z 56)
   gGeo.quad([-E, 0, ZS], [E, 0, ZS], [E, 0, -E], [-E, 0, -E], [0, 1, 0], [-E / 2.4, -ZS / 2.4, E / 2.4, E / 2.4], [1, 1, 1]);
   const ground = gGeo.mesh(groundMat, { cast: false }); ground.name = 'world_ground'; ground.userData.static = true; legacy.add(ground);
   const seaMat = new THREE.MeshStandardMaterial({ color: 0x2f6474, roughness: 0.1, metalness: 0.15, normalMap: Tx.sand.normalMap, normalScale: new THREE.Vector2(0.35, 0.35) });
   seaMat.normalMap = Tx.sand.normalMap.clone(); seaMat.normalMap.repeat.set(40, 40); seaMat.normalMap.needsUpdate = true;
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, 500), seaMat); sea.rotation.x = -Math.PI / 2; sea.position.set(0, -1.1, 306); sea.receiveShadow = true; sea.userData.static = true; if (!ALT) scene.add(sea);
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, 500), seaMat); sea.rotation.x = -Math.PI / 2; sea.position.set(0, -1.1, 306); sea.receiveShadow = true; sea.userData.static = true; scene.add(sea);
 
   // ---------- atmosphere / lights / post ----------
   const atm = buildAtmosphere(ctx);
@@ -144,7 +141,7 @@ export function createWorld(ctx) {
   const SH = createShadowCache(renderer, atm.sun, scene);
   let shadowDirty = true, frame = 0, hdProps = null, hdDetail = null, gMask = null;
   let hdLoad = Promise.resolve(); // settles when the photoreal map is in (or has failed: procedural look kept)
-  if (!ALT && hdEnabled()) {
+  if (hdEnabled()) {
     const scat = fetch((import.meta.env?.BASE_URL ?? '/') + 'assets/world/map/scatter.json').then(r => r.ok ? r.json() : []).catch(() => []);
     hdLoad = Promise.all([loadHDMap({ scene, renderer }), scat.then(l => { HDP.scatter(l); return HDP.load({ scene, renderer }); })]).then(([root, props]) => {
       for (const n of ['props_crates', 'props_barrels']) { const m = scene.getObjectByName(n); if (m) m.visible = false; }
@@ -246,7 +243,7 @@ export function createWorld(ctx) {
     const def = classic ? SPAWNS.DEF : interleave(objective.sites.map(n => POSTS[n] || SPAWNS.DEF.filter(p => (n === 'A' ? p.x < -8 : p.x > -8))));
     world.spawns = { ATK: atk.map(toSpawn), DEF: def.map(toSpawn) };
     const xs = objective.sites.flatMap(n => REGION[n]);
-    atm.fitShadow(Math.min(...xs) - 3, Math.max(...xs) + 3, ALT ? ALT.BOUNDS.minZ - 3 : -67, ALT ? ALT.BOUNDS.maxZ + 3 : 59); shadowDirty = true;
+    atm.fitShadow(Math.min(...xs) - 3, Math.max(...xs) + 3, -67, 59); shadowDirty = true;
     world.objective = { sites: [...objective.sites], insertion: [...objective.insertion] };
     ctx.events?.emit?.('world:objectives', world.objective);
     return world.objective;
@@ -255,9 +252,6 @@ export function createWorld(ctx) {
     ready: Promise.all([hdLoad, scans, atm.ready]).catch(() => {}), // every asset of the world is loaded (main.js, loading screen)
     // upload every texture and compile every shader (gpuMemory.js), for the render target the scene is drawn into
     prewarm: (o = {}) => prewarm(renderer, scene, ctx.camera, { skip: world.hiddenRoots || [], target: post.composer.readBuffer, ...o }),
-    mapId: MAP.id, mapName: MAP.name, mapShort: MAP.short, // which map is loaded (maps/index.js; the menu switches by reloading)
-    mapText: ALT?.TEXT || null, // menu / banner texts of an alternative map (HUD)
-    zombieShore: ALT?.zombieShore || null, // Zombies: where the horde climbs out (default: the south quay edge)
     bounds: { ...BOUNDS },
     coreBounds: { ...CORE_BOUNDS },
     spawns: { ATK: SPAWNS.ATK.map(toSpawn), DEF: SPAWNS.DEF.map(toSpawn) },
@@ -301,7 +295,6 @@ export function createWorld(ctx) {
       uTime.value += dt;
       if (waterMat?.normalMap) waterMat.normalMap.offset.set(uTime.value * 0.02, uTime.value * 0.013);
       seaMat.normalMap.offset.set(uTime.value * 0.004, uTime.value * 0.006);
-      altRig?.update?.(dt, uTime.value);
       post.grade.uniforms.uTime.value = uTime.value;
     },
     render(dt) {
@@ -323,7 +316,7 @@ export function createWorld(ctx) {
 }
 
 // R = sand amount, G = contact AO (obstacle footprints, parapets, building bases), drawn over the whole map.
-function groundMask(T, cols, GB, sandRects) {
+function groundMask(T, cols, GB) {
   const PPM = 6, W = Math.round((GB.maxX - GB.minX) * PPM), H = Math.round((GB.maxZ - GB.minZ) * PPM);
   const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
   const rect = (g, x0, z0, x1, z1) => g.fillRect((x0 - GB.minX) * PPM, (z0 - GB.minZ) * PPM, (x1 - x0) * PPM, (z1 - z0) * PPM);
@@ -331,10 +324,9 @@ function groundMask(T, cols, GB, sandRects) {
   // several hundred obstacles = seconds of loading)
   const blurred = (src, px) => { const d = mk(), g = d.getContext('2d', { willReadFrequently: true }); g.drawImage(src, 0, 0); g.filter = `blur(${px}px)`; g.drawImage(src, 0, 0); return g.getImageData(0, 0, W, H).data; };
   const sand = mk(), sg = sand.getContext('2d'); sg.fillStyle = '#000'; sg.fillRect(0, 0, W, H);
-  if (sandRects) for (const [c, x0, z0, x1, z1] of sandRects) { sg.fillStyle = c; rect(sg, x0, z0, x1, z1); }
-  else { sg.fillStyle = "#fff"; rect(sg, -70, -52, -34, -32); rect(sg, -42, -24, -26, -16); rect(sg, -62, -32, -56, -28);
+  sg.fillStyle = "#fff"; rect(sg, -70, -52, -34, -32); rect(sg, -42, -24, -26, -16); rect(sg, -62, -32, -56, -28);
   sg.fillStyle = "#8a8a8a"; rect(sg, 34, -50, 70, -28); rect(sg, -26, -60, 26, -36); rect(sg, -68, 14, -46, 30); rect(sg, 32, 8, 62, 28);
-  sg.fillStyle = "#555"; rect(sg, -74, -28, -44, 0); rect(sg, -24, -26, 24, 2); }
+  sg.fillStyle = "#555"; rect(sg, -74, -28, -44, 0); rect(sg, -24, -26, 24, 2);
   const ao = mk(), ag = ao.getContext('2d'); ag.fillStyle = '#fff'; ag.fillRect(0, 0, W, H); ag.fillStyle = '#000';
   for (const c of cols) { const b = c.box; const e = b.max.y > 2 ? 0.12 : 0.05; rect(ag, b.min.x - e, b.min.z - e, b.max.x + e, b.max.z + e); }
   const out = mk(), og = out.getContext('2d'), od = og.createImageData(W, H), sd = blurred(sand, 8), ad = blurred(ao, 4);

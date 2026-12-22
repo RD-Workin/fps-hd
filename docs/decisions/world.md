@@ -107,25 +107,11 @@
   (densité de texels ≈ Citadelle seule pour 2 sites). Décalcomanies C/D ajoutées à l'atlas (A-D en 256 px).
 - Coût mesuré : voir PR (draw calls inchangés : géométrie fusionnée par matériau).
 
-## Cartes au choix : Barrage de la Gorge, Gare de Triage (`src/world/maps/`)
-- Choix : `?carte=port|barrage|gare`, sinon `localStorage['nova.map']`, sinon Port-Cassis (`maps/index.js` : `MAP_ID`, `ALT`).
-  Le menu (Réglages > Carte) enregistre le choix et RECHARGE la page : tous les modules (grille nav des bots, minimap,
-  ombres) sont construits une seule fois pour la carte chargée. `world.mapId / mapName / mapShort / mapText`.
-- Même chaîne que Port-Cassis : `layout.js`, `grand.js`, `storeys.js`, `breakables.js` prennent les données de `ALT`
-  (CARVES, ROOMS, HOUSES, SITES, SPAWNS, NAV, CTF, LABELS, BREAKABLES, styleAt) ; `index.js` appelle `ALT.dress(K)` au
-  lieu du port / des quartiers, sans mer. Objectifs : A/B seulement (`OBJECTIVES[2]`), la ligne « Objectifs » est masquée.
-  `coreBounds = bounds` (Zombies / Mêlée / caméra du menu sur toute la carte). Cases 'X' = bordure pleine (falaise / mur).
-- Barrage (160 x 128 m) : lit 0 (eau peu profonde), rives +3, pont bas +4,5, pont haut +7,5, couronnement +10,5. Les ponts
-  sont des seuils pleins avec escaliers sur les 4 faces : la rivière reste une voie et tout franchissement est sur la grille
-  des bots. ATK rive sud-ouest, DEF couronnement. A = cour de l'usine (+3), B = pied du barrage / salle des turbines (0).
-  Zombies : sortent de la rivière (bord sud, comportement par défaut).
-- Gare (160 x 128 m) : tranchée 0, sol +3, quais +4,5, viaduc +10 de bout en bout avec 3 arches (cases 'A' +3 sous un
-  tablier). `ALT.DECK = {A: 10}` : terrain.js ne pose pas de parapet entre viaduc et arche (mur nav seul) ; le joueur
-  passe sur le tablier, les bots voient 4 tronçons de viaduc. `world.nav.floorAt(x, z, y)` rend 10 sur le tablier.
-  ATK rue du Fret (sud), DEF hall de la gare. A = poste d'aiguillage (+3), B = fosse du dépôt (0, reliée à la tranchée).
-  Zombies : `world.zombieShore` (points dans la tranchée) remplace le bord sud.
-- Tests : `scripts/maps/maptest.cjs <carte>` (routes, tenues, voies CTF, spawns sur la grille et reliés),
-  `scripts/maps/modetest.cjs <carte> [s]` (R&D, CTF, Zombies, Mêlée simulés), `scripts/maps/shots.cjs <carte> <dossier>`.
+## Une seule carte
+- Barrage de la Gorge et Gare de Triage ont été retirées à la demande du joueur (14 décembre), et le branchement « carte
+  alternative » (`src/world/maps/`, `ALT`, `?carte=`) le 22 : les modules du monde décrivent directement Port-Cassis.
+- Tests : `scripts/maps/maptest.cjs [s]` (routes, tenues, voies CTF, spawns sur la grille et reliés),
+  `scripts/maps/modetest.cjs [s] [modes]` (R&D, CTF, Zombies, Mêlée, MME simulés).
 
 ## Météo (`weather.js`) — DÉGAGÉ / PLUIE / ORAGE / BROUILLARD
 - `world.setWeather(k)` ('clear'|'rain'|'storm'|'fog'), `world.weather.kind`, `world.visibility` (m : 120 pluie, 95 orage,

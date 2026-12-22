@@ -1,13 +1,13 @@
-// node scripts/maps/modetest.cjs <carte> [seconds] : for each mode (sd, ctf, zombie, ffa, tdm) start a game and simulate N seconds of
+// node scripts/maps/modetest.cjs [seconds] [modes] : for each mode (sd, ctf, zombie, ffa, tdm) start a game and simulate N seconds of
 // game time with fixed 1/30 s steps (no rendering in between), then report the state. Rendering is stopped (ctx.paused).
 const { chromium } = require('playwright');
 (async () => {
-  const [map = 'port', secs = '120', modes = 'sd,ctf,zombie,ffa,tdm'] = process.argv.slice(2);
+  const [secs = '120', modes = 'sd,ctf,zombie,ffa,tdm'] = process.argv.slice(2);
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-proxy-server'] });
   const p = await b.newPage({ viewport: { width: 320, height: 180 } }); const errs = [];
   p.on('pageerror', e => errs.push(e.message + ' ' + (e.stack || '').split('\n').slice(1, 3).join(' ')));
   await p.route(u => !u.href.startsWith('http://localhost'), r => r.abort());
-  await p.goto(`http://localhost:4173/?carte=${map}`, { waitUntil: 'commit' });
+  await p.goto('http://localhost:4173/', { waitUntil: 'commit' });
   await p.waitForFunction(() => window.__ctx && window.__ctx.bots, null, { timeout: 180000 });
   for (const mode of modes.split(',')) {
     const out = await p.evaluate(async ([mode, secs]) => {

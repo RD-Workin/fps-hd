@@ -253,8 +253,8 @@ const preset = settings.allies + 1 === settings.enemies && [5, 10, 20, 40].inclu
     try { ctx.game?.setMode?.(settings.mode); } catch (e) { console.warn('[hud] mode', e); }
     try { ctx.game?.setCtfSettings?.({ caps: settings.ccaps, minutes: settings.cmin, step: settings.cstep || null, lives: settings.clives || null }); } catch (e) { console.warn('[hud] ctf', e); }
     try { ctx.game?.setTdmSettings?.({ score: settings.tscore }); } catch (e) { console.warn('[hud] tdm', e); }
-    const ctf = settings.mode === 'ctf', MT = ctx.world?.mapText || {}; // map-specific texts (alternative maps, see world/maps/*.js TEXT)
-    const [b0, b1] = E.side.children; b0.textContent = ctf ? (MT.ctfSides?.[0] || 'Port') : 'Attaque'; b1.textContent = ctf ? (MT.ctfSides?.[1] || 'Citadelle') : 'Défense';
+    const ctf = settings.mode === 'ctf';
+    const [b0, b1] = E.side.children; b0.textContent = ctf ? 'Port' : 'Attaque'; b1.textContent = ctf ? 'Citadelle' : 'Défense';
     const n = Math.max(settings.allies + 1, settings.enemies);
     E.legObj.textContent = ctf ? 'OBJ captures + drapeaux rendus' : 'OBJ poses + désamorçages';
     // CTF sliders (0 = automatic from the team size)
@@ -531,11 +531,11 @@ const preset = settings.allies + 1 === settings.enemies && [5, 10, 20, 40].inclu
     for (const d of dmg) { d.from = null; op(d.el, 0); }
     if (mode === 'ffa') { banner('gold', 'MÊLÉE GÉNÉRALE', `PREMIER À ${g.scoreToWin}`, `<b>${(ctx.actors || []).length}</b> joueurs, chacun pour soi · <b>${g.rules.KILL}</b> points par élimination`, 3); return; }
     if (mode === 'tdm') { const n = t => (ctx.actors || []).filter(a => isAlly(a) === t).length; banner('gold', 'MATCH À MORT PAR ÉQUIPE', `PREMIER À ${g.scoreToWin}`, `<b>${n(true)}</b> contre <b>${n(false)}</b> · <b>${g.rules.KILL}</b> points par élimination`, 3); return; }
-    if (mode === 'zombie') { banner('alert', 'MODE ZOMBIES', 'TENEZ LA VILLE', ctx.world?.mapText?.zombieBanner || 'Ils sortent de la mer, au <b>port</b> — trouvez une position', 2.8); return; }
+    if (mode === 'zombie') { banner('alert', 'MODE ZOMBIES', 'TENEZ LA VILLE', 'Ils sortent de la mer, au <b>port</b> — trouvez une position', 2.8); return; }
     const mp = g?.isMatchPoint ? ' · <b>BALLE DE MATCH</b>' : '';
     if (isCtf()) {
       banner(atk ? 'atk' : 'def', `MANCHE ${round ?? g?.round ?? ''} / 3`, atk ? 'CÔTÉ PORT' : 'CÔTÉ CITADELLE',
-        `Ramenez le drapeau ${atk ? (ctx.world?.mapText?.ctfFrom?.[1] || 'de la citadelle') : (ctx.world?.mapText?.ctfFrom?.[0] || 'du port')} à votre base · premier à <b>${g?.capsToWin ?? 3}</b>` + (round === 3 ? ' · <b>MANCHE DÉCISIVE</b>' : mp), 3);
+        `Ramenez le drapeau ${atk ? 'de la citadelle' : 'du port'} à votre base · premier à <b>${g?.capsToWin ?? 3}</b>` + (round === 3 ? ' · <b>MANCHE DÉCISIVE</b>' : mp), 3);
       return;
     }
     banner(atk ? 'atk' : 'def', `MANCHE ${round ?? g?.round ?? ''}`, atk ? 'ATTAQUE' : 'DÉFENSE',
@@ -549,7 +549,7 @@ const preset = settings.allies + 1 === settings.enemies && [5, 10, 20, 40].inclu
   });
   ev.on('zombie:wave', ({ wave, count, speed } = {}) => { me.roundKills = 0; banner('alert', `VAGUE ${wave}`, 'ILS ARRIVENT', `<b>${count}</b> zombies · vitesse <b>${(speed / 5.6 * 100).toFixed(0)} %</b> d'un humain`, 2.6, true); });
   ev.on('zombie:cleared', ({ wave, next } = {}) => banner('win', `VAGUE ${wave} REPOUSSÉE`, 'RÉPIT', `Vos coéquipiers tombés reviennent · prochaine vague dans <b>${next}</b> s`, 3, true));
-  ev.on('sides:swap', () => isCtf() ? banner('gold', 'NOUVELLE MANCHE', 'CHANGEMENT DE CAMP', (ctx.world?.mapText?.ctfSwap || 'Les équipes échangent le port et la citadelle'), 2.6)
+  ev.on('sides:swap', () => isCtf() ? banner('gold', 'NOUVELLE MANCHE', 'CHANGEMENT DE CAMP', 'Les équipes échangent le port et la citadelle', 2.6)
     : banner('gold', 'MI-TEMPS', 'CHANGEMENT DE CAMP', 'Les équipes échangent attaque et défense', 2.6));
   // ---------------------------------------------------------------- capture du drapeau
   const who = a => (a?.isPlayer ? 'Vous' : esc(a?.name || '?'));

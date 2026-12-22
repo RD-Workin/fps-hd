@@ -1,12 +1,12 @@
 // Is the bomb picked up at every round start and after each carrier death? needs: npx vite build && npx vite preview --port 4173
-// bomb pickup bench: node scripts/bots/bombrounds.cjs <map> <mode> <perSide> <rounds> <obj>
+// bomb pickup bench: node scripts/bots/bombrounds.cjs <mode> <perSide> <rounds> <obj>
 const { chromium } = require('playwright');
 (async () => {
-  const [map='port', mode='sd', side='5', rounds='8', obj='auto'] = process.argv.slice(2);
+  const [mode='sd', side='5', rounds='8', obj='auto'] = process.argv.slice(2);
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await b.newPage({ viewport: { width: 320, height: 180 } });
   const errs = []; p.on('pageerror', e => errs.push(e.message + (e.stack||'').split('\n').slice(1,3)));
-  await p.goto(`http://localhost:4173/?carte=${map}`, { waitUntil: 'commit', timeout: 120000 });
+  await p.goto('http://localhost:4173/', { waitUntil: 'commit', timeout: 120000 });
   await p.waitForFunction(() => window.__ctx?.bots && window.__ctx.game, null, { timeout: 120000 });
   await p.evaluate(() => { window.__ctx.world.render = () => {}; });
   await p.waitForTimeout(9000);
@@ -33,6 +33,6 @@ const { chromium } = require('playwright');
     }
     S.redropN = S.redrop.length; S.redropMean = +(S.redrop.reduce((a, b) => a + b, 0) / (S.redrop.length || 1)).toFixed(1); S.redropMax = Math.max(0, ...S.redrop); delete S.redrop; return S;
   }, [mode, +side, +rounds, obj]);
-  console.log(map, mode, side, JSON.stringify(r)); if (errs.length) console.log('ERR', [...new Set(errs)].slice(0, 4));
+  console.log(mode, side, JSON.stringify(r)); if (errs.length) console.log('ERR', [...new Set(errs)].slice(0, 4));
   await b.close();
 })();
