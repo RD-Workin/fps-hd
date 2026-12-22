@@ -42,7 +42,7 @@ export function createFfa(ctx, sd, options = {}) {
     get freezeTimeLeft() { return this.phase === 'freeze' ? this.phaseTimeLeft : 0; },
     isAlly(a) { return !!a && a === ctx.player; },
     aliveCount() { return actors().filter(a => a.alive).length; },
-    scoreOf(a) { return (a?.stats?.kills || 0) * R.KILL; },
+    scoreOf(a) { return Math.min(this.scoreToWin, (a?.stats?.kills || 0) * R.KILL); }, // capped: one grenade can kill several at the finish
     standings() { return this.phase === 'over' ? this.ranking : rank(); },
     placeOf(a) { return this.standings().indexOf(a) + 1 || null; }, // 1 = first
     get rival() { return this.standings().find(a => a !== ctx.player) || null; }, // best of the others
