@@ -1,6 +1,6 @@
 # Opération Nova — FPS Recherche & Destruction (navigateur)
 
-FPS original jouable dans le navigateur : trois cartes au choix (Port-Cassis, Barrage de la Gorge, Gare de Triage ; menu Réglages > Carte ou `?carte=barrage|gare`), six modes (Recherche & Destruction, Compétitif, Capture du drapeau, Match à mort par équipe, Zombies et Mêlée générale, jusqu'à 40c40 contre des bots).
+FPS original jouable dans le navigateur : une carte (Port-Cassis), six modes (Recherche & Destruction, Compétitif, Capture du drapeau, Match à mort par équipe, Zombies et Mêlée générale, jusqu'à 40c40 contre des bots).
 Three.js 0.170 + Vite 5, 100 % gratuit (code open source, assets procéduraux ou CC0/MIT).
 
 ```bash
@@ -14,11 +14,11 @@ par `.github/workflows/pages.yml` ; activer une fois Settings > Pages > Source =
 
 Contrôles : ZQSD (AZERTY) se déplacer · souris viser · clic gauche tirer · clic droit viser · R recharger · E poser/désamorcer · passer sur un cadavre = munitions ·
 Maj sprinter (endurance limitée) · W marcher sans bruit · Espace sauter · C s'accroupir · V grenade · G fumigène · T flash · A lancer le drone · 1 arme principale, 2 pistolet (ou molette) · Tab scores · B boutique (Compétitif) · X lâcher l'arme (Compétitif) / mort : maintenir X = avance rapide · H lâcher la bombe · E ramasser l'arme visée · mort : clic/Espace allié suivant, V ou clic droit vue FPS de l'allié · M couper le son · F3 compteur de perfs · Échap pause.
-Toutes les touches du clavier se changent dans RÉGLAGES > COMMANDES.
+Toutes les touches du clavier se changent sur la page Commandes du menu.
 
 Manette (Xbox, PlayStation, la plupart des manettes USB / Bluetooth) : stick gauche se déplacer (incliner peu = marcher) · stick droit viser · RT tirer ·
 LT viser · A sauter · B s'accroupir · X recharger · Y poser/désamorcer · LB fumigène · RB flash · R3 grenade (boutique pendant l'achat) · L3 en courant sprint · croix ←/→ arme, ↑ carte, ↓ drone s'il est prêt, sinon lampe · Vue scores · Menu pause.
-Les menus se parcourent aussi à la manette (A choisir, B retour). Aide à la visée et vibrations réglables.
+Menus : quatre pages (Jouer, Armes, Commandes pour changer les touches, Réglages), à la souris, aux flèches + Entrée ou à la manette (A choisir, B retour). Voir [docs/decisions/menu.md](docs/decisions/menu.md). Aide à la visée et vibrations réglables.
 
 Menu RÉGLAGES : qualité graphique (basse, moyenne, haute), résolution de rendu, champ de vision, compteur d'i/s, réticule (couleur, taille, point), viser et s'accroupir en maintenant ou en basculant, sensibilité en visée, sensibilité souris
 et manette, axe vertical inversé, volume et musique. Météo au choix dans la partie : dégagé, pluie, orage, brouillard ou aléatoire
@@ -37,7 +37,7 @@ Modes (au choix dans le menu). La santé remonte après 6 s sans dégât, sauf e
   4, 7 ou 13 manches gagnantes. Voir [docs/decisions/competitive.md](docs/decisions/competitive.md).
 - Capture du drapeau : un drapeau côté port, un côté citadelle ; 3 captures ou meilleur score après 10 min, en BO3 (camps
   inversés en manche 2, tirés au sort en manche 3). Réapparition 3 s qui s'allonge à chaque mort (plus fort en grandes équipes),
-  remise à zéro à chaque capture de son équipe ; nombre de vies limité par manche. Réglages dans le menu.
+  remise à zéro à chaque capture de son équipe ; nombre de vies limité par manche. Réglages sur l'accueil.
 - Zombies : vagues de zombies sortant de la mer au port, munitions illimitées, nombre d'alliés au choix (ils vous suivent et tiennent la position avec vous, y compris dans les étages et sur les toits, où les zombies montent aussi par les escaliers), difficulté qui monte par le nombre, la vitesse ou les deux. Voir [docs/decisions/zombies.md](docs/decisions/zombies.md).
 - Mêlée générale : chacun pour soi contre 1 à 39 bots dans la Citadelle, réapparitions illimitées, 100 points par élimination ; le premier
   joueur au score cible gagne (2000 par défaut). Voir [docs/decisions/ffa.md](docs/decisions/ffa.md).

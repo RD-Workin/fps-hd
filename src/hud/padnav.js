@@ -1,11 +1,13 @@
-// Menus à la manette: spatial focus over the visible buttons / sliders of the open menu layer (settings panel, end
-// scoreboard, main / pause menu). D-pad or left stick moves (sliders: ← → change the value), A activates, B goes back,
-// LB / RB switch settings tabs, Menu = JOUER / REPRENDRE. Reads ctx.gamepad.nav (edge-triggered, core/gamepad.js).
+// Menus without the mouse: spatial focus over the visible buttons / sliders of the open menu, for the gamepad (D-pad or
+// left stick, A activates, B goes back, LB / RB switch pages, Menu = JOUER / REPRENDRE) and the arrow keys + Enter.
+// On a slider ← → change the value. Reads ctx.gamepad.nav (edge-triggered, core/gamepad.js).
 export function createPadNav(ctx, root, h) {
+  // where the focus starts on each page
+  const START = { home: '.nv-play, .nv-acts .go', arms: '.nv-wlist .on', keys: '.nv-mouse input', opts: '.nv-tabs .on' };
   let focus = null;
   const shown = el => el.offsetParent !== null && getComputedStyle(el).visibility !== 'hidden';
   function layer() {
-    return root.querySelector('.nv-opts.on') || root.querySelector('.nv-sb-end.on') || (root.querySelector('.nv-menu.on') ? root.querySelector('.nv-menu-in') : null);
+    return root.querySelector('.nv-sb-end.on') || root.querySelector('.nv-menu.on');
   }
   function items() {
     const L = layer(); if (!L) return [];
@@ -20,7 +22,7 @@ export function createPadNav(ctx, root, h) {
   }
   function move(dir) {
     const list = items(); if (!list.length) return;
-    if (!focus || !list.includes(focus)) { setFocus(list.find(e => e.dataset.act === 'play' && !e.closest('.nv-opts')) || list.find(e => e.matches('.nv-tabs button.on')) || list[0]); return; }
+    if (!focus || !list.includes(focus)) { setFocus(list.find(e => e.matches(START[h.page()] || START.home)) || list[0]); return; }
     const r0 = focus.getBoundingClientRect(), cx = r0.left + r0.width / 2, cy = r0.top + r0.height / 2;
     const vert = dir === 'up' || dir === 'down';
     let best = null, bs = Infinity;
@@ -41,6 +43,14 @@ export function createPadNav(ctx, root, h) {
     if (v === +el.value) return;
     el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
   }
+  addEventListener('keydown', e => {
+    const d = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[e.code];
+    if (!d || !e.isTrusted || ctx.input?.locked || !layer()) return;
+    if (document.activeElement?.type === 'range' && (d === 'left' || d === 'right')) return; // the slider moves by itself
+    e.preventDefault(); if (focus && !items().includes(focus)) setFocus(null); move(d);
+  });
+  // the mouse takes over: no focus ring left behind
+  addEventListener('mousedown', e => { if (focus && e.isTrusted) setFocus(null); });
   return {
     update() {
       const n = ctx.gamepad?.nav; if (!n || ctx.input?.locked) { if (focus && ctx.input?.locked) setFocus(null); return; }
@@ -49,9 +59,9 @@ export function createPadNav(ctx, root, h) {
       const range = focus?.type === 'range';
       for (const d of ['up', 'down', 'left', 'right']) if (n[d]) { if (range && (d === 'left' || d === 'right')) nudge(focus, d === 'left' ? -1 : 1); else move(d); }
       if (n.a) { if (!focus) move('down'); else if (!range) focus.click(); }
-      if (n.lb || n.rb) { if (h.isOpts()) { h.tabs(n.lb ? -1 : 1); const t = root.querySelector('.nv-tabs button.on'); if (t) setFocus(t); } }
-      if (n.b) { if (h.isOpts()) { h.closeOpts(); setFocus(root.querySelector('[data-act="opts"]')); } else h.back(); }
-      if (n.menu) { if (h.isOpts()) h.closeOpts(); h.play(); }
+      if (n.lb || n.rb) { h.tab(n.lb ? -1 : 1); if (focus && !items().includes(focus)) setFocus(null); if (!focus) move('down'); }
+      if (n.b) h.back();
+      if (n.menu) h.play();
     },
   };
 }

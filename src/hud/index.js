@@ -14,7 +14,7 @@ import { createShop } from './shop.js';
 import { createDroneHud } from './drone.js';
 import { createFastForward } from './fastforward.js';
 import { foes } from '../core/teams.js';
-import { MAPS, MAP_ID, switchMap } from '../world/maps/index.js';
+import { createMenu, menuMarkup, modeName } from './menu.js';
 
 const LS_KEY = 'nova.hud';
 const WX_LABEL = { rain: 'PLUIE', storm: 'ORAGE', fog: 'BROUILLARD' };
@@ -25,6 +25,7 @@ const ARC_R = 150, ARC_SPAN = 0.42; // px, radians (half-span)
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtTime = t => { t = Math.max(0, Math.ceil(t || 0)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+const dec = v => (+v).toFixed(1).replace('.', ',');
 const load = () => { try { return JSON.parse(localStorage.getItem(LS_KEY)) || {}; } catch { return {}; } };
 const save = o => { try { localStorage.setItem(LS_KEY, JSON.stringify(o)); } catch { /* private mode */ } };
 
@@ -35,21 +36,13 @@ function arcPath() {
     `<path d="M${p(-Math.PI / 2, ARC_R + 12)} l-9 12 h18z" fill="#ff3b4a"/>`;
 }
 
-// key list of the menus: [canonical code(s) or fixed text, label]; codes show the key currently bound (core/keybinds.js)
-const KEYS = [
-  [['KeyW', 'KeyA', 'KeyS', 'KeyD'], 'Se déplacer'], ['Souris', 'Regarder'], ['Clic G', 'Tirer'], ['Clic D', 'Viser'], [['ShiftLeft'], 'Sprinter'], [['KeyZ'], 'Marcher sans bruit'], [['Space'], 'Sauter'], [['KeyC'], 'S\'accroupir'],
-  [['KeyR'], 'Recharger'], ['1 / 2', 'Arme (préparation)'], [['KeyV'], 'Grenade (maintenir)'], [['KeyG'], 'Fumigène (maintenir)'], [['KeyT'], 'Flash (maintenir)'], [['KeyQ'], 'Drone (3 éliminations d\'affilée)'], ['Clic D', 'Lancer court'],
-  [['KeyE'], 'Poser / désamorcer · ramasser'], [['KeyX'], 'Lâcher l\'arme · mort : avance rapide'], [['KeyH'], 'Lâcher la bombe'], [['KeyB'], 'Boutique (compétitif)'], [['KeyF'], 'Lampe (nuit)'], ['Cadavre', 'Munitions'],
-  [['Tab'], 'Scores'], [['KeyN'], 'Dézoomer la carte'], ['M', 'Couper le son'], ['Échap', 'Pause'],
-];
+// menu COMMANDES: keys that cannot be changed, and the groups of the ones that can (canonical codes of core/keybinds.js,
+// anything not listed goes to the last group)
+const FIXED_KEYS = [['Clic gauche', 'Tirer'], ['Clic droit', 'Viser · grenade en main : lancer court'], ['1 / 2 / molette', 'Arme principale / pistolet'], ['M', 'Couper le son'], ['Échap', 'Pause']];
+const KEY_GROUPS = [['Déplacement', ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ShiftLeft', 'KeyZ', 'KeyC', 'Space']], ['Combat', ['KeyR', 'KeyE', 'KeyV', 'KeyG', 'KeyT', 'KeyX', 'KeyH']], ['Équipement et affichage', []]];
 const XH_COLORS = { white: '#ffffff', green: '#4dff7c', cyan: '#4fe3ff', yellow: '#ffe14d', pink: '#ff5cc8' };
 
 function markup() {
-  const padKeys = [
-    ['Stick G', 'Se déplacer (incliner peu = marcher)'], ['Stick D', 'Viser'], ['RT', 'Tirer'], ['LT', 'Viser (ADS)'], ['A', 'Sauter'], ['B', 'S\'accroupir'],
-    ['X', 'Recharger'], ['Y', 'Poser / désamorcer (maintenir)'], ['LB', 'Fumigène (maintenir)'], ['RB', 'Flash (maintenir)'], ['R3', 'Grenade (maintenir) · boutique (Compétitif)'], ['← / →', 'Arme (préparation)'],
-    ['↑', 'Dézoomer la carte'], ['↓', 'Drone s\'il est prêt · sinon lampe (nuit)'], ['Vue', 'Scores'], ['L3', 'En courant : sprint · arrêté : lâcher l\'arme · mort : avance rapide'], ['Menu', 'Pause'],
-  ].map(([k, l]) => `<div class="nv-key"><kbd class="wide">${k}</kbd>${l}</div>`).join('');
   const arcs = Array.from({ length: ARC_N }, () =>
     `<svg class="nv-arc" viewBox="0 0 340 340"><defs><radialGradient id="nvdg" cx="170" cy="170" r="${ARC_R}" gradientUnits="userSpaceOnUse">` +
     `<stop offset=".88" stop-color="#ff2a3a" stop-opacity=".25"/><stop offset="1" stop-color="#ff4050" stop-opacity=".95"/></radialGradient></defs>${arcPath()}</svg>`).join('');
@@ -88,96 +81,7 @@ function markup() {
   <div class="nv-death nv-shadow"><div class="band"><div class="k">VOUS ÊTES MORT</div><div class="t"></div><div class="r"></div><div class="h"></div></div></div>
   <div class="nv-sb"><div class="hd"><h2>TABLEAU DES SCORES</h2><div class="meta"></div></div><div class="tb"></div></div>
 </div>
-<div class="nv-menu">
-  <div class="nv-menu-bg"></div><div class="nv-menu-grid"></div>
-  <button class="nv-mute nv-menu-mute" data-sfx title="Couper le son (M)">${ICONS.speaker}</button>
-  <div class="nv-menu-in">
-    <div class="nv-menu-l">
-      <div class="nv-emblem">${ICONS.emblem}</div>
-      <div class="nv-tag">RECHERCHE &amp; DESTRUCTION · 5 CONTRE 5</div>
-      <h1 class="nv-title"><span class="a">OPÉRATION</span><span class="b">NOVA</span></h1>
-      <div class="nv-sub"><i></i><span class="sub-t">PORT-CASSIS</span></div>
-      <p class="nv-desc"></p>
-      <div class="nv-result"><div class="r">VICTOIRE</div>
-        <div class="fs nv-num"><span class="u">0</span><span class="sep">—</span><span class="t">0</span></div><div class="note"></div></div>
-      <div class="nv-pinfo"></div>
-      <div class="nv-btns">
-        <button class="nv-btn" data-act="play">${ICONS.play}<span>JOUER</span></button>
-        <button class="nv-btn sec" data-act="restart">${ICONS.restart}<span>RECOMMENCER</span></button>
-        <button class="nv-btn sec" data-act="scores"><span>TABLEAU DES SCORES</span></button>
-        <button class="nv-btn sec" data-act="opts" data-sfx><span>RÉGLAGES</span></button>
-      </div>
-      <div class="nv-note"></div>
-    </div>
-    <div class="nv-menu-r">
-      <div class="nv-card nv-stats"><h3>VOTRE MATCH <small>JOUEUR</small></h3><div class="nv-statgrid"></div></div>
-      <div class="nv-card nv-c-keys"><h3>COMMANDES <small>AZERTY</small></h3><div class="nv-keys" data-keys></div></div>
-      <div class="nv-card"><h3>PARTIE</h3><div class="nv-set">
-        ${MAPS.length > 1 ? `<label>Carte</label><div class="nv-seg" data-set="map">${MAPS.map(m => `<button data-v="${m.id}"${m.id === MAP_ID ? ' class="on"' : ''}>${m.short}</button>`).join('')}</div>` : ''}
-        <label>Mode de jeu</label><div class="nv-seg nv-seg-mode" data-set="mode"><button data-v="sd">RECHERCHE &amp; DESTRUCTION</button><button data-v="ctf">CAPTURE DU DRAPEAU</button><button data-v="zombie">ZOMBIES</button><button data-v="ffa">MÊLÉE GÉNÉRALE</button><button data-v="comp">COMPÉTITIF</button></div>
-        <label data-only="comp">Format</label><div data-only="comp" class="nv-seg" data-set="cformat"><button data-v="4">COURT · 4 MANCHES</button><button data-v="7">STANDARD · 7</button><button data-v="13">LONG · 13</button></div>
-        <label data-zm>Difficulté qui monte par</label><div class="nv-seg" data-zm data-set="zprog"><button data-v="count">NOMBRE</button><button data-v="speed">VITESSE</button><button data-v="both">LES DEUX</button></div>
-        <label data-noffa>Bots alliés</label><div class="nv-range" data-noffa><input type="range" data-set="allies" min="0" max="39" step="1"><output></output></div>
-        <label data-sd data-noffa>Bots adverses</label><div class="nv-range" data-sd data-noffa><input type="range" data-set="enemies" min="1" max="40" step="1"><output></output></div>
-        <label data-sd data-noffa>Effectifs rapides</label><div class="nv-seg" data-sd data-noffa data-set="preset"><button data-v="5">5c5</button><button data-v="10">10c10</button><button data-v="20">20c20</button><button data-v="40">40c40</button></div>
-        <div class="nv-perfwarn" data-sd data-noffa></div>
-        <label data-only="ffa">Adversaires (bots)</label><div data-only="ffa" class="nv-range"><input type="range" data-set="fbots" min="1" max="39" step="1"><output></output></div>
-        <label data-only="ffa">Vies par joueur</label><div data-only="ffa" class="nv-range"><input type="range" data-set="flives" min="1" max="15" step="1"><output></output></div>
-        <label data-only="ffa">Durée maximale</label><div data-only="ffa" class="nv-range"><input type="range" data-set="fmin" min="3" max="30" step="1"><output></output></div>
-        <label>Ambiance</label><div class="nv-seg" data-set="night"><button data-v="day">JOUR</button><button data-v="night">OPS DE NUIT</button></div>
-        <label>Météo</label><div class="nv-seg" data-set="weather"><button data-v="clear">DÉGAGÉ</button><button data-v="rain">PLUIE</button><button data-v="storm">ORAGE</button><button data-v="fog">BROUILLARD</button><button data-v="random">ALÉATOIRE</button></div>
-        <label data-sd>Difficulté des ennemis</label><div class="nv-seg" data-sd data-set="skill"><button data-v="easy">RECRUE</button><button data-v="normal">NORMAL</button><button data-v="veteran">VÉTÉRAN</button></div>
-        <label data-only="sd">Objectifs</label><div data-only="sd" class="nv-seg" data-set="obj"><button data-v="auto">AUTO</button><button data-v="classic">A/B CITADELLE</button><button data-v="2">2 SITES</button><button data-v="3">3 SITES</button><button data-v="4">4 SITES</button></div>
-        <label data-only="sd">Durée de manche</label><div data-only="sd" class="nv-range"><input type="range" data-set="rtime" min="45" max="300" step="15"><output></output></div>
-        <label data-only="sd">Minuterie de la bombe</label><div data-only="sd" class="nv-range"><input type="range" data-set="btime" min="20" max="90" step="5"><output></output></div>
-        <label data-only="ctf">Captures pour gagner</label><div data-only="ctf" class="nv-range"><input type="range" data-set="ccaps" min="1" max="7" step="1"><output></output></div>
-        <label data-only="ctf">Durée de manche</label><div data-only="ctf" class="nv-range"><input type="range" data-set="cmin" min="3" max="20" step="1"><output></output></div>
-        <label data-only="ctf">Pénalité par mort</label><div data-only="ctf" class="nv-range"><input type="range" data-set="cstep" min="0" max="12" step="1"><output></output></div>
-        <label data-only="ctf">Vies par manche</label><div data-only="ctf" class="nv-range"><input type="range" data-set="clives" min="0" max="15" step="1"><output></output></div>
-        <label data-sd data-noffa>Camp de départ</label><div class="nv-seg" data-sd data-noffa data-set="side"><button data-v="ATK">ATTAQUE</button><button data-v="DEF">DÉFENSE</button><button data-v="RND">ALÉATOIRE</button></div>
-      </div></div>
-    </div>
-  </div>
-  <div class="nv-sb nv-sb-end"><div class="hd"><h2>TABLEAU FINAL</h2><div class="meta"></div><button class="nv-sb-x" data-sfx title="Fermer (Échap)">✕</button></div><div class="tb"></div><div class="nv-sb-leg">É éliminations · A assistances · M morts · TÊTE éliminations à la tête · DÉG dégâts infligés · <span class="obj">OBJ poses + désamorçages</span> · MVP manches MVP</div></div>
-  <div class="nv-opts"><div class="hd"><h2>RÉGLAGES</h2><div class="nv-tabs"><button data-tab="gfx" class="on">GRAPHISMES</button><button data-tab="ctl">COMMANDES</button><button data-tab="xh">RÉTICULE</button><button data-tab="pad">MANETTE</button><button data-tab="snd">SON</button></div><button class="nv-sb-x" data-sfx title="Fermer (Échap)">✕</button></div>
-    <div class="nv-set" data-pane="gfx">
-      <label>Qualité graphique<small>BASSE : sans occlusion ni bloom, ombres fixes · MOYENNE : sans occlusion ambiante · HAUTE : tout</small></label><div class="nv-seg" data-set="quality"><button data-v="low">BASSE</button><button data-v="medium">MOYENNE</button><button data-v="high">HAUTE</button></div>
-      <label>Résolution de rendu<small>en dessous de 100 %, l'image est agrandie : plus fluide sur un PC portable</small></label><div class="nv-range"><input type="range" data-set="rscale" min="50" max="100" step="5"><output></output></div>
-      <label>Champ de vision</label><div class="nv-range"><input type="range" data-set="fov" min="60" max="100" step="1"><output></output></div>
-      <label>Compteur d'i/s</label><div class="nv-seg" data-set="fps"><button data-v="0">MASQUÉ</button><button data-v="1">AFFICHÉ (F3)</button></div>
-    </div>
-    <div class="nv-set" data-pane="ctl">
-      <label>Sensibilité souris</label><div class="nv-range"><input type="range" data-set="sens" min="0.4" max="6" step="0.1"><output></output></div>
-      <label>Inverser l'axe vertical<small>souris et manette</small></label><div class="nv-seg" data-set="invY"><button data-v="0">NON</button><button data-v="1">OUI</button></div>
-      <label>Sensibilité en visée<small>s'ajoute au ralentissement normal du zoom</small></label><div class="nv-range"><input type="range" data-set="adsSens" min="40" max="200" step="5"><output></output></div>
-      <label>Viser (clic droit)</label><div class="nv-seg" data-set="aimT"><button data-v="0">MAINTENIR</button><button data-v="1">BASCULER</button></div>
-      <label>S'accroupir</label><div class="nv-seg" data-set="crouchT"><button data-v="0">MAINTENIR</button><button data-v="1">BASCULER</button></div>
-      <div class="nv-binds nv-span"></div>
-      <button class="nv-bind-reset nv-span" data-sfx>TOUCHES PAR DÉFAUT</button>
-    </div>
-    <div class="nv-set" data-pane="xh">
-      <label>Aperçu</label><div class="nv-xhp"><div class="nv-xh"><i class="v"></i><i class="v"></i><i class="h"></i><i class="h"></i><i class="dot"></i></div></div>
-      <label>Couleur</label><div class="nv-seg" data-set="xhColor"><button data-v="white">BLANC</button><button data-v="green">VERT</button><button data-v="cyan">CYAN</button><button data-v="yellow">JAUNE</button><button data-v="pink">ROSE</button></div>
-      <label>Longueur des traits</label><div class="nv-range"><input type="range" data-set="xhLen" min="0" max="18" step="1"><output></output></div>
-      <label>Épaisseur</label><div class="nv-range"><input type="range" data-set="xhThick" min="1" max="4" step="1"><output></output></div>
-      <label>Point central</label><div class="nv-seg" data-set="xhDot"><button data-v="0">NON</button><button data-v="1">OUI</button></div>
-      <label>Écartement<small>dynamique : les traits montrent la dispersion réelle de l'arme</small></label><div class="nv-seg" data-set="xhDyn"><button data-v="1">DYNAMIQUE</button><button data-v="0">FIXE</button></div>
-    </div>
-    <div class="nv-set" data-pane="pad">
-      <label>État</label><div class="nv-padst">Aucune manette détectée : branchez-la puis appuyez sur un bouton</div>
-      <label>Sensibilité manette</label><div class="nv-range"><input type="range" data-set="padSens" min="1" max="8" step="0.2"><output></output></div>
-      <label>Aide à la visée<small>la visée ralentit sur un ennemi</small></label><div class="nv-seg" data-set="assist"><button data-v="0">NON</button><button data-v="1">OUI</button></div>
-      <label>Vibrations</label><div class="nv-seg" data-set="vib"><button data-v="0">NON</button><button data-v="1">OUI</button></div>
-      <div class="nv-keys nv-span">${padKeys}</div>
-    </div>
-    <div class="nv-set" data-pane="snd">
-      <label>Volume général</label><div class="nv-range"><input type="range" data-set="vol" min="0" max="100" step="1"><output></output><button class="nv-mute" data-sfx title="Couper le son (M)">${ICONS.speaker}</button></div>
-      <label>Musique</label><div class="nv-range"><input type="range" data-set="music" min="0" max="100" step="1"><output></output></div>
-    </div>
-    <div class="nv-opts-f">Menu : flèches ou stick pour se déplacer, A pour choisir, B pour revenir, LB / RB pour changer d'onglet</div>
-  </div>
-  <div class="nv-foot">OPÉRATION NOVA · PROJET PERSONNEL · CODE ET VISUELS ORIGINAUX</div>
-</div>`;
+${menuMarkup()}`;
 }
 
 export function createHud(ctx) {
@@ -204,14 +108,14 @@ export function createHud(ctx) {
     wn: $('.nv-am .wn'), wi: $('.nv-am .wi'), mag: $('.nv-am .mag'), res: $('.nv-am .res span'), pips: $('.nv-pips'), use: $('.nv-use'), useLab: $('.nv-use .lab'),
     useBar: $('.nv-use .bar'), useFill: $('.nv-use .bar i'), usePct: $('.nv-use .pct'), deathT: $('.nv-death .t'), deathH: $('.nv-death .h'),
     sb: $('.nv-sb'), sbMeta: $('.nv-sb .meta'), sbTb: $('.nv-sb .tb'), menu: $('.nv-menu'), note: $('.nv-note'), pinfo: $('.nv-pinfo'),
-    sbEnd: $('.nv-sb-end'), sbEndMeta: $('.nv-sb-end .meta'), sbEndTb: $('.nv-sb-end .tb'), scoresBtn: $('[data-act="scores"]'),
-    result: $('.nv-result'), statgrid: $('.nv-statgrid'), playBtn: $('[data-act="play"]'), restartBtn: $('[data-act="restart"]'),
-    mutes: $$('.nv-mute'), sens: $('[data-set="sens"]'), vol: $('[data-set="vol"]'), quality: $('[data-set="quality"]'), fps: $('[data-set="fps"]'), side: $('[data-set="side"]'), skill: $('[data-set="skill"]'), night: $('[data-set="night"]'), map: $('[data-set="map"]'), lamp: $('.nv-lamp'), subT: $('.nv-sub .sub-t'), allies: $('[data-set="allies"]'), enemies: $('[data-set="enemies"]'), perfwarn: $('.nv-perfwarn'), preset: $('[data-set="preset"]'), rtime: $('[data-set="rtime"]'), obj: $('[data-set="obj"]'), btime: $('[data-set="btime"]'),
-    mode: $('[data-set="mode"]'), cformat: $('[data-set="cformat"]'), zprog: $('[data-set="zprog"]'), ccaps: $('[data-set="ccaps"]'), cmin: $('[data-set="cmin"]'), cstep: $('[data-set="cstep"]'), clives: $('[data-set="clives"]'), fbots: $('[data-set="fbots"]'), flives: $('[data-set="flives"]'), fmin: $('[data-set="fmin"]'),
+    sbEnd: $('.nv-sb-end'), sbEndMeta: $('.nv-sb-end .meta'), sbEndTb: $('.nv-sb-end .tb'),
+    result: $('.nv-result'), statgrid: $('.nv-statgrid'),
+    mutes: $$('.nv-mute'), sens: $('[data-set="sens"]'), vol: $('[data-set="vol"]'), quality: $('[data-set="quality"]'), fps: $('[data-set="fps"]'), side: $('[data-set="side"]'), skill: $('[data-set="skill"]'), night: $('[data-set="night"]'), lamp: $('.nv-lamp'), allies: $('[data-set="allies"]'), enemies: $('[data-set="enemies"]'), perfwarn: $('.nv-perfwarn'), preset: $('[data-set="preset"]'), rtime: $('[data-set="rtime"]'), btime: $('[data-set="btime"]'),
+    mode: $('[data-set="mode"]'), tscore: $('[data-set="tscore"]'), cformat: $('[data-set="cformat"]'), zprog: $('[data-set="zprog"]'), ccaps: $('[data-set="ccaps"]'), cmin: $('[data-set="cmin"]'), cstep: $('[data-set="cstep"]'), clives: $('[data-set="clives"]'), fbots: $('[data-set="fbots"]'), fscore: $('[data-set="fscore"]'),
     flags: $('.nv-flags'), flagUs: $('.nv-flags .us'), flagThem: $('.nv-flags .them'), deathK: $('.nv-death .k'), deathR: $('.nv-death .r'),
     weather: $('[data-set="weather"]'), rscale: $('[data-set="rscale"]'), fov: $('[data-set="fov"]'), invY: $('[data-set="invY"]'), padSens: $('[data-set="padSens"]'),
-    assist: $('[data-set="assist"]'), vib: $('[data-set="vib"]'), music: $('[data-set="music"]'), opts: $('.nv-opts'), padSt: $('.nv-padst'), optsBtn: $('[data-act="opts"]'),
-    bombLb: $('.nv-bombpill .lb'), tagLine: $('.nv-tag'), desc: $('.nv-desc'), legObj: $('.nv-sb-leg .obj'),
+    assist: $('[data-set="assist"]'), vib: $('[data-set="vib"]'), music: $('[data-set="music"]'), opts: $('.nv-opts'), padSt: $('.nv-padst'),
+    bombLb: $('.nv-bombpill .lb'), legObj: $('.nv-sb-leg .obj'),
   };
   const RC = 2 * Math.PI * 26;
   E.reloadFg.style.strokeDasharray = RC;
@@ -226,7 +130,7 @@ export function createHud(ctx) {
   const op = (el, v) => { v = Math.round(v * 100) / 100; if (memo(el, 'op', v)) el.style.opacity = v; };
 
   // ---------------------------------------------------------------- state
-  const settings = { obj: 'auto', night: 'day', skill: 'normal', mode: 'sd', zallies: 3, zprog: 'both', ccaps: 3, cmin: 10, cstep: 0, clives: 0, fbots: 11, flives: 5, fmin: 10, cformat: 7, rtime: 0, btime: 0, allies: 9, enemies: 10, side: 'ATK', quality: 'high', weather: 'clear', rscale: 100, fov: 75, invY: 0, padSens: 3.2, assist: 1, vib: 1, adsSens: 100, aimT: 0, crouchT: 0, xhColor: 'white', xhLen: 9, xhThick: 2, xhDot: 1, xhDyn: 1, sens: +((input?.sensitivity ?? 0.0022) * 1000).toFixed(1), ...load() };
+  const settings = { obj: 'auto', night: 'day', skill: 'normal', mode: 'sd', zallies: 3, zprog: 'both', ccaps: 3, cmin: 10, cstep: 0, clives: 0, fbots: 11, fscore: 2000, cformat: 7, tscore: 5000, rtime: 0, btime: 0, allies: 9, enemies: 10, side: 'ATK', quality: 'high', weather: 'clear', rscale: 100, fov: 75, invY: 0, padSens: 3.2, assist: 1, vib: 1, adsSens: 100, aimT: 0, crouchT: 0, xhColor: 'white', xhLen: 9, xhThick: 2, xhDot: 1, xhDyn: 1, sens: +((input?.sensitivity ?? 0.0022) * 1000).toFixed(1), ...load() };
   let lastSpec = '';
   const tally = new Map(); // actor -> {kills, deaths}  (fallback when actor.stats missing)
   const me = { shots: 0, hits: 0, hs: 0, kills: 0, deaths: 0, roundKills: 0 };
@@ -270,18 +174,19 @@ export function createHud(ctx) {
   // keys: help lists, HUD hints and the rebinding panel follow the current bindings
   const keyL = c => input?.binds?.label(c) ?? c.replace('Key', '');
   function renderKeys() {
-    const wide = t => (t.length > 2 ? 'wide' : '');
-    for (const el of $$('[data-keys]')) el.innerHTML = KEYS.map(([k, l]) => { const t = Array.isArray(k) ? k.map(keyL).join(' ') : k; return `<div class="nv-key"><kbd class="${wide(t)}">${esc(t)}</kbd>${esc(l)}</div>`; }).join('');
-    E.binds.innerHTML = (input?.binds?.actions || []).map(a => `<button class="nv-bind" data-code="${a.code}" data-sfx><span>${esc(a.label)}</span><kbd>${esc(keyL(a.code))}</kbd></button>`).join('');
+    const row = a => `<button class="nv-bind" data-code="${a.code}" data-sfx><span>${esc(a.label)}</span><kbd>${esc(keyL(a.code))}</kbd></button>`;
+    const acts = input?.binds?.actions || [], listed = new Set(KEY_GROUPS.flatMap(g => g[1]));
+    E.binds.innerHTML = KEY_GROUPS.map(([name, codes], i) => { const last = i === KEY_GROUPS.length - 1;
+      return `<div class="g"><h3>${name}</h3>${acts.filter(a => (last ? !listed.has(a.code) : codes.includes(a.code))).map(row).join('')}${last ? FIXED_KEYS.map(([k, l]) => `<div class="nv-bind fixed"><span>${l}</span><kbd>${k}</kbd></div>`).join('') : ''}</div>`; }).join('');
     E.lampK.textContent = keyL('KeyF');
     ev.emit('keys:changed');
   }
   if (input?.binds) input.binds.onChange = renderKeys;
   E.binds.addEventListener('click', e => {
-    const b = e.target.closest('.nv-bind'); if (!b) return;
-    for (const o of E.binds.children) o.classList.remove('wait');
-    b.classList.add('wait'); b.querySelector('kbd').textContent = 'TOUCHE ?'; b.blur();
-    input.binds.captureNext(p => { if (p && !input.binds.set(b.dataset.code, p)) toast('Cette touche est réservée', 'warn'); renderKeys(); });
+    const b = e.target.closest('button.nv-bind'); if (!b) return;
+    for (const o of E.binds.querySelectorAll('.nv-bind')) o.classList.remove('wait');
+    b.classList.add('wait'); b.querySelector('kbd').textContent = 'Appuyez…'; b.blur();
+    input.binds.captureNext(p => { const refused = p && !input.binds.set(b.dataset.code, p); E.note.classList.remove('err'); if (refused) { E.note.textContent = 'Cette touche est réservée, choisissez-en une autre.'; E.note.classList.add('err'); } else E.note.textContent = ''; renderKeys(); });
   });
   E.bindReset.addEventListener('click', () => { input?.binds?.reset(); });
   renderKeys();
@@ -299,7 +204,7 @@ export function createHud(ctx) {
     if (input) input.invertY = !!settings.invY;
     if (ctx.gamepad) { ctx.gamepad.sens = settings.padSens; ctx.gamepad.aimAssist = !!settings.assist; ctx.gamepad.vibration = !!settings.vib; }
     for (const [el, v] of [[E.invY, settings.invY], [E.assist, settings.assist], [E.vib, settings.vib]]) for (const b of el.children) b.classList.toggle('on', +b.dataset.v === +v);
-    for (const [el, v, mn, mx, f] of [[E.rscale, settings.rscale, 50, 100, v => v + ' %'], [E.fov, settings.fov, 60, 100, v => v + '°'], [E.padSens, settings.padSens, 1, 8, v => (+v).toFixed(1)], [E.adsSens, settings.adsSens, 40, 200, v => v + ' %'], [E.xhLen, settings.xhLen, 0, 18, v => v], [E.xhThick, settings.xhThick, 1, 4, v => v]]) {
+    for (const [el, v, mn, mx, f] of [[E.rscale, settings.rscale, 50, 100, v => v + ' %'], [E.fov, settings.fov, 60, 100, v => v + '°'], [E.padSens, settings.padSens, 1, 8, dec], [E.adsSens, settings.adsSens, 40, 200, v => v + ' %'], [E.xhLen, settings.xhLen, 0, 18, v => v], [E.xhThick, settings.xhThick, 1, 4, v => v]]) {
       el.value = v; el.nextElementSibling.value = f(v); el.style.setProperty('--p', ((v - mn) / (mx - mn) * 100) + '%');
     }
     applyWeather(false);
@@ -310,27 +215,25 @@ export function createHud(ctx) {
     }
     { const n = settings.allies + settings.enemies + 1; const t = `${settings.allies + 1} contre ${settings.enemies}`;
       // 40c40: bots far from the player think less often and are drawn simplified (docs/decisions/scale.md)
-      E.perfwarn.textContent = n > 60 ? `${t} — grande bataille : IA et soldats lointains simplifiés, qualité BASSE conseillée sur PC portable` : n > 32 ? `${t} — lourd : réservé aux PC puissants (qualité BASSE conseillée)` : n > 24 ? `${t} — peut ramer sur un PC modeste` : t;
+const preset = settings.allies + 1 === settings.enemies && [5, 10, 20, 40].includes(settings.enemies);
+      E.perfwarn.textContent = n > 60 ? 'Grande bataille : prenez la qualité Basse sur un PC portable' : n > 32 ? 'Lourd : pour un PC puissant, ou en qualité Basse' : n > 24 ? 'Peut ramer sur un PC modeste' : '';
+      if (!preset) E.perfwarn.textContent = `${t}. ${E.perfwarn.textContent}`;
       E.perfwarn.classList.toggle('warn', n > 24);
       for (const b of E.preset.children) b.classList.toggle('on', +b.dataset.v === settings.allies + 1 && +b.dataset.v === settings.enemies); }
     try { ctx.game?.setTimings?.(settings.rtime || null, settings.btime || null); } catch (e) { console.warn('[hud] timings', e); }
     try { ctx.game?.setObjectiveMode?.(settings.obj); } catch (e) { console.warn('[hud] objectives', e); }
-    for (const b of E.obj.children) b.classList.toggle('on', b.dataset.v === settings.obj);
     { const auto = ctx.game?.autoTimings?.() || { round: 105, bomb: 40 }, mmss = v => `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`;
       for (const [el, v, mn, mx, a, f] of [[E.rtime, settings.rtime, 45, 300, auto.round, mmss], [E.btime, settings.btime, 20, 90, auto.bomb, v => v + ' s']]) {
-        el.value = v || mn; el.nextElementSibling.value = v ? f(v) : `AUTO ${f(a)}`; el.style.setProperty('--p', (((v || mn) - mn) / (mx - mn) * 100) + '%');
+        el.value = v || mn; el.nextElementSibling.value = v ? f(v) : `Auto ${f(a)}`; el.style.setProperty('--p', (((v || mn) - mn) / (mx - mn) * 100) + '%');
       } }
     try { if (!!ctx.world?.night !== (settings.night === 'night')) ctx.world?.setNight?.(settings.night === 'night'); } catch (e) { console.warn('[hud] night', e); }
     for (const b of E.night.children) b.classList.toggle('on', b.dataset.v === settings.night);
-    if (E.subT) E.subT.textContent = [ctx.world?.mapShort || 'PORT-CASSIS', settings.night === 'night' ? 'OPS DE NUIT' : '', WX_LABEL[ctx.world?.weather?.kind] || ''].filter(Boolean).join(' · ');
-    // objective sets (2 to 4 sites) exist on Port-Cassis only: the other maps always play A/B
-    for (const el of [E.obj, E.obj?.previousElementSibling]) if (el) el.style.display = 'none'; // Citadelle seule: one A/B objective set, nothing to choose
     try { settings.skill = ctx.bots?.setSkill?.(settings.skill) ?? settings.skill; } catch (e) { console.warn('[hud] skill', e); }
     for (const b of E.skill.children) b.classList.toggle('on', b.dataset.v === settings.skill);
     try { ctx.game?.setPreferredSide?.(settings.side); } catch (e) { console.warn('[hud] side', e); }
     for (const b of E.side.children) b.classList.toggle('on', b.dataset.v === settings.side);
     applyMode();
-    E.sens.value = settings.sens; E.sens.nextElementSibling.value = settings.sens.toFixed(1);
+    E.sens.value = settings.sens; E.sens.nextElementSibling.value = dec(settings.sens);
     E.sens.style.setProperty('--p', ((settings.sens - 0.4) / 5.6 * 100) + '%');
   }
   // Météo: fixed choice, or « aléatoire » = drawn at each new game (JOUER / RECOMMENCER / REJOUER)
@@ -340,7 +243,6 @@ export function createHud(ctx) {
     let k = settings.weather;
     if (k === 'random') { if (!reroll) return; k = WX_RANDOM[(Math.random() * WX_RANDOM.length) | 0]; }
     try { if (W.weather?.kind !== k) W.setWeather(k); } catch (e) { console.warn('[hud] weather', e); }
-    if (E.subT) E.subT.textContent = [ctx.world?.mapShort || 'PORT-CASSIS', settings.night === 'night' ? 'OPS DE NUIT' : '', WX_LABEL[W.weather?.kind] || ''].filter(Boolean).join(' · ');
   }
   // game mode (Recherche & Destruction / Capture du drapeau): menu texts, CTF settings rows, side labels
   const isCtf = () => ctx.game?.mode === 'ctf';
@@ -350,52 +252,27 @@ export function createHud(ctx) {
   function applyMode() {
     try { ctx.game?.setMode?.(settings.mode); } catch (e) { console.warn('[hud] mode', e); }
     try { ctx.game?.setCtfSettings?.({ caps: settings.ccaps, minutes: settings.cmin, step: settings.cstep || null, lives: settings.clives || null }); } catch (e) { console.warn('[hud] ctf', e); }
-    const ctf = settings.mode === 'ctf';
-    for (const b of E.mode.children) b.classList.toggle('on', b.dataset.v === settings.mode);
-    E.menu.classList.toggle('m-ctf', ctf); root.classList.toggle('m-ctf', ctf);
-    const MT = ctx.world?.mapText || {}; // map-specific menu texts (alternative maps, see world/maps/*.js TEXT)
-    const [b0, b1] = E.side.children; b0.textContent = ctf ? (MT.ctfSides?.[0] || 'PORT') : 'ATTAQUE'; b1.textContent = ctf ? (MT.ctfSides?.[1] || 'CITADELLE') : 'DÉFENSE';
+    try { ctx.game?.setTdmSettings?.({ score: settings.tscore }); } catch (e) { console.warn('[hud] tdm', e); }
+    const ctf = settings.mode === 'ctf', MT = ctx.world?.mapText || {}; // map-specific texts (alternative maps, see world/maps/*.js TEXT)
+    const [b0, b1] = E.side.children; b0.textContent = ctf ? (MT.ctfSides?.[0] || 'Port') : 'Attaque'; b1.textContent = ctf ? (MT.ctfSides?.[1] || 'Citadelle') : 'Défense';
     const n = Math.max(settings.allies + 1, settings.enemies);
-    E.tagLine.textContent = ctf ? `CAPTURE DU DRAPEAU · ${settings.allies + 1} CONTRE ${settings.enemies} · BO3` : `RECHERCHE & DESTRUCTION · ${settings.allies + 1} CONTRE ${settings.enemies}`;
-    E.desc.textContent = ctf
-      ? `${MT.ctf || 'Un drapeau côté port, un côté citadelle.'} Ramenez le drapeau adverse à votre base pour marquer, le vôtre doit y être. ${settings.ccaps} captures ou le meilleur score après ${settings.cmin} min gagnent la manche, en deux manches gagnantes. Chaque mort allonge la réapparition et coûte une vie : sans vie, on est éliminé jusqu'à la fin de la manche.`
-      : MT.sd || 'Votre escouade débarque sur la côte de Port-Cassis : vieille ville, citadelle, port et gare. À chaque manche, le renseignement désigne les sites visés : les attaquants posent la charge sur l\'un d\'eux, les défenseurs, prévenus, s\'organisent pour les tenir ou désamorcer. Pas de réapparition : chaque balle compte. Première équipe à 4 manches.';
     E.legObj.textContent = ctf ? 'OBJ captures + drapeaux rendus' : 'OBJ poses + désamorçages';
     // CTF sliders (0 = automatic from the team size)
     const g = ctx.game, auto = { step: Math.round(2 * n / 5 * 10) / 10, lives: Math.max(3, Math.round(9.5 - 0.27 * n)) };
     const rows = [[E.ccaps, settings.ccaps, 1, 7, v => String(v)], [E.cmin, settings.cmin, 3, 20, v => v + ' min'],
-      [E.cstep, settings.cstep, 0, 12, v => (v ? `+${v} s` : `AUTO +${auto.step} s`)], [E.clives, settings.clives, 0, 15, v => (v ? String(v) : `AUTO ${auto.lives}`)]];
+      [E.cstep, settings.cstep, 0, 12, v => (v ? `+${v} s` : `Auto +${auto.step} s`)], [E.clives, settings.clives, 0, 15, v => (v ? String(v) : `Auto ${auto.lives}`)]];
     for (const [el, v, mn, mx, f] of rows) { el.value = v; el.nextElementSibling.value = f(v); el.style.setProperty('--p', ((v - mn) / (mx - mn) * 100) + '%'); }
-    // Zombies: own texts, S&D/CTF-only rows hidden (CSS .zmode), wave progression buttons
-    const z = settings.mode === 'zombie';
-    E.menu.classList.toggle('zmode', z);
+    // Zombies: wave progression
     for (const b of E.zprog.children) b.classList.toggle('on', b.dataset.v === settings.zprog);
-    if (z) {
-      E.tagLine.textContent = `ZOMBIES · SURVIE PAR VAGUES · ${settings.zallies + 1} HUMAIN${settings.zallies ? 'S' : ''}`;
-      E.desc.textContent = MT.zombie || 'Les morts sortent de la mer et envahissent la ville par le port, par vagues, toujours plus nombreux ou plus rapides. Munitions illimitées. Vos alliés vous suivent et tiennent la position avec vous : choisissez bien où vous arrêter. Tenez le plus de vagues possible.';
-    }
-    // Mêlée générale: own rows (CSS .m-ffa), texts
-    const f = settings.mode === 'ffa';
-    E.menu.classList.toggle('m-ffa', f); root.classList.toggle('m-ffa', f);
-    try { ctx.game?.setFfaSettings?.({ bots: settings.fbots, lives: settings.flives, minutes: settings.fmin }); } catch (e) { console.warn('[hud] ffa', e); }
-    for (const [el, v, mn, mx, fmt] of [[E.fbots, settings.fbots, 1, 39, v => String(v)], [E.flives, settings.flives, 1, 15, v => String(v)], [E.fmin, settings.fmin, 3, 30, v => v + ' min']]) {
-      el.value = v; el.nextElementSibling.value = fmt(v); el.style.setProperty('--p', ((v - mn) / (mx - mn) * 100) + '%');
-    }
-    if (f) {
-      E.tagLine.textContent = `MÊLÉE GÉNÉRALE · ${settings.fbots + 1} JOUEURS · CHACUN POUR SOI`;
-      E.desc.textContent = `Tout le monde contre tout le monde ${MT.ffaWhere || 'dans la Citadelle'}, bots compris. Chacun a ${settings.flives} vie${settings.flives > 1 ? 's' : ''} : une mort en coûte une et vous fait réapparaître ailleurs quelques secondes plus tard. Sans vie, vous êtes éliminé. Le dernier encore en lice gagne ; au bout de ${settings.fmin} min, le classement se fait aux vies restantes puis aux éliminations.`;
-    }
-    // Compétitif: R&D + economy and shop (format row, texts)
-    const c = settings.mode === 'comp';
-    E.menu.classList.toggle('m-comp', c);
+    // Mêlée générale
+    try { ctx.game?.setFfaSettings?.({ bots: settings.fbots, score: settings.fscore }); } catch (e) { console.warn('[hud] ffa', e); }
+    E.fbots.value = E.fbots.nextElementSibling.value = settings.fbots; E.fbots.style.setProperty('--p', ((settings.fbots - 1) / 38 * 100) + '%');
+    for (const b of E.fscore.children) b.classList.toggle('on', +b.dataset.v === settings.fscore);
+    // Compétitif: format · Match à mort: target score
     try { ctx.game?.setCompFormat?.(settings.cformat); } catch (e) { console.warn('[hud] comp', e); }
     for (const b of E.cformat.children) b.classList.toggle('on', +b.dataset.v === settings.cformat);
-    if (c) {
-      E.tagLine.textContent = `COMPÉTITIF · ${settings.allies + 1} CONTRE ${settings.enemies} · PREMIER À ${settings.cformat}`;
-      E.desc.textContent = `Recherche & Destruction avec une économie : chaque manche rapporte de l'argent (victoire, défaite, éliminations, pose et désamorçage) et vous achetez armes, gilet, casque, grenades et kit de désamorçage dans la boutique (touche B) pendant la préparation et les 20 premières secondes, près de votre point de départ. Les survivants gardent leur équipement. Pistolets, pistolets-mitrailleurs, fusil à pompe, mitrailleuse, fusils et fusils de précision. Changement de camp à la mi-temps, argent remis à 800 $. Première équipe à ${settings.cformat} manches.`;
-      E.legObj.textContent = 'OBJ poses + désamorçages';
-    }
-    if (g?.pendingMode && g.started) E.note.textContent = 'Mode appliqué à la prochaine partie (Recommencer)';
+    for (const b of E.tscore.children) b.classList.toggle('on', +b.dataset.v === settings.tscore);
+    menu?.refresh(settings);
   }
   function reflectAudio() {
     const a = ctx.audio, muted = !!a?.muted, v = Math.round((a?.volume ?? 1) * 100);
@@ -412,18 +289,14 @@ export function createHud(ctx) {
   E.weather.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (!v || v === settings.weather) return; settings.weather = v; save(settings); applyWeather(true); if (ctx.game?.started) toast(`Météo : ${(WX_LABEL[ctx.world?.weather?.kind] || 'DÉGAGÉ').toLowerCase()}`); });
   for (const k of ['invY', 'assist', 'vib', 'aimT', 'crouchT', 'xhDot', 'xhDyn']) E[k].addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v != null) { settings[k] = +v; save(settings); applySettings(); if (k === 'vib' && +v) ctx.gamepad?.rumble?.(0.5, 0.5, 200); } });
   for (const k of ['rscale', 'fov', 'padSens']) {
-    E[k].addEventListener('input', () => { settings[k] = +E[k].value; E[k].nextElementSibling.value = k === 'rscale' ? E[k].value + ' %' : k === 'fov' ? E[k].value + '°' : (+E[k].value).toFixed(1); E[k].style.setProperty('--p', ((E[k].value - E[k].min) / (E[k].max - E[k].min) * 100) + '%'); if (k !== 'rscale') { save(settings); applySettings(); } });
+    E[k].addEventListener('input', () => { settings[k] = +E[k].value; E[k].nextElementSibling.value = k === 'rscale' ? E[k].value + ' %' : k === 'fov' ? E[k].value + '°' : dec(E[k].value); E[k].style.setProperty('--p', ((E[k].value - E[k].min) / (E[k].max - E[k].min) * 100) + '%'); if (k !== 'rscale') { save(settings); applySettings(); } });
     E[k].addEventListener('change', () => { settings[k] = +E[k].value; save(settings); applySettings(); }); // resolution: re-allocates the render targets, only on release
   }
   E.music.addEventListener('input', () => { ctx.audio?.setMusicVolume?.(E.music.value / 100); reflectAudio(); });
   // ---------------------------------------------------------------- settings panel (RÉGLAGES): tabs, open / close
-  const tabs = $$('.nv-tabs button'), panes = $$('.nv-opts [data-pane]');
+  const tabs = $$('.nv-tabs [data-tab]'), panes = $$('.nv-opts [data-pane]');
   function setTab(t) { for (const b of tabs) b.classList.toggle('on', b.dataset.tab === t); for (const p of panes) p.classList.toggle('on', p.dataset.pane === t); }
-  function showOpts(on) { E.opts.classList.toggle('on', !!on); if (on) { setTab(tabs.find(b => b.classList.contains('on'))?.dataset.tab || 'gfx'); reflectPad(); } }
   for (const b of tabs) b.addEventListener('click', () => setTab(b.dataset.tab));
-  E.optsBtn.addEventListener('click', () => showOpts(true));
-  E.opts.querySelector('.nv-sb-x').addEventListener('click', () => showOpts(false));
-  addEventListener('keydown', e => { if (e.code === 'Escape' && E.opts.classList.contains('on')) showOpts(false); });
   setTab('gfx');
   function reflectPad() {
     const g = ctx.gamepad;
@@ -431,13 +304,13 @@ export function createHud(ctx) {
     E.padSt.classList.toggle('ok', !!g?.connected);
   }
   ev.on('gamepad:connected', reflectPad); ev.on('gamepad:disconnected', reflectPad);
-  const padNav = createPadNav(ctx, root, { isOpts: () => E.opts.classList.contains('on'), closeOpts: () => showOpts(false), tabs: d => { const i = tabs.findIndex(b => b.classList.contains('on')); setTab(tabs[(i + d + tabs.length) % tabs.length].dataset.tab); },
-    back: () => { if (E.sbEnd.classList.contains('on')) { pinEnd(false); return; } if (menuMode === 'pause') E.playBtn.click(); }, play: () => E.playBtn.click() });
+  const menu = createMenu(ctx, root, { act: menuAct, reflectPad });
+  const padNav = createPadNav(ctx, root, { page: () => menu.page, tab: d => menu.cycle(d),
+    back: () => { if (E.sbEnd.classList.contains('on')) pinEnd(false); else if (menu.page !== 'home') menu.goto('home'); else if (menuMode === 'pause') menuAct('resume'); },
+    play: () => menuAct(menuMode === 'pause' ? 'resume' : menuMode === 'end' ? 'replay' : 'play') });
   E.side.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { settings.side = v; save(settings); applySettings(); if (ctx.game?.started) toast('Camp appliqué à la prochaine partie'); } });
   E.skill.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { settings.skill = b.dataset.v; save(settings); applySettings(); if (ctx.game?.started) toast(`Difficulté des ennemis : ${b.textContent}`); } });
-  E.map?.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v && v !== MAP_ID) { for (const b of E.map.children) b.classList.toggle('on', b.dataset.v === v); toast('Chargement de la carte…'); setTimeout(() => switchMap(v), 60); } });
   E.night.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v && v !== settings.night) { settings.night = v; save(settings); applySettings(); if (ctx.game?.started) toast(v === 'night' ? `Ops de nuit : lampe torche sur ${keyL('KeyF')}` : 'Retour au jour'); } });
-  E.obj.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { settings.obj = v; save(settings); applySettings(); if (ctx.game?.started) toast('Objectifs appliqués à la prochaine manche'); } });
   E.zprog.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { settings.zprog = v; save(settings); applySettings(); if (ctx.game?.started && zmode()) toast('Appliqué à partir de la prochaine vague'); } });
   E.sens.addEventListener('input', () => { settings.sens = +E.sens.value; save(settings); applySettings(); });
   for (const k of ['allies', 'enemies']) E[k].addEventListener('change', () => { settings[k === 'allies' && settings.mode === 'zombie' ? 'zallies' : k] = +E[k].value; save(settings); applySettings(); if (ctx.game?.started) toast('Effectifs appliqués à la prochaine partie (Recommencer)'); });
@@ -448,14 +321,13 @@ export function createHud(ctx) {
   E.vol.addEventListener('input', () => { ctx.audio?.setVolume?.(E.vol.value / 100); reflectAudio(); });
   E.cformat.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { settings.cformat = +v; save(settings); applyMode(); if (ctx.game?.started) toast('Format appliqué à la prochaine partie (Recommencer)'); } });
   E.mode.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (!v) return; settings.mode = v; save(settings); applySettings(); if (ctx.game?.started) toast('Mode appliqué à la prochaine partie (Recommencer)'); });
+  for (const k of ['tscore', 'fscore']) E[k].addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { settings[k] = +v; save(settings); applyMode(); } });
   for (const k of ['ccaps', 'cmin', 'cstep', 'clives']) {
     E[k].addEventListener('input', () => { settings[k] = +E[k].value; save(settings); applyMode(); });
     E[k].addEventListener('change', () => { if (ctx.game?.started) toast('Réglage appliqué à la prochaine manche'); });
   }
-  for (const k of ['fbots', 'flives', 'fmin']) {
-    E[k].addEventListener('input', () => { settings[k] = +E[k].value; save(settings); if (k === 'fbots') E[k].nextElementSibling.value = E[k].value; else applyMode(); });
-    E[k].addEventListener('change', () => { applyMode(); if (ctx.game?.started) toast('Réglage appliqué à la prochaine partie (Recommencer)'); });
-  }
+  E.fbots.addEventListener('input', () => { settings.fbots = +E.fbots.value; save(settings); E.fbots.nextElementSibling.value = E.fbots.value; });
+  E.fbots.addEventListener('change', applyMode); // rebuilds the roster: once, when the slider is released
   for (const b of E.mutes) b.addEventListener('click', () => { ctx.audio?.toggleMute?.(); reflectAudio(); });
   ev.on('audio:muted', ({ muted } = {}) => { reflectAudio(); if (!ctx.paused) toast(muted ? 'Son coupé' : 'Son activé', muted ? 'warn' : ''); });
   ev.on('audio:volume', reflectAudio);
@@ -464,31 +336,27 @@ export function createHud(ctx) {
   // ---------------------------------------------------------------- menus
   function showMenu(mode) {
     menuMode = mode;
-    E.menu.classList.remove('main', 'pause', 'end');
-    E.scoresBtn.classList.toggle('hide', mode !== 'end');
     if (mode !== 'end') { E.sbEnd.classList.remove('on'); E.sbEnd.dataset.pinned = ''; }
-    if (!mode) { E.menu.classList.remove('on'); root.classList.remove('is-mainmenu'); return; }
-    E.menu.classList.add('on', mode);
+    menu.show(mode);
+    if (!mode) { root.classList.remove('is-mainmenu'); return; }
     root.classList.toggle('is-mainmenu', mode === 'main');
     E.note.textContent = ''; E.note.classList.remove('err');
     const g = ctx.game;
-    if (mode === 'main') {
-      E.playBtn.querySelector('span').textContent = 'JOUER'; E.restartBtn.classList.add('hide');
-    } else if (mode === 'pause') {
-      E.playBtn.querySelector('span').textContent = 'REPRENDRE'; E.restartBtn.classList.remove('hide');
-      E.restartBtn.querySelector('span').textContent = 'RECOMMENCER';
-      if (isFfa()) E.pinfo.innerHTML = `MÊLÉE GÉNÉRALE &nbsp;·&nbsp; VIES <b>${ctx.player?.ffa?.out ? 0 : ctx.player?.ffa?.lives ?? 0}</b> &nbsp;·&nbsp; ÉLIMINATIONS <b>${ctx.player?.stats?.kills ?? 0}</b> &nbsp;·&nbsp; EN LICE <b>${g?.remaining ?? 0}</b>`;
-      else if (zmode()) E.pinfo.innerHTML = `VAGUE <b>${g?.zombie?.wave ?? 0}</b> &nbsp;·&nbsp; ZOMBIES ÉLIMINÉS <b>${g?.zombie?.kills ?? 0}</b>`;
-      else E.pinfo.innerHTML = `MANCHE <b>${g?.round ?? 1}</b> &nbsp;·&nbsp; SCORE <b class="u">${g?.score?.us ?? 0}</b> — <b class="t">${g?.score?.them ?? 0}</b>` +
-        (isCtf() ? ` &nbsp;·&nbsp; CAPTURES <b class="u">${g?.caps?.us ?? 0}</b> — <b class="t">${g?.caps?.them ?? 0}</b> &nbsp;·&nbsp; CÔTÉ <b>${ctx.player?.team === 'DEF' ? 'CITADELLE' : 'PORT'}</b>`
-          : ` &nbsp;·&nbsp; CAMP <b>${ctx.player?.team === 'DEF' ? 'DÉFENSE' : 'ATTAQUE'}</b>`);
+    if (mode === 'pause') {
+      const p = ctx.player, sc = `<b class="u">${g?.score?.us ?? 0}</b> — <b class="t">${g?.score?.them ?? 0}</b>`, b = v => `<b>${v}</b>`;
+      const info = isFfa() ? [['Vos points', b(g.scoreOf(p))], ['Objectif', b(g.scoreToWin)], ['Place', b(g.placeOf(p) ? ord(g.placeOf(p)) : '—')], ['Éliminations', b(p?.stats?.kills ?? 0)]]
+        : zmode() ? [['Vague', b(g?.zombie?.wave ?? 0)], ['Zombies éliminés', b(g?.zombie?.kills ?? 0)]]
+        : isTdm() ? [['Score', sc], ['Objectif', b(g.scoreToWin)], ['Éliminations', b(p?.stats?.kills ?? 0)]]
+        : [['Manche', b(g?.round ?? 1)], ['Score', sc], ...(isCtf() ? [['Captures', `<b class="u">${g?.caps?.us ?? 0}</b> — <b class="t">${g?.caps?.them ?? 0}</b>`]] : []),
+          ['Camp', b(isCtf() ? (p?.team === 'DEF' ? 'Citadelle' : 'Port') : p?.team === 'DEF' ? 'Défense' : 'Attaque')]];
+      E.pinfo.innerHTML = `<p>${esc(modeName(g?.mode))}</p>` + info.map(([l, v]) => `<div><small>${l}</small>${v}</div>`).join('');
     } else if (mode === 'end') {
       const won = !!(g?.lastResult ? (g.score?.us ?? 0) > (g.score?.them ?? 0) : endWon);
       E.result.className = 'nv-result ' + (won ? 'win' : 'lose');
       E.result.querySelector('.r').textContent = won ? 'VICTOIRE' : 'DÉFAITE';
       E.result.querySelector('.u').textContent = g?.score?.us ?? 0;
       E.result.querySelector('.t').textContent = g?.score?.them ?? 0;
-      E.result.querySelector('.note').textContent = won ? 'MISSION ACCOMPLIE — LA VILLE EST À VOUS' : 'L\'ESCOUADE ADVERSE L\'EMPORTE';
+      E.result.querySelector('.note').textContent = won ? 'Mission accomplie, la ville est à vous' : 'L\'escouade adverse l\'emporte';
       if (zmode()) {
         E.result.className = 'nv-result lose zm'; E.result.querySelector('.r').textContent = 'SUBMERGÉS';
         E.result.querySelector('.u').textContent = g?.zombie?.wave ?? 0; E.result.querySelector('.t').textContent = g?.zombie?.kills ?? 0;
@@ -496,35 +364,39 @@ export function createHud(ctx) {
         try { rec = JSON.parse(localStorage.getItem('nova.zrecord')); } catch { /* private mode */ }
         const best = !rec || w > rec.wave || (w === rec.wave && k > rec.kills);
         if (best) try { localStorage.setItem('nova.zrecord', JSON.stringify({ wave: w, kills: k })); } catch { /* private mode */ }
-        E.result.querySelector('.note').textContent = `VAGUE ATTEINTE · ZOMBIES ÉLIMINÉS — ` + (best ? 'NOUVEAU RECORD' : `RECORD : VAGUE ${rec.wave} · ${rec.kills}`);
+        E.result.querySelector('.note').textContent = `Vague atteinte · zombies éliminés. ` + (best ? 'Nouveau record !' : `Record : vague ${rec.wave}, ${rec.kills} éliminés`);
       }
       if (isFfa()) {
-        const pl = ctx.player?.ffa?.place ?? g?.lastResult?.place ?? 0, w = g?.winner;
+        const pl = g.lastResult?.place ?? g.placeOf(ctx.player) ?? 0, sc = g.lastResult?.score ?? g.score;
         E.result.className = 'nv-result ffa ' + (pl === 1 ? 'win' : 'lose');
-        E.result.querySelector('.r').textContent = pl === 1 ? 'DERNIER SURVIVANT' : `${ord(pl).toUpperCase()} PLACE`;
-        E.result.querySelector('.u').textContent = ord(pl); E.result.querySelector('.t').textContent = ctx.player?.stats?.kills ?? 0;
-        E.result.querySelector('.note').textContent = pl === 1 ? 'PLACE · ÉLIMINATIONS — PERSONNE NE VOUS A EU' : `PLACE · ÉLIMINATIONS — VAINQUEUR : ${(w?.name || '?').toUpperCase()}`;
+        E.result.querySelector('.r').textContent = pl === 1 ? 'VICTOIRE' : `${ord(pl).toUpperCase()} PLACE`;
+        E.result.querySelector('.u').textContent = sc.us; E.result.querySelector('.t').textContent = sc.them;
+        E.result.querySelector('.note').textContent = pl === 1 ? 'Vos points et ceux du deuxième' : `Vos points et ceux du vainqueur, ${g.lastResult?.winner || '?'}`;
       }
-      E.playBtn.querySelector('span').textContent = 'REJOUER'; E.restartBtn.classList.add('hide');
       const p = ctx.player, s = p ? stat(p) : me, kills = s.kills ?? me.kills, deaths = s.deaths ?? me.deaths;
       const cells = [
-        [kills, 'ÉLIMINATIONS'], [deaths, 'MORTS'], [(kills / Math.max(1, deaths)).toFixed(2), 'RATIO É/M'],
-        [me.kills ? Math.round(me.hs / me.kills * 100) + '%' : '0%', 'TIRS À LA TÊTE'],
-        [me.shots ? Math.round(me.hits / me.shots * 100) + '%' : '—', 'PRÉCISION'], [p?.stats?.score ?? kills * 100, 'SCORE'],
+        [kills, 'Éliminations'], [deaths, 'Morts'], [(kills / Math.max(1, deaths)).toFixed(2).replace('.', ','), 'Éliminations par mort'],
+        [me.kills ? Math.round(me.hs / me.kills * 100) + '%' : '0%', 'Tirs à la tête'],
+        [me.shots ? Math.round(me.hits / me.shots * 100) + '%' : '—', 'Précision'], [p?.stats?.score ?? kills * 100, 'Score'],
       ];
       E.statgrid.innerHTML = cells.map(([v, l]) => `<div class="nv-stat"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
     }
   }
   let endWon = false;
   function lock() { try { input?.requestLock?.(); } catch { /* handled by pointerlockerror */ } }
-  E.playBtn.addEventListener('click', () => {
+  // buttons of the menus (hud/menu.js)
+  function menuAct(a) {
     const g = ctx.game;
-    if (menuMode === 'end') { restart(); return; }
-    if (g && !g.started) applyWeather(true);
-    lock();
-    if (g && !g.started) g.start?.();
-  });
-  E.restartBtn.addEventListener('click', restart);
+    if (a === 'resume') { // back from « Changer de mode »: the current game keeps its own mode
+      if (g?.started && settings.mode !== g.mode) { settings.mode = g.mode; save(settings); applySettings(); }
+      lock();
+    } else if (a === 'play') {
+      if (g?.started) { restart(); return; } // chosen while another game was on
+      applyWeather(true); lock(); g?.start?.();
+    } else if (a === 'replay' || a === 'restart') restart();
+    else if (a === 'modes') showMenu('main');
+    else if (a === 'scores') pinEnd(!E.sbEnd.classList.contains('on'));
+  }
   function restart() {
     const g = ctx.game;
     if (!g?.restart) { location.reload(); return; }
@@ -773,7 +645,6 @@ export function createHud(ctx) {
     }
   }
   const pinEnd = on => { E.sbEnd.dataset.pinned = on ? '1' : ''; toggleEndScores(on); };
-  E.scoresBtn.addEventListener('click', () => pinEnd(!E.sbEnd.classList.contains('on')));
   E.sbEnd.querySelector('.nv-sb-x').addEventListener('click', () => pinEnd(false));
   addEventListener('keydown', e => { if (e.code === 'Escape' && E.sbEnd.classList.contains('on')) pinEnd(false); });
 
@@ -1032,5 +903,5 @@ export function createHud(ctx) {
   }
   let matchExitScheduled = false;
 
-  return { update, toast, banner, showMenu };
+  return { update, toast, banner, showMenu, get coversScene() { return menu.covers; } };
 }

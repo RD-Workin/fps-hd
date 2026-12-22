@@ -136,6 +136,7 @@ function perfTick(dt, botsMs) {
 }
 
 const clock = new THREE.Clock();
+let lastDraw = 0;
 function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(clock.getDelta(), 1 / 20);
@@ -160,6 +161,9 @@ function frame() {
   ctx.audio.update?.(dt);
   ctx.hud.update(dt);
   ctx.input.endFrame();
+  // home menu: a picture hides the map, twice a second is enough to keep shadows and shaders ready (quiet fan, smooth menu)
+  if (ctx.hud.coversScene && performance.now() - lastDraw < 500) return;
+  lastDraw = performance.now();
   if (!contextLost) ctx.world.render(dt);
   perfTick(dt, botsMs || 0);
 }
