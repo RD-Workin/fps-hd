@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { track } from '../core/loading.js';
 import { patchViewmodel, getMaterials } from './viewmodel.js';
 
 const URL = (import.meta.env?.BASE_URL ?? '/') + 'assets/weapons/weapons.glb';
@@ -21,7 +22,7 @@ export const hdWeapons = (typeof location !== 'undefined' && /[?&]hd=0\b/.test(l
       (lib[m[2]] ||= {})[m[1]] = o;
     }
     res(lib);
-  }, undefined, e => { console.warn('[weapon] HD models unavailable', e); res(null); }));
+  }, track('weapons.glb'), e => { console.warn('[weapon] HD models unavailable', e); res(null); }));
 export const hdLib = () => lib;
 // The M50 Magnum's source model ships HEIGHT maps (grey, ~127) in the normal-map slot of its slide, frame and grip. Read
 // as a normal map, grey 127 decodes to a ~zero vector: normalize(0) is NaN on real GPUs (Metal / D3D; the software

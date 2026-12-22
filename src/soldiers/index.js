@@ -6,6 +6,7 @@
 // While the asset loads (or if it fails) the procedural model from bots/model.js is shown.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { track } from '../core/loading.js';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -59,7 +60,7 @@ export function preloadSoldiers(renderer) {
   const loader = new GLTFLoader().setKTX2Loader(ktx2).setMeshoptDecoder(MeshoptDecoder);
   // v2: one uniform per side. The glb carries the attackers' albedo; the defenders' (same atlas) is a separate WebP.
   const defAlbedo = new THREE.TextureLoader().loadAsync(BASE + 'soldier_def_albedo.webp').catch(e => { console.warn('[soldiers] defenders albedo unavailable', e); return null; });
-  assetPromise = Promise.all([loader.loadAsync(BASE + 'soldier.glb'), defAlbedo]).then(([g, defMap]) => (asset = prepare(g, defMap))).catch(e => { console.warn('[soldiers] HD model unavailable, procedural fallback', e); return null; });
+  assetPromise = Promise.all([loader.loadAsync(BASE + 'soldier.glb', track('soldier.glb')), defAlbedo]).then(([g, defMap]) => (asset = prepare(g, defMap))).catch(e => { console.warn('[soldiers] HD model unavailable, procedural fallback', e); return null; });
   return assetPromise;
 }
 

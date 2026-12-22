@@ -14,6 +14,8 @@ import { createGrenades } from './grenades/index.js';
 import { preloadSoldiers } from './soldiers/index.js';
 import { chunkStatics } from './core/chunks.js';
 import { createGamepad } from './core/gamepad.js';
+import { loading } from './core/loading.js';
+import { hdWeapons } from './weapon/hdskin.js';
 
 // ---- renderer / scene / camera (shared) ----
 const app = document.getElementById('app');
@@ -39,6 +41,7 @@ const ctx = {
   physics: new Physics(),
   time: 0,          // seconds since start (game clock, paused when paused)
   paused: true,
+  loading: true,    // loading screen up: nothing is simulated or drawn (see start() below)
   actors: [],       // [player, ...bots] — every Actor
   effects: null,    // set by weapon module (impacts/tracers/muzzle), optional for others
 };
@@ -62,14 +65,10 @@ ctx.refreshActors();
 ctx.game.init?.();
 window.__ctx = ctx; window.__THREE = THREE; // debug
 
-// Shader warm-up: compile every material in the scene (incl. hidden ones: muzzle flash, impacts, blood, bomb, explosion,
-// killcam ghost) while the menu is shown, so the first shot / plant / explosion does not freeze the game for a moment.
-// Runs again once the HD soldiers are in. Uses the parallel-compile extension when available (no main-thread stall).
-const warmShaders = () => { try { renderer.compileAsync(scene, camera).catch(() => {}); } catch { /* old three */ } };
-setTimeout(warmShaders, 0);
-preloadSoldiers(renderer)?.then(() => setTimeout(warmShaders, 500));
+// Night and rain change the lights / shaders: compile them in the menu, not at the first frame of the round.
+const warmShaders = () => { if (!ctx.loading) ctx.world.prewarm(); };
 ctx.events.on('world:night', () => setTimeout(warmShaders, 0));
-ctx.events.on('world:weather', () => setTimeout(warmShaders, 0)); // rain shaders // Ops de nuit changes the light count: recompile in the menu
+ctx.events.on('world:weather', () => setTimeout(warmShaders, 0));
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
@@ -137,6 +136,7 @@ const clock = new THREE.Clock();
 function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(clock.getDelta(), 1 / 20);
+  if (ctx.loading) return;
   ctx.gamepad.update(dt);
   // fast-forward (hud/fastforward.js): while the player is dead, holding X runs the simulation FF_STEPS times per frame
   const steps = !ctx.paused && ctx.fastForward?.active ? ctx.fastForward.steps : 1;
@@ -160,3 +160,29 @@ function frame() {
   perfTick(dt, botsMs || 0);
 }
 frame();
+
+// Loading screen -> menu. Everything the first round needs is loaded, sent to the GPU, compiled and drawn once behind the
+// loading screen (four views around the menu camera: shadow bake, post-processing, driver pipelines), then the menu opens.
+// Before, the menu came first and the temporary procedural map, the downloads and the shaders all ran behind it.
+async function start() {
+  const next = () => new Promise(r => { requestAnimationFrame(r); setTimeout(r, 1000); }); // the timeout: tab in the background
+  await loading.wait(Promise.all([ctx.world.ready, preloadSoldiers(renderer), hdWeapons]));
+  await next(); // skins and soldiers swapped in by their own callbacks
+  loading.step(0.05, 'Préparation des textures');
+  const r = await Promise.race([
+    ctx.world.prewarm({ budget: 40, onProgress: k => loading.step(0.05 + 0.35 * k, k < 1 ? 'Préparation des textures' : 'Préparation des lumières et des matériaux') }),
+    new Promise(ok => setTimeout(ok, 60000, { textures: 0, materials: 0 })), // a lost WebGL context never reports its shaders ready
+  ]);
+  const rot = camera.quaternion.clone(), up = new THREE.Vector3(0, 1, 0);
+  for (let i = 0; i < 4; i++) {
+    loading.step(0.75 + 0.06 * i, 'Dernières vérifications'); await next();
+    camera.quaternion.copy(rot).premultiply(new THREE.Quaternion().setFromAxisAngle(up, i * Math.PI / 2));
+    const hidden = i ? [] : camera.children.filter(o => !o.visible); // first view: with the weapon in hand
+    for (const o of hidden) o.visible = true;
+    if (!contextLost) ctx.world.render(0);
+    for (const o of hidden) o.visible = false;
+  }
+  camera.quaternion.copy(rot); clock.getDelta();
+  window.__prewarmed = r; console.log('[main] ready:', r.textures, 'textures,', r.materials, 'materials,', Math.round(performance.now()), 'ms');
+}
+start().catch(e => console.warn('[main] preparation', e)).then(() => { ctx.loading = false; loading.done(); });
