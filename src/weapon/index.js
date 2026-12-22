@@ -192,6 +192,7 @@ export function createWeapon(ctx) {
       const g = f.mag;
       k.hdMag = true;
       if (pistol) { k.PULL.set(0, -0.95, 0.31).normalize(); g.grab.y = g.bottom + 0.012; }
+      if (g.pull) k.PULL.copy(g.pull);
       k.MH.copy(g.grab).sub(k.PALM);
       k.PULL_D = Math.max(0.05, g.top - g.well) + 0.05; k.INSERT_D = Math.max(0.03, g.top - g.well) + 0.012;
     }

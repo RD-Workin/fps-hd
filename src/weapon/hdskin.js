@@ -1,4 +1,4 @@
-// HD look for the arsenal (public/assets/weapons/weapons.glb, built by scripts/gfx/weapons_hd/export.py from CC0 models):
+// HD look for the arsenal (public/assets/weapons/*.glb, built by scripts/gfx/{weapons_hd,arsenal_hd,sniper_hd} from CC0 models):
 // the procedural kits keep doing everything (hands, reload / pump / bolt animation pivots, muzzle, ejection, ADS); only
 // their gun body is swapped for the HD model, at life size, rear and centre on the procedural body (fitMatrix).
 // The procedural moving parts (magazine, charging handle, slide, pump, bolt) are hidden: the HD body carries its own.
@@ -10,12 +10,13 @@ import { track } from '../core/loading.js';
 import { patchViewmodel, getMaterials } from './viewmodel.js';
 
 const BASE = (import.meta.env?.BASE_URL ?? '/') + 'assets/weapons/';
-// weapons.glb = the whole arsenal; sniper.glb = the SR-8 (scripts/gfx/sniper_hd/build.mjs), a textured scan-quality model with
-// its moving parts as named meshes (mag, bolt, bolt_handle). If it fails to load, the SR-8 keeps its older weapons.glb look.
+// weapons.glb = NV-4, G45, M50; arsenal.glb = the eight others (scripts/gfx/arsenal_hd), sniper.glb = the SR-8
+// (scripts/gfx/sniper_hd): textured models with their moving parts as named meshes (NAMED below). A weapon whose file fails to
+// load keeps its procedural kit.
 const loadGlb = f => new Promise((res, rej) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(BASE + f, res, track(f), rej));
 let lib = null;
 export const hdWeapons = (typeof location !== 'undefined' && /[?&]hd=0\b/.test(location.search)) ? Promise.resolve(null)
-  : Promise.all([loadGlb('weapons.glb'), loadGlb('sniper.glb').catch(e => { console.warn('[weapon] sniper.glb unavailable', e); return null; })]).then(([g, sr8]) => {
+  : Promise.all([loadGlb('weapons.glb'), ...['arsenal.glb', 'sniper.glb'].map(f => loadGlb(f).catch(e => { console.warn('[weapon]', f, 'unavailable', e); return null; }))]).then(([g, ...named]) => {
     const L = {};
     fixHeightMaps(g.scene);
     g.scene.updateMatrixWorld(true);
@@ -24,10 +25,13 @@ export const hdWeapons = (typeof location !== 'undefined' && /[?&]hd=0\b/.test(l
       dropStrays(o);
       (L[m[2]] ||= {})[m[1]] = o;
     }
-    if (sr8) {
-      sr8.scene.updateMatrixWorld(true);
-      const w = sr8.scene.getObjectByName('w_sniper'), w3 = sr8.scene.getObjectByName('w3_sniper');
-      if (w && w3) { L.sniper = { w, w3 }; ANCHOR.sniper = SR8.anchor; VM_FIT.sniper = SR8.fit; }
+    for (const q of named) {
+      if (!q) continue;
+      q.scene.updateMatrixWorld(true);
+      for (const id in NAMED) {
+        const w = q.scene.getObjectByName('w_' + id), w3 = q.scene.getObjectByName('w3_' + id); if (!w || !w3) continue;
+        L[id] = { w, w3 }; ANCHOR[id] = NAMED[id].anchor; VM_FIT[id] = NAMED[id].fit;
+      }
     }
     return lib = L;
   }).catch(e => { console.warn('[weapon] HD models unavailable', e); return null; });
@@ -84,15 +88,6 @@ const VM_K = 1 / 0.88;
 export const GRIP_TOP = new THREE.Vector3(0, -0.0525, 0.084);
 export const ANCHOR = {
   rifle:   { grip: [-0.155, 0.03], fore: [0.12, 0.055] },
-  enclume: { grip: [-0.13, 0.035], fore: [0.10, 0.065] },
-  kr7:     { grip: [-0.195, 0.01], fore: [0.08, 0.055] },
-  c2:      { grip: [-0.07, 0.005], fore: [0.10, -0.02] },
-  sr3:     { grip: [-0.075, 0.0], fore: [0.09, -0.01] },
-  sniper:  { grip: [-0.14, -0.01], fore: [0.15, -0.02] },
-  brisant: { grip: [-0.255, 0.015], fore: [0.08, 0.03] },
-  frelon:  { grip: [-0.05, 0.045], fore: [0.045, 0.05] },
-  vega:    { grip: [-0.15, 0.025], fore: [-0.02, 0.05] },
-  p9:      { grip: [-0.04, 0.0], fore: null },
   g45:     { grip: [-0.07, 0.0], fore: null },
   m50:     { grip: [-0.065, 0.0], fore: null },
 };
@@ -105,23 +100,25 @@ export const ANCHOR = {
 // measured on side views of weapons.glb (scripts/weapons/lab, lab.side(id, window, magBox))
 export const VM_FIT = {
   rifle:   { palm: [0.10, 0.034], sight: [[-0.171, 0.128], [0.236, 0.129]], mag: [-0.095, 0.005, -0.14, 0.06] },
-  enclume: { palm: [0.10, 0.026], sight: [[-0.215, 0.125], [0.185, 0.128]], mag: [-0.152, 0.0, -0.15, 0.06] },
-  kr7:     { palm: [0.14, 0.045], sight: [[0.07, 0.124], [0.405, 0.125]], mag: [-0.066, 0.095, -0.14, 0.05], cut: 0.04 },
-  c2:      { palm: [0.07, 0.035], sight: [[-0.135, 0.118], [0.30, 0.118]], mag: [-0.06, 0.03, -0.12, 0.0] },
-  sr3:     { palm: [0.11, -0.014], sight: [[-0.22, 0.088], [-0.03, 0.088]], mag: [-0.04, 0.045, -0.11, -0.02] },
-  sniper:  { palm: [0.19, -0.016], sight: [[-0.30, 0.152], [0.0, 0.152]], mag: null },
-  brisant: { palm: [0.09, 0.018], sight: [[-0.10, 0.093], [0.49, 0.084]], mag: null },
-  frelon:  { palm: [0.05, 0.043], sight: [[-0.125, 0.153], [0.095, 0.15]], mag: [-0.065, 0.0, -0.2, -0.0], cut: -0.035 },
-  vega:    { palm: [-0.04, 0.015], sight: [[-0.21, 0.139], [0.0, 0.142]], mag: [-0.145, -0.095, -0.15, 0.045] },
-  p9:      { palm: null, sight: [[-0.065, 0.057], [0.085, 0.055]], mag: [-0.09, -0.015, -0.06, 0.03] },
   g45:     { palm: null, sight: [[-0.07, 0.076], [0.10, 0.075]], mag: [-0.11, -0.02, -0.08, 0.05], minTris: 30 },
   m50:     { palm: null, sight: [[-0.075, 0.076], [0.13, 0.078]], mag: [-0.11, -0.04, -0.083, -0.065], minTris: 100, procMag: true },
 };
-// SR-8 of sniper.glb: points in the model's OWN axes (own: bore on x = 0), not from its bbox centre.
+// Models with named moving parts (arsenal.glb, sniper.glb): points in the model's OWN axes (own: bore on x = 0), not from its
+// bbox centre; `named`: meshes mag, slide / charger, pump, bolt, bolt_handle are the moving parts. They are added to the two tables above.
 //  bolt = [along, up] of the bolt axis, knob = [along, up, right] of its handle knob (right hand while the bolt is worked)
-const SR8 = {
-  anchor: { own: true, grip: [-0.335, 0.0], fore: [0.02, 0.02] },
-  fit: { palm: [0.02, 0.026], sight: [[-0.256, 0.086], [-0.155, 0.086]], mag: [-0.245, -0.155, -0.045, 0.004], named: true, bolt: [-0.225, 0.0507], knob: [-0.2246, 0.0225, 0.036] },
+//  straight: stock without a pistol grip; pull: direction the magazine comes out (default down)
+const own = (anchor, fit) => ({ anchor: { own: true, ...anchor }, fit: { named: true, ...fit } });
+const NAMED = {
+  sniper: own({ grip: [-0.335, 0.0], fore: [0.02, 0.02], straight: true },
+    { palm: [0.02, 0.026], sight: [[-0.256, 0.086], [-0.155, 0.086]], mag: [-0.245, -0.155, -0.045, 0.004], bolt: [-0.225, 0.0507], knob: [-0.2246, 0.0225, 0.036] }),
+  p9: own({ grip: [-0.02, 0.03], fore: null }, { palm: null, sight: [[-0.015, 0.078], [0.165, 0.077]], mag: [-0.03, 0.03, -0.052, 0.03] }),
+  frelon: own({ grip: [-0.165, -0.045], fore: [0.21, 0.0], pull: [-1, 0, 0] }, { palm: [0.21, -0.021], sight: [[-0.131, 0.034], [0.177, 0.033]], mag: [0.117, 0.148, -0.009, 0.009] }),
+  vega: own({ grip: [0.047, -0.039], fore: [0.172, -0.034] }, { palm: [0.165, -0.03], sight: [[-0.026, 0.0885], [0.163, 0.0885]], mag: [-0.132, -0.043, -0.196, -0.1] }),
+  brisant: own({ grip: [-0.2, -0.03], fore: [0.05, -0.025], straight: true }, { palm: [0.05, -0.042], sight: [[0.028, 0.0155], [0.306, 0.0145]], mag: null }),
+  enclume: own({ grip: [-0.175, -0.055], fore: [0.12, -0.012] }, { palm: [0.14, -0.034], sight: [[0.028, 0.045], [0.52, 0.045]], mag: [-0.031, 0.121, -0.204, -0.05] }),
+  c2: own({ grip: [-0.085, -0.06], fore: [0.2, -0.015] }, { palm: [0.2, -0.037], sight: [[-0.07, 0.048], [0.35, 0.05]], mag: [0.016, 0.103, -0.205, -0.08] }),
+  kr7: own({ grip: [-0.175, -0.055], fore: [0.12, -0.012] }, { palm: [0.13, -0.034], sight: [[0.028, 0.045], [0.39, 0.045]], mag: [-0.067, 0.078, -0.202, -0.06] }),
+  sr3: own({ grip: [-0.245, -0.045], fore: [0.06, -0.02], straight: true }, { palm: [0.06, -0.034], sight: [[-0.205, 0.0465], [-0.005, 0.0465]], mag: [-0.149, -0.078, -0.08, -0.045], bolt: [-0.2, 0.001], knob: [-0.206, -0.002, 0.024] }),
 };
 // inverse of the model's placement frame: translation only (meshopt quantization puts a dequantization scale on the
 // mesh node itself, which must stay in the mesh matrix)
@@ -148,7 +145,7 @@ export function fitMatrix(src, id, k = VM_K) {
 
 // split each mesh of an HD model into body / magazine index buffers (same vertex buffers): see VM_FIT.mag.
 // Returns Map(mesh -> { body, mag }) (mag null when nothing selected); cached per model.
-const partName = o => o.name.replace(/^lo_/, ''); // named moving parts (sniper.glb)
+const partName = o => o.name.replace(/^lo_|_\d+$/g, ''); // named moving parts (NAMED); the loader numbers repeated names
 const splits = new Map();
 export function splitMag(src, id) {
   if (splits.has(src)) return splits.get(src);
@@ -232,7 +229,7 @@ function wearHD(m) {
   m.customProgramCacheKey = () => 'vmhd' + (wood ? 'w' : '');
   return m;
 }
-const vmMat = src => { if (!vmMats.has(src)) { const m = /^sr8_/.test(src.name) ? patchViewmodel(src.clone()) : wearHD(patchViewmodel(src.clone())); /* the SR-8 textures carry their own wear */ m.envMapIntensity = 1.1; vmMats.set(src, m); } return vmMats.get(src); };
+const vmMat = src => { if (!vmMats.has(src)) { const m = /^(sr8|tx)_/.test(src.name) ? patchViewmodel(src.clone()) : wearHD(patchViewmodel(src.clone())); /* textures with their own wear */ m.envMapIntensity = 1.1; vmMats.set(src, m); } return vmMats.get(src); };
 
 // swap the first-person body of a kit. Returns null, or the fitted points (vm.rifle space) used by index.js:
 // { sightY, rear, front (sight line), palm (left-hand pad rest, null = keep the kit's), mag: { grab, top, bottom, h } | null }
@@ -245,7 +242,7 @@ export function skinViewmodel(vm, id, L = lib) {
   if (box.isEmpty()) return null;
   const procTop = box.max.y;
   const { m, sb, top, muzzle } = fitMatrix(src, id);
-  const F = VM_FIT[id] || {}, own = !!ANCHOR[id]?.own, pt = a => anchorPt(sb, a, own).applyMatrix4(m);
+  const F = VM_FIT[id] || {}, A = ANCHOR[id], pt = a => anchorPt(sb, a, A?.own).applyMatrix4(m);
   if (vm.muzzle) vm.muzzle.position.copy(muzzle);
   // left hand: its pad just under the HD handguard / pump. Its meshes move in an inner group (the hand group itself is
   // animated by the reload, about this palm point)
@@ -261,7 +258,7 @@ export function skinViewmodel(vm, id, L = lib) {
     vm.leftHand.add(inner);
   }
   const hd = new THREE.Group(); hd.name = 'hd-' + id; hd.matrixAutoUpdate = false; hd.matrix.copy(m);
-  const fi = frameInv(src), parts = splitMag(src, id), magMeshes = [], boltMeshes = [];
+  const fi = frameInv(src), parts = splitMag(src, id), magMeshes = [], boltMeshes = [], sliding = [];
   src.traverse(o => { if (o.isMesh) {
     const mat = Array.isArray(o.material) ? o.material.map(vmMat) : vmMat(o.material), local = new THREE.Matrix4().copy(o.matrixWorld).premultiply(fi);
     const { body, mag } = parts.get(o);
@@ -270,7 +267,8 @@ export function skinViewmodel(vm, id, L = lib) {
     const c = new THREE.Mesh(body, mat);
     c.name = o.name; c.matrixAutoUpdate = false; c.matrix.copy(local); // relative to the model root
     c.frustumCulled = false; c.renderOrder = 10; c.receiveShadow = true; c.userData.hd = true; hd.add(c);
-    if (F.bolt && /^bolt/.test(o.name)) boltMeshes.push(c);
+    if (F.bolt && /^bolt/.test(partName(o))) boltMeshes.push(c);
+    const to = !F.named ? null : /^(slide|charger)$/.test(partName(o)) ? vm.charger : partName(o) === 'pump' ? vm.pump : null; if (to) sliding.push([c, to]);
   } });
   vm.rifle.add(hd);
   for (const o of meshes) o.visible = false;
@@ -291,7 +289,10 @@ export function skinViewmodel(vm, id, L = lib) {
     const low = Math.min(well, bb.max.y);
     magInfo = { grab: new THREE.Vector3((bb.min.x + bb.max.x) / 2, bb.min.y + 0.35 * (low - bb.min.y), (bb.min.z + bb.max.z) / 2),
       top: bb.max.y, bottom: bb.min.y, well: low, h, centerZ: (bb.min.z + bb.max.z) / 2 };
+    if (A?.pull) { magInfo.pull = new THREE.Vector3(...A.pull); magInfo.grab.set(bb.min.x + 0.35 * (bb.max.x - bb.min.x), (bb.min.y + bb.max.y) / 2, magInfo.centerZ); }
   }
+  // HD slide / charging handle / pump: carried by the kit's own group, which index.js moves along the barrel
+  for (const [c, to] of sliding) { to.updateMatrix(); c.matrix.premultiply(new THREE.Matrix4().copy(to.matrix).invert().multiply(m)); to.add(c); }
   // HD bolt: the handle turns and slides with vm.bolt (pivot on the bolt axis), the cocking piece (vm.boltTail) only slides
   let bolt = null;
   if (boltMeshes.length && vm.bolt) {
@@ -299,7 +300,7 @@ export function skinViewmodel(vm, id, L = lib) {
     vm.boltTail = new THREE.Group(); vm.rifle.add(vm.boltTail);
     vm.bolt.position.copy(axis); vm.boltTail.position.copy(axis);
     const to = new THREE.Matrix4().makeTranslation(-axis.x, -axis.y, -axis.z).multiply(m);
-    for (const c of boltMeshes) { c.matrix.premultiply(to); (c.name === 'bolt' ? vm.boltTail : vm.bolt).add(c); }
+    for (const c of boltMeshes) { c.matrix.premultiply(to); (partName(c) === 'bolt' ? vm.boltTail : vm.bolt).add(c); }
     bolt = { axis, knob: pt(F.knob) };
     if (vm.eject) vm.eject.position.copy(axis).add(_v.set(0.02, 0.012, 0));
   }
