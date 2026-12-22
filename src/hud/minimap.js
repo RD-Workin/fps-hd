@@ -139,6 +139,16 @@ export function createMinimap(ctx, canvas, zoneEl) {
       toMini(c.center.x, c.center.z, pt);
       g.fillStyle = `rgba(200, 205, 210, ${(0.45 * dens).toFixed(2)})`; g.beginPath(); g.arc(pt.x, pt.y, ctx.grenades.smokeRadius(c) * PPM, 0, Math.PI * 2); g.fill();
     }
+    // supply crate, zone of the mortar strike on its way
+    if (ctx.supply?.active) {
+      toMini(ctx.supply.position.x, ctx.supply.position.z, pt);
+      g.fillStyle = '#59e08a'; g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 1; g.beginPath(); g.rect(pt.x - 5, pt.y - 5, 10, 10); g.fill(); g.stroke();
+      g.fillStyle = '#0b2415'; g.fillRect(pt.x - 1, pt.y - 3.5, 2, 7); g.fillRect(pt.x - 3.5, pt.y - 1, 7, 2);
+    }
+    if (ctx.strike?.active) {
+      toMini(ctx.strike.target.x, ctx.strike.target.z, pt);
+      g.fillStyle = 'rgba(255, 150, 40, .22)'; g.strokeStyle = '#ffa028'; g.lineWidth = 2; g.beginPath(); g.arc(pt.x, pt.y, ctx.strike.radius * PPM, 0, Math.PI * 2); g.fill(); g.stroke();
+    }
     const now = ctx.time || 0;
     const actors = ctx.actors || [];
     // enemies: while recently firing, or all of them while the recon drone flies (out of range = small dot on the rim)

@@ -177,7 +177,7 @@ export function createCompetitive(ctx, game, R) {
   ctx.events?.on?.('actor:killed', ({ killer, victim, weapon } = {}) => {
     if (!game.cmode || !killer || !victim || killer === victim || !game.started) return;
     if (!foes(killer, victim)) { addMoney(killer, E.TEAMKILL, 'teamkill'); return; }
-    const wid = weapon === 'frag' ? weapon : killer.isPlayer ? ctx.weapon?.current : killer.weaponId;
+    const wid = weapon === 'frag' || weapon === 'strike' ? weapon : killer.isPlayer ? ctx.weapon?.current : killer.weaponId;
     addMoney(killer, ARSENAL[wid]?.reward ?? E.OTHER_KILL, 'kill');
   });
   ctx.events?.on?.('bomb:planted', ({ actor } = {}) => { if (game.cmode) addMoney(actor, E.PLANT_BONUS, 'plant'); });

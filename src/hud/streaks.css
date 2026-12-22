@@ -1,0 +1,15 @@
+/* Kill streak rewards: one tile each above the health panel (count, key when ready, countdown while active) */
+.nv-streaks { position: absolute; left: 20px; bottom: 152px; display: none; gap: 5px; }
+.nv-streaks.on { display: flex; }
+.nv-streaks .t { position: relative; display: grid; grid-template-columns: 24px auto; column-gap: 7px; align-items: center; min-width: 88px; padding: 5px 10px 6px 8px; box-sizing: border-box;
+  color: var(--dim); background: var(--panel); border-bottom: 2px solid rgba(255, 255, 255, .16); overflow: hidden; }
+.nv-streaks svg { grid-row: span 2; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.nv-streaks .l { font-size: 11px; font-weight: 600; letter-spacing: .14em; line-height: 1.2; }
+.nv-streaks .v { display: flex; align-items: center; gap: 5px; height: 18px; font-size: 14px; font-weight: 700; line-height: 1; white-space: nowrap; }
+.nv-streaks kbd { font: inherit; font-size: 12px; line-height: 1; padding: 3px 6px; border-radius: 3px; background: var(--gold); color: #1a1205; }
+.nv-streaks .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; transform-origin: 0 50%; background: var(--ally); display: none; }
+.nv-streaks .ready { color: var(--gold); border-bottom-color: var(--gold); }
+.nv-streaks .act { color: var(--ally); border-bottom-color: transparent; }
+.nv-streaks .act .bar { display: block; }
+.nv-hud.is-drone .nv-mm-wrap { box-shadow: 0 0 0 2px rgba(255, 90, 70, .75), 0 0 22px rgba(255, 74, 58, .55); }
+.nv-hud.is-killcam .nv-streaks { opacity: 0; }

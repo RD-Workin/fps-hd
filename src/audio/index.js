@@ -222,6 +222,16 @@ export function createAudio(ctx) {
     if (d < 25) { play('explosionSub', { gain: 0.6 * (1 - d / 25), rate: 1.3, prio: 6, send: 0 }); duck('music', 0.5, 0.25, 0.5); duck('amb', 0.4, 0.5, 0.8); }
     if (d < 7) { play('tinnitus', { gain: 0.2 * (1 - d / 7), bus: 'ui', send: 0, prio: 6 }); blastMuffle = Math.max(blastMuffle, 0.6 * (1 - d / 7)); }
   });
+  // kill streak rewards (game/streaks.js)
+  E.on('supply:drop', p => play('crackCrate', { pos: p.pos, gain: 0.5, rate: 0.7, prio: 4, max: 1 }));
+  E.on('supply:taken', () => { play('pickup', { bus: 'ui', prio: 5 }); play('magIn', { delay: 0.12, prio: 4 }); });
+  E.on('strike:shell', p => play('shellWhistle', { pos: p.pos.clone().setY(p.pos.y + 8), gain: 1, prio: 6, max: 3, send: 0.2, occlude: false }));
+  E.on('strike:impact', p => {
+    const d = camPos.distanceTo(p.pos);
+    play('explosion', { pos: p.pos, gain: 1.15, rate: 1.2, prio: 7, send: 0.4, max: 3, pitchVar: 0.08 });
+    if (d < 45) play('explosionSub', { gain: 0.8 * (1 - d / 45), rate: 1.15, prio: 6, send: 0, max: 2 });
+    duck('music', 0.4, 0.4, 0.6); duck('amb', 0.3, 0.6, 1);
+  });
   E.on('grenade:flash', p => {
     if (!p?.pos) return; const d = camPos.distanceTo(p.pos);
     play('flashBang', { pos: p.pos, gain: 1.4, prio: 8, max: 3, send: 0.45, occlude: false });

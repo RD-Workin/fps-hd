@@ -5,7 +5,8 @@ export const ACTIONS = [
   { code: 'KeyW', label: 'Avancer' }, { code: 'KeyS', label: 'Reculer' }, { code: 'KeyA', label: 'Aller à gauche' }, { code: 'KeyD', label: 'Aller à droite' },
   { code: 'ShiftLeft', label: 'Sprinter' }, { code: 'KeyZ', label: 'Marcher sans bruit' }, { code: 'KeyC', label: 'S\'accroupir' }, { code: 'Space', label: 'Sauter' },
   { code: 'KeyR', label: 'Recharger' }, { code: 'KeyE', label: 'Poser / désamorcer / ramasser' },
-  { code: 'KeyV', label: 'Grenade · mort : vue FPS' }, { code: 'KeyG', label: 'Fumigène' }, { code: 'KeyT', label: 'Flash' }, { code: 'KeyQ', label: 'Lancer le drone (3 éliminations d\'affilée)' },
+  { code: 'KeyV', label: 'Grenade · mort : vue FPS' }, { code: 'KeyG', label: 'Fumigène' }, { code: 'KeyT', label: 'Flash' }, { code: 'KeyQ', label: 'Drone (3 éliminations d\'affilée)' },
+  { code: 'KeyY', label: 'Caisse de ravitaillement (5 éliminations)' }, { code: 'KeyU', label: 'Frappe de mortier (7 éliminations)' },
   { code: 'KeyF', label: 'Lampe (nuit)' }, { code: 'KeyN', label: 'Dézoomer la carte' }, { code: 'KeyB', label: 'Boutique (compétitif)' },
   { code: 'KeyX', label: 'Lâcher l\'arme · mort : avance rapide' }, { code: 'KeyH', label: 'Lâcher la bombe' }, { code: 'Tab', label: 'Scores' },
 ];
