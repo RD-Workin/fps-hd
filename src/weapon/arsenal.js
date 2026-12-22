@@ -116,6 +116,7 @@ export const GEAR = {
   vest: { id: 'vest', name: 'Gilet pare-balles', blurb: '100 de blindage', price: 650 },
   vesthelm: { id: 'vesthelm', name: 'Gilet + casque', blurb: 'Protège aussi la tête', price: 1000 },
   defuser: { id: 'defuser', name: 'Kit de désamorçage', blurb: 'Désamorçage en 5 s au lieu de 10', price: 400, side: 'DEF' },
+  frag: { id: 'frag', name: 'Grenade', blurb: 'À fragmentation · 1 max', price: 300, max: 1 },
   flash: { id: 'flash', name: 'Grenade flash', blurb: '2 max', price: 200, max: 2 },
   smoke: { id: 'smoke', name: 'Fumigène', blurb: '1 max', price: 300, max: 1 },
 };
@@ -126,7 +127,7 @@ export const SHOP = [
   { id: 'smg', label: 'PISTOLETS-MITRAILLEURS', items: ['frelon', 'vega'] },
   { id: 'heavy', label: 'LOURDES', items: ['brisant', 'enclume'] },
   { id: 'rifle', label: 'FUSILS', items: ['c2', 'kr7', 'rifle', 'sr3', 'sniper'] },
-  { id: 'gear', label: 'ÉQUIPEMENT', items: ['vest', 'vesthelm', 'defuser', 'flash', 'smoke'] },
+  { id: 'gear', label: 'ÉQUIPEMENT', items: ['vest', 'vesthelm', 'defuser', 'flash', 'smoke', 'frag'] },
 ];
 
 export const ECONOMY = {

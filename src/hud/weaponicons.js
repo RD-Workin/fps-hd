@@ -12,6 +12,7 @@ export const SVG = {
   vesthelm: '<path d="M24 16h12l5 5 5-5h12l4 8v16H20V24z"/><path d="M30 13c0-8 6-11 11-11s11 3 11 11z"/>',
   defuser: '<rect x="26" y="10" width="38" height="22" rx="3"/><path d="M34 32v6M56 32v6M38 6h14v4H38z"/>',
   flash: '<rect x="38" y="10" width="14" height="26" rx="4"/><rect x="41" y="5" width="8" height="5"/><path d="M52 12l6-4"/>',
+  frag: '<ellipse cx="49" cy="26" rx="10" ry="12"/><rect x="45" y="8" width="8" height="7"/><path d="M53 10h7l3 14-3 1-2-11h-5z"/>',
   smoke: '<rect x="37" y="9" width="16" height="28" rx="2"/><rect x="41" y="4" width="8" height="5"/><path d="M53 11l6-4"/>',
 };
 export const iconFor = (id, cls = '') => {

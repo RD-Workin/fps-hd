@@ -1,29 +1,46 @@
-// Grenades module: smoke (fumigène) and flash grenades for the player and the bots. See docs/decisions/grenades.md.
+// Grenades module: frag, smoke (fumigène) and flash grenades for the player and the bots. See docs/decisions/grenades.md.
 import { friends } from '../core/teams.js';
 // ctx.grenades = {
-//   busy (player is holding / throwing one), clouds, inventory(actor) -> {smoke, flash}, blocksSight(a, b) -> bool,
+//   busy (player is holding / throwing one), clouds, inventory(actor) -> {frag, smoke, flash}, blocksSight(a, b) -> bool,
 //   smokeAt(p) -> 0..1, throwFrom(actor, kind, vel), solveThrow(actor, kind, target, opts) -> {vel, yaw, pitch} | null,
 //   teamReady(team, kind, gap), blindness(actor) -> 0..1, update(dt)
 // }
 // Events: 'grenade:pin' {actor, kind}, 'grenade:throw' {actor, kind, pos}, 'grenade:bounce' {pos, kind, speed},
-//         'grenade:smoke' {pos}, 'grenade:flash' {pos, thrower}, 'grenade:flashed' {actor, amount, thrower}
+//         'grenade:frag' {pos, thrower}, 'grenade:smoke' {pos}, 'grenade:flash' {pos, thrower}, 'grenade:flashed' {actor, amount, thrower}
 import * as THREE from 'three';
 import { SmokeRenderer, SMOKE } from './smoke.js';
 
 export const GRENADES = {
+  frag: { label: 'GRENADE', key: 'V', alt: 'Digit5', code: 'KeyV', perRound: 1 },
   smoke: { label: 'FUMIGÈNE', key: 'G', alt: 'Digit3', code: 'KeyG', perRound: 1 },
   flash: { label: 'FLASH', key: 'T', alt: 'Digit4', code: 'KeyT', perRound: 2 },
 };
 const G = 9.8, R = 0.05, FLASH_FUSE = 1.6, SMOKE_MAX_FUSE = 3.2;
+const KINDS = ['frag', 'smoke', 'flash'];
+// frag: fuse from the throw, full damage inside `core` m then linear down to 0 at `radius` m, only what the blast can see
+export const FRAG = { fuse: 2.6, core: 2, radius: 8.5, damage: 130, warn: 10 };
 const THROW_SPEED = 17, LOB_SPEED = 8.5;
 const RAISE_T = 0.28, THROW_T = 0.22;
-const BOT_INV = () => ({ flash: 1, smoke: Math.random() < 0.55 ? 1 : 0 });
+const BOT_INV = () => ({ frag: Math.random() < 0.5 ? 1 : 0, flash: 1, smoke: Math.random() < 0.55 ? 1 : 0 });
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Quaternion();
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp01 = x => Math.min(1, Math.max(0, x));
 
 // ---------------------------------------------------------------- meshes (procedural, zero assets)
+function buildFragMesh() {
+  const g = new THREE.Group();
+  const body = new THREE.MeshStandardMaterial({ color: 0x3f4a2c, roughness: 0.62, metalness: 0.3 }), metal = new THREE.MeshStandardMaterial({ color: 0x8a8d90, roughness: 0.35, metalness: 0.85 });
+  const m = (geo, mat, y = 0) => { const o = new THREE.Mesh(geo, mat); o.position.y = y; g.add(o); return o; };
+  m(new THREE.SphereGeometry(0.033, 16, 12), body).scale.y = 1.12;
+  m(new THREE.CylinderGeometry(0.0335, 0.0335, 0.005, 16), new THREE.MeshStandardMaterial({ color: 0xc9a227, roughness: 0.6 }), 0.012); // yellow band: high explosive
+  m(new THREE.CylinderGeometry(0.013, 0.016, 0.022, 10), metal, 0.044);
+  const lever = m(new THREE.BoxGeometry(0.011, 0.07, 0.004), metal, 0.02); lever.position.x = 0.036; lever.rotation.z = 0.16;
+  const ring = m(new THREE.TorusGeometry(0.012, 0.0022, 6, 14), metal, 0.05); ring.position.x = -0.014; ring.rotation.y = Math.PI / 2;
+  g.userData.ring = ring; g.userData.lever = lever;
+  return g;
+}
 function buildGrenadeMesh(kind) {
+  if (kind === 'frag') return buildFragMesh();
   const g = new THREE.Group();
   const body = kind === 'smoke'
     ? new THREE.MeshStandardMaterial({ color: 0x55603f, roughness: 0.7, metalness: 0.25 })
@@ -74,6 +91,11 @@ function buildDom(ctx) {
   .gr-slot kbd { font: 600 11px/16px 'Rajdhani', monospace; min-width: 16px; padding: 0 3px; text-align: center; border: 1px solid rgba(255,255,255,.35); border-radius: 3px; color: rgba(255,255,255,.8); }
   .gr-slot.empty { opacity: .38; border-bottom-color: rgba(255,255,255,.15); }
   .gr-slot.hold { background: rgba(64,217,255,.2); border-bottom-color: #40d9ff; }
+  .gr-warn { position: absolute; left: 50%; top: 50%; width: 0; height: 0; opacity: 0; pointer-events: none; }
+  .gr-warn .in { position: absolute; left: -20px; top: -132px; width: 40px; height: 52px; text-align: center; color: #ffb347; filter: drop-shadow(0 1px 3px #000); }
+  .gr-warn .ic { display: block; width: 24px; height: 32px; margin: 0 auto; }
+  .gr-warn .ar { display: block; width: 0; height: 0; margin: 0 auto 3px; border: 8px solid transparent; border-top: 0; border-bottom: 10px solid currentColor; }
+  .gr-warn.hot .in { color: #ff4438; }
   @media (max-width: 1000px) { .gr-inv { bottom: 120px; } }`;
   document.head.appendChild(css);
   const mk = (cls, tag = 'div') => { const e = document.createElement(tag); e.className = 'gr-ov ' + cls; app.appendChild(e); return e; };
@@ -81,14 +103,16 @@ function buildDom(ctx) {
   const after = mk('gr-after', 'canvas'); after.width = 480; after.height = 270;
   const white = mk('gr-white');
   const ICON = {
+    frag: '<svg viewBox="0 0 18 24"><ellipse cx="8.5" cy="15" rx="6.5" ry="7.6" fill="currentColor"/><rect x="5.8" y="4" width="5.4" height="4.5" rx="1" fill="currentColor"/><path d="M11 4.6h3.6l1.6 8" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M2.4 13h12.2M2.4 17h12.2M8.5 8v14" stroke="rgba(0,0,0,.4)" stroke-width="1.1"/></svg>',
     smoke: '<svg viewBox="0 0 18 24"><rect x="3" y="7" width="12" height="16" rx="2" fill="currentColor"/><rect x="3" y="11" width="12" height="2.4" fill="rgba(0,0,0,.45)"/><rect x="6" y="3" width="6" height="4" rx="1" fill="currentColor"/><path d="M12 4h3v9" stroke="currentColor" stroke-width="1.6" fill="none"/><circle cx="5" cy="2.6" r="2" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
     flash: '<svg viewBox="0 0 18 24"><rect x="3.5" y="7" width="11" height="16" rx="1.6" fill="currentColor"/><path d="M3.5 11h11M3.5 15h11M3.5 19h11" stroke="rgba(0,0,0,.5)" stroke-width="1.3"/><rect x="6" y="3" width="6" height="4" rx="1" fill="currentColor"/><path d="M12 4h3v9" stroke="currentColor" stroke-width="1.6" fill="none"/><circle cx="5" cy="2.6" r="2" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
   };
   const inv = document.createElement('div'); inv.className = 'gr-inv off';
-  inv.innerHTML = ['smoke', 'flash'].map(k => `<div class="gr-slot" data-k="${k}">${ICON[k]}<span class="n">0</span><span class="lb">${GRENADES[k].label}</span><kbd>${GRENADES[k].key}</kbd></div>`).join('');
+  inv.innerHTML = KINDS.map(k => `<div class="gr-slot" data-k="${k}">${ICON[k]}<span class="n">0</span><span class="lb">${GRENADES[k].label}</span><kbd>${GRENADES[k].key}</kbd></div>`).join('');
   document.body.appendChild(inv);
   const slots = Object.fromEntries([...inv.querySelectorAll('.gr-slot')].map(s => [s.dataset.k, { el: s, n: s.querySelector('.n') }]));
-  return { smoke, after, white, inv, slots, afterCtx: after.getContext('2d') };
+  const warn = document.createElement('div'); warn.className = 'gr-warn'; warn.innerHTML = `<div class="in"><i class="ar"></i>${ICON.frag.replace('<svg', '<svg class="ic"')}</div>`; app.appendChild(warn);
+  return { smoke, after, white, warn, inv, slots, afterCtx: after.getContext('2d') };
 }
 
 // ---------------------------------------------------------------- module
@@ -96,18 +120,18 @@ export function createGrenades(ctx) {
   const { scene, camera, physics, events } = ctx;
   const smokeR = new SmokeRenderer(ctx);
   const dom = buildDom(ctx);
-  const inv = new Map();           // actor -> {smoke, flash}
+  const inv = new Map();           // actor -> {frag, smoke, flash}
   const projectiles = [];          // live grenades in the world
-  const teamLast = { ATK: { smoke: -100, flash: -100 }, DEF: { smoke: -100, flash: -100 } };
-  const protos = { smoke: buildGrenadeMesh('smoke'), flash: buildGrenadeMesh('flash') };
-  const pool = { smoke: [], flash: [] };
+  const teamLast = { ATK: { frag: -100, smoke: -100, flash: -100 }, DEF: { frag: -100, smoke: -100, flash: -100 } };
+  const protos = { frag: buildGrenadeMesh('frag'), smoke: buildGrenadeMesh('smoke'), flash: buildGrenadeMesh('flash') };
+  const pool = { frag: [], smoke: [], flash: [] };
   const getMesh = kind => { const m = pool[kind].pop() || protos[kind].clone(true); m.visible = true; scene.add(m); return m; };
   const freeMesh = (kind, m) => { scene.remove(m); pool[kind].push(m); };
 
   // first-person hand + grenade (child of the camera)
   const fp = new THREE.Group(); fp.visible = false; camera.add(fp);
   const hand = buildHand(); fp.add(hand);
-  const fpG = { smoke: protos.smoke.clone(true), flash: protos.flash.clone(true) };
+  const fpG = { frag: protos.frag.clone(true), smoke: protos.smoke.clone(true), flash: protos.flash.clone(true) };
   for (const k in fpG) { fpG[k].position.set(-0.005, 0.03, -0.01); fpG[k].rotation.set(0.25, 0, -0.15); hand.add(fpG[k]); }
   // trajectory preview: line + landing ring
   const PREV_N = 90;
@@ -117,6 +141,8 @@ export function createGrenades(ctx) {
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.3, 28), new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, fog: false }));
   ring.renderOrder = 7; ring.visible = false; scene.add(ring);
 
+  const keyLabels = () => { for (const k of KINDS) dom.slots[k].el.querySelector('kbd').textContent = ctx.input.binds?.label(GRENADES[k].code) ?? GRENADES[k].key; };
+  keyLabels(); events.on('keys:changed', keyLabels);
   // player throw state: idle | raise | hold | throw
   const P = { state: 'idle', kind: null, t: 0, release: false, lob: false, keyCode: null };
   // flash state of the local player
@@ -150,7 +176,7 @@ export function createGrenades(ctx) {
   // Predict where a grenade ends (flash: at the fuse; smoke: when it comes to rest). Fills pts (optional) with the path.
   function simulate(p0, v0, kind, pts) {
     const p = _a.copy(p0), v = _b.copy(v0), s = { ground: false }, dt = 1 / 40;
-    const maxT = kind === 'flash' ? FLASH_FUSE : SMOKE_MAX_FUSE;
+    const maxT = kind === 'flash' ? FLASH_FUSE : kind === 'frag' ? FRAG.fuse : SMOKE_MAX_FUSE;
     let t = 0, rest = 0, n = 0;
     if (pts) { pts[n++] = p.clone(); }
     while (t < maxT) {
@@ -263,7 +289,7 @@ export function createGrenades(ctx) {
   function teamReady(team, kind, gap = 5) { return ctx.time - (teamLast[team]?.[kind] ?? -100) > gap; }
   function inventory(actor) {
     let it = inv.get(actor);
-    if (!it) { it = ctx.game?.grenadeKit?.(actor) || (actor.isPlayer ? { smoke: GRENADES.smoke.perRound, flash: GRENADES.flash.perRound } : BOT_INV()); inv.set(actor, it); } // competitive: bought grenades
+    if (!it) { it = ctx.game?.grenadeKit?.(actor) || (actor.isPlayer ? { frag: { sd: GRENADES.frag.perRound, zombie: 3 }[ctx.game?.mode] ?? 2, smoke: GRENADES.smoke.perRound, flash: GRENADES.flash.perRound } : BOT_INV()); inv.set(actor, it); } // competitive: bought grenades
     return it;
   }
 
@@ -310,6 +336,38 @@ export function createGrenades(ctx) {
       else if (g.owner?.isPlayer && a !== g.owner && a.team === g.owner.team && I > 0.4) events.emit('hud:toast', { text: `Flash alliée sur ${a.name} !`, kind: 'warn' });
     }
   }
+  // Frag: damage falls with the distance to the body and needs a clear line from the blast to the head or the chest.
+  function popFrag(g) {
+    const p = g.pos.clone(); p.y += 0.2;
+    ctx.effects?.frag?.(p);
+    events.emit('grenade:frag', { pos: p.clone(), thrower: g.owner });
+    // crates, jars, boards around it break first (they do not shield)
+    for (const c of physics.colliders.filter(c => (c.breakable || c.debris) && c.box.distanceToPoint(p) < 3.5)) events.emit('weapon:impact', { collider: c, point: p.clone(), dmg: 200, by: null });
+    const chest = new THREE.Vector3(), head = new THREE.Vector3(), zombies = ctx.game?.mode === 'zombie' ? ctx.game.zombie?.horde?.dots?.() || [] : [];
+    for (const a of [...ctx.actors, ...zombies]) {
+      if (!a.alive) continue;
+      chest.copy(a.position); chest.y += (a.height || 1.8) * 0.55;
+      const d = chest.distanceTo(p); if (d > FRAG.radius) continue;
+      head.copy(a.position); head.y += (a.height || 1.8) - 0.15;
+      if (!physics.lineOfSight(p, chest) && !physics.lineOfSight(p, head)) continue;
+      const dmg = FRAG.damage * Math.min(1, (FRAG.radius - d) / (FRAG.radius - FRAG.core));
+      const killed = ctx.combat.applyDamage(a, dmg, g.owner, { fromPos: p.clone(), weapon: 'frag', pen: 0.6 });
+      if (g.owner?.isPlayer && a !== g.owner && !friends(a, g.owner)) events.emit('weapon:hit', { actor: a, headshot: false, killed, point: chest.clone(), weapon: 'frag' });
+      else if (!killed && a !== g.owner) a.onHit?.(g.owner);
+      ctx.effects?.blood?.(chest.clone(), chest.clone().sub(p).normalize());
+    }
+    const dp = ctx.player.getEyePosition(_c).distanceTo(p);
+    ctx.effects?.shake?.(Math.max(0, 0.9 - dp / 28), 0.5);
+  }
+  // bots near a live frag run for it (skill.dodge = chance to notice it in time)
+  function warnBots(g) {
+    const left = FRAG.fuse - g.t;
+    for (const b of ctx.bots?.list || []) {
+      if (!b.alive || !b.dodge || b.position.distanceTo(g.pos) > FRAG.radius) continue;
+      if (!physics.lineOfSight(b.getEyePosition(_c), _d.copy(g.pos).setY(g.pos.y + 0.1))) continue;
+      b.dodge(g.pos, left);
+    }
+  }
   function popSmoke(g) {
     const base = _a.copy(g.pos); base.y -= R;
     const c = smokeR.add(base.clone());
@@ -334,7 +392,7 @@ export function createGrenades(ctx) {
     const p = ctx.player, w = ctx.weapon, g = ctx.game;
     return ctx.input.locked && !ctx.paused && p.alive && !p.frozen && (!g || g.phase === 'live') && !w?.reloading && !w?.cycling && P.state === 'idle';
   };
-  const kindOf = code => code === GRENADES.smoke.code || code === GRENADES.smoke.alt ? 'smoke' : code === GRENADES.flash.code || code === GRENADES.flash.alt ? 'flash' : null;
+  const kindOf = code => KINDS.find(k => code === GRENADES[k].code || code === GRENADES[k].alt) || null;
   addEventListener('keydown', e => {
     const k = kindOf(e.code); if (!k || e.repeat) return;
     if (!canStart()) return;
@@ -402,7 +460,7 @@ export function createGrenades(ctx) {
       }
     };
   }
-  let lastWhite = -1, lastAfter = -1, lastSmoke = -1, invKey = '';
+  let lastWarn = 0, lastWhite = -1, lastAfter = -1, lastSmoke = -1, invKey = '';
   function updateOverlays(dt) {
     const p = ctx.player;
     if (flashFx.dur > 0) { flashFx.t += dt; if (flashFx.t >= flashFx.dur) { flashFx.dur = 0; } }
@@ -412,12 +470,21 @@ export function createGrenades(ctx) {
     const sa = p.alive || p.spectating ? smokeAt(camera.getWorldPosition(_c)) * 0.97 : 0;
     const set = (el, v, last) => { const r = Math.round(v * 100) / 100; if (r !== last) el.style.opacity = r; return r; };
     lastWhite = set(dom.white, wa, lastWhite); lastAfter = set(dom.after, aa, lastAfter); lastSmoke = set(dom.smoke, sa, lastSmoke);
+    // live frag close enough to hurt: arrow toward it, red inside the lethal zone
+    let near = null, nd = FRAG.warn;
+    if (p.alive) for (const g of projectiles) if (g.kind === 'frag') { const d = g.pos.distanceTo(p.position); if (d < nd) { nd = d; near = g; } }
+    const wo = near ? 1 : 0; if (wo !== lastWarn) dom.warn.style.opacity = lastWarn = wo;
+    if (near) {
+      const dx = near.pos.x - p.position.x, dz = near.pos.z - p.position.z, y = p.yaw;
+      dom.warn.style.transform = `rotate(${(Math.atan2(dx * Math.cos(y) - dz * Math.sin(y), -dx * Math.sin(y) - dz * Math.cos(y)) * 57.2958).toFixed(1)}deg)`;
+      dom.warn.classList.toggle('hot', nd < 5.5);
+    }
     // inventory widget
     const g = ctx.game, show = !!(g?.started && p.alive && g.phase !== 'over' && g.phase !== 'menu' && !ctx.paused);
-    const it = inventory(p), key = `${show}|${it.smoke}|${it.flash}|${P.state !== 'idle' ? P.kind : ''}`;
+    const it = inventory(p), key = `${show}|${it.frag}|${it.smoke}|${it.flash}|${P.state !== 'idle' ? P.kind : ''}`;
     if (key !== invKey) {
       invKey = key; dom.inv.classList.toggle('off', !show);
-      for (const kk of ['smoke', 'flash']) { const s = dom.slots[kk]; s.n.textContent = it[kk]; s.el.classList.toggle('empty', !it[kk]); s.el.classList.toggle('hold', P.state !== 'idle' && P.kind === kk); }
+      for (const kk of KINDS) { const s = dom.slots[kk]; s.n.textContent = it[kk] || 0; s.el.classList.toggle('empty', !it[kk]); s.el.classList.toggle('hold', P.state !== 'idle' && P.kind === kk); }
     }
   }
 
@@ -426,10 +493,11 @@ export function createGrenades(ctx) {
     for (const g of projectiles) freeMesh(g.mk, g.mesh);
     projectiles.length = 0; smokeR.clear(); inv.clear();
     flashFx.dur = 0; flashFx.t = 0; P.state = 'idle'; fp.visible = false; prevLine.visible = false; ring.visible = false;
-    for (const t in teamLast) { teamLast[t].smoke = -100; teamLast[t].flash = -100; }
+    for (const t in teamLast) for (const k of KINDS) teamLast[t][k] = -100;
   }
   events.on('round:start', reset);
   events.on('sides:swap', () => inv.clear());
+  events.on('zombie:cleared', () => inv.clear()); // zombies: a full set for every wave
   // CTF: a respawned soldier comes back with a full set
   for (const n of ['player:respawn', 'actor:respawn']) events.on(n, e => { if (e?.actor) inv.delete(e.actor); });
   events.on('player:died', () => { flashFx.dur = 0; });
@@ -457,9 +525,11 @@ export function createGrenades(ctx) {
           if (g.kind === 'smoke' && sp < 0.3 && g.s.ground) g.rest += dt; else g.rest = 0;
           g.mesh.position.copy(g.pos);
           if (sp > 0.5) { _q.setFromAxisAngle(g.spin, g.w * dt * Math.min(1, sp / 6)); g.mesh.quaternion.premultiply(_q); }
-          const pop = g.kind === 'flash' ? g.t >= FLASH_FUSE : (g.rest > 0.25 || g.t >= SMOKE_MAX_FUSE);
+          if (g.kind === 'frag' && !g.warned && g.t > 0.8) { g.warned = true; warnBots(g); }
+          const pop = g.kind === 'frag' ? g.t >= FRAG.fuse : g.kind === 'flash' ? g.t >= FLASH_FUSE : (g.rest > 0.25 || g.t >= SMOKE_MAX_FUSE);
           if (pop) {
-            if (g.kind === 'flash') { popFlash(g); freeMesh(g.mk, g.mesh); projectiles.splice(i, 1); }
+            if (g.kind === 'frag') { freeMesh(g.mk, g.mesh); projectiles.splice(i, 1); popFrag(g); }
+            else if (g.kind === 'flash') { popFlash(g); freeMesh(g.mk, g.mesh); projectiles.splice(i, 1); }
             else if (!g.done) { g.done = true; popSmoke(g); g.t = -100; g.kind = 'spent'; }
           }
           if (g.kind === 'spent' && g.t > -100 + SMOKE.life) { freeMesh(g.mk, g.mesh); projectiles.splice(i, 1); }

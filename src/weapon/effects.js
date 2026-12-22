@@ -247,6 +247,28 @@ export function createEffects(ctx) {
       e.shake(Math.max(0, 1.2 - d / 40), 1.2);
     },
     // --- extras ---
+    // frag grenade: short flash, a hard grey-brown burst, fragments and ground dust; no fireball
+    frag(pos) {
+      const p = V2.copy(pos).clone();
+      lights[2].color.setHex(0xffb070); flashLight(2, V.copy(p).setY(p.y + 0.6), 420, 0.22);
+      add.spawn({ pos: p, life: 0.09, size: 2.2, size1: 5, color: [4.5, 3, 1.6], alpha: 1, tile: 0 });
+      for (let k = 0; k < 8; k++) {
+        vel.set(rnd(-1, 1), rnd(0.1, 1.2), rnd(-1, 1)).normalize().multiplyScalar(rnd(3, 8));
+        add.spawn({ pos: p, vel, life: rnd(0.1, 0.22), size: rnd(0.4, 0.7), size1: rnd(1, 1.8), color: [3, 1.6, 0.6], alpha: 0.8, drag: 5, tile: 1 + (k & 1) });
+      }
+      for (let k = 0; k < 40; k++) {
+        vel.set(rnd(-1, 1), rnd(-0.1, 1), rnd(-1, 1)).normalize().multiplyScalar(rnd(12, 30));
+        add.spawn({ pos: p, vel, life: rnd(0.12, 0.4), size: 0.022, color: [3.6, 2.4, 1.1], alpha: 1, drag: 1.5, grav: 9.8, tile: 3, stretch: 0.018 });
+      }
+      for (let k = 0; k < 14; k++) { // dust thrown outward along the ground
+        const a = k / 14 * 6.283 + rnd(-0.2, 0.2); vel.set(Math.cos(a), rnd(0.02, 0.25), Math.sin(a)).multiplyScalar(rnd(4, 8));
+        alpha.spawn({ pos: p, vel, life: rnd(1, 1.9), size: 0.5, size1: rnd(1.8, 2.8), color: [0.5, 0.45, 0.38], alpha: 0.55, drag: 3.4, tile: 1 + (k & 1), rotVel: rnd(-0.6, 0.6) });
+      }
+      for (let k = 0; k < 9; k++) {
+        vel.set(rnd(-0.6, 0.6), rnd(0.8, 2.2), rnd(-0.6, 0.6)).multiplyScalar(rnd(1, 2.4));
+        alpha.spawn({ pos: p, vel, life: rnd(1.6, 3), size: rnd(0.6, 1), size1: rnd(2.4, 3.6), color: [0.24, 0.23, 0.22].map(c => c * rnd(0.8, 1.3)), alpha: 0.65, drag: 2.2, grav: -0.3, tile: 1 + (k & 1), rotVel: rnd(-0.5, 0.5) });
+      }
+    },
     // flash grenade: white light burst (shares the explosion light, recoloured), glare, sparks, a puff of smoke
     flashbang(pos) {
       const p = tmp.copy(pos);

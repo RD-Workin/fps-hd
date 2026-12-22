@@ -11,8 +11,8 @@ const { chromium } = require('playwright');
   await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await p.waitForFunction(() => window.__ctx && window.__ctx.bots && window.__ctx.game, null, { timeout: 120000 });
   await p.waitForTimeout(3000);
-  const r = await p.evaluate(async ([side, rounds, obj, TRACE]) => {
-    window.__TRACE = !!TRACE; window.__G = !!TRACE; window.__log = []; const ctx = window.__ctx, g = ctx.game; const realRender = ctx.world.render.bind(ctx.world);
+  const r = await p.evaluate(async ([side, rounds, obj, TRACE, MAXS]) => {
+    window.__maxS = MAXS; window.__TRACE = !!TRACE; window.__G = !!TRACE; window.__log = []; const ctx = window.__ctx, g = ctx.game; const realRender = ctx.world.render.bind(ctx.world);
     ctx.world.render = () => {}; window.__realRender = realRender;
     g.setObjectiveMode?.(obj);
     g.setTeamSizes(+side - 1, +side); g.start(); ctx.paused = true;
@@ -33,7 +33,7 @@ const { chromium } = require('playwright');
     const step = () => {
       ctx.time += DT; ctx.player.update(DT);
       const t0 = performance.now(); ctx.bots.update(DT); S.botMs += performance.now() - t0; S.frames++;
-      ctx.weapon.update(DT); g.update(DT); ctx.world.update?.(DT); ctx.grenades?.update(DT); ctx.effects?.update?.(DT);
+      ctx.weapon.update(DT); g.update(DT); ctx.world.update?.(DT); ctx.paused = false; ctx.grenades?.update(DT); ctx.paused = true; ctx.effects?.update?.(DT);
       const live = g.phase === 'live';
       if (live && !wasLive) { liveAt = ctx.time; contact = false; deaths.length = 0; }
       if (live && ctx.player.alive) { const e = ctx.actors.find(a => a.team !== ctx.player.team && a.alive); ctx.combat.applyDamage(ctx.player, 999, e); }
@@ -49,7 +49,7 @@ const { chromium } = require('playwright');
       }
     };
     const t0 = performance.now();
-    while (S.rounds < +rounds && performance.now() - t0 < 1200000) {
+    while (S.rounds < +rounds && performance.now() - t0 < 1e3 * (window.__maxS || 1200)) {
       for (let i = 0; i < 300; i++) { step(); if (g.phase === 'over') { g.restart?.() ?? g.start(); } }
       await new Promise(r => setTimeout(r, 0));
     }
@@ -58,7 +58,7 @@ const { chromium } = require('playwright');
       firstContact: +(S.firstContact.reduce((a, b) => a + b, 0) / (S.firstContact.length || 1)).toFixed(1) };
     out.log = window.__log; delete out.crowd; delete out.crowdN; delete out.nnSum; delete out.frames; delete out.trades;
     return out;
-  }, [side, rounds, obj, !!process.env.TRACE]);
+  }, [side, rounds, obj, !!process.env.TRACE, +(process.env.MAXS || 0)]);
   const log = r.log; delete r.log; if (log.length) console.log(log.join('\n')); console.log(JSON.stringify(r)); if (errs.length) console.log('ERRORS', [...new Set(errs)].slice(0, 5));
   await b.close();
 })();

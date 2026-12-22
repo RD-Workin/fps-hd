@@ -3,9 +3,9 @@
 // In game the pad drives ctx.input exactly like the keyboard + mouse: held buttons put their key code in input.keys,
 // one-shot actions dispatch a synthetic keydown/keyup on window (grenades, lamp, weapon choice, map zoom, spectator…
 // all keep their own listeners), the right stick feeds input.mouseDX/DY, the triggers fire / aim.
-//   LS move (light tilt = walk) · RS aim · RT fire · LT aim down sights · A jump · B crouch · X reload · Y plant / defuse
+//   LS move (light tilt = walk, L3 = sprint until the stick is released) · RS aim · RT fire · LT aim down sights · A jump · B crouch · X reload · Y plant / defuse
 //   (hold) + spectator view · LB smoke · RB flash · D-pad ← → weapon (buy time), ↑ map zoom, ↓ lamp · View scores (hold) ·
-//   Menu pause. R3 buy menu (Compétitif, hud/shop.js: then ← → = items 1 / 2, B / R3 closes). Light aim slow-down over an enemy (« Aide à la visée », off in the settings).
+//   Menu pause. R3 buy menu (Compétitif, hud/shop.js: then ← → = items 1 / 2, B / R3 closes) and frag grenade when the shop is not available). Light aim slow-down over an enemy (« Aide à la visée », off in the settings).
 // Without pointer lock the game is paused: playing with the pad uses input.padLocked instead (input.requestLock() picks
 // it when the pad was used last). In menus the HUD reads gamepad.nav (edge-triggered directions / buttons).
 const DEAD = 0.16;
@@ -13,7 +13,7 @@ const BTN = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU:
 // buttons that become keyboard keys while playing: [button, code, key]
 const KEYMAP = [
   [BTN.A, 'Space', ' '], [BTN.B, 'KeyC', 'c'], [BTN.X, 'KeyR', 'r'], [BTN.Y, 'KeyE', 'e'], [BTN.LB, 'KeyG', 'g'], [BTN.RB, 'KeyT', 't'],
-  [BTN.LEFT, 'Digit1', '1'], [BTN.RIGHT, 'Digit2', '2'], [BTN.UP, 'KeyN', 'n'], [BTN.DOWN, 'KeyF', 'f'], [BTN.VIEW, 'Tab', 'Tab'], [BTN.R3, 'KeyB', 'b'], [BTN.L3, 'KeyX', 'x'],
+  [BTN.LEFT, 'Digit1', '1'], [BTN.RIGHT, 'Digit2', '2'], [BTN.UP, 'KeyN', 'n'], [BTN.DOWN, 'KeyF', 'f'], [BTN.VIEW, 'Tab', 'Tab'], 
 ];
 
 export function createGamepad(ctx) {
@@ -49,11 +49,12 @@ export function createGamepad(ctx) {
   function release(code, k) { if (!held.has(code)) return; held.delete(code); key('keyup', code, k); }
   function releaseAll() {
     for (const [, code, k] of KEYMAP) release(code, k);
-    for (const c of ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ShiftLeft']) release(c, '');
+    for (const c of ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ShiftLeft', 'KeyZ', 'KeyX', 'KeyB', 'KeyV']) release(c, '');
+    sprint = false;
     if (padFire) { input.fireDown = false; padFire = false; } if (padAim) { input.aimDown = false; padAim = false; }
   }
   const dz = v => (Math.abs(v) < DEAD ? 0 : Math.sign(v) * (Math.abs(v) - DEAD) / (1 - DEAD));
-  let padFire = false, padAim = false;
+  let padFire = false, padAim = false, sprint = false;
   const rep = { dir: '', t: 0 };
   const _o = new ctx.THREE.Vector3(), _d = new ctx.THREE.Vector3();
 
@@ -77,8 +78,15 @@ export function createGamepad(ctx) {
     if (input.locked) { // pad play, or pad picked up while the mouse is locked
       if (edge(BTN.MENU)) { input.exitLock(); releaseAll(); prev.splice(0, now.length, ...now); return; }
       // movement: stick direction as keys (player.js normalizes the wish direction); light tilt = walk
-      const mag = Math.hypot(lx, ly);
-      for (const [code, on] of [['KeyW', ly < -0.35 * mag && mag > 0], ['KeyS', ly > 0.35 * mag && mag > 0], ['KeyA', lx < -0.35 * mag && mag > 0], ['KeyD', lx > 0.35 * mag && mag > 0], ['ShiftLeft', mag > 0 && mag < 0.55]]) {
+      const mag = Math.hypot(lx, ly), alive = !!ctx.player?.alive;
+      // L3: sprint while running (latched until the stick lets go), else drop the weapon / fast-forward once dead
+      if (edge(BTN.L3) && alive && ly < -0.5) sprint = true;
+      if (!alive || ly > -0.4) sprint = false;
+      if (now[BTN.L3] && !sprint) press('KeyX', 'x'); else release('KeyX', 'x');
+      // R3: buy menu during the buy time, else frag grenade (hold)
+      const shopKey = ctx.shop?.open || !!ctx.game?.economy?.canBuyNow?.(ctx.player);
+      if (edge(BTN.R3)) press(shopKey ? 'KeyB' : 'KeyV', ''); else if (!now[BTN.R3]) { release('KeyB', 'b'); release('KeyV', 'v'); }
+      for (const [code, on] of [['KeyW', ly < -0.35 * mag && mag > 0], ['KeyS', ly > 0.35 * mag && mag > 0], ['KeyA', lx < -0.35 * mag && mag > 0], ['KeyD', lx > 0.35 * mag && mag > 0], ['KeyZ', mag > 0 && mag < 0.55], ['ShiftLeft', sprint]]) {
         if (on) press(code, ''); else release(code, '');
       }
       // look: response curve (fine aim near the centre), aim slow-down over an enemy
@@ -96,7 +104,7 @@ export function createGamepad(ctx) {
       if (aim !== padAim) input.aimDown = aim;
       padFire = fire; padAim = aim;
       for (const [i, code, kk] of KEYMAP) { if (now[i]) press(code, kk); else release(code, kk); }
-      if (edge(BTN.Y)) key('keydown', 'KeyV', 'v'), key('keyup', 'KeyV', 'v'); // spectator: allied first-person view
+      if (edge(BTN.Y) && !alive) key('keydown', 'KeyV', 'v'), key('keyup', 'KeyV', 'v'); // spectator: allied first-person view
     } else {
       if (held.size || padFire || padAim) releaseAll();
       // menus: edge-triggered navigation with auto-repeat on directions

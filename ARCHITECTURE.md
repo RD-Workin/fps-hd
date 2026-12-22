@@ -28,7 +28,7 @@ Load assets with relative URLs `./assets/...` (Vite `base: './'`). Do not `npm i
 ctx.THREE, ctx.renderer (WebGLRenderer, ACES, sRGB, PCFSoft shadows), ctx.scene, ctx.camera (Perspective fov 75, near 0.03, child of scene)
 ctx.events   EventBus: on(name, fn) -> unsubscribe, off, emit(name, payload)
 ctx.input    forward/back/left/right (ZQSD on AZERTY = physical WASD via event.code), jump (Space), crouch (C/Ctrl),
-             walk (Shift), use (E or F, hold), scoreboard (Tab), fireDown, firePressed, reloadPressed (right click),
+             sprint (Shift), walk (KeyZ), use (E, hold), jumpPressed, aimToggle / crouchToggle, binds (core/keybinds.js: rebindable keys), scoreboard (Tab), fireDown, firePressed, reloadPressed (right click),
              mouseDX/DY, locked (= mouseLocked || padLocked), requestLock(), exitLock(), invertY
 ctx.gamepad  manette (core/gamepad.js): connected, name, nav (menus), sens, aimAssist, vibration, rumble(); in game it drives
              ctx.input (keys, mouseDX/DY, fire/aim). Synthetic keydown/keyup on window for one-shot actions.
@@ -42,7 +42,7 @@ ctx.player   Actor (see below) + yaw, pitch, velocity, moveSpeed, onGround, addR
 ctx.actors   [player, ...bots.list]  (ctx.refreshActors() rebuilds it)
 ctx.time     game clock seconds (stops while paused) ; ctx.paused
 ctx.world / ctx.weapon / ctx.bots / ctx.game / ctx.hud / ctx.effects  — see below
-ctx.grenades smoke + flash grenades (src/grenades, docs/decisions/grenades.md): busy, clouds, inventory(actor),
+ctx.grenades frag + smoke + flash grenades (src/grenades, docs/decisions/grenades.md): busy, clouds, inventory(actor),
              blocksSight(a, b), smokeAt(p), blindness(actor), throwFrom(actor, kind, vel), solveThrow(actor, kind, target, opts)
 ```
 Frame order (only when not paused): player.update → bots.update → weapon.update → game.update ;

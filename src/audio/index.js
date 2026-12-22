@@ -209,8 +209,14 @@ export function createAudio(ctx) {
   // grenades (src/grenades)
   E.on('grenade:pin', () => play('grenadePin', { prio: 4, max: 1, send: 0.05 }));
   E.on('grenade:throw', p => play('grenadeThrow', me(p?.actor) ? { prio: 4, max: 2, send: 0.05 } : { pos: p.pos, gain: 0.8, prio: 2, max: 3 }));
-  E.on('grenade:bounce', p => p?.pos && play(p.kind === 'flash' ? 'grenadeBounce' : 'smokeBounce', { pos: p.pos, gain: Math.min(1, 0.25 + p.speed / 9), prio: 2, max: 4, send: 0.12 }));
+  E.on('grenade:bounce', p => p?.pos && play(p.kind !== 'smoke' ? 'grenadeBounce' : 'smokeBounce', { pos: p.pos, gain: Math.min(1, 0.25 + p.speed / 9), prio: 2, max: 4, send: 0.12 }));
   E.on('grenade:smoke', p => p?.pos && play('smokeHiss', { pos: p.pos.clone().setY(p.pos.y + 0.3), gain: 0.9, prio: 4, max: 3, send: 0.2 }));
+  E.on('grenade:frag', p => { // sharper and shorter than the bomb
+    if (!p?.pos) return; const d = camPos.distanceTo(p.pos);
+    play('explosion', { pos: p.pos.clone(), gain: 1, rate: 1.45, prio: 7, send: 0.35, max: 3 });
+    if (d < 25) { play('explosionSub', { gain: 0.6 * (1 - d / 25), rate: 1.3, prio: 6, send: 0 }); duck('music', 0.5, 0.25, 0.5); duck('amb', 0.4, 0.5, 0.8); }
+    if (d < 7) { play('tinnitus', { gain: 0.2 * (1 - d / 7), bus: 'ui', send: 0, prio: 6 }); blastMuffle = Math.max(blastMuffle, 0.6 * (1 - d / 7)); }
+  });
   E.on('grenade:flash', p => {
     if (!p?.pos) return; const d = camPos.distanceTo(p.pos);
     play('flashBang', { pos: p.pos, gain: 1.4, prio: 8, max: 3, send: 0.45, occlude: false });

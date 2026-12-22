@@ -42,7 +42,7 @@ function sniperDamage(bh) {
   const part = bh.part || (bh.point.y - bh.actor.position.y > 0.95 ? 'torso' : 'thigh');
   return part === 'torso' || part === 'upperArm' || part === 'foreArm' ? 150 : part === 'thigh' ? 90 : 70;
 }
-const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _end = new THREE.Vector3(), _mz = new THREE.Vector3(), _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
+const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _end = new THREE.Vector3(), _mz = new THREE.Vector3(), _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler();
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const smooth = (a, b, t) => { const x = clamp01((t - a) / (b - a)); return x * x * (3 - 2 * x); };
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -225,7 +225,7 @@ export function createWeapon(ctx) {
   const pos = new Spring(240, 22), rot = new Spring(220, 18), sway = new Spring(120, 16), land = new Spring(160, 14);
   let cooldown = 0, flashT = 0, flashF = 0, reloadT = 0, reloadDur = 2, emptyReload = false, drawT = 1, bobT = 0, bobAmp = 0, breathe = 0;
   let wasGround = true, lastVy = 0, fireHeat = 0, smokeT = 0, dryT = 0, chargerKick = 0, boltT = -1, boltEjected = false, scopeK = 0;
-  let shellSt = null, shellT = 0, switchTo = null;
+  let shellSt = null, shellT = 0, switchTo = null, clickT = 0, sprintK = 0;
   const pose = {}, bpose = {}, ppose = {}, spose = {};
 
   const ejectCasing = () => {
@@ -307,8 +307,8 @@ export function createWeapon(ctx) {
       let firstEnd = null;
       for (let n = 0; n < pellets; n++) {
         player.getForward(_d);
-        const s = this.spread;
-        _d.x += (Math.random() - 0.5) * 2 * s; _d.y += (Math.random() - 0.5) * 2 * s; _d.z += (Math.random() - 0.5) * 2 * s;
+        // cone of the crosshair, denser in the middle, whatever the direction of the shot
+        { const a = Math.random() * 6.283, r = Math.tan(this.spread) * Math.random(); _v.set(Math.cos(a) * r, Math.sin(a) * r, 0).applyQuaternion(_q.setFromEuler(_e.set(player.pitch + player.recoilPitch, player.yaw + player.recoilYaw, 0, 'YXZ'))); _d.add(_v); }
         if (pellets > 1) { const a = Math.random() * 6.283, r = def.pelletCone * Math.sqrt(Math.random()); _v.set(Math.cos(a) * r, Math.sin(a) * r, 0).applyQuaternion(camera.quaternion); _d.add(_v); }
         _d.normalize();
         const wh = ctx.physics.raycast(_o, _d, 400), bh = ctx.bots?.raycast?.(_o, _d, 400);
@@ -378,8 +378,10 @@ export function createWeapon(ctx) {
       const moving = Math.min(1, player.moveSpeed / 5.6);
       this.bloom = Math.max(0, this.bloom - dt * (inp.fireDown && def.auto ? 0.01 : S.recover ?? 0.08));
       // aim down sights (right click held). Sniper: unscopes while the bolt is cycled.
-      this.aiming = !!inp.aimDown && player.alive && !this.reloading && drawT > 0.6 && !this.cycling && !ctx.grenades?.busy;
-      this.adsK += ((this.aiming ? 1 : 0) - this.adsK) * Math.min(1, dt * (sniper ? 11 : 14));
+      sprintK += ((player.sprinting && !this.reloading ? 1 : 0) - sprintK) * (1 - Math.exp(-dt * (player.sprinting ? 9 : 18)));
+      this.sprintK = sprintK;
+      this.aiming = !!inp.aimDown && player.alive && !this.reloading && drawT > 0.6 && sprintK < 0.5 && !this.cycling && !ctx.grenades?.busy;
+      this.adsK += ((this.aiming ? 1 : 0) - this.adsK) * (1 - Math.exp(-dt * (sniper ? 12 : 16)));
       if (this.adsK < 0.001) this.adsK = 0;
       scopeK = sniper ? smooth(0.55, 0.95, this.adsK) : 0;
       this.scoped = scopeK > 0.9;
@@ -387,8 +389,10 @@ export function createWeapon(ctx) {
       const hip = ctx.fovHip || FOV_HIP; // menu Réglages « Champ de vision »
       let fov = hip + (def.adsFov - hip) * (sniper ? Math.min(1, this.adsK / 0.6) : this.adsK);
       if (sniper) fov += ((def.scopeFov ?? SCOPE_FOV) - fov) * scopeK;
+      fov += 4 * sprintK * (1 - this.adsK);
       if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
       this.sensScale = sniper ? (1 - 0.3 * Math.min(1, this.adsK / 0.6)) * (1 - scopeK) + 0.24 * scopeK : 1 - 0.3 * this.adsK;
+      this.sensScale *= 1 + ((ctx.adsSens ?? 1) - 1) * this.adsK; // menu Réglages « Sensibilité en visée »
       const air = player.onGround ? 0 : 1;
       if (sniper) this.spread = this.scoped ? (S.scoped + moving * S.scopedMove + air * S.scopedAir) * (inp.crouch ? 0.6 : 1) : (S.base + moving * S.move + air * S.air);
       else this.spread = (S.base + this.bloom + moving * S.move + air * S.air) * (inp.crouch ? 0.6 : 1) * (1 - S.ads * this.adsK);
@@ -437,13 +441,16 @@ export function createWeapon(ctx) {
       } else this._boltSfx = this._boltEj = false;
       // fire (rifle: hold; sniper: one shot per click, after the bolt is closed)
       cooldown -= dt;
-      const trigger = def.auto ? inp.fireDown : inp.firePressed;
-      if (trigger && cooldown <= 0 && (!this.reloading || shellSt === 'end') && !this.cycling && drawT > 0.6 && this.canFire()) {
+      // a click made a moment before the weapon is ready (pistol cadence, bolt, end of sprint) is kept, not lost
+      clickT = inp.firePressed ? 0.16 : clickT - dt;
+      const trigger = (def.auto && inp.fireDown) || clickT > 0;
+      if (trigger && cooldown <= 0 && (!this.reloading || shellSt === 'end') && !this.cycling && drawT > 0.6 && sprintK < 0.3 && this.canFire()) {
+        clickT = 0;
         if (shellSt) { this.reloading = false; shellSt = null; this.reloadProgress = 0; }
-        if (this.mag > 0) { this.fire(); cooldown = def.interval; }
-        else if (inp.firePressed) { cooldown = 0.25; dryT = 1; events.emit('weapon:dryfire'); this.startReload(); }
+        if (this.mag > 0) { const late = def.auto ? Math.max(cooldown, -dt) : 0; this.fire(); cooldown = def.interval + late; } // the remainder is kept: same rate of fire at any frame rate
+        else if (!this._dry) { this._dry = true; cooldown = 0.25; dryT = 1; events.emit('weapon:dryfire'); this.startReload(); }
       }
-      if (cooldown < -def.interval) cooldown = 0;
+      if (!inp.fireDown) this._dry = false;
       this.animate(dt, inp);
     },
     animate(dt, inp) {
@@ -489,6 +496,11 @@ export function createWeapon(ctx) {
         BROT.x + rot.x.x * 0.03 + sway.x.y * 2.2 + land.x.y * 0.04 + Math.sin(breathe * 1.6) * 0.004 + (r ? r.rx : 0) + (bp ? bp.grx : 0) - draw * 0.9 - dryT * 0.02,
         BROT.y + rot.x.y * 0.02 + sway.x.x * 2.6 + Math.sin(bobT * 0.5) * 0.008 * bobAmp + (r ? r.ry : 0) + (bp ? bp.gry : 0) + draw * 0.4,
         BROT.z + rot.x.z * 0.02 + sway.x.x * 3.2 - lateral * 0.012 + Math.sin(bobT * 0.5) * 0.012 * bobAmp + (r ? r.rz : 0) + (bp ? bp.grz : 0) + draw * 0.35 + crouch * 0.06);
+      if (sprintK > 0.001) { // sprint: gun lowered across the chest, swinging with the stride
+        const s = smooth(0, 1, sprintK), sw = Math.sin(bobT) * s;
+        root.position.x += -0.035 * s + sw * 0.022; root.position.y += -0.055 * s - Math.abs(Math.cos(bobT)) * 0.014 * s; root.position.z += 0.05 * s;
+        root.rotation.x += -0.22 * s; root.rotation.y += 0.62 * s + sw * 0.05; root.rotation.z += 0.2 * s + sw * 0.04;
+      }
       // charging handle (rifle): reciprocates on each shot, pulled during reload
       if (vm.charger) { // charging handle / slide: kicks back on each shot, racked on reload, pistol slide locks back when empty
         const lock = def.lockBack && this.mag === 0 && (!r || this.reloadProgress < 0.77) ? 1 : 0;

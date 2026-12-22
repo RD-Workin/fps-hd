@@ -22,7 +22,7 @@ export function createCompetitive(ctx, game, R) {
 
   // ---------------------------------------------------------------- kits & money
   function kitOf(a) {
-    if (!a.kit) a.kit = { primary: null, secondary: DEFAULT_PISTOL[a.team] || 'p9', nades: { smoke: 0, flash: 0 }, defuser: false };
+    if (!a.kit) a.kit = { primary: null, secondary: DEFAULT_PISTOL[a.team] || 'p9', nades: { frag: 0, smoke: 0, flash: 0 }, defuser: false };
     return a.kit;
   }
   function resetKit(a) {
@@ -50,7 +50,7 @@ export function createCompetitive(ctx, game, R) {
     if (id === 'vest') return (a.armor ?? 0) >= 100 ? null : G.price;
     if (id === 'vesthelm') return a.helmet && (a.armor ?? 0) >= 100 ? null : (a.armor ?? 0) >= 100 ? 350 : G.price;
     if (id === 'defuser') return k.defuser ? null : G.price;
-    if (id === 'flash' || id === 'smoke') return (k.nades[id] || 0) >= G.max ? null : G.price;
+    if (id === 'flash' || id === 'smoke' || id === 'frag') return (k.nades[id] || 0) >= G.max ? null : G.price;
     return G.price;
   }
   function canBuyNow(a) {
@@ -74,7 +74,7 @@ export function createCompetitive(ctx, game, R) {
     } else if (id === 'vest') { a.armor = 100; }
     else if (id === 'vesthelm') { a.armor = 100; a.helmet = true; }
     else if (id === 'defuser') k.defuser = true;
-    else if (id === 'flash' || id === 'smoke') k.nades[id] = (k.nades[id] || 0) + 1;
+    else if (id === 'flash' || id === 'smoke' || id === 'frag') k.nades[id] = (k.nades[id] || 0) + 1;
     ev('money', { actor: a, amount: -p, total: a.money, reason: 'buy', item: id });
     ev('shop:buy', { actor: a, id, price: p });
     return { ok: true };
@@ -123,6 +123,7 @@ export function createCompetitive(ctx, game, R) {
         if (rnd() < 0.85) try_('flash');
         if (mode === 'full' && rnd() < 0.5) try_('flash');
         if (rnd() < (mode === 'full' ? 0.65 : 0.3)) try_('smoke');
+        if (rnd() < (mode === 'full' ? 0.6 : 0.2)) try_('frag');
       }
       b.setWeapon?.(k.primary || k.secondary);
     }
@@ -173,10 +174,10 @@ export function createCompetitive(ctx, game, R) {
   });
 
   // ---------------------------------------------------------------- rewards during the round
-  ctx.events?.on?.('actor:killed', ({ killer, victim } = {}) => {
+  ctx.events?.on?.('actor:killed', ({ killer, victim, weapon } = {}) => {
     if (!game.cmode || !killer || !victim || killer === victim || !game.started) return;
     if (!foes(killer, victim)) { addMoney(killer, E.TEAMKILL, 'teamkill'); return; }
-    const wid = killer.isPlayer ? ctx.weapon?.current : killer.weaponId;
+    const wid = weapon === 'frag' ? weapon : killer.isPlayer ? ctx.weapon?.current : killer.weaponId;
     addMoney(killer, ARSENAL[wid]?.reward ?? E.OTHER_KILL, 'kill');
   });
   ctx.events?.on?.('bomb:planted', ({ actor } = {}) => { if (game.cmode) addMoney(actor, E.PLANT_BONUS, 'plant'); });
