@@ -152,3 +152,26 @@ model.js (procedural soldier), nav.js (grid A*, `node src/bots/navtest.mjs`), se
 - **Armes hors Compétitif** (`arms.js`) : chaque équipe pioche dans un paquet mélangé (NV-4, KR-7, C-2 ×2 chacun ; Frelon, Vega, Brisant, Enclume ×1),
   plus un sniper dans la plupart des équipes (30 % de SR-3). Même paquet des deux côtés. L'arme montrée est celle qui tire (dégâts, cadence, portée, son).
   Zombie : armes automatiques à portée seulement. Banc 5c5 : 60 % ATK avant (62 manches), 63 % après (86 manches).
+
+## Bots plus crédibles : espacement, bombe au sol, couvert, contournement
+- **Espacement** : légère poussée entre coéquipiers jusqu'à 2,2 m ; en duel, le pas de côté va vers le côté libre (`roomSide`) ; en duel à plus
+  de 30 m, si 3 coéquipiers sont déjà à moins de 6 m, le bot continue sa route en visant (`crowdedSpot`). Chaque équipe d'attaque prend la
+  rue la moins partagée avec les autres, tous sites confondus (`squads.freeLane`) ; deux équipes au plus sur le même ennemi.
+- **Bombe tombée** : ramasseur en sprint (6,2 m/s) tant qu'il n'est pas repéré, qui court en tirant à moins de 14 m ; jamais seul s'il y a du
+  monde (deux bots l'accompagnent), fumigène entre la bombe et les défenseurs. Son équipe entière suit la bombe vers le site
+  (`retarget`), et une équipe de pression vient en renfort quand l'assaut principal a perdu plus de la moitié de ses hommes (`reinforce`).
+  Ce qui reste long : tous les attaquants proches sont morts et les suivants arrivent de l'autre bout de la carte.
+- **Couvert** : hors de vue, un bot qui recharge ou qui est blessé reste derrière son abri (`holdsCover`, `skill.recover` : 0 / 4 / 7 s) au lieu
+  de ressortir aussitôt. S'il y est encore vu, il en cherche un autre. La recrue n'attend jamais.
+- **Contournement** : si un coéquipier est déjà sur l'ennemi perdu de vue, le bot arrive par le côté (`flankSpot`, `skill.flank` : 0 / 60 / 90 %).
+- **Drapeau** : 4 escorteurs au plus, les autres tiennent les lignes du retour ; 2 bots sur le drapeau, les autres autour.
+- **Mesures** (`scripts/bots/tactics.cjs`, avant / après, mêmes graines, bots seuls) :
+  | | R&D 20c20 | R&D 10c10 | MME 20c20 |
+  |---|---|---|---|
+  | temps en tas (5 bots ou plus à < 8 m) | 7,8 → 1,8 % | 1,9 → 0,1 % | 4,2 → 0,7 % |
+  | coéquipier à < 1,6 m | 13,3 → 6,2 % | 7,3 → 3,8 % | 18,7 → 6,8 % |
+  | blessé ou en recharge, à découvert | 47 → 38 % | 50 → 38 % | 52 → 44 % |
+  | bombe au sol (moyenne) | 9,6 → 5,8 s | 10,9 → 6,9 s | |
+  | manches ATK | 11 → 10 / 27 | 22 → 20 / 47 | |
+  Capture du drapeau 20c20 : tas inchangés (1,9 → 2,1 %, surtout aux bases), coéquipiers collés 15 → 6 %. La part des éliminations prises de côté
+  ne change pas nettement (7 % en R&D). Calcul des bots : inchangé (1,8 → 1,9 ms par image en R&D 20c20).
