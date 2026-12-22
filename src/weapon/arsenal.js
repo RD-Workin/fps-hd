@@ -65,7 +65,7 @@ export const ARSENAL = {
     dmg: 26, pellets: 9, pelletCone: 0.042, headMult: 4, pen: 0.5, rangeMod: 0.7, speed: 220,
     pump: 0.55, shell: { start: 0.42, per: 0.5, end: 0.35 }, reloadTac: 4, reloadEmpty: 4,
     spread: { base: 0.012, move: 0.02, air: 0.06, bloom: 0, maxBloom: 0, recover: 0.1, ads: 0.3 }, recoil: { pitch: 0.075, yaw: 0.014 },
-    model: 'brisant', base: [0.15, -0.12, -0.38], brot: [0, 0.04, 0], adsZ: -0.22, adsFov: 62,
+    model: 'brisant', base: [0.15, -0.12, -0.38], brot: [0, 0.04, 0], adsZ: -0.22, adsFov: 62, adsEyeGrip: 0.26,
     magHand: [0, 0, 0], palm: [0, -0.033, -0.33],
     sound: { name: 'sniper', rate: 0.82, gain: 1 }, bot: { accuracy: 0.85, shotgun: true, burst: [1, 1], interval: 0.95 },
   },
