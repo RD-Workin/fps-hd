@@ -522,6 +522,7 @@ export function createGrenades(ctx) {
     get clouds() { return smokeR.clouds; },
     get projectiles() { return projectiles; },
     smokeDensity: c => SmokeRenderer.density(c), smokeRadius: c => SmokeRenderer.radius(c),
+    restock(actor) { inv.delete(actor); }, // back to the full set of the mode (supply crate)
     inventory, blocksSight, smokeAt, throwFrom, solveThrow, teamReady, blindness, simulate, reset,
     update(dt) {
       if (!ctx.paused) {

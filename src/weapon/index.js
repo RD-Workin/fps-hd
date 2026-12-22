@@ -302,6 +302,13 @@ export function createWeapon(ctx) {
       this.ammo[this.current] = { mag: this.mag, reserve: this.reserve };
       this.equip(id, true, true);
     },
+    // supply crate (game/supply.js): every weapon carried full, spare ammo at its maximum
+    resupply() {
+      const s = this.slots;
+      for (const id of [s?.primary, s?.secondary]) if (id && id !== this.current && WEAPONS[id]) this.ammo[id] = { mag: WEAPONS[id].magSize, reserve: WEAPONS[id].maxReserve };
+      if (!this.reloading) this.mag = Math.max(this.mag, K.def.magSize);
+      this.reserve = K.def.maxReserve;
+    },
     // bring the weapon back up after a grenade throw (draw animation + sound)
     redraw() { drawT = 0; pos.reset(); rot.reset(); events.emit('weapon:equip', { id: this.current, name: this.name, switched: true }); },
     startReload() {
@@ -314,7 +321,7 @@ export function createWeapon(ctx) {
     },
     canFire() {
       const ph = ctx.game?.phase;
-      return player.alive && !player.frozen && !ctx.grenades?.busy && !ctx.shop?.open && (ph === undefined || ph === 'live');
+      return player.alive && !player.frozen && !ctx.grenades?.busy && !ctx.shop?.open && !ctx.strike?.blocksFire && (ph === undefined || ph === 'live');
     },
     fire() {
       const def = K.def, sniper = !!def.bolt, pump = !!def.pump, heavy = sniper || pump, S = def.spread || LEGACY_SPREAD;
