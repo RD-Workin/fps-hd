@@ -1,6 +1,6 @@
 # Opération Nova — FPS Recherche & Destruction (navigateur)
 
-FPS original jouable dans le navigateur : trois cartes au choix (Port-Cassis, Barrage de la Gorge, Gare de Triage ; menu Réglages > Carte ou `?carte=barrage|gare`), cinq modes (Recherche & Destruction, Compétitif, Capture du drapeau, Zombies et Mêlée générale, jusqu'à 40c40 contre des bots).
+FPS original jouable dans le navigateur : trois cartes au choix (Port-Cassis, Barrage de la Gorge, Gare de Triage ; menu Réglages > Carte ou `?carte=barrage|gare`), six modes (Recherche & Destruction, Compétitif, Capture du drapeau, Match à mort par équipe, Zombies et Mêlée générale, jusqu'à 40c40 contre des bots).
 Three.js 0.170 + Vite 5, 100 % gratuit (code open source, assets procéduraux ou CC0/MIT).
 
 ```bash
@@ -35,6 +35,8 @@ Modes (au choix dans le menu) :
 - Zombies : vagues de zombies sortant de la mer au port, munitions illimitées, nombre d'alliés au choix (ils vous suivent et tiennent la position avec vous, y compris dans les étages et sur les toits, où les zombies montent aussi par les escaliers), difficulté qui monte par le nombre, la vitesse ou les deux. Voir [docs/decisions/zombies.md](docs/decisions/zombies.md).
 - Mêlée générale : chacun pour soi contre 1 à 39 bots dans la Citadelle, nombre de vies au choix (5 par défaut) ; une mort coûte une vie et
   on réapparaît ailleurs, le dernier en lice gagne (au bout de la durée max : classement aux vies puis aux éliminations). Voir [docs/decisions/ffa.md](docs/decisions/ffa.md).
+- Match à mort par équipe : deux équipes, réapparitions illimitées, 100 points par élimination ; la première équipe au score cible gagne
+  (5000 par défaut), sans manches ni limite de temps. Voir [docs/decisions/tdm.md](docs/decisions/tdm.md).
 
 ## Architecture
 Contrat complet : [ARCHITECTURE.md](ARCHITECTURE.md). Chaque module expose `createX(ctx)` et ne lit les autres que via `ctx`.

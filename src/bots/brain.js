@@ -2,6 +2,7 @@
 // Goal = {x, z, tol, speed:'run'|'walk', look?:{x,z}, crouch?, use?, kind?:'plant'|'defuse', anchor?, huntRange?, noHunt?}
 import { Squads } from './squads.js';
 import { SH } from '../world/storeys.js';
+import { foes } from '../core/teams.js';
 const rand = (a, b) => a + Math.random() * (b - a);
 const hd = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -26,7 +27,9 @@ export class Brain {
     if ((this.t -= dt) > 0) return; this.t = 0.4;
     const { ctx } = this, game = ctx.game, nav = this.mgr.nav;
     if (this.mgr.goalProvider) { if (nav) this.mgr.goalProvider(this.mgr.list.filter(b => b.alive)); return; } // zombie mode
-    if (game?.mode === 'ffa') { if (nav && game.phase === 'live') this.assignFFA(this.mgr.list.filter(b => b.alive)); return; } // Mêlée générale
+    if (game?.mode === 'ffa' || game?.mode === 'tdm') { // Mêlée générale, Match à mort par équipe: no objective but the enemy
+      if (nav && game.phase === 'live') this.assignHunt(this.mgr.list.filter(b => b.alive)); return;
+    }
     if (!game || !nav || !this.sites().length) return;
     const bots = this.mgr.list.filter(b => b.alive);
     this.updateThreat();
@@ -41,18 +44,18 @@ export class Brain {
     this.spreadGoals(atk); this.spreadGoals(def);
   }
 
-  // Mêlée générale (everyone for himself): each bot goes hunting. It roughly knows where the nearest player is (a few
+  // Modes without objective: each bot goes hunting. It roughly knows where the nearest enemy is (a few
   // metres of error, less when few are left) and walks there, sometimes it roams instead; it keeps a destination 6-12 s
   // or until it gets there. Fights themselves are handled by bot.js (target = closest visible foe, then hunt).
-  assignFFA(bots) {
+  assignHunt(bots) {
     const nav = this.mgr.nav, t = this.ctx.time, all = (this.ctx.actors || []).filter(a => a.alive);
     const few = all.length <= 4;
     for (const b of bots) {
-      let m = b._ffa;
-      if (!m || m.at !== b.spawnedAt) m = b._ffa = { at: b.spawnedAt, until: 0, x: b.position.x, z: b.position.z, speed: 'run' };
+      let m = b._hunt;
+      if (!m || m.at !== b.spawnedAt) m = b._hunt = { at: b.spawnedAt, until: 0, x: b.position.x, z: b.position.z, speed: 'run' };
       if (t > m.until || hd(b.position, m) < 2.5) {
         let best = null, bd = Infinity;
-        for (const a of all) { if (a === b) continue; const d = hd(a.position, b.position); if (d < bd) { bd = d; best = a; } }
+        for (const a of all) { if (!foes(a, b)) continue; const d = hd(a.position, b.position); if (d < bd) { bd = d; best = a; } }
         let p = null;
         if (best && (few || Math.random() < 0.7)) {
           const j = few ? 3 : Math.min(10, 2 + bd * 0.2);

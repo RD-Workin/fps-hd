@@ -6,11 +6,10 @@
 // all wear the enemy uniform (team 'DEF'), the player keeps 'ATK'. See docs/decisions/ffa.md.
 import { armSolo } from '../bots/arms.js';
 import { createRespawnRules } from './respawn.js';
-import * as THREE from 'three';
+import { createQuietSpawns } from './quietSpawns.js';
 
 export const FFA_RULES = { FREEZE: 4, RESPAWN: 4, BOTS: 11, LIVES: 5, MINUTES: 10, MAX_BOTS: 39 };
 
-const hd = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const shuffle = arr => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 export function createFfa(ctx, sd, options = {}) {
@@ -20,7 +19,7 @@ export function createFfa(ctx, sd, options = {}) {
   const actors = () => ctx.actors || [];
   const world = () => ctx.world || {};
   const ensureStats = a => { if (a && !a.stats) a.stats = { kills: 0, deaths: 0, score: 0, plants: 0, defuses: 0 }; return a?.stats; };
-  let pool = null; // walkable spawn spots (computed once per match)
+  const spots = createQuietSpawns(ctx);
 
   const game = {
     mode: 'ffa', phase: 'menu', round: 1, roundTimeLeft: R.MINUTES * 60, phaseTimeLeft: 0, score: { us: 0, them: 0 },
@@ -65,7 +64,7 @@ export function createFfa(ctx, sd, options = {}) {
       for (const a of actors()) { a.stats = null; ensureStats(a); a.ffa = null; }
       ctx.player.ffa = null;
       this.phase = 'menu'; this.winner = null; this.ranking = [];
-      pool = null;
+      spots.reset();
       const taken = [];
       for (const a of actors()) { spawnActor(a, taken); a.frozen = true; }
     },
@@ -75,7 +74,7 @@ export function createFfa(ctx, sd, options = {}) {
       if ((ctx.bots?.list?.length ?? 0) !== this.settings.bots) this.init();
       this.winner = null; this.ranking = []; this.lastResult = null; this.history = [];
       this.score = { us: 0, them: 0 };
-      pool = null;
+      spots.reset();
       this.roundTimeLeft = this.settings.minutes * 60;
       this.phase = 'freeze'; this.phaseTimeLeft = R.FREEZE;
       ev('round:start', { round: 1, playerTeam: ctx.player.team, mode: 'ffa' }); // first: the bots build their nav grid
@@ -120,61 +119,8 @@ export function createFfa(ctx, sd, options = {}) {
   };
 
   // ---------------------------------------------------------------- spawns
-  // Walkable ground cells of the Citadelle connected to the defenders' yard (flood fill on the bots' nav grid), at least
-  // 1 m from any wall. Then each (re)spawn takes the candidate farthest from the living players, out of their sight.
-  function buildPool() {
-    const nav = ctx.bots?.nav, b = world().coreBounds || world().bounds;
-    const out = [];
-    if (!nav?.blocked || !b) return out;
-    const seed = world().spawns?.DEF?.[0]?.pos || new THREE.Vector3(0, 0, -40);
-    let s = nav.index(seed.x, seed.z); if (s < 0 || nav.blocked[s]) s = nav.nearestWalkable?.(s) ?? -1;
-    if (s < 0) return out;
-    const w = nav.w, h = nav.h, seen = new Uint8Array(w * h), q = new Int32Array(w * h);
-    let qh = 0, qt = 0; q[qt++] = s; seen[s] = 1;
-    while (qh < qt) {
-      const i = q[qh++], x = i % w, z = (i / w) | 0;
-      const cx = nav.centerX(i), cz = nav.centerZ(i);
-      if (nav.clear[i] >= 2 && (x + z) % 3 === 0) out.push({ x: cx, z: cz });
-      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const nx = x + dx, nz = z + dz; if (nx < 0 || nz < 0 || nx >= w || nz >= h) continue;
-        const j = nz * w + nx; if (seen[j] || nav.blocked[j]) continue;
-        const jx = nav.centerX(j), jz = nav.centerZ(j);
-        if (jx < b.minX || jx > b.maxX || jz < b.minZ || jz > b.maxZ) continue;
-        seen[j] = 1; q[qt++] = j;
-      }
-    }
-    return out;
-  }
-  function spawnPoint(a, taken) {
-    if (!pool?.length) pool = buildPool(); // the nav grid exists once the bots ran a frame (or on round:start)
-    const floorAt = world().nav?.floorAt;
-    const others = actors().filter(o => o !== a && o.alive).map(o => o.position).concat(taken);
-    const fallback = () => { const sp = [...(world().spawns?.ATK || []), ...(world().spawns?.DEF || [])]; return sp[Math.random() * sp.length | 0] || { pos: new THREE.Vector3(), yaw: 0 }; };
-    if (!pool.length) return fallback();
-    const eye = new THREE.Vector3(), at = new THREE.Vector3();
-    let best = null, bs = -Infinity;
-    for (let k = 0; k < 28; k++) {
-      const c = pool[Math.random() * pool.length | 0];
-      let dmin = 80; for (const o of others) dmin = Math.min(dmin, hd(o, c));
-      let sc = Math.min(dmin, 45) + Math.random() * 6;
-      if (dmin < 45 && ctx.physics?.lineOfSight) { // seen by somebody close enough to shoot: a lot worse
-        at.set(c.x, (floorAt?.(c.x, c.z) ?? 0) + 1.5, c.z);
-        for (const o of actors()) {
-          if (o === a || !o.alive || hd(o.position, c) > 45) continue;
-          (o.getEyePosition ? o.getEyePosition(eye) : eye.copy(o.position).setY(o.position.y + 1.6));
-          if (ctx.physics.lineOfSight(eye, at)) { sc -= 30; break; }
-        }
-      }
-      if (sc > bs) { bs = sc; best = c; }
-    }
-    const pos = new THREE.Vector3(best.x, floorAt?.(best.x, best.z) ?? 0, best.z);
-    // face the middle of the map
-    const cb = world().coreBounds || { minX: 0, maxX: 0, minZ: 0, maxZ: 0 };
-    const yaw = Math.atan2(-((cb.minX + cb.maxX) / 2 - pos.x), -((cb.minZ + cb.maxZ) / 2 - pos.z));
-    return { pos, yaw };
-  }
   function spawnActor(a, taken = []) {
-    const s = spawnPoint(a, taken);
+    const s = spots.pick(a, taken);
     a.spawn?.(s.pos.clone(), s.yaw ?? 0, a.isPlayer ? 'ATK' : 'DEF');
     a.hasBomb = false; a.hasFlag = false; a.spawnedAt = ctx.time;
     taken.push(s.pos);
