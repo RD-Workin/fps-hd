@@ -7,7 +7,7 @@ import { createFlashlight } from './flashlight.js';
 import { createLoadout } from './loadout.js';
 import { createEffects } from './effects.js';
 import { buildModel } from './models/index.js';
-import { hdWeapons, skinViewmodel, aimFit } from './hdskin.js';
+import { hdWeapons, skinViewmodel, aimFit, ANCHOR } from './hdskin.js';
 import { ARSENAL } from './arsenal.js';
 import { createArms, armHolds, hideKitHands, pouchTurn } from './arms.js';
 
@@ -192,13 +192,18 @@ export function createWeapon(ctx) {
       const g = f.mag;
       k.hdMag = true;
       if (pistol) { k.PULL.set(0, -0.95, 0.31).normalize(); g.grab.y = g.bottom + 0.012; }
+      const side = ANCHOR[def.id]?.pull; // magazine on the side (Sten): held halfway along, pulled out that way
+      if (side) { k.PULL.set(...side).normalize(); g.box.getCenter(g.grab); }
       k.MH.copy(g.grab).sub(k.PALM);
       k.PULL_D = Math.max(0.05, g.top - g.well) + 0.05; k.INSERT_D = Math.max(0.03, g.top - g.well) + 0.012;
+      if (side) { k.PULL_D = 0.12; k.INSERT_D = 0.06; }
     }
   };
   // HD look (hdskin.js): each kit's gun body swapped for its CC0 model once weapons.glb is loaded. The fitted points
   // drive the aim (sight line on the view axis), the left hand's rest / pivot and the reload path (HD magazine).
-  const skin = (id, k) => { hdWeapons.then(L => { const f = skinViewmodel(k.vm, id, L); if (f) fitKit(k, f); }); return k; };
+  const skin = (id, k) => { hdWeapons.then(L => {
+    k.vm.mag.position.copy(k.MAG_REST); k.vm.mag.rotation.copy(k.MAG_ROT); // the HD magazine is fitted on the rest pose, even mid-reload
+    const f = skinViewmodel(k.vm, id, L); if (f) fitKit(k, f); }); return k; };
   const kits = { rifle: skin('rifle', mkKit(WEAPONS.rifle, buildViewmodel())), sniper: skin('sniper', mkKit(WEAPONS.sniper, buildSniper())) };
   // competitive arsenal: viewmodels built on first use (shared materials: no shader compile, only geometry upload)
   const kitFor = id => kits[id] || (WEAPONS[id]?.model ? (kits[id] = skin(WEAPONS[id].model, mkKit(WEAPONS[id], buildModel(WEAPONS[id].model)))) : kits.rifle);

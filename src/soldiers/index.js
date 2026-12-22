@@ -14,7 +14,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { SoldierModel as ProceduralSoldier, DIM, RIM_K } from '../bots/model.js';
 import { createCrowd } from './crowd.js';
 import { weapon3p, makeWeapon3p } from './weapons3p.js';
-import { hdWeapons } from '../weapon/hdskin.js';
+import { hdWeapons, ANCHOR } from '../weapon/hdskin.js';
 import { ARSENAL } from '../weapon/arsenal.js';
 import { setTop, wpos, wquat, rotateWorld, setWorldQuat, solveIK } from './ik.js';
 import { handRig, hold, copyHold, blendHold, handWorld, poseFingers, forearmTwist } from './hands.js';
@@ -131,14 +131,17 @@ const STOCK = hold([0.02, -0.014, 0.015], [0.05, -0.5, -0.86], [-0.9, 0.35, -0.2
 const SUPPORT = hold([-0.034, -0.046, -0.012], [0.42, -0.25, -0.87], [0.95, 0.12, 0.2], 'support');
 const foreHold = p => hold([p.x - 0.006, p.y - 0.004, p.z + 0.01], [0.5, 0.12, -0.86], [0.35, 0.93, 0.05], 'hold');
 const magHold = m => hold([m.x - 0.014, m.y - 0.045, m.z + 0.012], [0.3, 0.3, -0.9], [0.95, 0.25, 0.25], 'mag');
+// magazine on the side of the weapon (ANCHOR.pull): held from below, palm up, halfway along
+const _v0 = new THREE.Vector3(), sideMagHold = (m, d) => hold([m.x + d[0] * 0.07, m.y + d[1] * 0.07 - 0.02, m.z + 0.012], [0.5, 0.12, -0.86], [0.2, 0.97, 0.05], 'mag');
 const BOLT = hold([0.05, 0.035, -0.005], [-0.25, 0.25, -0.93], [-0.85, -0.5, 0.1], 'pinch');
 const POUCH = hold([-0.12, -0.3, 0.12], [0.5, -0.75, -0.3], [0.8, 0.5, 0.2], 'mag');
 const PORT = hold([-0.004, -0.045, -0.1], [0.45, 0.3, -0.84], [0.35, 0.93, 0.1], 'pinch');
 const smooth = (a, b, t) => { const x = Math.min(1, Math.max(0, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
 // hand holds of a weapon and the way it is reloaded: 'mag' (magazine), 'shell' (one round at a time)
 function holdsFor(t) {
-  const d = ARSENAL[t.id] || {}, H = { right: t.id === 'sniper' ? STOCK : GRIP, left: t.pistol || !t.palm ? SUPPORT : foreHold(t.palm), reload: d.shell ? 'shell' : 'mag', bolt: d.bolt || (d.cat === 'sniper' ? 0.8 : 0), pump: d.pump || 0 };
-  if (t.magRest) { H.mag = magHold(t.magRest); H.below = copyHold(hold([0, 0, 0], [0, 0, -1], [1, 0, 0], 'mag'), H.mag); H.below.c.y -= 0.13; }
+  const d = ARSENAL[t.id] || {}, H = { right: ANCHOR[t.id]?.straight ? STOCK : GRIP, left: t.pistol || !t.palm ? SUPPORT : foreHold(t.palm), reload: d.shell ? 'shell' : 'mag', bolt: d.bolt || (d.cat === 'sniper' ? 0.8 : 0), pump: d.pump || 0 };
+  const pull = ANCHOR[t.id]?.pull;
+  if (t.magRest) { H.mag = pull ? sideMagHold(t.magRest, pull) : magHold(t.magRest); H.below = copyHold(hold([0, 0, 0], [0, 0, -1], [1, 0, 0], 'mag'), H.mag); if (pull) H.below.c.addScaledVector(_v0.set(...pull).normalize(), 0.13); else H.below.c.y -= 0.13; }
   else { H.mag = PORT; H.below = PORT; }
   H.port = H.bolt ? hold([0.02, 0.075, -0.05], [0.2, -0.2, -0.95], [0.1, -1, 0], 'pinch') : PORT;
   return H;

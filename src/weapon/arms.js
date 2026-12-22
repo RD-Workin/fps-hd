@@ -9,7 +9,7 @@ import { soldierAssets } from '../soldiers/index.js';
 import { setTop, wquat, setWorldQuat, solveIK } from '../soldiers/ik.js';
 import { hold, copyHold, blendHold, handWorld, poseFingers, forearmTwist } from '../soldiers/hands.js';
 import { getMaterials, VM_PROJ, VM_POS } from './viewmodel.js';
-import { GRIP_TOP } from './hdskin.js';
+import { GRIP_TOP, ANCHOR } from './hdskin.js';
 
 const K = 1 / 0.88; // viewmodels are drawn ~14 % larger than life (soldiers/weapons3p.js SCALE): so are the hands
 const vm = (c, f, p, curl) => hold([c[0] * K + GRIP_TOP.x, c[1] * K + GRIP_TOP.y, c[2] * K + GRIP_TOP.z], f, p, curl); // c: metres from the top of the grip
@@ -19,6 +19,7 @@ const SUPPORT = vm([-0.034, -0.046, -0.012], [0.42, -0.25, -0.87], [0.95, 0.12, 
 const FORE = hold([-0.007, 0.027, 0.01], [0.5, 0.12, -0.86], [0.35, 0.93, 0.05], 'hold'); // from the palm point (hdskin.js: under the handguard)
 const MAG = hold([-0.018, 0.0, 0.014], [0.3, 0.3, -0.9], [0.95, 0.25, 0.25], 'mag'); // from the grab point
 const MAG_PISTOL = hold([-0.012, -0.012, 0.012], [0.45, 0.2, -0.87], [0.55, 0.83, 0], 'mag');
+const MAG_SIDE = hold([0, -0.02, 0.012], [0.5, 0.12, -0.86], [0.2, 0.97, 0.05], 'mag'); // magazine on the side: held from below
 const SHELL = hold([-0.012, -0.028, 0.03], [0.45, 0.35, -0.82], [0.35, 0.93, 0.1], 'pinch');
 const KNOB = hold([0.03, -0.004, 0.035], [-0.35, 0.1, -0.93], [-0.8, -0.3, -0.45], 'pinch'); // from the bolt knob
 const SHOULDER = { L: new THREE.Vector3(-0.25, -0.43, 0.04), R: new THREE.Vector3(0.27, -0.42, 0.1) }, POLE = { L: new THREE.Vector3(-0.45, -1, 0.1), R: new THREE.Vector3(0.5, -1, 0.1) };
@@ -45,7 +46,7 @@ function armsMat(A, world) {
 export function armHolds(id, def, palm, f = null) {
   const pistol = def?.cat === 'pistol', left = copyHold(hold([0, 0, 0], [0, 0, -1], [1, 0, 0], 'relax'), pistol ? SUPPORT : FORE);
   if (!pistol) left.c.add(palm);
-  return { left, right: id === 'sniper' ? STOCK : GRIP, mag: def?.shell ? SHELL : pistol ? MAG_PISTOL : MAG, palm: palm.clone(), bolt: f?.bolt || null };
+  return { left, right: ANCHOR[id]?.straight ? STOCK : GRIP, mag: def?.shell ? SHELL : pistol ? MAG_PISTOL : ANCHOR[id]?.pull ? MAG_SIDE : MAG, palm: palm.clone(), bolt: f?.bolt || null };
 }
 
 // only what the arm bones hold: the few triangles shared with the shoulder and chest would stretch across the view
