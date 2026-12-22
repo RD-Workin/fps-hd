@@ -6,6 +6,7 @@ import { createZombieMode } from './zombie.js';
 import { createFfa } from './ffa.js';
 import { createTdm } from './tdm.js';
 import { createCompetitive } from './comp.js';
+import { createRespawnRules } from './respawn.js';
 import { foes } from '../core/teams.js';
 
 export const RULES = {
@@ -276,6 +277,7 @@ function createSearchDestroy(ctx, options = {}) {
             if (this.roundTimeLeft <= 0) endRound('DEF', 'Temps écoulé');
           }
           if (this.phase === 'live') {
+            health.update(dt);
             bombCarryLogic();
             if (ctx.input?.use && ctx.player?.alive) this.actorUse(ctx.player, dt);
             sweepUses();
@@ -300,6 +302,7 @@ function createSearchDestroy(ctx, options = {}) {
 
   const zombie = createZombieMode(ctx, game, { names: ALLY_NAMES });
   const comp = createCompetitive(ctx, game, R);
+  const health = createRespawnRules(ctx, () => ctx.game?.mode === 'sd'); // health comes back out of combat, never in Compétitif
 
   // Put the player's squad on `side` (swaps every actor's team if needed).
   function applySide(side) {

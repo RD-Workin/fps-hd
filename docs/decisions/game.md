@@ -50,5 +50,5 @@ TODO / prochain responsable :
 - Événements : 'flag:taken' {team, actor, from}, 'flag:dropped', 'flag:returned' {team, actor, auto}, 'flag:captured'
   {team, actor, weScored, caps}, 'ctf:overtime', 'ctf:out' {actor}, 'player:respawn' / 'actor:respawn' {actor}.
   round:start / round:end portent mode: 'ctf' (+ caps). stats.captures / stats.returns.
-- `game/respawn.js` (CTF et FFA) : 2 s de protection à la réapparition, perdue en tirant ou en lançant ; +14 PV/s après 6 s sans dégât,
-  joueur et bots. Rien de tout cela en R&D ni en compétitif.
+- `game/respawn.js` : +14 PV/s après 6 s sans dégât, joueur et bots, dans tous les modes sauf le compétitif (zombies : valeurs propres dans
+  zombie.js). CTF, FFA et TDM ont aussi 2 s de protection à la réapparition, perdue en tirant ou en lançant.
