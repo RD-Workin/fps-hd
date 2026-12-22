@@ -54,15 +54,15 @@ export function createBots(ctx) {
     findCover(bot, threat) {
       const nav = this.nav; if (!nav) return null;
       const T = new THREE.Vector3(threat.x, (threat.y || 0) + 1.5, threat.z), P = new THREE.Vector3(), fy = (x, z) => ctx.world?.nav?.floorAt?.(x, z) ?? 0;
-      let best = null, bs = Infinity;
+      const cands = [];
       for (let k = 0; k < 18; k++) {
         const p = nav.randomPointNear(bot.position.x, bot.position.z, 10, Math.random, 1); if (!p) continue;
-        const dThreat = Math.hypot(p.x - threat.x, p.z - threat.z); if (dThreat < 5) continue;
-        if (ctx.physics.lineOfSight(P.set(p.x, fy(p.x, p.z) + 1.1, p.z), T)) continue;
-        const s = Math.hypot(p.x - bot.position.x, p.z - bot.position.z) + (nav.clearance(p.x, p.z) <= 2 ? -2 : 0);
-        if (s < bs) { bs = s; best = p; }
+        if (Math.hypot(p.x - threat.x, p.z - threat.z) < 5) continue;
+        p.s = Math.hypot(p.x - bot.position.x, p.z - bot.position.z) + (nav.clearance(p.x, p.z) <= 2 ? -2 : 0); cands.push(p);
       }
-      return best;
+      cands.sort((a, b) => a.s - b.s); // best first: a sight line costs far more than the rest, stop at the first hidden one
+      for (const p of cands) if (!ctx.physics.lineOfSight(P.set(p.x, fy(p.x, p.z) + 1.1, p.z), T)) return p;
+      return null;
     },
   };
   const brain = new Brain(ctx, mgr);

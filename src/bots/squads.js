@@ -43,8 +43,7 @@ export class Squads {
     }
     // the carrier's team goes first (k = 0 is the one aimed at the main site)
     groups.sort((a, b) => (b.includes(carrier) ? 1 : 0) - (a.includes(carrier) ? 1 : 0));
-    const teams = [], laneUse = {};
-    P.laneShift ??= Math.floor(Math.random() * 4);
+    const teams = [], used = [];
     const nT = groups.length, cen = g => ({ x: g.reduce((a, b) => a + b.position.x, 0) / g.length, z: g.reduce((a, b) => a + b.position.z, 0) / g.length });
     // site allocation: ~55 % of the teams (the carrier's first) on the main site; the rest pressure the other active
     // sites, at least one team per site when there are enough teams (every objective fixed, defenders can't all
@@ -64,10 +63,8 @@ export class Squads {
       if (tgtOf.has(k)) tgt = tgtOf.get(k);
       const hand = (routes[tgt.name] || []).filter(l => hd({ x: l[0][0], z: l[0][1] }, from) < 30);
       const lanes = hand.length ? hand : B.autoRoutes(from, tgt);
-      const u = laneUse[tgt.name] = (laneUse[tgt.name] ?? -1) + 1; // teams on the same site take different streets
-      const route = lanes.length ? lanes[(u + P.laneShift) % lanes.length] : [[tgt.center.x, tgt.center.z]];
-      let stageI = -1;
-      for (let i = route.length - 1; i > 0; i--) if (hd({ x: route[i][0], z: route[i][1] }, tgt.center) > 18) { stageI = i; break; }
+      const route = this.freeLane(lanes, used, tgt); used.push(route); // teams take different streets, whatever their site
+      const stageI = this.stageIndex(route, tgt);
       // carrier in the middle of its team (protected by point in front and rear behind)
       if (hasCarrier) { g.splice(g.indexOf(carrier), 1); g.splice(Math.min(g.length, 1 + (g.length > 2 ? 1 : 0)), 0, carrier); }
       teams.push({
@@ -77,6 +74,41 @@ export class Squads {
     });
     P.teams = teams; P.teamSite = site.name;
     P.member = new Map(); for (const t of teams) for (const b of t.members) { P.member.set(b, t); b.squad = t.id; }
+  }
+
+  // the street with the fewest points in common with those of the other teams (a bit of chance, so rounds differ);
+  // the first 12 m and the site itself are shared by all and do not count
+  freeLane(lanes, used, tgt) {
+    let best = null, bs = Infinity;
+    for (const l of lanes) {
+      let s = rand(0, 0.35);
+      const mid = l.filter(q => hd({ x: q[0], z: q[1] }, tgt.center) > 14 && Math.hypot(q[0] - l[0][0], q[1] - l[0][1]) > 1);
+      for (const o of used) s += mid.filter(q => o.some(r => Math.hypot(q[0] - r[0], q[1] - r[1]) < 11)).length / Math.max(1, mid.length);
+      if (s < bs) { bs = s; best = l; }
+    }
+    return best || [[tgt.center.x, tgt.center.z]];
+  }
+  stageIndex(route, tgt) {
+    for (let i = route.length - 1; i > 0; i--) if (hd({ x: route[i][0], z: route[i][1] }, tgt.center) > 18) return i;
+    return -1;
+  }
+  // a team changes site: new street from where it stands
+  retarget(t, site) {
+    const p = this.head(t); if (!p || t.site === site) return;
+    const lanes = this.brain.quickRoutes(p.position, site), others = this.brain.plan.teams.filter(o => o !== t && this.head(o)).map(o => o.route.slice(o.i));
+    t.site = site; t.route = this.freeLane(lanes, others, site); t.i = 0; t.stageI = this.stageIndex(t.route, site);
+    t.stage = t.stageI > 0 ? { x: t.route[t.stageI][0], z: t.route[t.stageI][1] } : null;
+    Object.assign(t, { spots: null, state: 'move', t0: null, prog: null, flank: null, clear: null });
+  }
+  // the main push has lost more than half of its men: the closest team pinning another site comes to help
+  reinforce(site, alive) {
+    const P = this.brain.plan, now = this.brain.ctx.time; if (now < (P.helpT ?? 0)) return;
+    const men = t => this.alive(t, alive).length;
+    const main = P.teams.filter(t => t.site === site), start = main.reduce((a, t) => a + t.members.length, 0), left = main.reduce((a, t) => a + men(t), 0);
+    if (left * 2 >= start) return;
+    const ref = main.map(t => this.head(t)).find(Boolean)?.position || site.center;
+    const t = P.teams.filter(o => o.site !== site && men(o)).sort((a, b) => hd(this.head(a).position, ref) - hd(this.head(b).position, ref))[0];
+    if (t) { this.retarget(t, site); P.helpT = now + 10; }
   }
 
   // ------------------------------------------------------------------ per tick
@@ -90,7 +122,9 @@ export class Squads {
       const t = [...P.teams].sort((a, c) => hd(b.position, this.head(a)?.position || a.site.center) - hd(b.position, this.head(c)?.position || c.site.center))[0];
       t.members.push(b); P.member.set(b, t); b.squad = t.id;
     }
-    const timeLeft = game.roundTimeLeft ?? 99;
+    const timeLeft = game.roundTimeLeft ?? 99, own = carrier && P.member.get(carrier);
+    if (own && own.site !== site) this.retarget(own, site); // it picked the bomb up: its whole team takes it to the site
+    this.reinforce(site, alive);
     // --- synchronized execute per site: all staged (70 %), 8 s after the first one staged, contact, or late round
     const bySite = new Map();
     for (const t of P.teams) { const m = this.alive(t, alive); if (!m.length) continue; (bySite.get(t.site) || bySite.set(t.site, []).get(t.site)).push(t); }
@@ -175,7 +209,9 @@ export class Squads {
     if (hot) t.lastContact = now;
     // contact drill is time-boxed: 5 s of hold + flank, then the team moves on (bounding past the threat) for at least
     // 4 s before it can stop again, so a long-range duel never freezes the whole push
-    if (hot && (!t.drill || now > t.drill.until + 4)) t.drill = { until: now + 5 };
+    // (two teams at most on the same enemy: the others keep moving along their own street)
+    const onIt = !hot ? 0 : P.teams.filter(o => o !== t && o.contact && o.drill && now < o.drill.until && hd(o.contact, t.contact) < 14).length;
+    if (hot && onIt < 2 && (!t.drill || now > t.drill.until + 4)) t.drill = { until: now + 5 };
     const drilling = hot && t.drill && now < t.drill.until;
     // stalled on this street (no progress for 14 s): re-route from here, away from the contact
     if (t.state === 'move') {
@@ -299,6 +335,7 @@ export class Squads {
     const fl = t.flank && free.length >= 2 ? (free.find(b => b === t.flank.who) || free[free.length - 1]) : null;
     if (fl) t.flank.who = fl;
     const rearGuard = free.length >= 3 ? free[free.length - 1] === fl ? free[free.length - 2] : free[free.length - 1] : null;
+    let fan = 0;
     free.forEach(b => {
       if (b === fl) { b.goal = { x: t.flank.x, z: t.flank.z, tol: 1.2, speed: 'run', watch: c, look: c, noHunt: true, exact: true }; return; }
       if (b === rearGuard) { // holds its slot, crouched, pre-aimed at the contact
@@ -306,8 +343,9 @@ export class Squads {
         return;
       }
       // the others refrag: close in on the contact, pre-aimed, at tactical pace (a teammate's killer gets traded)
-      const d = hd(b.position, c), k = Math.max(0, (d - 6) / (d || 1));
-      const p = nav.snap(c.x + (b.position.x - c.x) * k, c.z + (b.position.z - c.z) * k) || c;
+      // on a fan around it, never all in the same line of fire
+      const d = hd(b.position, c), r = Math.min(d, 7), a = Math.atan2(b.position.z - c.z, b.position.x - c.x) + (fan % 2 ? -1 : 1) * Math.ceil(fan / 2) * 0.6; fan++;
+      const p = nav.snap(c.x + Math.cos(a) * r, c.z + Math.sin(a) * r) || c;
       b.goal = { x: p.x, z: p.z, tol: 1.5, speed: 'tac', look: c, watch: c, exact: true, anchor: c, huntRange: 25 };
     });
   }

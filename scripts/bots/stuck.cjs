@@ -2,7 +2,7 @@
 // Grenades only live while the game is not paused: the loop un-pauses just around their update.
 // npx vite build && npx vite preview --port 4173, then
 // node scripts/bots/stuck.cjs http://localhost:4173/ <sd|ctf|ffa|zombie|comp> <perSide> <simulated seconds>
-// A bot is "stuck" when it wants to move (goal farther than its tolerance, no enemy in sight, not planting / throwing)
+// A bot is "stuck" when it wants to move (goal farther than its tolerance, no enemy in sight, not planting / throwing / holding a cover)
 // and stays within 0.35 m for 2.5 s. Prints the share of travel time lost, the longest cases and the 2 m cells involved.
 const { chromium } = require('playwright');
 (async () => {
@@ -29,11 +29,11 @@ const { chromium } = require('playwright');
       if (f % 3) continue;
       for (const o of ctx.bots.list) {
         const q = o.goal, P = o.position; let s = st.get(o);
-        const go = g.phase === 'live' && o.alive && !o.frozen && !o.using && !o.throwPlan && !o.blind && q && !(o.target && o.isVisible(o.target)) && !(q.use && o.inUseRange(q)) && Math.hypot(q.x - P.x, q.z - P.z) > (q.tol ?? 1) + 0.3;
+        const go = g.phase === 'live' && o.alive && !o.frozen && !o.using && !o.throwPlan && !o.blind && !o.holding && q && !(o.target && o.isVisible(o.target)) && !(q.use && o.inUseRange(q)) && Math.hypot(q.x - P.x, q.z - P.z) > (q.tol ?? 1) + 0.3;
         if (!go) { if (s) { flush(s); st.delete(o); } continue; }
         S.travel += DT * 3;
         if (!s || Math.hypot(P.x - s.x, P.y - s.y, P.z - s.z) > 0.35) { if (s) flush(s); st.set(o, { x: P.x, y: P.y, z: P.z, t: 0, why: '' }); continue; }
-        s.t += DT * 3; s.why = `goal ${q.x.toFixed(1)},${q.z.toFixed(1)}${q.y != null ? ' y' + q.y.toFixed(1) : ''} ${q.kind || ''} path ${o.path ? o.pathI + '/' + o.path.length : 'none'} walk ${ctx.bots.nav.isWalkable(P.x, P.z, P.y) ? 1 : 0} og ${o.onGround ? 1 : 0} wp ${o.path?.[o.pathI] ? o.path[o.pathI].x.toFixed(1) + ',' + o.path[o.pathI].z.toFixed(1) + (o.path[o.pathI].jump || '') : ''} v ${o.moveSpeed.toFixed(1)}`;
+        s.t += DT * 3; s.why = `goal ${q.x.toFixed(1)},${q.z.toFixed(1)}${q.y != null ? ' y' + q.y.toFixed(1) : ''} ${q.kind || ''} path ${o.path ? o.pathI + '/' + o.path.length : 'none'} walk ${ctx.bots.nav.isWalkable(P.x, P.z, P.y) ? 1 : 0} og ${o.onGround ? 1 : 0} wp ${o.path?.[o.pathI] ? o.path[o.pathI].x.toFixed(1) + ',' + o.path[o.pathI].z.toFixed(1) + (o.path[o.pathI].jump || '') : ''} v ${o.moveSpeed.toFixed(1)}${o.target ? ' hunting ' + (o.flank?.p ? 'flank' : '') : ''}${o.reloadT >= 0 ? ' reload' : ''}`;
       }
       if (f % 900 === 0) await new Promise(r => setTimeout(r, 0));
     }

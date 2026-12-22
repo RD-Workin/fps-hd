@@ -149,6 +149,14 @@ export class Brain {
       const by = [...this.sites()].sort((a, b) => hd(from, a.center) - hd(from, b.center));
       if (by.length) P.site = (by.length > 1 && Math.random() < 0.3 && hd(from, by[1].center) < hd(from, by[0].center) * 1.6 ? by[1] : by[0]).name;
     }
+    // bomb picked up again far from the planned site: the closest one is now the target if it saves a lot of ground
+    if (carrier && carrier !== P.lastCarrier) {
+      if (P.lastCarrier && !carrier.isPlayer) {
+        const by = [...this.sites()].sort((a, b) => hd(carrier.position, a.center) - hd(carrier.position, b.center))[0], cur = this.site(P.site);
+        if (by && hd(carrier.position, by.center) + 35 < hd(carrier.position, cur.center)) P.site = by.name;
+      }
+      P.lastCarrier = carrier;
+    }
     let siteName = P.site;
     if (carrier?.isPlayer) { let best = 30; for (const s of this.sites()) { const d = hd(carrier.position, s.center); if (d < best) { best = d; siteName = s.name; } } }
     const site = this.site(siteName);
@@ -163,13 +171,16 @@ export class Brain {
     let opener = null, fetchGoal = null; // round start: the bot sent to the bomb, already the carrier of its fire-team
     if (bomb.state === 'dropped' && bomb.position && game.phase === 'live') {
       const fetch = this.fetchers(rest, bomb, game, now);
-      fetchGoal = { x: bomb.position.x, z: bomb.position.z, y: bomb.position.y, tol: 0.2, speed: 'run', noHunt: true, noCover: true, exact: true,
+      fetchGoal = { x: bomb.position.x, z: bomb.position.z, y: bomb.position.y, tol: 0.2, speed: opening ? 'run' : 'sprint', noHunt: true, noCover: true, exact: true,
         push: now - (P.fetch?.t0 ?? now) > 12 || (game.roundTimeLeft ?? 99) < 45 }; // too long on the ground: run and gun
       if (opening) { opener = fetch[0] || null; if (opener) rest.delete(opener); } // the others leave with their team
       else {
-        // bots within 30 m cover the pickup
-        const cover = [...rest].filter(b => !fetch.includes(b) && hd(b.position, bomb.position) < 30);
-        for (const b of fetch) { b.goal = fetchGoal; rest.delete(b); }
+        // bots within 30 m cover the pickup; when nobody is that close, the next two come along: never a lone runner
+        const cover = [...rest].filter(b => !fetch.includes(b)).sort((a, b) => hd(a.position, bomb.position) - hd(b.position, bomb.position))
+          .filter((b, i) => hd(b.position, bomb.position) < 30 || (i < 2 && hd(b.position, bomb.position) < hd(fetch[0]?.position || b.position, bomb.position) + 25));
+        // close to it: run and gun at once instead of finishing the duel first (unless alone and badly hurt)
+        for (const b of fetch) { b.goal = fetchGoal.push || (hd(b.position, bomb.position) < 14 && (cover.length || b.health > 40)) ? { ...fetchGoal, push: true } : fetchGoal; rest.delete(b); }
+        this.fetchSmoke([...fetch, ...cover], bomb, now);
         const spots = cover.length ? this.guardAround(bomb.position, 'atk') : [];
         cover.forEach((b, i) => {
           const s = spots[i % spots.length], dx = s.x - bomb.position.x, dz = s.z - bomb.position.z, L = Math.hypot(dx, dz) || 1;
@@ -232,6 +243,15 @@ export class Brain {
     const want = pool[0] && (dist(pool[0]) > 25 || now - F.t0 > 8) ? 2 : 1;
     for (const b of pool) { if (F.jobs.size >= want) break; if (!F.jobs.has(b)) F.jobs.set(b, { t0: now, t: now, best: dist(b), p: { x: b.position.x, z: b.position.z } }); }
     return [...F.jobs.keys()].sort((a, b) => dist(a) - dist(b));
+  }
+
+  // Defenders watch the bomb on the ground: a smoke between them and it, once per drop, before running in.
+  fetchSmoke(list, bomb, now) {
+    const G = this.ctx.grenades, F = this.plan.fetch, B = bomb.position; if (!G || !F || F.smoke) return;
+    let e = null, ed = 32; for (const [a, i] of this.mgr.intel.ATK) if (a.alive && now - i.t < 6) { const d = hd(i.pos, B); if (d > 4 && d < ed) { ed = d; e = i.pos; } }
+    if (!e) return;
+    const k = Math.min(0.5, 5 / ed), x = B.x + (e.x - B.x) * k, z = B.z + (e.z - B.z) * k;
+    for (const b of list) if (hd(b.position, B) < 28 && G.inventory(b).smoke && b.requestThrow('smoke', { x, y: B.y, z })) { F.smoke = true; return; }
   }
 
   retakeDir(bp) {
@@ -353,6 +373,15 @@ export class Brain {
     this.routeCache.set(key, out); return out;
   }
 
+  // mid-round change of plan: the known streets from around here, else just the shortest way (one A*, no frame spike)
+  quickRoutes(from, site) {
+    const nav = this.mgr.nav, key = Math.round(from.x / 20) + ',' + Math.round(from.z / 20) + site.name + 3;
+    if (this._routeNav === nav && this.routeCache.has(key)) return this.routeCache.get(key);
+    const path = nav.findPath(from.x, from.z, site.center.x, site.center.z), route = []; if (!path) return [];
+    let last = from; for (const p of path) if (p.hard || hd(p, last) >= 14) { route.push([p.x, p.z]); last = p; }
+    route.push([site.center.x, site.center.z]); return [route];
+  }
+
   viaPoint(from, to) {
     const nav = this.mgr.nav, t = rand(0.35, 0.6), dx = to.x - from.x, dz = to.z - from.z, n = Math.hypot(dx, dz) || 1;
     const off = rand(-16, 16);
@@ -417,7 +446,7 @@ export class Brain {
     if (carrierAny?.alive) {
       const cp = carrierAny.position, v = carrierAny.velocity || { x: 0, z: 0 }, sp = Math.hypot(v.x, v.z);
       const fx = sp > 0.5 ? v.x / sp : 0, fz = sp > 0.5 ? v.z / sp : -1;
-      const near = [...rest].filter(b => hd(b.position, cp) < 25).sort((a, b) => hd(a.position, cp) - hd(b.position, cp)).slice(0, standoff ? 2 : 6);
+      const near = [...rest].filter(b => hd(b.position, cp) < 25).sort((a, b) => hd(a.position, cp) - hd(b.position, cp)).slice(0, standoff ? 2 : 4);
       // formation: one ahead, two on the flanks, the others behind (relative to the carrier's motion)
       const slots = [[4.5, 0], [1, -2.8], [1, 2.8], [-3, -1.8], [-3, 1.8], [-5.5, 0], [6.5, -2.5], [6.5, 2.5]];
       near.forEach((b, i) => {
@@ -454,6 +483,19 @@ export class Brain {
     }
     // 6. attackers: one lane each (least used first), then the enemy flag (base or wherever it lies)
     const target = fpos(foe);
+    // our side already holds their flag: the others do not trail behind the carrier, they hold the lanes he comes home by;
+    // flag still to take: the 2 closest go for it, the rest of those already there cover from around it
+    if (carrierAny?.alive) {
+      const spots = this.laneHolds(team, lanes, own.base); let k = 0;
+      if (spots.length) for (const b of [...rest].sort((a, b) => (a.id < b.id ? -1 : 1))) {
+        const s = spots[k++ % spots.length]; rest.delete(b);
+        b.goal = { x: s.x, z: s.z, tol: 1.5, speed: 'run', look: s.look, anchor: s, huntRange: 25 };
+      }
+    } else if (target) {
+      const there = [...rest].filter(b => hd(b.position, target) < 22).sort((a, b) => hd(a.position, target) - hd(b.position, target)).slice(2);
+      const ring = there.length ? this.guardAround(foe.state === 'base' ? foe.base : target, 'atk') : [];
+      there.forEach((b, i) => { const s = ring[i % ring.length]; rest.delete(b); b.goal = { x: s.x, z: s.z, tol: 1, speed: 'run', anchor: s, huntRange: 16 }; });
+    }
     const used = new Array(lanes.length).fill(0);
     for (const [b, m] of C.lane) if (b.alive && b.team === team && rest.has(b) && m.at === b.spawnedAt) used[m.k]++;
     for (const b of rest) {

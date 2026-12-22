@@ -10,7 +10,7 @@ const NORMAL = SKILLS.normal;
 
 export const DIFFICULTY = {
   reaction: [0.25, 0.55], accuracy: 0.55, trackMin: 0.35, trackTime: 1.4, damage: 25, headDamage: 60, headshotChance: 0.1,
-  fov: 110 * Math.PI / 180, view: 70, hearing: 38, stepHearing: 11, burst: [3, 6], shotInterval: 0.1, pause: [0.25, 0.6],
+  fov: 110 * Math.PI / 180, view: 70, hearing: 38, stepHearing: 11, sprint: 6.2, burst: [3, 6], shotInterval: 0.1, pause: [0.25, 0.6],
   mag: 30, reload: 2.4, run: 5.0, walk: 2.6, tac: 3.6, crouch: 1.7, turnRate: 7.5, falloffStart: 30,
   holdCone: 0.55, holdReact: 0.5, holdPreAim: 0.7, // holder's advantage (stationary + already facing): balance bench
 };
@@ -79,7 +79,7 @@ export class Bot {
     this.lastKnown = null; this.lastKnownT = -100; this.alertT = -100; this.seen = new Map();
     this.burstLeft = 0; this.shotIdx = 0; this.nextShot = 0; this.aimHead = false;
     this.path = null; this.pathI = 0; this.pathGoal = null; this.repathT = 0; this.stuckT = 0; this.stuckPos = this.position.clone();
-    this.goal = null; this.cover = null; this.coverUntil = 0; this.strafeDir = Math.random() < 0.5 ? -1 : 1; this.strafeT = 0;
+    this.goal = null; this.cover = null; this.coverUntil = 0; this.recoverUntil = 0; this.flank = null; this.crowdT = 0; this.strafeDir = Math.random() < 0.5 ? -1 : 1; this.strafeT = 0;
     this.crouching = false; this.crouchUntil = 0; this.using = false; this.fired = false; this.scanPhase = Math.random() * 6;
     this.aimYaw = this.yaw; this.aimPitch = 0; this.lookYaw = this.yaw; this.ready = 0.3;
     // grenades: flash blindness, a throw being wound up, looking away from our own flash, push after a flash
@@ -229,6 +229,52 @@ export class Bot {
     }
   }
 
+  // in a fight with team-mates close by: the side (-1 / 1, see the strafe) with more room, 0 if nobody is in the way
+  roomSide(tp) {
+    const dx = tp.x - this.position.x, dz = tp.z - this.position.z, n = Math.hypot(dx, dz) || 1; let push = 0;
+    this.mgr.near?.(this.position.x, this.position.z, 4.5, o => {
+      if (o === this || !o.alive || !friends(this, o)) return false;
+      const ox = this.position.x - o.position.x, oz = this.position.z - o.position.z, d = Math.hypot(ox, oz);
+      if (d < 4.5) push += (-dz * ox + dx * oz) / n / (d + 0.5) * (1 - d / 4.5);
+      return false;
+    });
+    return Math.abs(push) < 0.08 ? 0 : Math.sign(push);
+  }
+  // three team-mates or more within 6 m (checked every half second)
+  crowdedSpot(t) {
+    if (t > (this.crowdT ?? 0)) {
+      this.crowdT = t + 0.5; let n = 0;
+      this.mgr.near?.(this.position.x, this.position.z, 6, o => { if (o !== this && o.alive && friends(this, o) && Math.hypot(o.position.x - this.position.x, o.position.z - this.position.z) < 6) n++; return false; });
+      this.crowdFull = n >= 3;
+    }
+    return this.crowdFull;
+  }
+  // behind its cover, enemy out of sight: finish the reload, and let a wound heal for a moment (skill.recover)
+  holdsCover(goal, S, t) {
+    if (!this.cover) return false;
+    if (S.recover && !goal?.noCover && !goal?.push && !goal?.use && (this.reloadT >= 0 || (this.health < S.coverHp && t < this.recoverUntil))) return (this.holding = true);
+    this.cover = null; return false;
+  }
+  // An enemy just went out of sight and a team-mate is already on him: come from the side instead of queueing behind the
+  // mate. One spot per enemy position (6-11 m from it, 60-120 deg off our approach, in sight of it); null = go straight.
+  flankSpot(S) {
+    const lk = this.lastKnown, P = this.position, nav = this.mgr.nav; let F = this.flank;
+    if (!F || F.who !== this.target || Math.hypot(F.lk.x - lk.x, F.lk.z - lk.z) > 6) {
+      F = this.flank = { who: this.target, lk: { x: lk.x, z: lk.z }, p: null };
+      const mine = Math.hypot(lk.x - P.x, lk.z - P.z);
+      const mate = !this.ffa && nav && mine > 7 && Math.random() < S.flank && this.mgr.list.find(o => o !== this && o.alive && o.target === this.target && friends(this, o) && Math.hypot(o.position.x - lk.x, o.position.z - lk.z) < mine);
+      if (mate) {
+        const a0 = Math.atan2(P.z - lk.z, P.x - lk.x), am = Math.atan2(mate.position.z - lk.z, mate.position.x - lk.x), away = angDiff(am, a0) >= 0 ? 1 : -1;
+        for (let k = 0; k < 8 && !F.p; k++) { // away from the mate first, then the other side
+          const a = a0 + (k < 5 ? away : -away) * rand(1.05, 2.1), r = rand(6, 11), p = nav.snap(lk.x + Math.cos(a) * r, lk.z + Math.sin(a) * r);
+          if (p && Math.hypot(p.x - P.x, p.z - P.z) < 24 && nav.los(p.x, p.z, lk.x, lk.z)) F.p = { x: p.x, z: p.z };
+        }
+      }
+    }
+    if (F.p && Math.hypot(F.p.x - P.x, F.p.z - P.z) < 1.5) F.p = null; // in place: close in
+    return F.p;
+  }
+
   // ------------------------------------------------------------ main update
   update(dt) {
     const { ctx } = this, t = ctx.time, game = ctx.game, D = this.wstats, S = this.skill;
@@ -240,6 +286,7 @@ export class Bot {
     if (this.reloadT >= 0) { this.reloadT += dt; if (this.reloadT >= D.reload) { this.reloadT = -1; this.mag = D.mag; } }
 
     const engaged = live && this.target && this.isVisible(this.target);
+    this.holding = false; // behind its cover on purpose (scripts/bots/stuck.cjs)
     const goal = this.goal;
     let speed = 0, crouch = false, dest = null, look = null, faceMove = true;
 
@@ -281,13 +328,17 @@ export class Bot {
         const needCover = (this.health < S.coverHp || (S.coverOnReload && this.reloadT >= 0)) && !goal?.noCover;
         const pushing = goal?.push && Math.hypot(goal.x - this.position.x, goal.z - this.position.z) > (goal.tol ?? 1);
         if (pushing) { dest = goal; speed = D.run; faceMove = false; } // objective first (flag carrier / grab): run and gun
-        else if (needCover && t > this.coverUntil) { this.cover = this.mgr.findCover(this, tp); this.coverUntil = t + 4; }
-        if (pushing) { /* keep running */ } else if (needCover && this.cover) {
+        else if (!needCover) this.cover = null;
+        else if (t > this.coverUntil) { this.cover = this.mgr.findCover(this, tp); this.coverUntil = t + (this.cover ? 4 : 1); this.recoverUntil = t + S.recover; }
+        // long-range duel and the spot is already full of team-mates: keep going, weapon on the enemy, instead of joining the line
+        const full = !pushing && !needCover && goal && dist > 30 && this.weapon !== 'sniper' && this.crowdedSpot(t) && Math.hypot(goal.x - this.position.x, goal.z - this.position.z) > (goal.tol ?? 1) + 1;
+        if (full) { dest = goal; speed = D.tac; faceMove = false; }
+        if (pushing || full) { /* keep moving */ } else if (needCover && this.cover) {
           dest = this.cover; speed = D.run; faceMove = false;
-          if (Math.hypot(this.cover.x - this.position.x, this.cover.z - this.position.z) < 0.6) { dest = null; crouch = true; }
+          if (Math.hypot(this.cover.x - this.position.x, this.cover.z - this.position.z) < 0.6) { dest = null; crouch = true; this.coverUntil = Math.min(this.coverUntil, t + 0.8); } // still seen there: another one
         } else {
           // strafe (A-D) with random switching, crouch-spray at range
-          if ((this.strafeT -= dt) <= 0) { this.strafeT = rand(0.35, 1.0); this.strafeDir = goal?.stand || Math.random() < S.standStill ? 0 : Math.random() < 0.5 ? -1 : 1; if (dist > 16 && Math.random() < S.crouchSpray) this.crouchUntil = t + rand(0.8, 2); }
+          if ((this.strafeT -= dt) <= 0) { const room = this.roomSide(tp); this.strafeT = room ? rand(0.8, 1.4) : rand(0.35, 1.0); this.strafeDir = goal?.stand || Math.random() < S.standStill ? 0 : room || (Math.random() < 0.5 ? -1 : 1); if (dist > 16 && Math.random() < S.crouchSpray) this.crouchUntil = t + rand(0.8, 2); }
           crouch = t < this.crouchUntil;
           if (!crouch && this.strafeDir) {
             const dx = tp.x - this.position.x, dz = tp.z - this.position.z, n = Math.hypot(dx, dz) || 1;
@@ -302,12 +353,18 @@ export class Bot {
         // our flash just popped: rush the flashed spot
         dest = this.lastKnown; speed = D.run; look = this.lastKnown; faceMove = false;
         if (this.lastKnown.distanceTo(this.position) < 1.5) this.pushUntil = 0;
+      } else if (this.holdsCover(goal, S, t)) {
+        // out of sight, reloading or hurt: stay down behind the cover, weapon on the spot the enemy will come from
+        const c = this.cover, d = Math.hypot(c.x - this.position.x, c.z - this.position.z);
+        if (d > 0.6) { dest = c; speed = D.run; } else crouch = true;
+        if (this.lastKnown) { look = this.lastKnown; faceMove = false; }
       } else if (this.target && this.lastKnown && t - this.lastKnownT < S.hunt && !goal?.noHunt && this.lastKnown.distanceTo(goal?.anchor || this.position) < (goal?.huntRange ?? 25)) {
         // hunt: pre-aim and walk to the last known position
-        dest = this.lastKnown; speed = D.walk; look = this.lastKnown; faceMove = false;
+        const side = this.flankSpot(S);
+        dest = side || this.lastKnown; speed = side ? D.tac : D.walk; look = this.lastKnown; faceMove = false;
         if (this.lastKnown.distanceTo(this.position) < 1.5) { this.target = null; }
       } else if (goal) {
-        if (!(goal.use && this.inUseRange(goal))) { dest = goal; speed = goal.speed === 'walk' ? D.walk : goal.speed === 'tac' ? D.tac : D.run; }
+        if (!(goal.use && this.inUseRange(goal))) { dest = goal; speed = goal.speed === 'walk' ? D.walk : goal.speed === 'tac' ? D.tac : goal.speed === 'sprint' && t - this.alertT > 3 ? D.sprint : D.run; }
         if (goal.watch) { look = goal.watch; faceMove = false; } // fire-team sector: weapon up toward it while moving
         const arrived = Math.hypot(goal.x - this.position.x, goal.z - this.position.z) < (goal.tol ?? 1.0) && (goal.y == null || Math.abs(goal.y - this.position.y) < 1.5); // storeys: same xz, other floor
         if (arrived) { dest = null; crouch = !!goal.crouch; if (goal.look) { look = goal.look; faceMove = false; } }
@@ -328,14 +385,16 @@ export class Bot {
         if (jump && this.onGround && l > 0.3) { this.velocity.y = 7.2; this.velocity.x = want.x; this.velocity.z = want.z; }
         this.jumpWp = wp.jump ? wp : null;
       }
-      // separation from nearby actors (spatial grid: only the cells around, radius 1.05 m + frame drift)
+      // separation from nearby actors (spatial grid: only the cells around): firm under 1.05 m, a light push up to 2.2 m
+      // between team-mates so a group opens up as soon as the street allows it
       const sep = o => {
         if (o === this || !o.alive) return false;
         const dx = this.position.x - o.position.x, dz = this.position.z - o.position.z, d2 = dx * dx + dz * dz;
         if (d2 < 1.1 && d2 > 1e-4) { const f = (1.05 - Math.sqrt(d2)) * 4; want.x += dx * f; want.z += dz * f; }
+        else if (d2 < 4.84 && d2 > 1 && friends(this, o)) { const d = Math.sqrt(d2), f = (2.2 - d) * 0.9 / d; want.x += dx * f; want.z += dz * f; }
         return false;
       };
-      if (this.mgr.near) this.mgr.near(this.position.x, this.position.z, 1.3, sep); else for (const o of this.ctx.actors) sep(o);
+      if (this.mgr.near) this.mgr.near(this.position.x, this.position.z, 2.3, sep); else for (const o of this.ctx.actors) sep(o);
     }
     const acc = 1 - Math.exp(-dt * 10);
     this.velocity.x += (want.x - this.velocity.x) * acc; this.velocity.z += (want.z - this.velocity.z) * acc;
