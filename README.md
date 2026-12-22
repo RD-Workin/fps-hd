@@ -30,7 +30,7 @@ réapparition : molette ou ← →, à la manette croix ← →) ; le pistolet d
 Drone : 3 éliminations d'affilée sans mourir donnent un drone ; lancé avec A, il montre tous les adversaires sur la minimap et la carte pendant
 15 s (tous les modes sauf Zombies). Voir [docs/decisions/drone.md](docs/decisions/drone.md).
 
-Modes (au choix dans le menu) :
+Modes (au choix dans le menu). La santé remonte après 6 s sans dégât, sauf en Compétitif :
 - Recherche & Destruction : 10 contre 10, tir allié activé, camp de départ et difficulté des ennemis (Recrue, Normal, Vétéran) au choix, changement de camp à la mi-temps.
 - Compétitif : la Recherche & Destruction avec une économie par manche et une boutique (touche B) : pistolets, pistolets-mitrailleurs,
   fusil à pompe, mitrailleuse, fusils, snipers, gilet, casque, grenades et kit de désamorçage. Les bots achètent aussi. Format
