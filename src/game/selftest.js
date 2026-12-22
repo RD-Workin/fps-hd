@@ -44,6 +44,7 @@ export async function runSelfTest(createGame) {
 
   const game = createGame(ctx, { selfTest: true });
   ctx.game = game;
+  game.setTeamSizes(4, 5); // 5v5: automatic timers 105 s / 40 s
   game.init();
   check(ctx.actors.length === 10, 'roster: 10 actors');
   check(ctx.actors.filter(a => a.team === 'ATK').length === 5 && ctx.player.team === 'ATK', 'player + 4 allies on ATK');
@@ -66,20 +67,31 @@ export async function runSelfTest(createGame) {
     return p;
   };
 
+  // the bomb starts on the ground: walk an attacker onto it (the player's 3 s of first refusal is skipped)
+  const grab = (actor = team('ATK').find(a => a.alive && !a.isPlayer)) => {
+    game.bomb.playerUntil = 0; actor.position.copy(game.bomb.position); step(DT); return game.bomb.carrier;
+  };
+
   // ---- Round 1: elimination
   game.start();
   check(game.started && game.round === 1 && game.phase === 'freeze', 'start → round 1 freeze');
   check(ctx.actors.every(a => a.frozen), 'everyone frozen during freeze');
   check(ctx.weapon.resets === 1, 'weapon.resetForRound called');
-  check(game.bomb.state === 'carried' && game.bomb.carrier?.team === 'ATK' && game.bomb.carrier.hasBomb, 'bomb given to an attacker');
-  check(ctx.actors.filter(a => a.hasBomb).length === 1, 'exactly one carrier');
+  check(game.bomb.state === 'dropped' && !game.bomb.carrier && !ctx.actors.some(a => a.hasBomb), 'bomb starts on the ground, nobody carries it');
+  { const d = Math.min(...team('ATK').map(a => a.position.distanceTo(game.bomb.position)));
+    check(d >= 2 && d < 8 && game.bomb.position.z < 38, 'bomb laid in front of the attackers, under nobody (' + d.toFixed(1) + ' m)'); }
   check(ctx.player.position.z > 30, 'player spawned at ATK spawn');
-  check(game.actorUse(game.bomb.carrier, DT) === 0, 'cannot use during freeze');
+  check(game.actorUse(ctx.player, DT) === 0, 'cannot use during freeze');
   step(3.9);
   check(game.phase === 'freeze', 'still freeze at 3.9 s');
   step(0.2);
   check(game.phase === 'live' && ctx.actors.every(a => !a.frozen), 'live after 4 s, unfrozen');
   check(Math.abs(game.roundTimeLeft - 105) < 0.3, 'round timer ≈ 1:45');
+  { const mate = team('ATK').find(a => !a.isPlayer), at = mate.position.clone();
+    mate.position.copy(game.bomb.position); step(1);
+    check(game.bomb.state === 'dropped', 'a teammate leaves the bomb to the player for a moment');
+    step(2.2); check(game.bomb.carrier === mate && mate.hasBomb && ctx.actors.filter(a => a.hasBomb).length === 1, 'then takes it: exactly one carrier');
+    mate.position.copy(at); }
   killTeam('DEF'); step(DT);
   let re = lastEvent('round:end');
   check(game.phase === 'post' && re?.winner === 'ATK' && re.weWon && re.reason === 'Élimination', 'R1 ATK win by elimination');
@@ -91,7 +103,7 @@ export async function runSelfTest(createGame) {
 
   // ---- Round 2: plant (with interruption) + explosion
   waitPhase('live');
-  const carrier = game.bomb.carrier;
+  const carrier = grab();
   carrier.position.set(0, 0, 0);
   check(game.actorUse(carrier, DT) === 0, 'no plant outside a site');
   carrier.position.copy(ctx.world.bombSites[0].center);
@@ -123,7 +135,7 @@ export async function runSelfTest(createGame) {
   // ---- Round 3: drop/pickup, then timer
   check(game.round === 3, 'round 3');
   waitPhase('live');
-  const c3 = game.bomb.carrier; c3.position.set(5, 0, 10);
+  const c3 = grab(); c3.position.set(5, 0, 10);
   ctx.combat.applyDamage(c3, 200, team('DEF')[0]);
   check(game.bomb.state === 'dropped' && !c3.hasBomb && lastEvent('bomb:dropped'), 'bomb dropped on carrier death');
   check(game.bomb.position.distanceTo(c3.position) < 0.01, 'dropped at feet');
@@ -141,8 +153,9 @@ export async function runSelfTest(createGame) {
   check(game.round === 4 && ctx.player.team === 'DEF' && lastEvent('sides:swap'), 'side swap after round 3');
   check(team('DEF').length === 5 && team('DEF').includes(ctx.player), 'player + allies now DEF');
   check(ctx.player.position.z < -30, 'player spawned at DEF spawn');
-  check(game.bomb.carrier && game.bomb.carrier.team === 'ATK' && !game.bomb.carrier.isPlayer, 'bomb to enemy attacker');
   waitPhase('live');
+  check(game.bomb.playerUntil === 0, 'no first refusal for a defending player');
+  check(grab()?.team === 'ATK' && !game.bomb.carrier.isPlayer, 'enemy attacker takes the bomb');
   plantWith(game.bomb.carrier, 'B');
   check(game.bomb.state === 'planted' && game.bomb.site === 'B', 'enemy planted on B');
   ctx.player.position.copy(game.bomb.position).add(new THREE.Vector3(1.0, 0, 0)); step(DT);
@@ -159,7 +172,7 @@ export async function runSelfTest(createGame) {
 
   // ---- Round 5: planted + all ATK dead → continues; then all DEF dead → ATK win
   waitPhase('live');
-  plantWith(game.bomb.carrier, 'A');
+  plantWith(grab(), 'A');
   killTeam('ATK'); step(1);
   check(game.phase === 'live' && game.bomb.state === 'planted', 'planted + all ATK dead → round continues');
   // kill all DEF with the bomb planted: needs a living attacker? no — all DEF dead → ATK win
@@ -189,7 +202,7 @@ export async function runSelfTest(createGame) {
   check(ctx.actors.every(a => a.stats.kills === 0 && a.stats.deaths === 0), 'stats reset');
   // player carrying: hint text
   waitPhase('live');
-  game.bomb.carrier.hasBomb = false; game.bomb.carrier = ctx.player; ctx.player.hasBomb = true;
+  step(0.5); check(grab(ctx.player) === ctx.player && ctx.player.hasBomb, 'player takes the bomb by walking on it');
   ctx.player.position.set(0, 0, 20); step(DT);
   check(game.useLabel === 'Vous avez la bombe — allez sur A ou B', 'carrier hint');
   ctx.player.position.copy(ctx.world.bombSites[1].center); step(DT);

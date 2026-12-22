@@ -120,7 +120,7 @@ export function createBigMap(ctx, root) {
     const bomb = ctx.game?.bomb;
     if (bomb && !['ctf', 'zombie', 'ffa'].includes(ctx.game?.mode)) {
       let pos = null;
-      if ((bomb.state === 'dropped' || bomb.state === 'planted') && bomb.position) pos = bomb.position;
+      if ((bomb.state === 'dropped' && (!bomb.opening || p.team === 'ATK') || bomb.state === 'planted') && bomb.position) pos = bomb.position;
       else if (bomb.state === 'planted' && bomb.site) pos = ctx.world?.bombSites?.find(s => s.name === bomb.site)?.center;
       else if (bomb.state === 'carried' && bomb.carrier && bomb.carrier.team === p.team) pos = bomb.carrier.position;
       if (pos) {

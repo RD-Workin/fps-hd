@@ -133,10 +133,12 @@ export class Brain {
     // choose the site: follow the player carrier if he is heading somewhere
     const carrier = bomb.state === 'carried' ? bomb.carrier : null;
     // big map: the main target is one the bomb can reach (nearest site to the carrier's insertion 70 %, 2nd nearest 30 %)
-    if (!P.siteChosen && carrier && game.phase === 'live') {
+    // (at the go the bomb still lies on the ground in front of the attackers: same choice, from there)
+    const opening = bomb.state === 'dropped' && bomb.opening && bomb.position, from = carrier ? carrier.position : opening ? bomb.position : null;
+    if (!P.siteChosen && from && game.phase === 'live') {
       P.siteChosen = true;
-      const by = [...this.sites()].sort((a, b) => hd(carrier.position, a.center) - hd(carrier.position, b.center));
-      if (by.length) P.site = (by.length > 1 && Math.random() < 0.3 && hd(carrier.position, by[1].center) < hd(carrier.position, by[0].center) * 1.6 ? by[1] : by[0]).name;
+      const by = [...this.sites()].sort((a, b) => hd(from, a.center) - hd(from, b.center));
+      if (by.length) P.site = (by.length > 1 && Math.random() < 0.3 && hd(from, by[1].center) < hd(from, by[0].center) * 1.6 ? by[1] : by[0]).name;
     }
     let siteName = P.site;
     if (carrier?.isPlayer) { let best = 30; for (const s of this.sites()) { const d = hd(carrier.position, s.center); if (d < best) { best = d; siteName = s.name; } } }
@@ -149,21 +151,24 @@ export class Brain {
     if (game.phase === 'live' && P.liveAt == null) P.liveAt = now;
     const botCarrier = carrier && !carrier.isPlayer && rest.has(carrier) ? carrier : null;
     if (botCarrier) rest.delete(botCarrier);
-    if (bomb.state === 'dropped' && bomb.position) {
-      // the closest one recovers it, a second one only if the first is far; bots within 30 m cover the pickup
-      const near = [...rest].sort((a, b) => hd(a.position, bomb.position) - hd(b.position, bomb.position));
-      const fetch = near.slice(0, near[0] && hd(near[0].position, bomb.position) > 25 ? 2 : 1);
-      for (const b of fetch) { b.goal = { x: bomb.position.x, z: bomb.position.z, tol: 0.2, speed: 'run', noHunt: true }; rest.delete(b); }
-      const cover = near.slice(fetch.length).filter(b => hd(b.position, bomb.position) < 30);
-      if (cover.length) {
-        const spots = this.guardAround(bomb.position, 'atk');
+    let opener = null, fetchGoal = null; // round start: the bot sent to the bomb, already the carrier of its fire-team
+    if (bomb.state === 'dropped' && bomb.position && game.phase === 'live') {
+      const fetch = this.fetchers(rest, bomb, game, now);
+      fetchGoal = { x: bomb.position.x, z: bomb.position.z, y: bomb.position.y, tol: 0.2, speed: 'run', noHunt: true, noCover: true, exact: true,
+        push: now - (P.fetch?.t0 ?? now) > 12 || (game.roundTimeLeft ?? 99) < 45 }; // too long on the ground: run and gun
+      if (opening) { opener = fetch[0] || null; if (opener) rest.delete(opener); } // the others leave with their team
+      else {
+        // bots within 30 m cover the pickup
+        const cover = [...rest].filter(b => !fetch.includes(b) && hd(b.position, bomb.position) < 30);
+        for (const b of fetch) { b.goal = fetchGoal; rest.delete(b); }
+        const spots = cover.length ? this.guardAround(bomb.position, 'atk') : [];
         cover.forEach((b, i) => {
           const s = spots[i % spots.length], dx = s.x - bomb.position.x, dz = s.z - bomb.position.z, L = Math.hypot(dx, dz) || 1;
           b.goal = { x: s.x, z: s.z, tol: 1, speed: 'run', look: { x: s.x + dx / L * 12, z: s.z + dz / L * 12 }, crouch: true, anchor: s, huntRange: 10 };
           rest.delete(b);
         });
       }
-    }
+    } else P.fetch = null;
     // player carrier: the 2 closest bots escort him (bot carriers walk inside their fire-team instead)
     if (carrier?.isPlayer) {
       const near = [...rest].sort((a, b) => hd(a.position, carrier.position) - hd(b.position, carrier.position)).slice(0, 2);
@@ -176,7 +181,8 @@ export class Brain {
       });
     }
     // fire-teams (squads.js): formation, pincer staging, synchronized execute, contact drill
-    this.squads.update([...rest], site, game, botCarrier);
+    this.squads.update([...rest], site, game, botCarrier || opener);
+    if (opener) opener.goal = fetchGoal;
     if (botCarrier) {
       const t = P.member.get(botCarrier), mates = t ? t.members.filter(b => b !== botCarrier && b.alive && rest.has(b)) : [];
       const plant = { x: P.plantPt.x, z: P.plantPt.z, tol: 0.5, speed: 'run', kind: 'plant', use: true, noCover: hd(botCarrier.position, site.center) < site.radius + 3, noHunt: true };
@@ -189,6 +195,34 @@ export class Brain {
         botCarrier.goal = { x: s.x, z: s.z, tol: 2.5, speed: 'run', noHunt: true, crouch: true, look: site.center, exact: true };
       } else if (!botCarrier.goal?.formation) botCarrier.goal = plant; // (moving: squads.follow placed it in the column)
     }
+  }
+
+  // Who goes for the bomb on the ground: the closest bot (a floor away counts as 12 m more), kept until it has it so two
+  // bots don't swap the job back and forth; a second one when it is far or takes long. A bot that gets no closer for
+  // 3 s while free to move (blocked, no path) is replaced and left out for 15 s; after 3 of them the spot itself is bad:
+  // the game moves the bomb to the last one (game.rescueBomb).
+  fetchers(rest, bomb, game, now) {
+    const P = this.plan, B = bomb.position;
+    let F = P.fetch;
+    if (!F || hd(F.at, B) > 0.5) F = P.fetch = { at: { x: B.x, z: B.z }, t0: now, jobs: new Map(), out: new Map(), fails: 0 };
+    const dist = b => hd(b.position, B) + (Math.abs(b.position.y - B.y) > 1.5 ? 12 : 0);
+    const waiting = now < (bomb.playerUntil || 0); // the player has first refusal: the bot stands by
+    for (const [b, j] of [...F.jobs]) {
+      if (!b.alive || !rest.has(b)) { F.jobs.delete(b); continue; }
+      const d = dist(b), busy = waiting || b.frozen || b.throwPlan || b.blind || (b.target && b.isVisible(b.target));
+      if (d < j.best - 0.4 || busy) { j.best = Math.min(d, j.best); j.t = now; }
+      // going round a block takes it away from the bomb for a while: moving is progress too, for 25 s
+      else if (hd(b.position, j.p) > 1.5 && now - j.t0 < 25) { j.t = now; j.p = { x: b.position.x, z: b.position.z }; }
+      else if (now - j.t > 3) {
+        F.jobs.delete(b); F.out.set(b, now + 15); F.fails++;
+        if (F.fails >= 3 && d < 15) { game.rescueBomb?.(b); P.fetch = null; return [b]; }
+      }
+    }
+    const near = [...rest].filter(b => !(F.out.get(b) > now)).sort((a, b) => dist(a) - dist(b));
+    const pool = near.length ? near : [...rest].sort((a, b) => dist(a) - dist(b));
+    const want = pool[0] && (dist(pool[0]) > 25 || now - F.t0 > 8) ? 2 : 1;
+    for (const b of pool) { if (F.jobs.size >= want) break; if (!F.jobs.has(b)) F.jobs.set(b, { t0: now, t: now, best: dist(b), p: { x: b.position.x, z: b.position.z } }); }
+    return [...F.jobs.keys()].sort((a, b) => dist(a) - dist(b));
   }
 
   retakeDir(bp) {
