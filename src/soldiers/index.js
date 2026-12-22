@@ -17,7 +17,7 @@ import { weapon3p, makeWeapon3p } from './weapons3p.js';
 import { hdWeapons, ANCHOR } from '../weapon/hdskin.js';
 import { ARSENAL } from '../weapon/arsenal.js';
 import { setTop, wpos, wquat, rotateWorld, setWorldQuat, solveIK } from './ik.js';
-import { handRig, hold, copyHold, blendHold, handWorld, poseFingers, forearmTwist } from './hands.js';
+import { CURL, handRig, hold, copyHold, blendHold, handWorld, poseFingers, forearmTwist } from './hands.js';
 
 export { DIM };
 export const TEAM_COLORS = { ATK: 0xc8372d, DEF: 0x2f7fe0 };
@@ -264,6 +264,7 @@ class HDSoldier {
     for (const k of LOOPS) this.act[k].stop(); // (puts the skeleton back in its rest pose)
     this.pivot.rotation.y = Math.PI + (fallYawLocal - this.A.deathAngle);
     const d = this.act.death; d.reset(); d.setEffectiveWeight(1); d.play();
+    for (const h of ['L', 'R']) { this.curl[h].set(CURL.relax); poseFingers(this.A.hands[h], this.fingers[h], this.curl[h]); }
   }
 
   updateLod() {
@@ -316,7 +317,7 @@ class HDSoldier {
       const still = this.act.death.paused && r.position.equals(this.deadPos) && r.rotation.y === this.deadYaw;
       if (still && this.settled) return;
       this.settled = still; this.deadPos.copy(r.position); this.deadYaw = r.rotation.y;
-      this.mixer.update(dt); r.updateMatrixWorld(true); this.dropWeapon(dt); this.posedDone(); return;
+      this.mixer.update(dt); r.updateMatrixWorld(true); this.armsOnGround(); this.dropWeapon(dt); this.posedDone(); return;
     }
     const ek = k => 1 - Math.exp(-dt * k);
     this.crouch += ((s.crouch || 0) - this.crouch) * ek(10);
@@ -425,6 +426,17 @@ class HDSoldier {
       this.magWant = k < 0.32 || k > 0.36;
     }
     if (W3.bolt && k > 0.8) this.workBolt((k - 0.8) / 0.2, h);
+  }
+  // lying body: the death clip was captured on slimmer arms, elbows and hands would sink into the ground. Each joint that is
+  // too low swings its bone back up (same length, same heading)
+  armsOnGround() {
+    const r = this.root, floor = r.matrixWorld.elements[13]; setTop(r); let moved = false;
+    for (const s of ['L', 'R']) for (const [bone, tip, min] of [[this.b['upper_arm.' + s], this.b['forearm.' + s], 0.06], [this.b['forearm.' + s], this.b['hand.' + s], 0.05], [this.b['hand.' + s], this.fingers[s][5], 0.04]]) {
+      const a = wpos(bone, _v1), d = wpos(tip, _v2).sub(a), len = d.length(), y = floor + min - a.y; if (d.y >= y - 1e-4 || y >= len) continue;
+      d.divideScalar(len); const ny = y / len, h = Math.hypot(d.x, d.z), k = h > 1e-4 ? Math.sqrt(1 - ny * ny) / h : 0; if (!k) continue;
+      rotateWorld(bone, _qa.setFromUnitVectors(d, _v3.set(d.x * k, ny, d.z * k))); moved = true;
+    }
+    setTop(null); if (moved) r.updateMatrixWorld(true);
   }
   // killed: the weapon leaves the hand as the body goes down and ends flat on the ground
   dropWeapon(dt) {

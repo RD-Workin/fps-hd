@@ -404,7 +404,7 @@ export function makeMuzzle(rifle, y, z, size = 1) {
   return { muzzle, flash, star };
 }
 
-// a hand of the soldier model, posed and baked by scripts/weapons/hands/bake.mjs ('right' | 'left' | 'pistol')
+// a hand of the soldier model, posed and baked in handdata.js, fallback of arms.js ('right' | 'left' | 'pistol')
 const handGeos = {};
 export function handGeo(k) {
   if (!handGeos[k]) {

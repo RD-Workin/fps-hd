@@ -3,7 +3,7 @@
 # Per team: one 4096x2048 atlas (body | helmet, head, equipment, pistol), facial bones folded into the head, bones renamed
 # DEF-* (names used by src/soldiers), team band painted on both upper arms, a subdivided 'Arms' mesh for the first-person
 # view, and the animation clips (Rocketbox mocap for walk / jog / sprint; the CC0 UAL clips retargeted for the rest).
-# usage: python3 -I build.py <rocketbox checkout> <UAL glb (decode.mjs of the v3 soldier.glb)> <outdir>
+# usage: python3 -I build.py <rocketbox checkout> <UAL glb (former soldier.glb, git 0c8684d, decoded)> <outdir>
 # then : node finish.mjs <outdir>/ATK.glb <repo>/public/assets/soldiers/soldier_atk.glb   (same for DEF)
 import bpy, bmesh, sys, os, math
 import numpy as np, cv2
