@@ -10,6 +10,7 @@
 // - respawn: BASE s, + step s per death (step = 2 s x team size / 5), capped at 3 s x team size. The death counter of a
 //   team resets when that team captures. Each player has a number of lives per round (auto from the team size); out of
 //   lives = out for the round. A team with every member out loses the round.
+import { createRespawnRules } from './respawn.js';
 import * as THREE from 'three';
 import { createFlagVisuals } from './flagModel.js';
 
@@ -119,7 +120,7 @@ export function createCtf(ctx, sd, options = {}) {
           break;
         case 'live':
           this.roundTimeLeft = Math.max(0, this.roundTimeLeft - dt);
-          respawns();
+          respawns(); rules.update(dt);
           flagLogic(dt);
           if (this.phase === 'live') checkElimination();
           if (this.phase === 'live' && this.roundTimeLeft <= 0) timeUp();
@@ -259,6 +260,7 @@ export function createCtf(ctx, sd, options = {}) {
       if (m.length && m.every(a => !a.alive && a.ctf?.out)) { endRound(other(team), 'Élimination'); return; }
     }
   }
+  const rules = createRespawnRules(ctx, () => ctx.game?.mode === 'ctf');
   function respawns() {
     const taken = [];
     for (const a of actors()) {
@@ -266,6 +268,7 @@ export function createCtf(ctx, sd, options = {}) {
       s.respawnAt = null;
       spawnActor(a, taken); a.frozen = false;
       if (a.isPlayer) { try { ctx.weapon?.resetForRound?.(); } catch (e) { console.warn(e); } }
+      rules.protect(a);
       ev(a.isPlayer ? 'player:respawn' : 'actor:respawn', { actor: a });
     }
   }

@@ -183,3 +183,38 @@ bloom (le filtre passe-haut) lit maintenant ces pixels comme noirs et plafonne l
 +20 pixels noirs. Source trouvée sur le M50 Magnum : son modèle range des cartes de HAUTEUR (gris ~127) dans l'emplacement
 des cartes de normales de la culasse, de la carcasse et de la poignée ; lues comme normales, elles donnent un vecteur
 quasi nul, NaN sur GPU (pas en rendu logiciel). Elles passent en bump map (`weapon/hdskin.js`).
+
+## Passe fluidité (22 déc. 2026) — première mesure sur un vrai GPU
+Mesuré sur la version en ligne, Apple M4, HAUTE, 1512 x 900 à pr 1,5 (2268 x 1350), 10c10 : débit rendu en boucle avec
+`fenceSync` (pas de vsync), médiane sur 65 à 100 images, mêmes vues. Les ms sont celles d'un onglet en arrière-plan : bonnes pour
+comparer, pas comme i/s absolues. Les réglages « après » ont été appliqués à chaud dans la page en ligne.
+
+| Vue fixe (x, z) | avant | sans transmission |
+|---|---|---|
+| -8, 30 | 22,3 ms | 15,2 ms |
+| 30, 20 | 22,9 ms | 14,0 ms |
+| 0, -10 | 23,0 ms | 13,9 ms |
+| -30, -25 | 21,9 ms | 14,2 ms |
+
+(deux autres vues : une mesure parasitée chacune, écartées.) Comptes sur 6 vues, sans les soldats (`renderer.info`) :
+942 -> 564 draw calls et 2,25 M -> 1,30 M triangles sur la vue -8, 30 ; -40 % / -42 % en moyenne.
+
+- **Transmission** (`world/materialTune.js`) : dès qu'UN objet `MeshPhysicalMaterial` à `transmission > 0` est dans le
+  champ, three redessine tous les objets opaques dans une 2e cible plein écran, demi-flottant, MSAA 4x, avec mipmaps
+  (~180 Mo à cette résolution). Trois petits modèles l'avaient : applique murale, voyant du groupe électrogène, sacs de
+  compost. Remplacé par une vitre translucide (sacs : opaques). **Ne pas réintroduire de `transmission`** : `prewarm`
+  repasse `tuneMaterial` sur toute la scène.
+- La résolution dynamique baisse le pixel ratio au-dessus de 20 ms par image : à 22 ms, le jeu tombait donc de 1,5 vers
+  1,0 sur ce Mac. À 14 ms, il garde sa pleine netteté.
+- **Transparents double face** : three les dessine deux fois et recalcule leur clé de shader à chaque image
+  (`forceSinglePass` évite les deux). Matériaux BLEND à texture sans alpha : passés en opaque ; le logo des conteneurs
+  bleus, caché par l'ordre de tri, redevient visible.
+- **Post-traitement** : tone mapping + étalonnage en une passe (`mergeGrade`, la source reste `GradeShader`), masques SMAA
+  en RGBA8 au lieu de demi-flottant.
+- **Chargement** : `groundMask` floutait tout le canevas à chaque obstacle (821 fois) : 2,39 s -> 9 ms sur le M4, un seul
+  flou à la fin. `props.glb` 52,5 -> 42,7 Mo (`scripts/gfx/ktx2/prune.mjs` : 11 modèles jamais posés, textures en double ;
+  aucune texture ré-encodée). Scans qui ne servent qu'au décor procédural caché : plus téléchargés (~6 Mo), sauf si la
+  carte HD échoue. `<link rel="preload">` pour les trois gros modèles.
+- Essayé et écarté : UASTC avec plus de RDO (-5 à -14 % de taille, -1 à -9 dB), ETC1S (-60 à -70 % mais 27-35 dB sur une partie
+  des textures : visible). KTX2 pour la carte et les armes : pas fait, ~100-200 Mo de mémoire vidéo de mieux mais
+  plusieurs dizaines de Mo de téléchargement en plus.

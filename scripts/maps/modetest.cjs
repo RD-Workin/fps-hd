@@ -19,7 +19,7 @@ const { chromium } = require('playwright');
       const ev = []; const offs = ['round:end', 'bomb:planted', 'bomb:defused', 'bomb:exploded', 'flag:captured', 'flag:taken', 'zombie:wave', 'zombie:cleared', 'match:end', 'actor:killed'].map(n => c.events.on(n, e => ev.push(n)));
       const dt = 1 / 30, steps = Math.round(secs / dt), last = new Map(), still = new Map();
       for (let i = 0; i < steps; i++) {
-        c.time += dt; c.player.update(dt); c.bots.update(dt); c.weapon.update(dt); g.update(dt); c.grenades?.update?.(dt); c.effects?.update?.(dt);
+        c.time += dt; c.player.update(dt); c.bots.update(dt); c.weapon.update(dt); g.update(dt); c.paused = false; c.grenades?.update?.(dt); c.paused = true; c.effects?.update?.(dt);
         if (i % 30 === 0) for (const bt of c.bots.list) { if (!bt.alive || bt.frozen) continue; const q = last.get(bt); if (q && Math.hypot(q.x - bt.position.x, q.z - bt.position.z) < 0.2) still.set(bt, (still.get(bt) || 0) + 1); else still.set(bt, 0); last.set(bt, bt.position.clone()); }
         if (i % 300 === 0) await new Promise(r => setTimeout(r, 0));
       }

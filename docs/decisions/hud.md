@@ -58,3 +58,5 @@
   compteur), COMMANDES (sensibilité, axe Y inversé, touches), MANETTE (état, sensibilité, aide à la visée, vibrations,
   schéma), SON (volume, musique). Tout dans `nova.hud`.
 - Menus à la manette : `hud/padnav.js` (focus spatial `.nv-pf`, A / B / LB-RB / Menu), lit `ctx.gamepad.nav`.
+- Touches : `core/keybinds.js` réécrit la touche physique en code canonique avant tous les modules ; `keys:changed` rafraîchit les libellés.
+  Onglet RÉTICULE (couleur, longueur, épaisseur, point, écartement). Réglages dans `nova.hud`, touches dans `nova.keys`.

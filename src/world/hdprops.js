@@ -7,6 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { createLife } from './hdlife.js';
+import { tuneMaterials } from './materialTune.js';
 
 const BASE = (import.meta.env?.BASE_URL ?? '/') + 'assets/world/props/';
 const R = Math.PI / 2;
@@ -188,6 +189,7 @@ export function createHDProps() {
     const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy?.() || 1);
     return new Promise((resolve, reject) => loader.load(BASE + 'props.glb', (gltf) => {
       ktx2.dispose(); // transcoder workers: not needed any more
+      tuneMaterials(gltf.scene); // no transmission (it redraws the whole scene), no double pass on glass
       const lib = {};
       gltf.scene.updateMatrixWorld(true);
       for (const root of gltf.scene.children) {

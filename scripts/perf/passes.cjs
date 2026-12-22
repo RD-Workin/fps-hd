@@ -32,7 +32,7 @@ const { chromium } = require('playwright');
     // composer passes
     const post = []; ctx.scene; // find composer via world render closure: wrap EffectComposer passes through renderer? use window hook
     const wr = ctx.world.render.bind(ctx.world); ctx.world.render = (...a) => meas('TOTAL frame render', () => wr(...a));
-    ctx.world.post.composer.passes.forEach(ps => { const f = ps.render.bind(ps); ps.render = (...a) => meas(['Render','GTAO','Bloom','Output','Grade','SMAA'][ctx.world.post.composer.passes.indexOf(ps)], () => f(...a)); });
+    ctx.world.post.composer.passes.forEach(ps => { const f = ps.render.bind(ps); ps.render = (...a) => meas(ps.constructor.name.length > 3 ? ps.constructor.name : 'pass' + ctx.world.post.composer.passes.indexOf(ps), () => f(...a)); });
     const t0 = performance.now();
     for (let i = 0; i < frames; i++) { await new Promise(r => requestAnimationFrame(r)); }
     for (const k in acc) { const a = acc[k]; acc[k] = { ms: +(a.ms / a.n).toFixed(1), calls: Math.round(a.calls / a.n), ktris: Math.round(a.tris / a.n / 1000), n: a.n }; }

@@ -4,6 +4,7 @@
 // Same contract as the S&D object (phase, round, score, bomb, update…) so the HUD, bots, weapon and audio keep working.
 // Hostility: every actor carries `actor.ffa` (its state, see core/teams.js) => nobody is anybody's teammate. The bots
 // all wear the enemy uniform (team 'DEF'), the player keeps 'ATK'. See docs/decisions/ffa.md.
+import { createRespawnRules } from './respawn.js';
 import * as THREE from 'three';
 
 export const FFA_RULES = { FREEZE: 4, RESPAWN: 4, BOTS: 11, LIVES: 5, MINUTES: 10, MAX_BOTS: 39 };
@@ -105,7 +106,7 @@ export function createFfa(ctx, sd, options = {}) {
           break;
         case 'live':
           this.roundTimeLeft = Math.max(0, this.roundTimeLeft - dt);
-          respawns();
+          respawns(); rules.update(dt);
           if (this.remaining <= 1) finish('Dernier survivant');
           else if (this.roundTimeLeft <= 0) finish('Temps écoulé');
           break;
@@ -177,6 +178,7 @@ export function createFfa(ctx, sd, options = {}) {
     a.hasBomb = false; a.hasFlag = false; a.spawnedAt = ctx.time;
     taken.push(s.pos);
   }
+  const rules = createRespawnRules(ctx, () => ctx.game?.mode === 'ffa');
   function respawns() {
     const taken = [];
     for (const a of actors()) {
@@ -184,6 +186,7 @@ export function createFfa(ctx, sd, options = {}) {
       s.respawnAt = null;
       spawnActor(a, taken); a.frozen = false;
       if (a.isPlayer) { try { ctx.weapon?.resetForRound?.(); } catch (e) { console.warn(e); } }
+      rules.protect(a);
       ev(a.isPlayer ? 'player:respawn' : 'actor:respawn', { actor: a });
     }
   }

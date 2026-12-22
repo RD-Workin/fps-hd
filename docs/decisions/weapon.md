@@ -64,3 +64,8 @@
   les champs boutique. Kits construits à la demande (kitFor). models/ : pistol.js (P9, G45, M50), smg.js (Frelon, Vega),
   heavy.js (Brisant, Enclume), rifles.js (KR-7, C-2, SR-3) ; materials bois/olive/bronzé/alliage dans viewmodel.js.
 - Emplacements 1 = principale, 2 = pistolet (molette aussi) ; moveMul = vitesse/225. Evts 'weapon:bolt' {pump}, 'weapon:shell'.
+## Jouabilité (sprint, recul, cadence)
+- Mouvement : constantes `MOVE` dans core/player.js, lissages en 1 - exp(-k dt) : mêmes vitesses à 30, 60 et 144 i/s.
+  Course 5,6 m/s, sprint 7,1 (7 s d'endurance, arme baissée `sprintK`, ni tir ni visée), saut accepté 0,1 s après un bord et 0,13 s avant le sol.
+- Recul : tirer la souris contre le recul consomme d'abord le recul ; la vue ne plonge plus sous la cible en fin de rafale.
+- Clic mémorisé 0,16 s ; rechargement automatique si on garde la détente sur un chargeur vide ; dispersion circulaire, plus dense au centre.

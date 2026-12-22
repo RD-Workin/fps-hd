@@ -146,3 +146,6 @@ model.js (procedural soldier), nav.js (grid A*, `node src/bots/navtest.mjs`), se
   de préférence de l'autre côté de la bombe par rapport à la reprise ; défusage entendu → les 3 attaquants les plus
   proches (< 40 m) foncent sur la bombe. **Variance du banc** : en 20c20, 16 manches donnent ±20 points d'une série à
   l'autre ; décider sur ≥ 32 manches. 20c20 auto, 32 manches : 22 % → 31 % ATK avec la ruée au défusage.
+- **Boîtes invisibles pour la grille** : un décor HD posé avec `noNav` bloque la physique mais pas la grille, les bots y restaient collés
+  (camions, jusqu'à 68 s). `syncNav` (bots/index.js) ajoute à la grille toute boîte de plus de 1 m qu'elle ignore.
+  Contrôle : `scripts/bots/stuck.cjs` (0 à 0,2 % du temps de trajet perdu selon le mode).

@@ -1,5 +1,5 @@
 // Competitive mode: buy menu (B), money panel, armour / kit indicators, money pop-ups. See docs/decisions/competitive.md.
-// Opens during the buy time (freeze + 20 s) near the team's spawn. Keyboard: 1-5 picks a column, then 1-5 buys in it
+// Opens during the buy time (freeze + 20 s) near the team's spawn. Keyboard: 1-5 picks a column, then 1-6 buys in it
 // (0 / Retour goes back); B closes. The mouse moves a cursor drawn by the menu (the pointer stays locked, the view does not
 // turn while it is open) and a left click buys. ctx.shop = { open, toggle(), close() } (read by core/player.js and the weapon).
 import { ARSENAL, GEAR, SHOP } from '../weapon/arsenal.js';
@@ -53,6 +53,7 @@ export function createShop(ctx) {
     .nv-shop .it .p { font-family: var(--f-num); font-weight: 700; font-size: 16px; color: #7ff0a0; text-align: right; }
     .nv-shop .it .d { grid-column: 1 / 3; font-size: 12px; color: var(--dim); letter-spacing: .03em; }
     .nv-shop .it kbd { position: absolute; top: 6px; left: 7px; }
+    @media (max-height: 800px) { .nv-shop .it { padding: 4px 8px; margin-bottom: 4px; } .nv-shop .it svg { height: 22px; margin-bottom: 1px; } .nv-shop .it .n { font-size: 14px; } }
     .nv-shop .it.hov { background: rgba(64,217,255,.14); border-color: rgba(64,217,255,.55); }
     .nv-shop .it.poor .p { color: #ff7a6a; }
     .nv-shop .it.no { opacity: .35; cursor: default; }
@@ -69,7 +70,7 @@ export function createShop(ctx) {
   <div class="nv-shop"><div class="top"><h2>BOUTIQUE</h2><span class="cash">0 $</span><span class="time">ACHATS ENCORE <b>0</b> S</span></div>
     <div class="cols">${SHOP.map((c, ci) => `<div class="col" data-c="${ci}"><div class="ch"><kbd>${ci + 1}</kbd>${c.label}</div>${c.items.map((id, ii) =>
       `<div class="it" data-id="${id}"><kbd>${ii + 1}</kbd>${iconFor(id)}<span class="n">${nameOf(id)}</span><span class="p"></span><span class="d">${blurbOf(id)}</span><span class="tag"></span></div>`).join('')}</div>`).join('')}</div>
-    <div class="foot"><span>CLIC OU 1-5 PUIS 1-5 POUR ACHETER</span><span>0 : RETOUR</span><span>B : FERMER</span><span class="msg"></span></div></div>
+    <div class="foot"><span>CLIC OU 1-5 PUIS 1-6 POUR ACHETER</span><span>0 : RETOUR</span><span>B : FERMER</span><span class="msg"></span></div></div>
   <div class="nv-cur"></div>`;
   document.body.appendChild(el);
   const $ = s => el.querySelector(s);
@@ -170,7 +171,7 @@ export function createShop(ctx) {
       cls(it, 'own', owned);
       cls(it, 'poor', price != null && price > (p.money ?? 0));
       set(it.querySelector('.p'), id + 'p', sideLock ? '' : price != null ? fmt(price) : owned ? '' : '—');
-      set(it.querySelector('.tag'), id + 't', sideLock ? (W?.side || GEAR[id]?.side) === 'ATK' ? 'ATTAQUE' : 'DÉFENSE' : id === 'flash' || id === 'smoke' ? `${k.nades[id] || 0}/${GEAR[id].max}` : '');
+      set(it.querySelector('.tag'), id + 't', sideLock ? (W?.side || GEAR[id]?.side) === 'ATK' ? 'ATTAQUE' : 'DÉFENSE' : GEAR[id]?.max ? `${k.nades[id] || 0}/${GEAR[id].max}` : '');
     }
     // drawn cursor (pointer locked: the mouse moves it, the view does not turn)
     if (ctx.input.locked) {

@@ -32,17 +32,20 @@ function arcPath() {
     `<path d="M${p(-Math.PI / 2, ARC_R + 12)} l-9 12 h18z" fill="#ff3b4a"/>`;
 }
 
+// key list of the menus: [canonical code(s) or fixed text, label]; codes show the key currently bound (core/keybinds.js)
+const KEYS = [
+  [['KeyW', 'KeyA', 'KeyS', 'KeyD'], 'Se déplacer'], ['Souris', 'Regarder'], ['Clic G', 'Tirer'], ['Clic D', 'Viser'], [['ShiftLeft'], 'Sprinter'], [['KeyZ'], 'Marcher sans bruit'], [['Space'], 'Sauter'], [['KeyC'], 'S\'accroupir'],
+  [['KeyR'], 'Recharger'], ['1 / 2', 'Arme (préparation)'], [['KeyV'], 'Grenade (maintenir)'], [['KeyG'], 'Fumigène (maintenir)'], [['KeyT'], 'Flash (maintenir)'], ['Clic D', 'Lancer court'],
+  [['KeyE'], 'Poser / désamorcer · ramasser'], [['KeyX'], 'Lâcher l\'arme · mort : avance rapide'], [['KeyH'], 'Lâcher la bombe'], [['KeyB'], 'Boutique (compétitif)'], [['KeyF'], 'Lampe (nuit)'], ['Cadavre', 'Munitions'],
+  [['Tab'], 'Scores'], [['KeyN'], 'Dézoomer la carte'], ['M', 'Couper le son'], ['Échap', 'Pause'],
+];
+const XH_COLORS = { white: '#ffffff', green: '#4dff7c', cyan: '#4fe3ff', yellow: '#ffe14d', pink: '#ff5cc8' };
+
 function markup() {
-  const keys = [
-    ['Z Q S D', 'Se déplacer', 'wide'], ['Souris', 'Regarder', 'wide'], ['Clic G', 'Tirer', 'wide'], ['Clic D', 'Viser (ADS)', 'wide'], ['R', 'Recharger'], ['1 / 2', 'Arme (préparation)'], ['B', 'Boutique (compétitif)'],
-    ['G', 'Fumigène (maintenir)'], ['T', 'Flash (maintenir)'], ['Clic D', 'Lancer court', 'wide'],
-    ['E', 'Poser / désamorcer · ramasser une arme', 'wide'], ['X', 'Lâcher l\'arme · mort : avance rapide'], ['H', 'Lâcher la bombe'], ['F', 'Lampe (nuit)'], ['Cadavre', 'Munitions', 'wide'], ['Espace', 'Sauter', 'wide'], ['C', 'S\'accroupir'], ['Maj', 'Marcher'],
-    ['Tab', 'Scores'], ['N', 'Dézoomer la carte'], ['M', 'Couper le son'], ['Échap', 'Pause'],
-  ].map(([k, l, w]) => `<div class="nv-key"><kbd class="${w || ''}">${k}</kbd>${l}</div>`).join('');
   const padKeys = [
     ['Stick G', 'Se déplacer (incliner peu = marcher)'], ['Stick D', 'Viser'], ['RT', 'Tirer'], ['LT', 'Viser (ADS)'], ['A', 'Sauter'], ['B', 'S\'accroupir'],
-    ['X', 'Recharger'], ['Y', 'Poser / désamorcer (maintenir)'], ['LB', 'Fumigène (maintenir)'], ['RB', 'Flash (maintenir)'], ['← / →', 'Arme (préparation)'],
-    ['↑', 'Dézoomer la carte'], ['↓', 'Lampe (nuit)'], ['Vue', 'Scores'], ['R3', 'Boutique (Compétitif)'], ['L3', 'Lâcher l\'arme · mort : avance rapide'], ['Menu', 'Pause'],
+    ['X', 'Recharger'], ['Y', 'Poser / désamorcer (maintenir)'], ['LB', 'Fumigène (maintenir)'], ['RB', 'Flash (maintenir)'], ['R3', 'Grenade (maintenir) · boutique (Compétitif)'], ['← / →', 'Arme (préparation)'],
+    ['↑', 'Dézoomer la carte'], ['↓', 'Lampe (nuit)'], ['Vue', 'Scores'], ['L3', 'En courant : sprint · arrêté : lâcher l\'arme · mort : avance rapide'], ['Menu', 'Pause'],
   ].map(([k, l]) => `<div class="nv-key"><kbd class="wide">${k}</kbd>${l}</div>`).join('');
   const arcs = Array.from({ length: ARC_N }, () =>
     `<svg class="nv-arc" viewBox="0 0 340 340"><defs><radialGradient id="nvdg" cx="170" cy="170" r="${ARC_R}" gradientUnits="userSpaceOnUse">` +
@@ -74,7 +77,7 @@ function markup() {
   <div class="nv-bombpill nv-alive-only">${ICONS.bomb}<span class="lb">BOMBE</span></div>
   <div class="nv-lamp nv-alive-only nv-shadow"><i></i><span class="l">LAMPE</span><kbd>F</kbd></div>
   <div class="nv-hp nv-alive-only nv-shadow"><div class="num nv-num">${ICONS.cross}<span>100</span></div>
-    <div class="lbl"><span>SANTÉ</span><span class="st"></span></div><div class="bar"><i class="ghost"></i><i class="fill"></i><i class="ticks"></i></div></div>
+    <div class="lbl"><span>SANTÉ</span><span class="st"></span></div><div class="bar"><i class="ghost"></i><i class="fill"></i><i class="ticks"></i></div><div class="stam"><i></i></div></div>
   <div class="nv-sound">${ICONS.speaker}</div>
   <div class="nv-am nv-alive-only nv-shadow"><div class="top">${ICONS.rifle}<span class="wn">NV-4</span></div>
     <div class="main"><span class="mag nv-num">30</span><span class="res nv-num"><small>/</small><span>90</span></span></div><div class="nv-pips"></div></div>
@@ -105,7 +108,7 @@ function markup() {
     </div>
     <div class="nv-menu-r">
       <div class="nv-card nv-stats"><h3>VOTRE MATCH <small>JOUEUR</small></h3><div class="nv-statgrid"></div></div>
-      <div class="nv-card nv-c-keys"><h3>COMMANDES <small>AZERTY</small></h3><div class="nv-keys">${keys}</div></div>
+      <div class="nv-card nv-c-keys"><h3>COMMANDES <small>AZERTY</small></h3><div class="nv-keys" data-keys></div></div>
       <div class="nv-card"><h3>PARTIE</h3><div class="nv-set">
         ${MAPS.length > 1 ? `<label>Carte</label><div class="nv-seg" data-set="map">${MAPS.map(m => `<button data-v="${m.id}"${m.id === MAP_ID ? ' class="on"' : ''}>${m.short}</button>`).join('')}</div>` : ''}
         <label>Mode de jeu</label><div class="nv-seg nv-seg-mode" data-set="mode"><button data-v="sd">RECHERCHE &amp; DESTRUCTION</button><button data-v="ctf">CAPTURE DU DRAPEAU</button><button data-v="zombie">ZOMBIES</button><button data-v="ffa">MÊLÉE GÉNÉRALE</button><button data-v="comp">COMPÉTITIF</button></div>
@@ -133,7 +136,7 @@ function markup() {
     </div>
   </div>
   <div class="nv-sb nv-sb-end"><div class="hd"><h2>TABLEAU FINAL</h2><div class="meta"></div><button class="nv-sb-x" data-sfx title="Fermer (Échap)">✕</button></div><div class="tb"></div><div class="nv-sb-leg">É éliminations · A assistances · M morts · TÊTE éliminations à la tête · DÉG dégâts infligés · <span class="obj">OBJ poses + désamorçages</span> · MVP manches MVP</div></div>
-  <div class="nv-opts"><div class="hd"><h2>RÉGLAGES</h2><div class="nv-tabs"><button data-tab="gfx" class="on">GRAPHISMES</button><button data-tab="ctl">COMMANDES</button><button data-tab="pad">MANETTE</button><button data-tab="snd">SON</button></div><button class="nv-sb-x" data-sfx title="Fermer (Échap)">✕</button></div>
+  <div class="nv-opts"><div class="hd"><h2>RÉGLAGES</h2><div class="nv-tabs"><button data-tab="gfx" class="on">GRAPHISMES</button><button data-tab="ctl">COMMANDES</button><button data-tab="xh">RÉTICULE</button><button data-tab="pad">MANETTE</button><button data-tab="snd">SON</button></div><button class="nv-sb-x" data-sfx title="Fermer (Échap)">✕</button></div>
     <div class="nv-set" data-pane="gfx">
       <label>Qualité graphique<small>BASSE : sans occlusion ni bloom, ombres fixes · MOYENNE : sans occlusion ambiante · HAUTE : tout</small></label><div class="nv-seg" data-set="quality"><button data-v="low">BASSE</button><button data-v="medium">MOYENNE</button><button data-v="high">HAUTE</button></div>
       <label>Résolution de rendu<small>en dessous de 100 %, l'image est agrandie : plus fluide sur un PC portable</small></label><div class="nv-range"><input type="range" data-set="rscale" min="50" max="100" step="5"><output></output></div>
@@ -143,7 +146,19 @@ function markup() {
     <div class="nv-set" data-pane="ctl">
       <label>Sensibilité souris</label><div class="nv-range"><input type="range" data-set="sens" min="0.4" max="6" step="0.1"><output></output></div>
       <label>Inverser l'axe vertical<small>souris et manette</small></label><div class="nv-seg" data-set="invY"><button data-v="0">NON</button><button data-v="1">OUI</button></div>
-      <div class="nv-keys nv-span">${keys}</div>
+      <label>Sensibilité en visée<small>s'ajoute au ralentissement normal du zoom</small></label><div class="nv-range"><input type="range" data-set="adsSens" min="40" max="200" step="5"><output></output></div>
+      <label>Viser (clic droit)</label><div class="nv-seg" data-set="aimT"><button data-v="0">MAINTENIR</button><button data-v="1">BASCULER</button></div>
+      <label>S'accroupir</label><div class="nv-seg" data-set="crouchT"><button data-v="0">MAINTENIR</button><button data-v="1">BASCULER</button></div>
+      <div class="nv-binds nv-span"></div>
+      <button class="nv-bind-reset nv-span" data-sfx>TOUCHES PAR DÉFAUT</button>
+    </div>
+    <div class="nv-set" data-pane="xh">
+      <label>Aperçu</label><div class="nv-xhp"><div class="nv-xh"><i class="v"></i><i class="v"></i><i class="h"></i><i class="h"></i><i class="dot"></i></div></div>
+      <label>Couleur</label><div class="nv-seg" data-set="xhColor"><button data-v="white">BLANC</button><button data-v="green">VERT</button><button data-v="cyan">CYAN</button><button data-v="yellow">JAUNE</button><button data-v="pink">ROSE</button></div>
+      <label>Longueur des traits</label><div class="nv-range"><input type="range" data-set="xhLen" min="0" max="18" step="1"><output></output></div>
+      <label>Épaisseur</label><div class="nv-range"><input type="range" data-set="xhThick" min="1" max="4" step="1"><output></output></div>
+      <label>Point central</label><div class="nv-seg" data-set="xhDot"><button data-v="0">NON</button><button data-v="1">OUI</button></div>
+      <label>Écartement<small>dynamique : les traits montrent la dispersion réelle de l'arme</small></label><div class="nv-seg" data-set="xhDyn"><button data-v="1">DYNAMIQUE</button><button data-v="0">FIXE</button></div>
     </div>
     <div class="nv-set" data-pane="pad">
       <label>État</label><div class="nv-padst">Aucune manette détectée : branchez-la puis appuyez sur un bouton</div>
@@ -175,12 +190,14 @@ export function createHud(ctx) {
   const $ = s => root.querySelector(s), $$ = s => [...root.querySelectorAll(s)];
   const ev = ctx.events, input = ctx.input;
   const E = {
-    vignette: $('.nv-vignette'), flash: $('.nv-flash'), xh: $('.nv-xh'), xhL: $$('.nv-xh i'), hm: $('.nv-hm'),
+    vignette: $('.nv-vignette'), flash: $('.nv-flash'), xh: $('.nv-center .nv-xh'), xhL: $$('.nv-center .nv-xh i'), hm: $('.nv-hm'),
     reload: $('.nv-reload'), reloadFg: $('.nv-reload .fg'), prompt: $('.nv-prompt'), kills: $('.nv-kills'), points: $('.nv-points'),
     arcs: $$('.nv-arc'), us: $('.nv-tm.us'), them: $('.nv-tm.them'), clock: $('.nv-clock'), rd: $('.nv-clock .rd'), tm: $('.nv-clock .tm'),
     bt: $('.nv-clock .bt span'), ph: $('.nv-clock .ph'), kf: $('.nv-kf'), toasts: $('.nv-toasts'), banner: $('.nv-banner'),
     freeze: $('.nv-freeze'), freezeN: $('.nv-freeze .n'), bombpill: $('.nv-bombpill'), hp: $('.nv-hp'), hpNum: $('.nv-hp .num span'),
-    hpSt: $('.nv-hp .st'), hpFill: $('.nv-hp .fill'), hpGhost: $('.nv-hp .ghost'), sound: $('.nv-sound'), am: $('.nv-am'),
+    hpSt: $('.nv-hp .st'), stam: $('.nv-hp .stam'), stamFill: $('.nv-hp .stam i'), lampK: $('.nv-lamp kbd'),
+    aimT: $('[data-set="aimT"]'), crouchT: $('[data-set="crouchT"]'), adsSens: $('[data-set="adsSens"]'), binds: $('.nv-binds'), bindReset: $('.nv-bind-reset'),
+    xhColor: $('[data-set="xhColor"]'), xhLen: $('[data-set="xhLen"]'), xhThick: $('[data-set="xhThick"]'), xhDot: $('[data-set="xhDot"]'), xhDyn: $('[data-set="xhDyn"]'), xhPrev: $('.nv-xhp .nv-xh'), hpFill: $('.nv-hp .fill'), hpGhost: $('.nv-hp .ghost'), sound: $('.nv-sound'), am: $('.nv-am'),
     wn: $('.nv-am .wn'), mag: $('.nv-am .mag'), res: $('.nv-am .res span'), pips: $('.nv-pips'), use: $('.nv-use'), useLab: $('.nv-use .lab'),
     useBar: $('.nv-use .bar'), useFill: $('.nv-use .bar i'), usePct: $('.nv-use .pct'), deathT: $('.nv-death .t'), deathH: $('.nv-death .h'),
     sb: $('.nv-sb'), sbMeta: $('.nv-sb .meta'), sbTb: $('.nv-sb .tb'), menu: $('.nv-menu'), note: $('.nv-note'), pinfo: $('.nv-pinfo'),
@@ -206,7 +223,7 @@ export function createHud(ctx) {
   const op = (el, v) => { v = Math.round(v * 100) / 100; if (memo(el, 'op', v)) el.style.opacity = v; };
 
   // ---------------------------------------------------------------- state
-  const settings = { obj: 'auto', night: 'day', skill: 'normal', mode: 'sd', zallies: 3, zprog: 'both', ccaps: 3, cmin: 10, cstep: 0, clives: 0, fbots: 11, flives: 5, fmin: 10, cformat: 7, rtime: 0, btime: 0, allies: 9, enemies: 10, side: 'ATK', quality: 'high', weather: 'clear', rscale: 100, fov: 75, invY: 0, padSens: 3.2, assist: 1, vib: 1, sens: +((input?.sensitivity ?? 0.0022) * 1000).toFixed(1), ...load() };
+  const settings = { obj: 'auto', night: 'day', skill: 'normal', mode: 'sd', zallies: 3, zprog: 'both', ccaps: 3, cmin: 10, cstep: 0, clives: 0, fbots: 11, flives: 5, fmin: 10, cformat: 7, rtime: 0, btime: 0, allies: 9, enemies: 10, side: 'ATK', quality: 'high', weather: 'clear', rscale: 100, fov: 75, invY: 0, padSens: 3.2, assist: 1, vib: 1, adsSens: 100, aimT: 0, crouchT: 0, xhColor: 'white', xhLen: 9, xhThick: 2, xhDot: 1, xhDyn: 1, sens: +((input?.sensitivity ?? 0.0022) * 1000).toFixed(1), ...load() };
   let lastSpec = '';
   const tally = new Map(); // actor -> {kills, deaths}  (fallback when actor.stats missing)
   const me = { shots: 0, hits: 0, hs: 0, kills: 0, deaths: 0, roundKills: 0 };
@@ -237,6 +254,34 @@ export function createHud(ctx) {
 
   // ---------------------------------------------------------------- settings
   const zmode = () => (ctx.game?.mode ?? settings.mode) === 'zombie';
+  function applyCrosshair() {
+    const c = XH_COLORS[settings.xhColor] || XH_COLORS.white;
+    for (const el of [E.xh, E.xhPrev]) { el.style.setProperty('--xc', c); el.style.setProperty('--xl', settings.xhLen + 'px'); el.style.setProperty('--xt', settings.xhThick + 'px'); el.classList.toggle('nodot', !settings.xhDot); }
+    placeCrosshair([...E.xhPrev.children], 7);
+  }
+  function placeCrosshair([vt, vb, hl, hr], gap) {
+    const L = settings.xhLen, h = settings.xhThick / 2;
+    tf(vt, `translate(${-h}px, ${(-gap - L).toFixed(1)}px)`); tf(vb, `translate(${-h}px, ${gap.toFixed(1)}px)`);
+    tf(hl, `translate(${(-gap - L).toFixed(1)}px, ${-h}px)`); tf(hr, `translate(${gap.toFixed(1)}px, ${-h}px)`);
+  }
+  // keys: help lists, HUD hints and the rebinding panel follow the current bindings
+  const keyL = c => input?.binds?.label(c) ?? c.replace('Key', '');
+  function renderKeys() {
+    const wide = t => (t.length > 2 ? 'wide' : '');
+    for (const el of $$('[data-keys]')) el.innerHTML = KEYS.map(([k, l]) => { const t = Array.isArray(k) ? k.map(keyL).join(' ') : k; return `<div class="nv-key"><kbd class="${wide(t)}">${esc(t)}</kbd>${esc(l)}</div>`; }).join('');
+    E.binds.innerHTML = (input?.binds?.actions || []).map(a => `<button class="nv-bind" data-code="${a.code}" data-sfx><span>${esc(a.label)}</span><kbd>${esc(keyL(a.code))}</kbd></button>`).join('');
+    E.lampK.textContent = keyL('KeyF');
+    ev.emit('keys:changed');
+  }
+  if (input?.binds) input.binds.onChange = renderKeys;
+  E.binds.addEventListener('click', e => {
+    const b = e.target.closest('.nv-bind'); if (!b) return;
+    for (const o of E.binds.children) o.classList.remove('wait');
+    b.classList.add('wait'); b.querySelector('kbd').textContent = 'TOUCHE ?'; b.blur();
+    input.binds.captureNext(p => { if (p && !input.binds.set(b.dataset.code, p)) toast('Cette touche est réservée', 'warn'); renderKeys(); });
+  });
+  E.bindReset.addEventListener('click', () => { input?.binds?.reset(); });
+  renderKeys();
   function applySettings() {
     if (input) input.sensitivity = settings.sens * 0.001;
     try { ctx.game?.setMode?.(settings.mode); ctx.game?.setZombieProgression?.(settings.zprog); ctx.game?.setZombieAllies?.(settings.zallies); } catch (e) { console.warn('[hud] mode', e); }
@@ -244,10 +289,14 @@ export function createHud(ctx) {
     try { if (ctx.world?.quality !== settings.quality) ctx.world?.setQuality?.(settings.quality); } catch (e) { console.warn('[hud] setQuality', e); }
     for (const b of E.quality.children) b.classList.toggle('on', b.dataset.v === settings.quality);
     ctx.fovHip = settings.fov;
+    ctx.adsSens = settings.adsSens / 100;
+    if (input) { if (input.aimToggle !== !!settings.aimT) input.aimDown = false; input.aimToggle = !!settings.aimT; if (input.crouchToggle !== !!settings.crouchT) input._crouched = false; input.crouchToggle = !!settings.crouchT; }
+    for (const k of ['aimT', 'crouchT', 'xhDot', 'xhDyn', 'xhColor']) for (const b of E[k].children) b.classList.toggle('on', b.dataset.v === String(settings[k]));
+    applyCrosshair();
     if (input) input.invertY = !!settings.invY;
     if (ctx.gamepad) { ctx.gamepad.sens = settings.padSens; ctx.gamepad.aimAssist = !!settings.assist; ctx.gamepad.vibration = !!settings.vib; }
     for (const [el, v] of [[E.invY, settings.invY], [E.assist, settings.assist], [E.vib, settings.vib]]) for (const b of el.children) b.classList.toggle('on', +b.dataset.v === +v);
-    for (const [el, v, mn, mx, f] of [[E.rscale, settings.rscale, 50, 100, v => v + ' %'], [E.fov, settings.fov, 60, 100, v => v + '°'], [E.padSens, settings.padSens, 1, 8, v => (+v).toFixed(1)]]) {
+    for (const [el, v, mn, mx, f] of [[E.rscale, settings.rscale, 50, 100, v => v + ' %'], [E.fov, settings.fov, 60, 100, v => v + '°'], [E.padSens, settings.padSens, 1, 8, v => (+v).toFixed(1)], [E.adsSens, settings.adsSens, 40, 200, v => v + ' %'], [E.xhLen, settings.xhLen, 0, 18, v => v], [E.xhThick, settings.xhThick, 1, 4, v => v]]) {
       el.value = v; el.nextElementSibling.value = f(v); el.style.setProperty('--p', ((v - mn) / (mx - mn) * 100) + '%');
     }
     applyWeather(false);
@@ -354,8 +403,10 @@ export function createHud(ctx) {
   E.fps.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { ctx.perf?.set(v === '1'); applySettings(); } });
   ctx.events?.on?.('perf:toggle', () => { for (const b of E.fps.children) b.classList.toggle('on', b.dataset.v === (ctx.perf?.on ? '1' : '0')); });
   E.quality.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { settings.quality = v; save(settings); applySettings(); } });
+  E.xhColor.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { settings.xhColor = v; save(settings); applySettings(); } });
+  for (const k of ['adsSens', 'xhLen', 'xhThick']) E[k].addEventListener('input', () => { settings[k] = +E[k].value; save(settings); applySettings(); });
   E.weather.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (!v || v === settings.weather) return; settings.weather = v; save(settings); applyWeather(true); if (ctx.game?.started) toast(`Météo : ${(WX_LABEL[ctx.world?.weather?.kind] || 'DÉGAGÉ').toLowerCase()}`); });
-  for (const k of ['invY', 'assist', 'vib']) E[k].addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v != null) { settings[k] = +v; save(settings); applySettings(); if (k === 'vib' && +v) ctx.gamepad?.rumble?.(0.5, 0.5, 200); } });
+  for (const k of ['invY', 'assist', 'vib', 'aimT', 'crouchT', 'xhDot', 'xhDyn']) E[k].addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v != null) { settings[k] = +v; save(settings); applySettings(); if (k === 'vib' && +v) ctx.gamepad?.rumble?.(0.5, 0.5, 200); } });
   for (const k of ['rscale', 'fov', 'padSens']) {
     E[k].addEventListener('input', () => { settings[k] = +E[k].value; E[k].nextElementSibling.value = k === 'rscale' ? E[k].value + ' %' : k === 'fov' ? E[k].value + '°' : (+E[k].value).toFixed(1); E[k].style.setProperty('--p', ((E[k].value - E[k].min) / (E[k].max - E[k].min) * 100) + '%'); if (k !== 'rscale') { save(settings); applySettings(); } });
     E[k].addEventListener('change', () => { settings[k] = +E[k].value; save(settings); applySettings(); }); // resolution: re-allocates the render targets, only on release
@@ -381,7 +432,7 @@ export function createHud(ctx) {
   E.side.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { settings.side = v; save(settings); applySettings(); if (ctx.game?.started) toast('Camp appliqué à la prochaine partie'); } });
   E.skill.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { settings.skill = b.dataset.v; save(settings); applySettings(); if (ctx.game?.started) toast(`Difficulté des ennemis : ${b.textContent}`); } });
   E.map?.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v && v !== MAP_ID) { for (const b of E.map.children) b.classList.toggle('on', b.dataset.v === v); toast('Chargement de la carte…'); setTimeout(() => switchMap(v), 60); } });
-  E.night.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v && v !== settings.night) { settings.night = v; save(settings); applySettings(); if (ctx.game?.started) toast(v === 'night' ? 'Ops de nuit : lampe torche sur F' : 'Retour au jour'); } });
+  E.night.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v && v !== settings.night) { settings.night = v; save(settings); applySettings(); if (ctx.game?.started) toast(v === 'night' ? `Ops de nuit : lampe torche sur ${keyL('KeyF')}` : 'Retour au jour'); } });
   E.obj.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { settings.obj = v; save(settings); applySettings(); if (ctx.game?.started) toast('Objectifs appliqués à la prochaine manche'); } });
   E.zprog.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { settings.zprog = v; save(settings); applySettings(); if (ctx.game?.started && zmode()) toast('Appliqué à partir de la prochaine vague'); } });
   E.sens.addEventListener('input', () => { settings.sens = +E.sens.value; save(settings); applySettings(); });
@@ -437,7 +488,11 @@ export function createHud(ctx) {
       if (zmode()) {
         E.result.className = 'nv-result lose zm'; E.result.querySelector('.r').textContent = 'SUBMERGÉS';
         E.result.querySelector('.u').textContent = g?.zombie?.wave ?? 0; E.result.querySelector('.t').textContent = g?.zombie?.kills ?? 0;
-        E.result.querySelector('.note').textContent = `VAGUE ATTEINTE · ZOMBIES ÉLIMINÉS`;
+        const w = g?.zombie?.wave ?? 0, k = g?.zombie?.kills ?? 0; let rec = null; // best run kept in this browser
+        try { rec = JSON.parse(localStorage.getItem('nova.zrecord')); } catch { /* private mode */ }
+        const best = !rec || w > rec.wave || (w === rec.wave && k > rec.kills);
+        if (best) try { localStorage.setItem('nova.zrecord', JSON.stringify({ wave: w, kills: k })); } catch { /* private mode */ }
+        E.result.querySelector('.note').textContent = `VAGUE ATTEINTE · ZOMBIES ÉLIMINÉS — ` + (best ? 'NOUVEAU RECORD' : `RECORD : VAGUE ${rec.wave} · ${rec.kills}`);
       }
       if (isFfa()) {
         const pl = ctx.player?.ffa?.place ?? g?.lastResult?.place ?? 0, w = g?.winner;
@@ -543,7 +598,7 @@ export function createHud(ctx) {
   }
 
   // ---------------------------------------------------------------- killfeed / death / tally
-  ev.on('actor:killed', ({ killer, victim, headshot } = {}) => {
+  ev.on('actor:killed', ({ killer, victim, headshot, weapon } = {}) => {
     if (!victim) return;
     if (victim.isZombie && !killer?.isPlayer) { if (killer) { let t = tally.get(killer); if (!t) tally.set(killer, t = { kills: 0, deaths: 0 }); t.kills++; } return; } // zombie mode: feed only shows the player's kills
     if (killer && headshot) ex(killer).hs++;
@@ -555,7 +610,7 @@ export function createHud(ctx) {
     const c = a => (isAlly(a) ? 'a' : 'e');
     const e = document.createElement('div');
     e.className = 'nv-kf-e' + (killer?.isPlayer || victim.isPlayer ? ' me' : '');
-    e.innerHTML = (killer && killer !== victim ? `<span class="${c(killer)}">${esc(killer.name)}</span>${ICONS.rifle}` : ICONS.bomb) +
+    e.innerHTML = (killer && killer !== victim ? `<span class="${c(killer)}">${esc(killer.name)}</span>${weapon === 'frag' ? ICONS.frag : ICONS.rifle}` : weapon === 'frag' ? ICONS.frag : ICONS.bomb) +
       (headshot ? ICONS.skull : '') + `<span class="${c(victim)}">${esc(victim.name)}</span>`;
     E.kf.appendChild(e);
     while (E.kf.children.length > 6) E.kf.firstChild.remove();
@@ -894,11 +949,8 @@ export function createHud(ctx) {
     const fov = (ctx.camera?.fov ?? 75) * Math.PI / 360;
     const spread = w?.spread ?? 0.01;
     const gap = Math.min(80, 4 + Math.tan(spread) * (innerHeight / 2) / Math.tan(fov) + kick);
-    const gp = gap.toFixed(1);
-    const [vt, vb, hl, hr] = E.xhL;
-    tf(vt, `translate(-1px, ${(-gap - 9).toFixed(1)}px)`); tf(vb, `translate(-1px, ${gp}px)`);
-    tf(hl, `translate(${(-gap - 9).toFixed(1)}px, -1px)`); tf(hr, `translate(${gp}px, -1px)`);
-    cls(E.xh, 'hidden', !alive || !!w?.reloading || g?.phase === 'over' || g?.phase === 'freeze');
+    placeCrosshair(E.xhL, settings.xhDyn ? gap : 6);
+    cls(E.xh, 'hidden', !alive || !!w?.reloading || (w?.sprintK ?? 0) > 0.4 || g?.phase === 'over' || g?.phase === 'freeze');
     cls(E.xh, 'aim', !!w?.aiming);
 
     // reload ring + prompts
@@ -907,7 +959,7 @@ export function createHud(ctx) {
     let pr = '', warn = false;
     if (w && alive) {
       if (w.mag === 0 && w.reserve === 0) { pr = 'PLUS DE MUNITIONS'; warn = true; }
-      else if (w.mag === 0 && !w.reloading) pr = '<kbd>R</kbd>RECHARGER';
+      else if (w.mag === 0 && !w.reloading) pr = `<kbd>${esc(keyL('KeyR'))}</kbd>RECHARGER`;
       else if (!w.reloading && w.mag <= (w.magSize || 30) * 0.2) { pr = 'MUNITIONS FAIBLES'; warn = true; }
     }
     html(E.prompt, pr); cls(E.prompt, 'on', !!pr); cls(E.prompt, 'warn', warn);
@@ -928,7 +980,8 @@ export function createHud(ctx) {
       if (h > lastHp) hpGhost = h;
       lastHp = h;
       hpGhost = hpGhost > h ? Math.max(h, hpGhost - dt * 45) : h;
-      text(E.hpNum, String(h)); text(E.hpSt, h < 30 ? 'CRITIQUE' : '');
+      text(E.hpNum, String(h)); text(E.hpSt, p.protectedUntil > ctx.time ? 'PROTÉGÉ' : h < 30 ? 'CRITIQUE' : '');
+      const st = p.stamina ?? 1; cls(E.stam, 'on', st < 0.995); cls(E.stam, 'low', !!p._winded || st < 0.2); tf(E.stamFill, `scaleX(${st.toFixed(2)})`);
       tf(E.hpFill, `scaleX(${(h / 100).toFixed(3)})`); tf(E.hpGhost, `scaleX(${(hpGhost / 100).toFixed(3)})`);
       cls(E.hp, 'low', h < 30); cls(E.hp, 'mid', h >= 30 && h < 60);
       op(E.vignette, alive && h < 60 ? (60 - h) / 60 * 0.95 : 0);
@@ -940,7 +993,7 @@ export function createHud(ctx) {
 
     // use / plant / defuse
     if (g) {
-      const prog = g.useProgress || 0, lab = g.useLabel || '';
+      const prog = g.useProgress || 0, lab = (g.useLabel || '').replace('Maintenir E ', `Maintenir ${keyL('KeyE')} `);
       text(E.useLab, lab); cls(E.useLab, 'on', !!lab && alive);
       cls(E.useBar, 'on', prog > 0); cls(E.useBar, 'def', g.useAction === 'defuse');
       if (prog > 0) { tf(E.useFill, `scaleX(${prog.toFixed(3)})`); text(E.usePct, Math.floor(prog * 100) + ' %'); }

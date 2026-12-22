@@ -153,6 +153,21 @@ const GradeShader = {
       gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0); }`,
 };
 
+// Tone mapping and grading in one full-screen pass instead of two (same maths, one half-float round trip less). The grade
+// source stays GradeShader: its main() becomes a function of the tone-mapped colour. Returns { uniforms } like a pass, or
+// null (separate pass kept) if GradeShader no longer has the expected first / last line.
+function mergeGrade(output) {
+  const IN = /void main\(\)\{ vec3 c = texture2D\(tDiffuse, vUv\)\.rgb;/, OUT = /gl_FragColor = vec4\(clamp\(c, 0\.0, 1\.0\), 1\.0\); \}\s*$/;
+  const src = GradeShader.fragmentShader, m = output.material, end = m.fragmentShader.lastIndexOf('}');
+  if (!IN.test(src) || !OUT.test(src) || end < 0) { console.warn('[world] grade not merged'); return null; }
+  const fn = src.replace('uniform sampler2D tDiffuse;', '').replace('varying vec2 vUv;', '').replace(IN, 'vec3 gradeColor(vec3 c){').replace(OUT, 'return clamp(c, 0.0, 1.0); }');
+  const at = m.fragmentShader.indexOf('void main()');
+  m.fragmentShader = m.fragmentShader.slice(0, at) + fn + '\n' + m.fragmentShader.slice(at, end) + '  gl_FragColor = vec4(gradeColor(gl_FragColor.rgb), 1.0);\n}';
+  const uniforms = THREE.UniformsUtils.clone(GradeShader.uniforms); delete uniforms.tDiffuse;
+  Object.assign(m.uniforms, uniforms); output.uniforms = m.uniforms; m.needsUpdate = true;
+  return { uniforms };
+}
+
 export function buildComposer(ctx, extras) {
   const { renderer, scene, camera } = ctx;
   const w = innerWidth, h = innerHeight;
@@ -185,8 +200,9 @@ export function buildComposer(ctx, extras) {
     m.fragmentShader = m.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );',
       'vec4 texel = texture2D( tDiffuse, vUv ); texel.rgb = any(isnan(texel.rgb)) || any(isinf(texel.rgb)) ? vec3(0.0) : min(texel.rgb, vec3(1000.0));');
     m.needsUpdate = true; }
-  composer.addPass(new OutputPass());
-  const grade = new ShaderPass(GradeShader); composer.addPass(grade);
+  const output = new OutputPass(); composer.addPass(output);
+  const grade = mergeGrade(output) || new ShaderPass(GradeShader); if (grade.isPass) composer.addPass(grade);
   const smaa = new SMAAPass(w * renderer.getPixelRatio(), h * renderer.getPixelRatio()); composer.addPass(smaa);
+  for (const rt of [smaa.edgesRT, smaa.weightsRT]) rt.texture.type = THREE.UnsignedByteType; // 0..1 masks (RGBA8 in the reference SMAA): half the bandwidth
   return { composer, gtao, bloom, grade, smaa };
 }

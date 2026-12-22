@@ -84,13 +84,26 @@ export class Bot {
     this.aimYaw = this.yaw; this.aimPitch = 0; this.lookYaw = this.yaw; this.ready = 0.3;
     // grenades: flash blindness, a throw being wound up, looking away from our own flash, push after a flash
     this.blindUntil = 0; this.blindAmt = 0; this.throwPlan = null; this.avertUntil = 0; this.avertYaw = 0; this.pushUntil = 0;
-    this.lastThrowT = -100; this.nadeT = rand(0.5, 1.5);
+    this.lastThrowT = -100; this.nadeT = rand(0.5, 1.5); this.fleeUntil = 0; this.fleeTo = null;
   }
   get blind() { return this.ctx.time < this.blindUntil; }
   // flash grenade (src/grenades): amount 0..1, blind until `until`
   onFlashed(amount, until) {
     this.blindUntil = Math.max(this.blindUntil, until); this.blindAmt = amount; this.seen.clear();
     this.throwPlan = null; this.burstLeft = 0; this.blindJitter = rand(-1, 1);
+  }
+  // a frag landed next to him (src/grenades): run out of the blast, out of its sight if there is cover
+  dodge(pos, left) {
+    if (this.using || this.blind || Math.random() > this.skill.dodge) return;
+    const nav = this.mgr.nav; if (!nav) return;
+    let best = null, bs = -Infinity;
+    for (let k = 0; k < 12; k++) {
+      const p = nav.randomPointNear(this.position.x, this.position.z, 7, Math.random, 1, 6, this.position.y); if (!p) continue;
+      const run = Math.hypot(p.x - this.position.x, p.z - this.position.z); if (run > left * 5 + 1.5) continue;
+      const s = Math.min(9, Math.hypot(p.x - pos.x, p.z - pos.z)) - run * 0.15 + (this.ctx.physics.lineOfSight(_a.copy(pos).setY(pos.y + 0.3), _b.set(p.x, this.position.y + 1, p.z)) ? 0 : 5);
+      if (s > bs) { bs = s; best = p; }
+    }
+    if (best) { this.fleeTo = { x: best.x, z: best.z, y: this.position.y }; this.fleeUntil = this.ctx.time + left + 0.15; this.throwPlan = null; }
   }
   // Wind up a grenade throw toward `target` ({x, y?, z}); returns false if no throw reaches it.
   requestThrow(kind, target, opts = {}) {
@@ -114,6 +127,12 @@ export class Bot {
         this.requestThrow('smoke', { x: this.position.x + (tp.x - this.position.x) * k, y: this.position.y, z: this.position.z + (tp.z - this.position.z) * k });
       }
       return;
+    }
+    // frag: an enemy dug in behind something, a few seconds after losing sight of him, no teammate around
+    if (!engaged && inv.frag && this.lastKnown && t - this.lastKnownT < 4 && G.teamReady(this.team, 'frag', 5) && Math.random() < 0.35) {
+      const lk = this.lastKnown, d = Math.hypot(lk.x - this.position.x, lk.z - this.position.z);
+      if (d > 11 && d < 28 && !this.ctx.physics.lineOfSight(this.getEyePosition(_a), _b.set(lk.x, (lk.y || 0) + 1.5, lk.z)) &&
+        !this.ctx.actors.some(a => a.alive && friends(this, a) && a.position.distanceTo(lk) < 9) && this.requestThrow('frag', lk)) return;
     }
     if (!engaged && inv.flash && this.lastKnown && t - this.lastKnownT < 3 && G.teamReady(this.team, 'flash', 4) && Math.random() < 0.3) {
       const lk = this.lastKnown, d = Math.hypot(lk.x - this.position.x, lk.z - this.position.z);
@@ -158,7 +177,7 @@ export class Bot {
       // hearing: gunshots + running footsteps
       const shotAgo = t - (e.lastShotTime ?? -100);
       const spd = e.moveSpeed ?? Math.hypot(e.velocity?.x || 0, e.velocity?.z || 0);
-      if ((shotAgo < 0.25 && d < D.hearing * S.hearing) || (spd > 4 && d < D.stepHearing * S.hearing)) {
+      if ((shotAgo < 0.25 && d < D.hearing * S.hearing) || (spd > 4 && d < D.stepHearing * S.hearing * (spd > 6.3 ? 1.5 : 1))) {
         if (!this.target || !this.isVisible(this.target)) {
           this.lastKnown = e.position.clone().add(_d.set(rand(-2, 2), 0, rand(-2, 2)).multiplyScalar(Math.min(1, d / 15)));
           this.lastKnownT = t; this.alertT = t;
@@ -251,6 +270,8 @@ export class Bot {
         dest = { x: this.position.x + sx * 2, z: this.position.z + sz * 2, direct: true }; speed = D.crouch; faceMove = false;
       }
       crouch = this.blindAmt > 0.5;
+    } else if (!locked && t < this.fleeUntil && this.fleeTo) {
+      dest = this.fleeTo; speed = D.run; if (engaged) faceMove = false;
     } else if (!locked && this.throwPlan) {
       dest = null; faceMove = false; // stand and throw
     } else if (!locked) {
