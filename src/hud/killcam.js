@@ -123,7 +123,7 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
     const t0 = Math.max(oldest, t1 - REPLAY);
     if (!(t1 - t0 > 0.5)) return;
     const wid = rig.widOf(killer);
-    const K = kc = Object.assign(rig.newState(wid), {
+    const K = kc = Object.assign(rig.newState(wid, killer.team), {
       killer, t0, t1, T: t0, shotIdx: shots.findIndex(s => s.t >= t0), roots: new Map(), hs: p.hs,
       kShots: shots.filter(s => s.shooter === killer && s.t >= t0 - 1 && s.t <= t1 + 0.1).map(s => s.t),
       last: null, standDead: false,

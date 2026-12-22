@@ -35,7 +35,7 @@ export function createSpecView(ctx, hudRoot, { esc, ICONS }) {
   function acquire(a) {
     cur = a;
     const wid = rig.widOf(a);
-    S = rig.newState(wid); rig.show(S);
+    S = rig.newState(wid, a.team); rig.show(S);
     const m = a.model?.root; // the teammate's own body would fill the screen
     if (m) { hidden = { m, v: m.visible }; m.visible = false; }
     whoEl.textContent = a.name || 'Allié';
@@ -73,7 +73,7 @@ export function createSpecView(ctx, hudRoot, { esc, ICONS }) {
       if (!on) { release(); return; }
       if (a !== cur) { release(); acquire(a); }
       const wid = rig.widOf(a);
-      if (wid !== S.wid) { rig.hide(S); S = rig.newState(wid); rig.show(S); }
+      if (wid !== S.wid) { rig.hide(S); S = rig.newState(wid, a.team); rig.show(S); }
       if (hidden) hidden.m.visible = false;
 
       k.x = a.position.x; k.y = a.position.y; k.z = a.position.z;

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { createWeapon } from '../../../src/weapon/index.js';
 import { hdWeapons } from '../../../src/weapon/hdskin.js';
+import { preloadSoldiers } from '../../../src/soldiers/index.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(1); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
@@ -18,7 +19,7 @@ const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.05, 5
 const listeners = {};
 const events = { on: (n, f) => (listeners[n] ||= []).push(f), off() {}, emit: (n, d) => (listeners[n] || []).forEach(f => f(d)) };
 const input = { mouseDX: 0, mouseDY: 0, fireDown: false, firePressed: false, aimDown: false, reloadPressed: false, crouch: false, locked: true };
-const player = { alive: true, frozen: false, onGround: true, moveSpeed: 0, yaw: 0, pitch: 0, headBob: 0, velocity: new THREE.Vector3(), position: new THREE.Vector3(), kit: {},
+const player = { alive: true, frozen: false, onGround: true, moveSpeed: 0, yaw: 0, pitch: 0, headBob: 0, team: new URLSearchParams(location.search).get('team') || 'DEF', velocity: new THREE.Vector3(), position: new THREE.Vector3(), kit: {},
   getForward: v => camera.getWorldDirection(v), addRecoil() {}, lastShotTime: 0 };
 const ctx = { scene, camera, renderer, player, events, input, time: 0, actors: [], paused: false, physics: { raycast: () => null }, game: { mode: 'comp', phase: 'live' } };
 const w = createWeapon(ctx);
@@ -28,7 +29,7 @@ window.lab = {
   give(id) { ctx.effects?.clear?.(); w.give(id); this.step(60); },
   ready: false,
 };
-hdWeapons.then(() => { setTimeout(() => { window.lab.ready = true; }, 300); });
+globalThis.__SOLDIER_BASE = '/assets/soldiers/'; Promise.all([hdWeapons, preloadSoldiers(renderer)]).then(() => { setTimeout(() => { window.lab.ready = true; }, 300); });
 renderer.setAnimationLoop(() => renderer.render(scene, camera));
 // side view of an HD model (barrel to the left... right), grid every 5 cm from the bbox centre (anchor coordinates)
 import { hdLib, frameInv, splitMag, VM_FIT } from '../../../src/weapon/hdskin.js';

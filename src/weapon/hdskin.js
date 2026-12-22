@@ -86,6 +86,7 @@ export function bodyBox(root, skip, hand = HAND()) {
 // measured on side silhouettes of each model: [along the barrel (+ = muzzle), up], metres from the model's bbox centre
 const VM_K = 1 / 0.88;
 export const GRIP_TOP = new THREE.Vector3(0, -0.0525, 0.084);
+//  straight: true = straight stock, the right hand holds its neck; pull = [x, y, z] way the magazine comes out (default: down)
 export const ANCHOR = {
   rifle:   { grip: [-0.155, 0.03], fore: [0.12, 0.055] },
   g45:     { grip: [-0.07, 0.0], fore: null },
@@ -106,6 +107,7 @@ export const VM_FIT = {
 // Models with named moving parts (arsenal.glb, sniper.glb): points in the model's OWN axes (own: bore on x = 0), not from its
 // bbox centre; `named`: meshes mag, slide / charger, pump, bolt, bolt_handle are the moving parts. They are added to the two tables above.
 //  bolt = [along, up] of the bolt axis, knob = [along, up, right] of its handle knob (right hand while the bolt is worked)
+//  dot: radius of the red dot drawn at the front sight point (red-dot sights)
 //  straight: stock without a pistol grip; pull: direction the magazine comes out (default down)
 const own = (anchor, fit) => ({ anchor: { own: true, ...anchor }, fit: { named: true, ...fit } });
 const NAMED = {
@@ -116,7 +118,7 @@ const NAMED = {
   vega: own({ grip: [0.047, -0.039], fore: [0.172, -0.034] }, { palm: [0.165, -0.03], sight: [[-0.026, 0.0885], [0.163, 0.0885]], mag: [-0.132, -0.043, -0.196, -0.1] }),
   brisant: own({ grip: [-0.2, -0.03], fore: [0.05, -0.025], straight: true }, { palm: [0.05, -0.042], sight: [[0.028, 0.0155], [0.306, 0.0145]], mag: null }),
   enclume: own({ grip: [-0.175, -0.055], fore: [0.12, -0.012] }, { palm: [0.14, -0.034], sight: [[0.028, 0.045], [0.52, 0.045]], mag: [-0.031, 0.121, -0.204, -0.05] }),
-  c2: own({ grip: [-0.085, -0.06], fore: [0.2, -0.015] }, { palm: [0.2, -0.037], sight: [[-0.07, 0.048], [0.35, 0.05]], mag: [0.016, 0.103, -0.205, -0.08] }),
+  c2: own({ grip: [-0.085, -0.06], fore: [0.2, -0.015] }, { palm: [0.2, -0.037], sight: [[0.015, 0.051], [0.037, 0.051]], dot: 0.0007, mag: [0.016, 0.103, -0.205, -0.08] }),
   kr7: own({ grip: [-0.175, -0.055], fore: [0.12, -0.012] }, { palm: [0.13, -0.034], sight: [[0.028, 0.045], [0.39, 0.045]], mag: [-0.067, 0.078, -0.202, -0.06] }),
   sr3: own({ grip: [-0.245, -0.045], fore: [0.06, -0.02], straight: true }, { palm: [0.06, -0.034], sight: [[-0.205, 0.0465], [-0.005, 0.0465]], mag: [-0.149, -0.078, -0.08, -0.045], bolt: [-0.2, 0.001], knob: [-0.206, -0.002, 0.024] }),
 };
@@ -270,6 +272,10 @@ export function skinViewmodel(vm, id, L = lib) {
     if (F.bolt && /^bolt/.test(partName(o))) boltMeshes.push(c);
     const to = !F.named ? null : /^(slide|charger)$/.test(partName(o)) ? vm.charger : partName(o) === 'pump' ? vm.pump : null; if (to) sliding.push([c, to]);
   } });
+  if (F.dot) {
+    const dot = new THREE.Mesh(new THREE.CircleGeometry(F.dot, 16), patchViewmodel(new THREE.MeshBasicMaterial({ color: 0xff2a1a, toneMapped: false })));
+    dot.position.copy(anchorPt(sb, F.sight[1], A?.own)); dot.frustumCulled = false; dot.renderOrder = 11; dot.userData.hd = true; hd.add(dot);
+  }
   vm.rifle.add(hd);
   for (const o of meshes) o.visible = false;
   for (const g of moving) g.traverse(o => { if (o.isMesh) o.visible = false; });
@@ -288,8 +294,7 @@ export function skinViewmodel(vm, id, L = lib) {
     const cut = Math.min(F.mag[3], F.cut ?? 9), well = pt([0, cut]).y, h = bb.max.y - bb.min.y;
     const low = Math.min(well, bb.max.y);
     magInfo = { grab: new THREE.Vector3((bb.min.x + bb.max.x) / 2, bb.min.y + 0.35 * (low - bb.min.y), (bb.min.z + bb.max.z) / 2),
-      top: bb.max.y, bottom: bb.min.y, well: low, h, centerZ: (bb.min.z + bb.max.z) / 2 };
-    if (A?.pull) { magInfo.pull = new THREE.Vector3(...A.pull); magInfo.grab.set(bb.min.x + 0.35 * (bb.max.x - bb.min.x), (bb.min.y + bb.max.y) / 2, magInfo.centerZ); }
+      top: bb.max.y, bottom: bb.min.y, well: low, h, box: bb, centerZ: (bb.min.z + bb.max.z) / 2 };
   }
   // HD slide / charging handle / pump: carried by the kit's own group, which index.js moves along the barrel
   for (const [c, to] of sliding) { to.updateMatrix(); c.matrix.premultiply(new THREE.Matrix4().copy(to.matrix).invert().multiply(m)); to.add(c); }

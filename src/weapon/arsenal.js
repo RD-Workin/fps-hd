@@ -80,11 +80,11 @@ export const ARSENAL = {
   },
   // ---------------------------------------------------------------- rifles
   c2: {
-    id: 'c2', name: 'C-2', label: 'CARABINE', blurb: '5.56 · 35 coups', cat: 'rifle', slot: 'primary',
+    id: 'c2', name: 'C-2', label: 'CARABINE', blurb: '5.56 · 35 coups · viseur point rouge', cat: 'rifle', slot: 'primary',
     price: 2000, reward: 300, magSize: 35, reserve: 90, maxReserve: 90, loot: 35, interval: 0.09, auto: true,
     dmg: 30, headMult: 4, pen: 0.775, rangeMod: 0.98, speed: 215, reloadTac: 3.0, reloadEmpty: 3.0,
     spread: { base: 0.005, move: 0.024, air: 0.05, bloom: 0.006, maxBloom: 0.05, recover: 0.08, ads: 0.6 }, recoil: { pitch: 0.012, yaw: 0.006 },
-    model: 'c2', base: [0.15, -0.13, -0.36], brot: [0, 0.04, 0], adsZ: -0.2, adsFov: 56, adsEyeGrip: 0.12,
+    model: 'c2', base: [0.15, -0.13, -0.36], brot: [0, 0.04, 0], adsZ: -0.2, adsFov: 56,
     magHand: [0, -0.165, 0.22], palm: [0, -0.045, -0.3], chargeHand: [0.04, 0.06, 0.24], chargePull: 0.07, chargeTravel: 0.07,
     sound: { name: 'rifle', rate: 1.04, gain: 0.95 }, bot: { accuracy: 0.52, rangeK: 50 },
   },

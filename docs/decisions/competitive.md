@@ -23,7 +23,7 @@ Statut : FAIT (build vert). Fichiers : src/game/comp.js, src/hud/shop.js, src/we
   l'arme (botWeaponStats dans bots/bot.js).
 - Armes en 3e personne (src/soldiers/weapons3p.js) : les mêmes modèles procéduraux que la vue FPS, sans les mains ni le
   patch de profondeur, à l'échelle 0,88, fusionnés par matériau (version proche < 10 m) et en un seul maillage à couleurs de
-  sommets au-delà et pour les passes ombre / AO. Le fusil du soldier.glb reste celui du NV-4. HDSoldier.setWeapon(id) ;
+  sommets au-delà et pour les passes ombre / AO. Le NV-4 suit la même règle. HDSoldier.setWeapon(id) ;
   pistolet tenu à deux mains bras tendus, main gauche sous le garde-main de chaque arme.
 - Killcam et vue spectateur FPS (hud/fpview.js) : modèle FPS de l'arme du tueur ou de l'allié suivi, lunette pour SR-3 / SR-8,
   fiche arme (silhouette, nom, type, caractéristiques ; icônes partagées dans hud/weaponicons.js), son de l'arme.

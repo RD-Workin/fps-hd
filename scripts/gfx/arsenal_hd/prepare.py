@@ -296,19 +296,21 @@ def c2():
     F = {x.name: freeze(x) for x in bpy.data.objects if x.type == 'MESH'}; objs = list(F.values()); only(objs); move(objs, (0.001, 0, -0.027))
     for v in F['Barrel'].data.vertices: # carbine barrel
         if v.co.y > 0.36: v.co.y = 0.36 + (v.co.y - 0.36) * 0.6
-    old = F.pop('Sight_2'); uv = old.data.uv_layers.active; q = uv.data[0].uv.copy(); bpy.ops.mesh.primitive_torus_add(major_radius=0.0085, minor_radius=0.0013, major_segments=32, minor_segments=8, location=(0, -0.071, 0.048), rotation=(math.pi / 2, 0, 0))
-    ring = freeze(bpy.context.object); post = cube((0, -0.071, 0.034), (0.005, 0.004, 0.012), 0.0008); F['ring'] = ring; F['post'] = post # thin ring in place of the small peep hole
-    for o in (ring, post):
-        while o.data.uv_layers: o.data.uv_layers.remove(o.data.uv_layers[0])
-        for d in o.data.uv_layers.new(name=uv.name).data: d.uv = q
-        for f in o.data.polygons: f.use_smooth = True
+    # the NV-4 is the same rifle: the C-2 has no front sight tower, a sand handguard and an open red-dot sight (dot: hdskin.js)
+    bpy.data.objects.remove(split(F['Barrel'], 'tower', lambda lo, hi: lo[1] > 0.305 and hi[2] > 0.04)); guard = split(F['Barrel'], 'guard', lambda lo, hi: 0.115 < lo[1] < 0.13 and hi[1] < 0.3 and hi[0] - lo[0] > 0.04)
+    q = F['Sight'].data.uv_layers.active.data[0].uv.copy(); uv = F['Sight'].data.uv_layers.active.name
+    for n in ('Sight', 'Sight_2', 'Switch1', 'Switch2'): bpy.data.objects.remove(F.pop(n))
+    for i, (c, d) in enumerate([((0, 0.020, 0.0275), (0.026, 0.046, 0.009)), ((0, 0.020, 0.035), (0.034, 0.040, 0.007)), ((-0.0155, 0.026, 0.050), (0.0032, 0.022, 0.030)), ((0.0155, 0.026, 0.050), (0.0032, 0.022, 0.030)),
+                                ((0, 0.026, 0.0655), (0.0342, 0.026, 0.0032)), ((0.0185, 0.012, 0.034), (0.006, 0.010, 0.008)), ((-0.0165, 0.024, 0.027), (0.006, 0.014, 0.006))]):
+        o = F[f'optic{i}'] = cube(c, d, 0.0012)
+        for x in o.data.uv_layers.new(name=uv).data: x.uv = q
     F['Stock'].data.transform(Matrix.Translation((0, 0.022, 0))) # stock pushed in two notches
     grip = split(F['Base'], 'grip', lambda lo, hi: lo[2] < -0.14); load_ = lambda n: bpy.data.images.load(f'{SRC}/m4/M4A1_{n}.png')
-    c, r, m = pix(load_('Base_Color'))[..., :3], pix(load_('Roughness'))[..., :1], pix(load_('Metallic'))[..., :1]; w = uvmask([F['Stock'], grip], c.shape[0])
+    c, r, m = pix(load_('Base_Color'))[..., :3], pix(load_('Roughness'))[..., :1], pix(load_('Metallic'))[..., :1]; w = uvmask([F['Stock'], grip, guard], c.shape[0])
     g = c.mean(-1, keepdims=True); tan = np.array([0.33, 0.265, 0.18]) * (0.72 + 1.6 * np.clip(g, 0, 0.25)); c = c * 1.25 * (1 - w) + tan * w # sand polymer
     n = load_('Normal'); n.colorspace_settings.name = 'Non-Color'
     mat = textured('m4', image('m4_col', c, True), n, image('m4_arm', np.concatenate([np.ones_like(r), np.clip(r + 0.08 * (1 - w), 0, 1), m * (1 - w)], -1), False))
-    mag = F.pop('Magazine'); mag.name = 'mag'; body = join([*F.values(), grip], 'body'); dress([body, mag], mat); return [body, mag]
+    mag = F.pop('Magazine'); mag.name = 'mag'; body = join([*F.values(), grip, guard], 'body'); dress([body, mag], mat); return [body, mag]
 
 for wid in IDS:
     export(wid, globals()[wid]())
