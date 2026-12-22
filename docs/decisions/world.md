@@ -88,8 +88,17 @@
 - `world.surfaceAt(p)` : 'metal' | 'wood' | 'dirt' | 'concrete', utilisé par les pas.
 - Collisions : une boîte par volume visible (colonnes des arcades, capot et cabine des voitures, pente des tentes, tronc des
   arbres, battant ouvert des conteneurs). Boîte pleine `navOnly` quand les bots doivent contourner l'ensemble.
-  Contrôle : `node scripts/maps/collisions.cjs 4173 40` (décor traversable, murs invisibles). La limite du quai (z = 56,2)
-  ressort comme invisible : c'est voulu.
+  Contrôle d'origine : `node scripts/maps/collisions.cjs 4173 40` ; préférer les audits ci-dessous.
+## Balles et déplacement séparés (`core/shape.js`, `shots.js`, `fit.json`, décembre 2026)
+- Pourquoi : balles, vue et déplacement partageaient les mêmes boîtes ; 12 à 15 % des tirs s'arrêtaient dans le vide
+  (au-dessus d'un capot, porte ouverte d'un conteneur). L'ancien audit ne mesurait que l'extérieur des boîtes.
+- `physics.raycast` / `lineOfSight` (balles, vue des bots, grenades, fumée) suivent les triangles affichés (BVH, ~1 s au
+  chargement, 5 à 9 µs par rayon) ; feuillage, linge, câbles et vitres transparentes laissent passer. Tout nouveau maillage
+  solide doit avoir un `name` (sinon ignoré, voir `shapeMaterial`). `physics.boxcast` = les boîtes. `throwcast` ajoute les sols et la limite du quai.
+- `moveActor` garde des boîtes, ajustées hors ligne au décor : `scripts/maps/fit.cjs` écrit `fit.json`, à relancer dès qu'un
+  objet ou une façade bouge (`?fit=0` : boîtes d'origine). Une boîte qui a changé depuis garde sa forme d'origine.
+- Audits : `scripts/maps/shots.cjs` (tirs, réf. indépendante), `walk.cjs` (marche : 7,9 % d'arrêts invisibles avant, 1,9 % après,
+  surtout des bouts de murs), `throws.cjs` (grenades).
 ## (historique) Grande carte « Port-Cassis » (v5, chantier Immersion R&D — voir aussi docs/DECISIONS.md)
 - Grille étendue à x[-176,176] (GX0 -176, GW 176) ; la Citadelle v4 est inchangée au centre. `grand.js` = données de
   l'extension (carves, ROOMS → murs générés, sites, insertions, postes, objectifs, régions), `grandZones.js` = décor.
