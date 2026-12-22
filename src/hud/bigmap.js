@@ -61,6 +61,7 @@ export function createBigMap(ctx, root) {
     cv.width = Math.max(1, Math.round(W * dpr)); cv.height = Math.max(1, Math.round(H * dpr));
   }
 
+  let X = x => x, Y = z => z, scale = 1; // world -> panel px, set by draw()
   function draw() {
     const p = ctx.player; if (!p || !off) return;
     const v = viewActor(ctx), me = v === p ? 'Vous' : v.name || 'Joueur observé'; // arrow: the player, or the actor he spectates once dead
@@ -68,7 +69,7 @@ export function createBigMap(ctx, root) {
     if (cv.width !== Math.round(cv.getBoundingClientRect().width * dpr)) resize();
     const bw = bb.maxX - bb.minX, bh = bb.maxZ - bb.minZ, k = Math.min(W / bw, H / bh);
     const ox = (W - bw * k) / 2 - bb.minX * k, oz = (H - bh * k) / 2 - bb.minZ * k;
-    const X = x => ox + x * k, Y = z => oz + z * k;
+    X = x => ox + x * k; Y = z => oz + z * k; scale = k;
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
     g.imageSmoothingEnabled = true;
     g.drawImage(off, X(bb.minX), Y(bb.minZ), bw * k, bh * k);
@@ -94,6 +95,12 @@ export function createBigMap(ctx, root) {
     for (const c of ctx.grenades?.clouds || []) {
       const d = ctx.grenades.smokeDensity(c); if (d <= 0.05) continue;
       g.fillStyle = `rgba(200, 205, 210, ${(0.5 * d).toFixed(2)})`; g.beginPath(); g.arc(X(c.center.x), Y(c.center.z), ctx.grenades.smokeRadius(c) * k, 0, Math.PI * 2); g.fill();
+    }
+    // supply crate
+    if (ctx.supply?.active) {
+      const x = X(ctx.supply.position.x), y = Y(ctx.supply.position.z);
+      g.fillStyle = '#59e08a'; g.strokeStyle = 'rgba(0,0,0,.75)'; g.lineWidth = 1.2; g.beginPath(); g.rect(x - 7, y - 7, 14, 14); g.fill(); g.stroke();
+      g.fillStyle = '#0b2415'; g.fillRect(x - 1.5, y - 5, 3, 10); g.fillRect(x - 5, y - 1.5, 10, 3);
     }
     const now = ctx.time || 0, actors = ctx.actors || [];
     // enemies heard firing in the last 3 s, or all of them while the recon drone flies
@@ -151,9 +158,22 @@ export function createBigMap(ctx, root) {
     g.fillStyle = '#fff'; g.strokeStyle = 'rgba(0, 30, 45, .9)'; g.lineWidth = 1.5; g.shadowColor = 'rgba(64, 217, 255, .9)'; g.shadowBlur = 10;
     g.beginPath(); g.moveTo(0, -11); g.lineTo(8, 8); g.lineTo(0, 4); g.lineTo(-8, 8); g.closePath(); g.fill(); g.shadowBlur = 0; g.stroke();
     g.restore();
+    drawStrike();
+  }
+
+  // mortar strike: zone on its way, or the target being chosen
+  function drawStrike() {
+    const S = ctx.strike; if (!S || !(S.aiming || S.active)) return;
+    const c = S.aiming ? S.cursor : S.target, x = X(c.x), y = Y(c.z), r = S.radius * scale;
+    g.fillStyle = 'rgba(255, 150, 40, .2)'; g.strokeStyle = '#ffa028'; g.lineWidth = 2;
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.stroke();
+    if (!S.aiming) return;
+    g.beginPath(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.moveTo(x + dx * 5, y + dy * 5); g.lineTo(x + dx * (r + 7), y + dy * (r + 7)); } g.stroke();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 2, 0, Math.PI * 2); g.fill();
   }
 
   function objectiveText() {
+    if (ctx.strike?.aiming) return ctx.input?.padLocked ? 'Frappe de mortier · stick droit : viser · RT : tirer · LT : annuler' : 'Frappe de mortier · souris : viser · clic gauche : tirer · clic droit : annuler';
     const p = ctx.player, mode = ctx.game?.mode;
     if (mode === 'ctf') return 'Capture du drapeau';
     if (mode === 'zombie') return 'Survie';
@@ -168,13 +188,15 @@ export function createBigMap(ctx, root) {
 
   return {
     update(dt) {
-      const want = hold && !ctx.paused && ctx.game?.phase !== 'menu' && !!ctx.player;
+      const aim = !!ctx.strike?.aiming, want = (hold || aim) && !ctx.paused && ctx.game?.phase !== 'menu' && !!ctx.player;
       if (want !== open) { open = want; el.classList.toggle('on', open); if (open) { const b = bounds(); cv.style.aspectRatio = `${b.maxX - b.minX} / ${b.maxZ - b.minZ}`; resize(); acc = 1; } }
+      el.classList.toggle('aim', open && aim);
       if (!open) return;
       const s = cols().length + ':' + (ctx.game?.mode || '') + ':' + (ctx.world?.bounds?.maxX || 0);
       if (s !== sig || !off) { sig = s; try { buildStatic(); } catch (e) { console.warn('[hud] bigmap static', e); } }
       acc += dt;
-      if (acc >= 1 / 20) { acc = 0; objEl.textContent = objectiveText() + (ctx.drone?.active ? ` · Drone : ${Math.ceil(ctx.drone.timeLeft)} s` : ''); draw(); }
+      if (acc >= 1 / 20 || aim) { acc = 0; objEl.textContent = objectiveText() + (ctx.drone?.active ? ` · Drone : ${Math.ceil(ctx.drone.timeLeft)} s` : ''); draw(); }
+      if (aim) Object.assign(ctx.strike.view, bb, { scale });
     },
     get open() { return open; },
     show(v) { hold = !!v; },

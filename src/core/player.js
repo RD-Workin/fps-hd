@@ -85,7 +85,7 @@ export class Player {
     const { input, physics, camera } = this.ctx;
     if (this.alive) {
       const sens = input.sensitivity * (this.ctx.weapon?.sensScale ?? (1 - 0.3 * (this.ctx.weapon?.adsK || 0))); // ADS x0.7, sniper scope x0.24
-      if (!this.ctx.shop?.open) { // competitive buy menu open: the mouse drives its cursor
+      if (!this.ctx.shop?.open && !this.ctx.strike?.aiming) { // buy menu or strike map open: the mouse drives its cursor
         // pulling against the recoil eats the kick itself: the view does not dip below the target once the burst is over
         let dy = -input.mouseDX * sens, dp = -input.mouseDY * sens;
         if (dp * this.recoilPitch < 0) { const k = Math.sign(dp) * Math.min(Math.abs(dp), Math.abs(this.recoilPitch)); this.recoilPitch += k; dp -= k; }
