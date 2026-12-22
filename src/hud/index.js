@@ -11,6 +11,7 @@ import { createKillcam } from './killcam.js';
 import { createSpecView } from './specview.js';
 import { createPadNav } from './padnav.js';
 import { createShop } from './shop.js';
+import { createDroneHud } from './drone.js';
 import { createFastForward } from './fastforward.js';
 import { foes } from '../core/teams.js';
 import { createMenu, menuMarkup, modeName } from './menu.js';
@@ -506,6 +507,7 @@ const preset = settings.allies + 1 === settings.enemies && [5, 10, 20, 40].inclu
     while (E.toasts.children.length > 3) E.toasts.firstChild.remove();
     setTimeout(() => { t.classList.add('gone'); setTimeout(() => t.remove(), 520); }, 2600);
   }
+  const droneHud = createDroneHud(ctx, root, { toast, keyLabel: keyL });
   const bq = []; let bTimer = 0, bOn = false;
   function banner(kind, k, t, s, dur = 2.6, urgent = false) {
     const b = { kind, k, t, s, dur };
@@ -896,6 +898,7 @@ const preset = settings.allies + 1 === settings.enemies && [5, 10, 20, 40].inclu
     killcam?.update(dt);
     if (!ctx.paused || menuMode !== 'main') minimap?.update?.(dt);
     bigmap?.update?.(dt);
+    droneHud.update();
     if (memo(root, 'bigmap', !!bigmap?.open)) root.classList.toggle('is-bigmap', !!bigmap?.open);
   }
   let matchExitScheduled = false;

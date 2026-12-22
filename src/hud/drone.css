@@ -1,0 +1,16 @@
+/* Recon drone: streak pips / ready / countdown, above the health panel; the minimap rim glows while it flies */
+.nv-drone { position: absolute; left: 20px; bottom: 152px; display: none; align-items: center; gap: 9px; padding: 6px 12px 6px 10px; font-size: 13px; font-weight: 700;
+  letter-spacing: .18em; color: var(--dim); background: var(--panel); border-left: 2px solid rgba(255, 255, 255, .2); border-radius: 0 3px 3px 0; overflow: hidden; }
+.nv-drone.on { display: flex; }
+.nv-drone svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+.nv-drone .pips { display: flex; gap: 5px; }
+.nv-drone .pips i { width: 7px; height: 7px; transform: rotate(45deg); background: rgba(255, 255, 255, .16); }
+.nv-drone .pips i.on { background: var(--gold); box-shadow: 0 0 7px var(--gold); }
+.nv-drone kbd { font: inherit; font-size: 13px; line-height: 1; letter-spacing: 0; padding: 4px 7px; border-radius: 3px; background: var(--gold); color: #1a1205; }
+.nv-drone .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; transform-origin: 0 50%; background: var(--ally); display: none; }
+.nv-drone.ready { color: var(--gold); border-left-color: var(--gold); }
+.nv-drone.fly { color: var(--ally); border-left-color: var(--ally); }
+.nv-drone.fly .bar { display: block; }
+.nv-drone kbd:empty, .nv-drone .pips.hide { display: none; }
+.nv-hud.is-drone .nv-mm-wrap { box-shadow: 0 0 0 2px rgba(255, 90, 70, .75), 0 0 22px rgba(255, 74, 58, .55); }
+.nv-hud.is-killcam .nv-drone { opacity: 0; }

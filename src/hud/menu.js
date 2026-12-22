@@ -38,7 +38,7 @@ const set = (label, control, hint = '') => `<label>${label}${hint ? `<small>${hi
 const PAD_KEYS = [
   ['Stick G', 'Se déplacer (incliner peu = marcher)'], ['Stick D', 'Regarder'], ['RT', 'Tirer'], ['LT', 'Viser'], ['A', 'Sauter'], ['B', 'S\'accroupir'],
   ['X', 'Recharger'], ['Y', 'Poser / désamorcer (maintenir)'], ['LB', 'Fumigène (maintenir)'], ['RB', 'Flash (maintenir)'], ['R3', 'Grenade (maintenir) · boutique (Compétitif)'], ['← / →', 'Arme principale / pistolet'],
-  ['↑', 'Dézoomer la carte'], ['↓', 'Lampe (nuit)'], ['Vue', 'Scores'], ['L3', 'En courant : sprint · arrêté : lâcher l\'arme · mort : avance rapide'], ['Menu', 'Pause'],
+  ['↑', 'Dézoomer la carte'], ['↓', 'Drone s\'il est prêt · sinon lampe (nuit)'], ['Vue', 'Scores'], ['L3', 'En courant : sprint · arrêté : lâcher l\'arme · mort : avance rapide'], ['Menu', 'Pause'],
 ];
 
 export function menuMarkup() {

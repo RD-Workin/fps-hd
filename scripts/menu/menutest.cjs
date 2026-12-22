@@ -15,6 +15,7 @@ const { chromium } = require('playwright');
   await ev(() => { __ctx.world.render = () => {}; }); // the menus are DOM: no software rendering while testing them
 
   if (part === 'mouse') {
+    await p.waitForTimeout(1000); await shot('accueil');
     for (const m of ['comp', 'tdm', 'ctf', 'ffa', 'zombie', 'sd']) { await p.click(`.nv-modes [data-v=${m}]`); ok(`mode ${m}`, await p.evaluate(m => __ctx.game.mode === m && document.querySelector('.nv-ph h2').textContent.length > 3, m)); }
     await p.click('[data-set=preset] [data-v="20"]'); ok('20 v 20', await ev(() => __ctx.game.allyCount === 19 && __ctx.game.enemyCount === 20)); await p.click('[data-set=preset] [data-v="5"]');
     await p.click('[data-set=night] [data-v=night]'); ok('night', await ev(() => __ctx.world.night === true)); await p.click('[data-set=night] [data-v=day]');
@@ -23,7 +24,7 @@ const { chromium } = require('playwright');
     await p.click('.nv-wpn'); await p.click('.nv-wlist [data-w=kr7]'); ok('weapon', await ev(() => __ctx.weapon.loadout.primary === 'kr7' && document.querySelector('.nv-wview h2').textContent === 'KR-7')); await shot('arms');
     await p.keyboard.press('Escape'); ok('Escape goes back', await p.isVisible('.nv-play'));
     await p.click('.nv-nav [data-page=keys]'); await p.click('.nv-bind[data-code=KeyG]'); await p.keyboard.press('p'); ok('rebind smoke to P', await ev(() => __ctx.input.binds.keyOf('KeyG') === 'KeyP' && document.querySelector('.nv-bind[data-code=KeyG] kbd').textContent === 'P'));
-    await p.click('.nv-bind[data-code=KeyG]'); await p.keyboard.press('Escape'); ok('Escape cancels the capture, stays on the page', await p.isVisible('.nv-binds')); await p.click('.nv-bind-reset'); ok('default keys', await ev(() => __ctx.input.binds.keyOf('KeyG') === 'KeyG'));
+    await p.click('.nv-bind[data-code=KeyG]'); await p.keyboard.press('Escape'); ok('Escape cancels the capture, stays on the page', await p.isVisible('.nv-binds')); await shot('commandes'); await p.click('.nv-bind-reset'); ok('default keys', await ev(() => __ctx.input.binds.keyOf('KeyG') === 'KeyG'));
     await p.click('.nv-nav [data-page=opts]'); for (const t of ['xh', 'pad', 'snd', 'gfx']) { await p.click(`[data-tab=${t}]`); ok(`settings ${t}`, await p.isVisible(`[data-pane=${t}]`)); }
     await p.click('[data-set=quality] [data-v=medium]'); ok('quality', await ev(() => __ctx.world.quality === 'medium'));
     await p.click('.nv-tabs [data-act=goto]'); ok('Commandes from Réglages', await p.isVisible('.nv-binds'));
