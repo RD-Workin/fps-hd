@@ -9,6 +9,7 @@
 // menu is shown. Without it, the first look at a street uploads its props' textures (ImageBitmap -> GPU + mipmaps) and
 // compiles their shaders in the middle of a fight: 5-100 ms stalls each, the "lag" felt when turning around.
 import * as THREE from 'three';
+import { tuneMaterial } from './materialTune.js';
 
 const TEX_KEYS = (m) => Object.keys(m).filter(k => m[k]?.isTexture);
 function texturesOf(m, out) {
@@ -45,7 +46,7 @@ export function releaseHidden(scene, hiddenRoots) {
 export function prewarm(renderer, scene, camera, { budget = 6, skip = [], onDone } = {}) {
   const textures = new Set(), mats = new Set(), skipped = new Set(skip.filter(Boolean));
   const walk = (o, f) => { if (skipped.has(o)) return; f(o); for (const c of o.children) walk(c, f); };
-  walk(scene, o => { for (const m of [].concat(o.material || [])) { mats.add(m); texturesOf(m, textures); } });
+  walk(scene, o => { for (const m of [].concat(o.material || [])) { mats.add(tuneMaterial(m)); texturesOf(m, textures); } });
   const list = [...textures].filter(t => t.image && !(t.isRenderTargetTexture) && !t.isVideoTexture);
   let i = 0;
   return new Promise(resolve => {

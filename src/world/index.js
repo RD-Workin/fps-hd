@@ -19,7 +19,7 @@ import { createNight } from './night.js';
 import { createWeather } from './weather.js';
 import { createDebris } from './debris.js';
 import { ALT, MAP } from './maps/index.js';
-import { loadScans } from './scans.js';
+import { loadScans, HD_NEED } from './scans.js';
 import { hdEnabled, loadHDMap } from './hdmap.js';
 import { createHDProps } from './hdprops.js';
 import { chunkStatics } from '../core/chunks.js';
@@ -28,7 +28,8 @@ import { releaseHidden, prewarm } from './gpuMemory.js';
 export function createWorld(ctx) {
   const { scene, physics, renderer } = ctx;
   const Tx = buildTextures(renderer);
-  loadScans(Tx, () => { ctx.events?.emit?.('world:scans'); renderer.shadowMap.needsUpdate = true; });
+  const scansDone = () => { ctx.events?.emit?.('world:scans'); renderer.shadowMap.needsUpdate = true; };
+  loadScans(Tx, scansDone, !ALT && hdEnabled() ? HD_NEED : {});
   const uTime = { value: 0 };
   renderer.toneMappingExposure = 1.22; // readability: bright, readable shade
 
@@ -172,7 +173,7 @@ export function createWorld(ctx) {
         return prewarm(renderer, scene, ctx.camera, { skip: hiddenRoots, onDone: r => { window.__prewarmed = r; console.log('[world] prewarmed', r.textures, 'textures,', r.materials, 'materials'); } });
       });
       ctx.events?.emit?.('world:hd', root);
-    }).catch(e => console.warn('[world] HD map not loaded, procedural kept', e));
+    }).catch(e => { console.warn('[world] HD map not loaded, procedural kept', e); loadScans(Tx, scansDone); });
   }
   function renderShadowsThisFrame() {
     frame++;
@@ -307,14 +308,17 @@ function groundMask(T, cols, GB, sandRects) {
   const PPM = 6, W = Math.round((GB.maxX - GB.minX) * PPM), H = Math.round((GB.maxZ - GB.minZ) * PPM);
   const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
   const rect = (g, x0, z0, x1, z1) => g.fillRect((x0 - GB.minX) * PPM, (z0 - GB.minZ) * PPM, (x1 - x0) * PPM, (z1 - z0) * PPM);
-  const sand = mk(), sg = sand.getContext('2d', { willReadFrequently: true }); sg.fillStyle = '#000'; sg.fillRect(0, 0, W, H); sg.filter = 'blur(8px)';
+  // sharp shapes first, then ONE blur per mask (a filter set while drawing re-blurs the whole canvas for every rectangle:
+  // several hundred obstacles = seconds of loading)
+  const blurred = (src, px) => { const d = mk(), g = d.getContext('2d', { willReadFrequently: true }); g.drawImage(src, 0, 0); g.filter = `blur(${px}px)`; g.drawImage(src, 0, 0); return g.getImageData(0, 0, W, H).data; };
+  const sand = mk(), sg = sand.getContext('2d'); sg.fillStyle = '#000'; sg.fillRect(0, 0, W, H);
   if (sandRects) for (const [c, x0, z0, x1, z1] of sandRects) { sg.fillStyle = c; rect(sg, x0, z0, x1, z1); }
   else { sg.fillStyle = "#fff"; rect(sg, -70, -52, -34, -32); rect(sg, -42, -24, -26, -16); rect(sg, -62, -32, -56, -28);
   sg.fillStyle = "#8a8a8a"; rect(sg, 34, -50, 70, -28); rect(sg, -26, -60, 26, -36); rect(sg, -68, 14, -46, 30); rect(sg, 32, 8, 62, 28);
   sg.fillStyle = "#555"; rect(sg, -74, -28, -44, 0); rect(sg, -24, -26, 24, 2); }
-  const ao = mk(), ag = ao.getContext('2d', { willReadFrequently: true }); ag.fillStyle = '#fff'; ag.fillRect(0, 0, W, H); ag.filter = 'blur(4px)'; ag.fillStyle = '#000';
+  const ao = mk(), ag = ao.getContext('2d'); ag.fillStyle = '#fff'; ag.fillRect(0, 0, W, H); ag.fillStyle = '#000';
   for (const c of cols) { const b = c.box; const e = b.max.y > 2 ? 0.12 : 0.05; rect(ag, b.min.x - e, b.min.z - e, b.max.x + e, b.max.z + e); }
-  const out = mk(), og = out.getContext('2d'), od = og.createImageData(W, H), sd = sg.getImageData(0, 0, W, H).data, ad = ag.getImageData(0, 0, W, H).data;
+  const out = mk(), og = out.getContext('2d'), od = og.createImageData(W, H), sd = blurred(sand, 8), ad = blurred(ao, 4);
   for (let i = 0; i < W * H; i++) { od.data[i * 4] = sd[i * 4]; od.data[i * 4 + 1] = ad[i * 4]; od.data[i * 4 + 2] = 0; od.data[i * 4 + 3] = 255; }
   og.putImageData(od, 0, 0);
   const t = new THREE.CanvasTexture(out); t.colorSpace = THREE.NoColorSpace; return t;
