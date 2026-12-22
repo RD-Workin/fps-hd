@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { grime } from './build.js';
+import { track } from '../core/loading.js';
 
 const BASE = './assets/world/map/';
 // material -> { tex: has scans, metal, rough (no ARM), grime amount, color (plain) }
@@ -180,6 +181,6 @@ export function loadHDMap({ scene, renderer }) {
       root.userData.material = material; // index.js reskins the procedural plaster / stone left in view with these scans
       scene.add(root);
       resolve(root);
-    }, undefined, reject);
+    }, track('citadelle.glb'), reject);
   });
 }

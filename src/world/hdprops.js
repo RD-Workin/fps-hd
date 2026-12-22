@@ -7,6 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { createLife } from './hdlife.js';
+import { track } from '../core/loading.js';
 import { tuneMaterials } from './materialTune.js';
 
 const BASE = (import.meta.env?.BASE_URL ?? '/') + 'assets/world/props/';
@@ -245,7 +246,7 @@ export function createHDProps() {
       const life = createLife({ lines, smokes }); group.add(life);
       group.userData.update = (cam, dt) => { life.userData.update(dt, renderer, cam); if ((acc += dt) < 0.25) return; acc = 0; for (const s of small) s.m.visible = cam.distanceTo(s.c) - s.r < 45; };
       scene.add(group); resolve(group);
-    }, undefined, reject));
+    }, track('props.glb'), reject));
   }
 
   return { add, wrap, fromKit, scatter, load, req, planters, hedges, tents };

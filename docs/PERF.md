@@ -218,3 +218,15 @@ comparer, pas comme i/s absolues. Les réglages « après » ont été appliqué
 - Essayé et écarté : UASTC avec plus de RDO (-5 à -14 % de taille, -1 à -9 dB), ETC1S (-60 à -70 % mais 27-35 dB sur une partie
   des textures : visible). KTX2 pour la carte et les armes : pas fait, ~100-200 Mo de mémoire vidéo de mieux mais
   plusieurs dizaines de Mo de téléchargement en plus.
+
+## Écran de chargement (22 déc. 2026)
+Avant : page noire pendant la construction du monde, puis menu ouvert pendant que la carte provisoire s'affichait, que la
+vraie arrivait et que ses shaders compilaient. Maintenant (`index.html`, `boot.js`, `core/loading.js`, `start()` de `main.js`) :
+- L'écran est en HTML / CSS dans `index.html`, affiché avant tout script ; `boot.js` attend qu'il soit peint pour charger le jeu.
+- Barre réelle : octets des 4 gros fichiers (70 %), textures envoyées au GPU, shaders, 4 vues dessinées derrière l'écran.
+- `ctx.loading` : ni simulation ni rendu pendant ce temps ; le décor provisoire n'est donc plus jamais dessiné ni envoyé au GPU.
+- `prewarm` compile pour la cible de rendu réelle (`target`). Sans elle, three compilait une autre variante des shaders et
+  tout était recompilé à la première image. Vérifié : 139 programmes au menu, 139 après les premières images de la manche.
+- Rien ne bouge pendant 20 s : bouton « Continuer sans attendre » (la carte HD remplace le décor quand elle arrive).
+  Fichier manquant : décor procédural. Script ou WebGL en échec : message et bouton « Recharger ».
+- Bancs : attendre `window.__prewarmed`, maintenant posé quand tout est prêt.
