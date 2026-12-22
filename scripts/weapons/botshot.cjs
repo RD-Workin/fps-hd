@@ -1,5 +1,5 @@
 // Third-person weapon check: lines bots up in front of the camera, each holding a weapon, and takes screenshots.
-// node scripts/weapons/botshot.cjs outdir [ids...]   (vite dev server on :5199; env MAP=barrage|gare, WAIT ms, DIST m)
+// node scripts/weapons/botshot.cjs outdir [ids...]   (vite dev server on :5199; env WAIT ms, DIST m)
 const { chromium } = require('playwright');
 (async () => {
   const [out, ...args] = process.argv.slice(2);
@@ -9,7 +9,7 @@ const { chromium } = require('playwright');
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await p.addInitScript(() => { try { localStorage.clear(); } catch {} });
   await p.route(u => !u.href.startsWith('http://localhost'), r => r.abort());
-  await p.goto('http://localhost:5199/' + (process.env.MAP ? '?carte=' + process.env.MAP : ''), { waitUntil: 'commit' });
+  await p.goto('http://localhost:5199/', { waitUntil: 'commit' });
   await p.waitForFunction(() => window.__ctx && window.__ctx.bots && window.__ctx.hud, null, { timeout: 120000 });
   await p.waitForFunction(() => !window.__ctx.loading, null, { timeout: 240000, polling: 500 }); // nothing is drawn behind the loading screen
   await p.waitForTimeout(4000);

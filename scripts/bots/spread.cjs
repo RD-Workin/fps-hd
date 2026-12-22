@@ -1,15 +1,15 @@
 // How spread out are the bots? Matches without rendering, bots only (the player stays out).
 // npx vite build && npx vite preview --port 4173, then
-// node scripts/bots/spread.cjs http://localhost:4173/ <port|barrage|gare> <tdm|ffa|ctf> <perSide> <simulated seconds> [heatmap.png]
+// node scripts/bots/spread.cjs http://localhost:4173/ <tdm|ffa|ctf> <perSide> <simulated seconds> [heatmap.png]
 // near: other bots of the side (ffa: any) within 8 m of each bot · heap: share of all living bots inside the most crowded 12 m circle ·
 // crowded: share of the time with 5 bots or more within 8 m of a bot · area: effective number of 8 m cells in use (exp of the entropy) ·
 // centre: share of the time within 25 m of the middle of the map · kpm: kills per minute.
 const { chromium } = require('playwright');
 (async () => {
-  const [url, map = 'port', mode = 'tdm', side = '10', secs = '300', png] = process.argv.slice(2);
+  const [url, mode = 'tdm', side = '10', secs = '300', png] = process.argv.slice(2);
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-proxy-server'] });
   const p = await b.newPage({ viewport: { width: 640, height: 360 } }), errs = []; p.on('pageerror', e => errs.push(e.message));
-  await p.goto(`${url}?carte=${map}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await p.waitForFunction(() => window.__ctx?.bots && window.__ctx.game, null, { timeout: 120000 });
   await p.evaluate(() => { window.__ctx.world.render = () => {}; });
   await p.waitForTimeout(6000); // HD map props and their colliders
@@ -47,6 +47,6 @@ const { chromium } = require('playwright');
     return { near: +(S.near / S.n).toFixed(2), heap: +(100 * S.heap / S.ticks).toFixed(0), crowded: +(100 * S.crowd / S.n).toFixed(1), area: +Math.exp(H).toFixed(0), centre: +(100 * S.centre / S.n).toFixed(0), kpm: +(S.kills / S.live * 60).toFixed(1), games: S.games, img };
   }, [mode, +side, +secs, png]);
   if (r.img) require('fs').writeFileSync(png, Buffer.from(r.img.split(',')[1], 'base64')); delete r.img;
-  console.log(map, mode, side + 'c' + side, JSON.stringify(r)); if (errs.length) console.log('ERRORS', [...new Set(errs)].slice(0, 5));
+  console.log(mode, side + 'c' + side, JSON.stringify(r)); if (errs.length) console.log('ERRORS', [...new Set(errs)].slice(0, 5));
   await b.close();
 })();

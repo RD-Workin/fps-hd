@@ -5,11 +5,10 @@
 // Breakables do not cast sun shadows (the static shadow map is baked once; see shadowCache.js).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { ALT } from './maps/index.js';
 
 // ax: the axis the panel runs along ('x' = spans x at z = p, 'z' = spans z at x = p); a..b its extent.
 // kind: planks (boarded opening, 2.6 m), fence (site hoarding, 2.1 m), door (2.2 m).
-export const BREAKABLES = ALT ? (ALT.BREAKABLES || []) : [
+export const BREAKABLES = [
 ];
 const SPEC = {
   planks: { h: 2.6, t: 0.14, hp: 160, hex: 0x8a6440 },

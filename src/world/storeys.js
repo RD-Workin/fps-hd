@@ -8,9 +8,8 @@
 //   win: sides with windows (string, e.g. 'SE'), m?: wall material}
 export const SH = 3.4, SLAB = 0.25, LW = 1.2, RUN = 0.4, NSTEP = 11; // storey height, slab, stair lane width, tread, risers
 export const HCHAR = { 0: 'h', 1.5: 'i', 3: 'I' };
-import { ALT } from './maps/index.js';
 
-export const HOUSES = ALT ? (ALT.HOUSES || []) : [
+export const HOUSES = [
   // Citadelle
   { id: 'capitainerie', x0: 14, x1: 24, z0: 42, z1: 48, base: 0, floors: 2, roof: true, stair: 'N', doors: [['S', 21]], win: 'SEW' },    // over the port
 ];
