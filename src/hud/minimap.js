@@ -141,14 +141,21 @@ export function createMinimap(ctx, canvas, zoneEl) {
     }
     const now = ctx.time || 0;
     const actors = ctx.actors || [];
-    // enemies (only while recently firing)
+    // enemies: while recently firing, or all of them while the recon drone flies (out of range = small dot on the rim)
+    const scan = !!ctx.drone?.active;
     for (const a of actors) {
       if (a === v || a === p || a.team === p.team || !a.alive) continue;
       const since = now - (a.lastShotTime ?? -1e9);
-      if (since < 0 || since > 2) continue;
+      const heard = since >= 0 && since <= 2;
+      if (!heard && !scan) continue;
       toMini(a.position.x, a.position.z, pt);
-      if (Math.hypot(pt.x - C, pt.y - C) > R - 4) continue;
-      const k = 1 - since / 2;
+      const dx = pt.x - C, dy = pt.y - C, d = Math.hypot(dx, dy);
+      if (d > R - 4) {
+        if (!scan) continue;
+        g.fillStyle = '#ff4a3a'; g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 1; g.beginPath(); g.arc(C + dx / d * (R - 7), C + dy / d * (R - 7), 3.6, 0, Math.PI * 2); g.fill(); g.stroke();
+        continue;
+      }
+      const k = scan ? 1 : 1 - since / 2;
       g.globalAlpha = 0.35 + 0.65 * k;
       g.fillStyle = 'rgba(255, 60, 60, .35)'; g.beginPath(); g.arc(pt.x, pt.y, 4 + 5 * (1 - k), 0, Math.PI * 2); g.fill();
       g.fillStyle = '#ff4a3a'; g.beginPath(); g.arc(pt.x, pt.y, 3.6, 0, Math.PI * 2); g.fill();
