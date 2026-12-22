@@ -45,6 +45,7 @@
 - Audio (audio/): 'sniper' / 'sniperEnemy' shots, 'bolt' cycle; bot shots pick the sound from actor.weapon.
 ## ctx.effects
 - impact, blood, tracer, muzzleFlash(pos, dir, {player}), explosion; extras smoke, casing, dropMag, shake, clear (on 'round:start').
+- Impact : jet de poussière, nuage qui reste en suspension et éclats qui rebondissent, teintés selon la matière (`DUST`).
 ## TODO / ideas
 - HUD prompt still says "CLIC D RECHARGER" (reload is R now) — HUD owner.
 ## Lampe torche (flashlight.js, Ops de nuit)

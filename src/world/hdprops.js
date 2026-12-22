@@ -17,6 +17,7 @@ const hash = (x, z, k = 0) => { const s = Math.sin(x * 12.9898 + z * 78.233 + k 
 
 export function createHDProps() {
   const req = []; // { n: model, p: [x, y, z], ry, rx, fit: [w, h, d] | null, s: [sx, sy, sz], centre }
+  const planters = [], hedges = [], tents = []; // boxes that hddetail.js fills with plants / rebuilds: planters [x0, z0, x1, z1, soil y], hedges [x0, y0, z0, x1, y1, z1], tents [x, y, z, alongX]
   const lines = [], smokes = []; // washing lines / cables (map.py) and smoke columns (wrecks, rubble) for hdlife.js
   const add = (n, x, y, z, o = {}) => req.push({ n, p: [x, y, z], ry: o.ry ?? 0, rx: o.rx ?? 0, fit: o.fit ?? null, s: o.s ?? null, centre: !!o.centre, col: o.col ?? null });
 
@@ -32,7 +33,9 @@ export function createHDProps() {
     // low-poly foliage blobs on walls and net piles: no photoreal match at this budget, left out of the HD look
     for (const k of ['vine', 'NetPile']) if (K[k]) K[k] = legacy(K[k]);
     K.Car = (x, z, alongX, c) => { // covered sedans and burnt-out wrecks (CC-BY)
-      legacy(Car)(x, z, alongX, c); const h = hash(x, z, 9);
+      const h = hash(x, z, 9), y = K.F(x, z), cb = h < 0.5 ? 0.6 : 0.85; // colliders: the body, then the cabin on top of it (bonnet and boot are lower)
+      const car = (l0, l1, w, y0, y1) => (alongX ? [x + l0, y + y0, z - w, x + l1, y + y1, z + w, 'metal'] : [x - w, y + y0, z + l0, x + w, y + y1, z + l1, 'metal']);
+      reshape(() => legacy(Car)(x, z, alongX, c), [car(-2.25, 2.25, 0.88, 0, 0.95), car(-2.25 + cb, 2.25 - cb, 0.75, 0.95, 1.4)]);
       if (h < 0.5) add('covered_car', x, K.F(x, z), z, { ry: alongX ? R : 0, fit: [1.8, 1.45, 4.6] });
       else { add(h < 0.75 ? 'burned_car_a' : 'burned_car_b', x, K.F(x, z), z, { ry: (alongX ? R : 0) + (hash(x, z, 8) < 0.5 ? Math.PI : 0), fit: [1.8, 1.25, 4.5] });
         smokes.push([x, K.F(x, z) + 0.9, z, 0.7]); } // still smouldering
@@ -57,19 +60,27 @@ export function createHDProps() {
     // city detail pass: cartoon dressing -> photoreal models (colliders unchanged, foliage / bunting / slabs dropped)
     const { Pot, Planter, Bench, CafeTable, Container, Truck, Palm, Cypress, Tree, fountain } = K;
     // square fountains: the procedural basin and water hidden, the Moorish fountain is part of the map (map.py)
-    if (fountain) K.fountain = (fx, fz) => { const n = K.scene.children.length; legacy(fountain)(fx, fz); for (const o of K.scene.children.slice(n)) o.visible = false; };
+    if (fountain) K.fountain = (fx, fz) => { const n = K.scene.children.length; legacy(fountain)(fx, fz); for (const o of K.scene.children.slice(n)) o.visible = false;
+      const y = K.F(fx, fz); for (const [r, a, b] of [[0.3, 0.6, 2.4], [0.85, 1.35, 1.7]]) K.addSolid(new THREE.Box3(new THREE.Vector3(fx - r, y + a, fz - r), new THREE.Vector3(fx + r, y + b, fz + r)), 'concrete', { noNav: true }); }; // column and lower bowl
     // palms (Date Palm / Arabic Palmtree, CC-BY) for the procedural palms, cypresses and plane trees (trunk colliders kept)
     const palmAt = (x, z, h) => add(hash(x, z) < 0.65 ? 'date_palm' : 'arabic_palmtree', x, K.F(x, z), z,
       { ry: hash(x, z, 1) * 6.28, s: Array(3).fill((h / (hash(x, z) < 0.65 ? 8.5 : 7)) * (0.9 + hash(x, z, 2) * 0.25)) });
-    K.Palm = (x, z, h = 7) => { legacy(Palm)(x, z, h); palmAt(x, z, h + 1); };
-    K.Cypress = (x, z, h = 7) => { legacy(Cypress)(x, z, h); palmAt(x, z, h + 1); };
-    K.Tree = (x, z, h = 6, rad) => { legacy(Tree)(x, z, h, rad); palmAt(x, z, h + 2); };
+    const trunk = (fn, x, z) => { const y = K.F(x, z); reshape(fn, [[x - 0.22, y, z - 0.22, x + 0.22, y + 4, z + 0.22, 'wood']]); };
+    K.Palm = (x, z, h = 7) => { trunk(() => legacy(Palm)(x, z, h), x, z); palmAt(x, z, h + 1); };
+    K.Cypress = (x, z, h = 7) => { trunk(() => legacy(Cypress)(x, z, h), x, z); palmAt(x, z, h + 1); };
+    K.Tree = (x, z, h = 6, rad) => { trunk(() => legacy(Tree)(x, z, h, rad), x, z); palmAt(x, z, h + 2); };
+    if (K.Hedge) { const H0 = K.Hedge; K.Hedge = (x0, z0, x1, z1, h = 1.2) => { legacy(H0)(x0, z0, x1, z1, h); const y = K.F((x0 + x1) / 2, (z0 + z1) / 2); hedges.push([x0, y, z0, x1, y + h, z1]); }; }
     // shipping containers (CC-BY): blue -> 'container_b', others -> 'container_a' (length along x in the model)
     K.Container = (x0, z0, alongX, c, y = 0, collide = true) => {
       legacy(Container)(x0, z0, alongX, c, y, collide);
       const L = 6.1, D = 2.44, H = 2.6, cx = x0 + (alongX ? L : D) / 2, cz = z0 + (alongX ? D : L) / 2, yb = K.F(cx, cz) + y;
       if (c === 0x2f5f8f) add('container_b', cx, yb, cz, { ry: alongX ? R : 0, fit: [D, H, L] });
-      else add('container_a', cx, yb, cz, { ry: (alongX ? 0 : R) + (hash(cx, cz) < 0.5 ? Math.PI : 0), fit: [L, H, D] });
+      else { // the model's depth includes its open door: the body is 3/4 of it, off centre. Scaled so that the BODY fills the collider
+        const ry = (alongX ? 0 : R) + (hash(cx, cz) < 0.5 ? Math.PI : 0), dz = 3.2, off = dz * 0.124, s = Math.sin(ry), k = Math.cos(ry), at = (u, v) => [cx + u * k + v * s, cz - u * s + v * k];
+        const [px, pz] = at(0, off); add('container_a', px, yb, pz, { ry, fit: [L, H, dz] });
+        if (collide && y === 0) { const [ax, az] = at(2.5, D / 2), [bx, bz] = at(L / 2, D / 2 + 0.7); // the door leaf standing in the street
+          K.addSolid(new THREE.Box3(new THREE.Vector3(Math.min(ax, bx), yb, Math.min(az, bz)), new THREE.Vector3(Math.max(ax, bx), yb + H, Math.max(az, bz))), 'metal', {}); }
+      }
     };
     // military truck (2.5 x 8 along z) -> a Humvee and a technical pick-up nose to tail on its footprint
     K.Truck = (x, z, c) => {
@@ -81,8 +92,9 @@ export function createHDProps() {
       add(hash(x, z, 1) < 0.5 ? 'hmmwv' : 'hmmwv_iraq', x, y, z + 1.6, { ry: flip, fit: [2.3, hash(x, z, 1) < 0.5 ? 1.84 : 4.0, 4.6] });
       add('technical_truck', x, y, z - 2.5, { ry: flip });
     };
-    if (K.Tent) { const T0 = K.Tent; K.Tent = (x, z, alongX = true) => { const y = K.F(x, z), [hx, hz] = alongX ? [2.4, 1.6] : [1.6, 2.4], ax = alongX ? 1 : 0.62, az = alongX ? 0.62 : 1, bx = alongX ? 1 : 0.28, bz = alongX ? 0.28 : 1;
-      reshape(() => T0(x, z, alongX), [[x - hx * ax, y, z - hz * az, x + hx * ax, y + 0.85, z + hz * az, 'dirt'], [x - hx * bx, y + 0.85, z - hz * bz, x + hx * bx, y + 1.7, z + hz * bz, 'dirt']]); }; }
+    // tents: olive canvas (hddetail.js) for the striped cloth, colliders in steps under the slope of the canvas
+    if (K.Tent) { const T0 = K.Tent; K.Tent = (x, z, alongX = true) => { const y = K.F(x, z), hx = alongX ? 2.4 : 1.6, hz = alongX ? 1.6 : 2.4; tents.push([x, y, z, alongX]);
+      reshape(() => legacy(T0)(x, z, alongX), [[0, 0.5, 0.9], [0.5, 1, 0.66], [1, 1.5, 0.43], [1.5, 2.1, 0.18]].map(([a, b, k]) => { const ax = alongX ? hx : hx * k, az = alongX ? hz * k : hz; return [x - ax, y + a, z - az, x + ax, y + b, z + az, 'dirt']; })); }; }
     for (const k of ['Bush', 'Floor', 'bunting', 'flowers']) if (K[k]) K[k] = legacy(K[k]);
     // pergolas: keep the timber frame, drop the cartoon flower blobs (leaf set -> legacy)
     for (const k of ['Pergola', 'pergola']) if (K[k]) { const P0 = K[k]; K[k] = (...a) => { const s = G.leaf; if (GO.leaf) G.leaf = GO.leaf; try { return P0(...a); } finally { G.leaf = s; } }; }
@@ -100,6 +112,7 @@ export function createHDProps() {
       reshape(() => legacy(Planter)(x0, z0, x1, z1, plant === 'cypress' ? 'bush' : plant, h), [[x0, yb, z0, x1, yb + h + 0.15, z1, 'concrete']]);
       const ax = (x1 - x0) >= (z1 - z0), L = Math.max(x1 - x0, z1 - z0), W = Math.min(x1 - x0, z1 - z0);
       add(hash(x, z) < 0.5 ? 'planter_box_01' : 'planter_box_02', x, K.F(x, z), z, { ry: ax ? 0 : R, fit: [L, h + 0.15, W] });
+      planters.push([x0, z0, x1, z1, yb + h + 0.05]);
     };
     K.Bench = (x, z, ry = 0) => { const yb = K.F(x, z), [hx, hz] = Math.abs(Math.sin(ry)) > 0.5 ? [0.28, 0.86] : [0.86, 0.28];
       reshape(() => legacy(Bench)(x, z, ry), [[x - hx, yb, z - hz, x + hx, yb + 0.92, z + hz, 'wood']]); add('painted_wooden_bench', x, K.F(x, z), z, { ry, fit: [1.7, 0.9, 0.55] }); };
@@ -119,13 +132,14 @@ export function createHDProps() {
     for (const [ax, sg, wl, t0] of ARCADES) {
       const t = t0 + 7, x = ax === 'x' ? wl + sg * 0.3 : t, z = ax === 'x' ? t : wl + sg * 0.3;
       add('arcade', x, K.F(x, z), z, { ry: ax === 'x' ? R : 0, s: [k, k, k] });
-      const y = K.F(x, z), o0 = wl, o1 = wl + sg * 0.6, a0 = t - 7, a1 = t + 7; // collider from the wall to the column fronts
-      if (ax === 'x') KIT.addSolid(new THREE.Box3(new THREE.Vector3(Math.min(o0, o1), y, a0), new THREE.Vector3(Math.max(o0, o1), y + 3.0, a1)), 'concrete', {});
-      else KIT.addSolid(new THREE.Box3(new THREE.Vector3(a0, y, Math.min(o0, o1)), new THREE.Vector3(a1, y + 3.0, Math.max(o0, o1))), 'concrete', {});
+      // one collider per column (the arches are open, 0.6 m deep); the bots keep out of the whole strip
+      const y = K.F(x, z), o0 = Math.min(wl, wl + sg * 0.6), o1 = o0 + 0.6, box = (a0, a1, o = {}) => KIT.addSolid(ax === 'x' ? new THREE.Box3(new THREE.Vector3(o0, y, a0), new THREE.Vector3(o1, y + 3, a1)) : new THREE.Box3(new THREE.Vector3(a0, y, o0), new THREE.Vector3(a1, y + 3, o1)), 'concrete', o);
+      box(t - 7, t + 7, { navOnly: true });
+      for (let c = -3; c <= 3; c++) { const m = t + c * 2.27 + (c === -3 ? 0.05 : c === 3 ? -0.05 : 0); box(m - 0.24, m + 0.24, { noNav: true }); }
     }
     // the zellige wall fountain (CC-BY) against the Médina's south wall, between the citadel stairs and the corner
     { const x = -12, z = -25.14, y = K.F(x, z); add('zellige_fountain', x, y, z, { ry: R, s: [1.15, 1.15, 1.15] });
-      KIT.addSolid(new THREE.Box3(new THREE.Vector3(x - 0.75, y, -26), new THREE.Vector3(x + 0.75, y + 1.0, z + 0.85)), 'concrete', {}); }
+      KIT.addSolid(new THREE.Box3(new THREE.Vector3(x - 1.0, y, -26), new THREE.Vector3(x + 0.75, y + 1.0, z + 0.85)), 'concrete', {}); }
     add('gantry_crane', 90, 0, 47, { ry: R });
     // the harbour master's house took a shell during the landing: rubble at its foot, smoke from the top floor
     add('rubble_pile', 13.4, 0, 42.8, { ry: 0.6, s: [0.6, 0.45, 0.6] }); add('rubble_pile', 24.6, 0, 47.2, { ry: 2.1, s: [0.5, 0.38, 0.5] });
@@ -184,7 +198,7 @@ export function createHDProps() {
         for (const p of parts) { const ms = Array.isArray(p.m) ? p.m : [p.m]; for (const m of ms) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) if (m[k]) m[k].anisotropy = aniso; }
         lib[n] = { parts, size: sz };
       }
-      const byModel = {};
+      const byModel = {}, feet = []; // feet: [x, y, z, w, d, ry] footprints, for the contact shadows of hddetail.js
       const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3(), P = new THREE.Matrix4();
       // spatial tiles (48 m) let frustum culling skip instances, but cost one draw call per model PART per tile: a
       // pick-up with 23 materials in 4 tiles was ~70 draw calls for 4 trucks. Models whose instances total < 80 k
@@ -199,11 +213,12 @@ export function createHDProps() {
         const s = r.fit ? [r.fit[0] / w, r.fit[1] / h, r.fit[2] / d] : (r.s || [1, 1, 1]);
         M.compose(V.set(...r.p), Q.setFromEuler(E.set(r.rx, r.ry, 0, 'YXZ')), S.set(...s));
         if (r.centre) M.multiply(P.makeTranslation(0, -h / 2, 0));
-        if (r.col && KIT && h * s[1] > 0.42) { // a collider on the model's footprint (kept a little inside it), up to its top
+        if (r.col && KIT && h * s[1] > 0.3) { // a collider on the model's footprint (kept a little inside it), up to its top
           const bx = new THREE.Box3(); for (const cx of [-0.42, 0.42]) for (const cy of [0, 1]) for (const cz of [-0.42, 0.42]) bx.expandByPoint(V.set(cx * w, cy * h, cz * d).applyMatrix4(M));
           if ((bx.max.x - bx.min.x) * (bx.max.z - bx.min.z) > 0.05) KIT.addSolid(bx, r.col, {});
           V.set(...r.p);
         }
+        if (!r.rx && !r.centre && w * s[0] < 7 && !/lamp|camera|aircon|security|power_box|palm|crane|arcade|rubble/.test(r.n)) feet.push([...r.p, w * s[0], d * s[2], r.ry]);
         // spatial tiles (48 m) so frustum culling works on the instances
         const key = r.n + '|' + (tiled(r.n) ? Math.floor(r.p[0] / 48) + ',' + Math.floor(r.p[2] / 48) : 'all');
         (byModel[key] ||= []).push(M.clone());
@@ -221,7 +236,7 @@ export function createHDProps() {
           tris += (p.g.index ? p.g.index.count : p.g.attributes.position.count) / 3 * mats.length;
         }
       }
-      group.userData.tris = Math.round(tris); group.userData.count = req.length;
+      group.userData.tris = Math.round(tris); group.userData.count = req.length; group.userData.feet = feet;
       // small clutter tiles fade out of the draw list beyond 45 m (checked a few times a second)
       const small = group.children.filter(m => m.userData.small).map(m => ({ m, c: m.boundingSphere.center.clone(), r: m.boundingSphere.radius }));
       let acc = 0;
@@ -231,5 +246,5 @@ export function createHDProps() {
     }, undefined, reject));
   }
 
-  return { add, wrap, fromKit, scatter, load, req };
+  return { add, wrap, fromKit, scatter, load, req, planters, hedges, tents };
 }

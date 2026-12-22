@@ -75,6 +75,21 @@
 
 À la demande du joueur, la carte revient au format de la Citadelle : 160 × 120 m (x[-80,80], z[-64,56]), avec les 3 voies (gauche → site A, centre Place Ronde → Médina, droite → site B). L'extension Vieille-Ville / Gare (sites C et D, insertions ouest / est, 4 sites) est retirée : `grand.js` ne garde que la paire A/B (exports conservés pour un seul chemin de code), `grandZones.js` est supprimé, le menu ne propose plus de choix d'objectifs. Les petits objets destructibles évitent désormais les routes et passages des bots. Le décor photoréaliste (kit Blender, scripts/gfx/street) remplacera ensuite l'habillage procédural.
 
+## Réalisme : détail au sol et sur les murs, brume, collisions (`hddetail.js`, décembre 2026)
+- Tout se fait au chargement, sans toucher à `map.glb` ni `props.glb`. `buildGroundMask` (texture RG à 0,25 m : distance au
+  mur, hauteur du sol) sert au shader du sol (`surfaceFX` de hdmap.js : sable au pied des murs, joints, salissures) et au semis.
+- Gravats, éclats, planches, papiers, douilles, herbes et feuilles des haies : fusionnés par dalle de 20 m, dessinés à moins
+  de 42 m (~85 k triangles et ~12 appels par image). Haies (cœur sombre) et tentes kaki : un maillage toujours dessiné.
+- Impacts, affiches, graffitis, fissures : 1 appel instancié. Atlas d'origine fait par `scripts/gfx/detail/atlas.py`, positions
+  calculées dans le jeu par `scripts/gfx/detail/place.cjs` (à relancer, avec le serveur de prévisualisation, si des façades
+  bougent) vers `detail.json`. Ombres de contact sous les objets : 1 appel instancié (les objets HD sont hors de l'occlusion).
+- `sunHaze` (env.js) modifie les morceaux de shader de brouillard de three : brume chaude vers le soleil, plus dense au sol.
+  Les couleurs multiplient celle du brouillard de la scène : nuit et météo restent valables.
+- `world.surfaceAt(p)` : 'metal' | 'wood' | 'dirt' | 'concrete', utilisé par les pas.
+- Collisions : une boîte par volume visible (colonnes des arcades, capot et cabine des voitures, pente des tentes, tronc des
+  arbres, battant ouvert des conteneurs). Boîte pleine `navOnly` quand les bots doivent contourner l'ensemble.
+  Contrôle : `node scripts/maps/collisions.cjs 4173 40` (décor traversable, murs invisibles). La limite du quai (z = 56,2)
+  ressort comme invisible : c'est voulu.
 ## (historique) Grande carte « Port-Cassis » (v5, chantier Immersion R&D — voir aussi docs/DECISIONS.md)
 - Grille étendue à x[-176,176] (GX0 -176, GW 176) ; la Citadelle v4 est inchangée au centre. `grand.js` = données de
   l'extension (carves, ROOMS → murs générés, sites, insertions, postes, objectifs, régions), `grandZones.js` = décor.
