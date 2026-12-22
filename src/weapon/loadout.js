@@ -64,7 +64,7 @@ export function createLoadout(ctx, defs, weapon, onPick) {
     },
     update() {
       const g = ctx.game, p = ctx.player, play = !!g?.started && !ctx.paused && g.mode !== 'comp'; // competitive: the shop replaces it
-      const life = g?.mode === 'ffa' ? p.ffa : g?.mode === 'ctf' ? p.ctf : null;
+      const life = g?.mode === 'ctf' ? p.ctf : null; // the only one with a limited number of lives
       const wait = play && !p.alive && g.phase === 'live' && g.mode !== 'sd' && !life?.out; // modes with respawns
       const want = wait || (play && p.alive && g.phase === 'freeze');
       if (want && wait !== dead) { dead = wait; el.classList.toggle('dead', dead); paint(); }
