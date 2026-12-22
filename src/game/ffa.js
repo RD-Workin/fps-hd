@@ -1,6 +1,5 @@
-// Mêlée générale (free-for-all): the player and N bots, everyone for himself. Each one has a number of lives; a death
-// costs one and brings you back RESPAWN s later somewhere quiet on the Citadelle. Out of lives = out of the match. The
-// last one still in wins. Time limit (MINUTES): the ones still in are ranked by lives left, then kills.
+// Mêlée générale (free-for-all): the player and N bots, everyone for himself. Unlimited respawns, no clock: a kill is worth
+// KILL points and the first player at the target score wins. Ranking: score, then fewest deaths.
 // Same contract as the S&D object (phase, round, score, bomb, update…) so the HUD, bots, weapon and audio keep working.
 // Hostility: every actor carries `actor.ffa` (its state, see core/teams.js) => nobody is anybody's teammate. The bots
 // all wear the enemy uniform (team 'DEF'), the player keeps 'ATK'. See docs/decisions/ffa.md.
@@ -8,31 +7,30 @@ import { armSolo } from '../bots/arms.js';
 import { createRespawnRules } from './respawn.js';
 import { createQuietSpawns } from './quietSpawns.js';
 
-export const FFA_RULES = { FREEZE: 4, RESPAWN: 4, BOTS: 11, LIVES: 5, MINUTES: 10, MAX_BOTS: 39 };
+export const FFA_RULES = { FREEZE: 4, RESPAWN: 4, BOTS: 11, MAX_BOTS: 39, KILL: 100, SCORE: 2000, MIN_SCORE: 500, MAX_SCORE: 20000 };
 
 const shuffle = arr => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 export function createFfa(ctx, sd, options = {}) {
   const R = { ...FFA_RULES, ...(options.rules || {}) };
   const ev = (n, p) => ctx.events?.emit?.(n, p);
-  const toast = (text, kind) => ev('hud:toast', { text, kind });
   const actors = () => ctx.actors || [];
   const world = () => ctx.world || {};
   const ensureStats = a => { if (a && !a.stats) a.stats = { kills: 0, deaths: 0, score: 0, plants: 0, defuses: 0 }; return a?.stats; };
   const spots = createQuietSpawns(ctx);
 
   const game = {
-    mode: 'ffa', phase: 'menu', round: 1, roundTimeLeft: R.MINUTES * 60, phaseTimeLeft: 0, score: { us: 0, them: 0 },
+    mode: 'ffa', phase: 'menu', round: 1, roundTimeLeft: Infinity, phaseTimeLeft: 0, elapsed: 0, scoreToWin: R.SCORE,
     roundsToWin: 1, started: false, rules: R, winner: null, ranking: [],
     bomb: { state: 'none', carrier: null, position: null, site: null, timeLeft: 0, planter: null, defuser: null },
     useProgress: 0, useLabel: '', useAction: null, lastResult: null, history: [],
     siteAt: () => null, isMatchPoint: false,
-    settings: { bots: R.BOTS, lives: R.LIVES, minutes: R.MINUTES },
+    settings: { bots: R.BOTS, score: R.SCORE }, // target score in points; during a match both apply to the next one
     setFfaSettings(s = {}) {
       const S = this.settings, was = S.bots;
       if (s.bots != null) S.bots = Math.max(1, Math.min(R.MAX_BOTS, s.bots | 0));
-      if (s.lives != null) S.lives = Math.max(1, Math.min(15, s.lives | 0));
-      if (s.minutes != null) S.minutes = Math.max(3, Math.min(30, +s.minutes));
+      if (Number.isFinite(+s.score) && +s.score > 0) S.score = Math.max(R.MIN_SCORE, Math.min(R.MAX_SCORE, Math.ceil(s.score / R.KILL) * R.KILL));
+      if (!this.started) this.scoreToWin = S.score;
       if (S.bots !== was && !this.started && ctx.game?.mode === 'ffa') this.init();
     },
     // shared menu settings stay on the S&D object, never rebuild its roster from here
@@ -44,10 +42,11 @@ export function createFfa(ctx, sd, options = {}) {
     get freezeTimeLeft() { return this.phase === 'freeze' ? this.phaseTimeLeft : 0; },
     isAlly(a) { return !!a && a === ctx.player; },
     aliveCount() { return actors().filter(a => a.alive).length; },
-    // players still in the match (alive or waiting to respawn)
-    get remaining() { return actors().filter(a => !a.ffa?.out).length; },
-    get leader() { let b = null; for (const a of actors()) if (!b || (a.stats?.kills || 0) > (b.stats?.kills || 0)) b = a; return b; },
-    placeOf(a) { return a?.ffa?.place ?? null; },
+    scoreOf(a) { return (a?.stats?.kills || 0) * R.KILL; },
+    standings() { return this.phase === 'over' ? this.ranking : rank(); },
+    placeOf(a) { return this.standings().indexOf(a) + 1 || null; }, // 1 = first
+    get rival() { return this.standings().find(a => a !== ctx.player) || null; }, // best of the others
+    get score() { return { us: this.scoreOf(ctx.player), them: this.scoreOf(this.rival) }; },
 
     enter() { world().setObjectives?.('AB'); sd.phase = 'menu'; this.init(); },
     leave() {
@@ -73,15 +72,14 @@ export function createFfa(ctx, sd, options = {}) {
       this.started = true; sd.phase = 'off'; // stops the S&D menu camera orbit
       if ((ctx.bots?.list?.length ?? 0) !== this.settings.bots) this.init();
       this.winner = null; this.ranking = []; this.lastResult = null; this.history = [];
-      this.score = { us: 0, them: 0 };
       spots.reset();
-      this.roundTimeLeft = this.settings.minutes * 60;
+      this.elapsed = 0; this.scoreToWin = this.settings.score;
       this.phase = 'freeze'; this.phaseTimeLeft = R.FREEZE;
       ev('round:start', { round: 1, playerTeam: ctx.player.team, mode: 'ffa' }); // first: the bots build their nav grid
       const taken = [];
       for (const a of actors()) {
         a.stats = null; ensureStats(a);
-        a.ffa = { lives: this.settings.lives, respawnAt: null, out: false, place: null };
+        a.ffa = { respawnAt: null, place: null };
         spawnActor(a, taken); a.frozen = true;
       }
       try { ctx.weapon?.resetForRound?.(); } catch (e) { console.warn(e); }
@@ -105,16 +103,11 @@ export function createFfa(ctx, sd, options = {}) {
           }
           break;
         case 'live':
-          this.roundTimeLeft = Math.max(0, this.roundTimeLeft - dt);
-          respawns(); rules.update(dt);
-          if (this.remaining <= 1) finish('Dernier survivant');
-          else if (this.roundTimeLeft <= 0) finish('Temps écoulé');
+          this.elapsed += dt;
+          if (this.winner) finish(); else { respawns(); rules.update(dt); }
           break;
         default: break;
       }
-      const p = ctx.player, lead = this.leader;
-      this.score = { us: p?.stats?.kills || 0, them: lead && lead !== p ? lead.stats?.kills || 0 : 0 };
-      this.useLabel = '';
     },
   };
 
@@ -129,7 +122,7 @@ export function createFfa(ctx, sd, options = {}) {
   function respawns() {
     const taken = [];
     for (const a of actors()) {
-      const s = a.ffa; if (a.alive || !s || s.out || s.respawnAt == null || ctx.time < s.respawnAt) continue;
+      const s = a.ffa; if (a.alive || !s || s.respawnAt == null || ctx.time < s.respawnAt) continue;
       s.respawnAt = null;
       spawnActor(a, taken); a.frozen = false;
       if (a.isPlayer) { try { ctx.weapon?.resetForRound?.(); } catch (e) { console.warn(e); } }
@@ -138,38 +131,29 @@ export function createFfa(ctx, sd, options = {}) {
     }
   }
 
-  // ---------------------------------------------------------------- end
-  // ranking: still in first (lives left, then kills), then the eliminated ones by place
-  function rank() {
-    const all = actors();
-    const inGame = all.filter(a => !a.ffa?.out).sort((a, b) => (b.ffa?.lives || 0) - (a.ffa?.lives || 0) || (b.stats?.kills || 0) - (a.stats?.kills || 0));
-    inGame.forEach((a, i) => { if (a.ffa) a.ffa.place = i + 1; });
-    return [...inGame, ...all.filter(a => a.ffa?.out).sort((a, b) => a.ffa.place - b.ffa.place)];
-  }
-  function finish(reason) {
-    if (game.phase !== 'live') return;
-    game.ranking = rank();
-    const winner = game.winner = game.ranking[0] || null, p = ctx.player;
-    game.phase = 'over'; game.phaseTimeLeft = 0;
-    for (const a of actors()) { a.frozen = true; if (a.ffa) a.ffa.respawnAt = null; }
-    if (winner) { ensureStats(winner); winner.stats.mvps = (winner.stats.mvps || 0) + 1; winner.stats.score += 500; }
-    const weWon = winner === p, place = p?.ffa?.place ?? null;
-    game.lastResult = { round: 1, winner: winner?.name || null, weWon, reason, mvp: winner, place, mode: 'ffa', matchOver: true };
-    game.history.push({ round: 1, winner: winner?.name || null, weWon, reason, place });
-    ev('match:end', { weWon, mode: 'ffa', winner, place, reason, score: { ...game.score } });
-  }
-
-  // ---------------------------------------------------------------- deaths (kills / deaths / score counted by S&D's listener)
-  ctx.events?.on?.('actor:killed', ({ victim } = {}) => {
-    if (ctx.game?.mode !== 'ffa' || !game.started || game.phase !== 'live') return;
-    const s = victim?.ffa; if (!s || s.out) return;
-    s.lives = Math.max(0, s.lives - 1);
-    if (s.lives > 0) { s.respawnAt = ctx.time + R.RESPAWN; return; }
-    s.out = true; s.respawnAt = null;
-    s.place = actors().filter(a => !a.ffa?.out).length + 1; // the ones still in all finish ahead
-    if (victim.isPlayer) toast(`Plus de vie — vous terminez ${ordinal(s.place)}`, 'warn');
-    ev('ffa:out', { actor: victim, place: s.place });
+  // ---------------------------------------------------------------- score (individual stats are counted by S&D's listener)
+  ctx.events?.on?.('actor:killed', ({ killer, victim } = {}) => {
+    if (ctx.game?.mode !== 'ffa' || !game.started || game.phase !== 'live' || !victim?.ffa) return;
+    victim.ffa.respawnAt = ctx.time + R.RESPAWN;
+    if (!game.winner && killer?.ffa && killer !== victim && game.scoreOf(killer) >= game.scoreToWin) game.winner = killer; // the match ends on the next update
   });
+
+  // highest score first, then fewest deaths; the winner always leads (two players can get there in the same frame)
+  function rank() {
+    const w = game.winner;
+    return [...actors()].sort((a, b) => (b === w) - (a === w) || game.scoreOf(b) - game.scoreOf(a) || (a.stats?.deaths || 0) - (b.stats?.deaths || 0));
+  }
+  function finish() {
+    game.ranking = rank();
+    const winner = game.winner, p = ctx.player, weWon = winner === p, reason = 'Score atteint';
+    game.phase = 'over'; game.phaseTimeLeft = 0;
+    game.ranking.forEach((a, i) => { a.frozen = true; if (a.ffa) { a.ffa.respawnAt = null; a.ffa.place = i + 1; } });
+    winner.stats.mvps = (winner.stats.mvps || 0) + 1;
+    const place = game.placeOf(p), score = { ...game.score };
+    game.lastResult = { round: 1, winner: winner.name, weWon, reason, mvp: winner, place, score, mode: 'ffa', matchOver: true };
+    game.history.push({ round: 1, winner: winner.name, weWon, reason, place });
+    ev('match:end', { weWon, mode: 'ffa', winner, place, reason, score });
+  }
 
   function placeCameraOnPlayer() {
     const cam = ctx.camera, p = ctx.player;
@@ -180,8 +164,6 @@ export function createFfa(ctx, sd, options = {}) {
 
   return game;
 }
-
-export const ordinal = n => (n === 1 ? '1er' : `${n}e`);
 
 const ENEMY_POOL = ['Faucon', 'Vipère', 'Loup', 'Corbeau', 'Aigle', 'Renard', 'Panthère', 'Bison', 'Héron', 'Cerf',
   'Spectre', 'Cobra', 'Orage', 'Lynx', 'Mistral', 'Scorpion', 'Chacal', 'Tonnerre', 'Fantôme', 'Vautour',
