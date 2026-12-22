@@ -25,6 +25,12 @@ asset `public/assets/soldiers/soldier.glb` (6.6 MB, meshopt + KTX2) + `basis/` t
   reload = rifle roll + left hand mag well → vest pouch, mag drops/hides.
 - Death: Death01 clip, model yawed so the fall goes away from the killer; rifle re-parented to the right hand.
 
+## Retouche du modèle livré (`scripts/gfx/soldier3/refit.mjs`, décembre 2026)
+- Sans Blender, sur le GLB : chaque pièce d'équipement bouge d'un bloc (gilet = deux vertèbres hautes, casque = tête), poids du
+  tissu lissés aux épaules et à la taille, épaules comblées sous le gilet, bottes brunes, brassard ajusté. À lancer une seule fois,
+  sur la sortie du pipeline (relancé sur sa propre sortie, il repeindrait les bottes).
+- Main gauche fermée sur le garde-main (`foreHand`). Halo d'équipe : 12 % à moins de 7 m, plein à partir de 26 m (lisible de loin,
+  réaliste de près) ; le brassard ne change pas.
 ## TODO / ideas
 - Atlas packing is wasteful (many small islands from the remeshed body): a hand UV unwrap would ~2x texel density.
 - Perf: LOD_DIST [10, 30] m scaled by tan(fov/2) (scope keeps detail). Skinned meshes frustum-culled with a fixed

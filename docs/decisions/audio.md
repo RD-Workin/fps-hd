@@ -19,6 +19,9 @@
 - bomb: game.useAction plant -> keypad beeps, defuse -> clicks; planted beep positional, interval 1/0.5/0.25/0.12 s; 10 s warning; arm tone at 1 s; explosion positional + sub layer + tinnitus/muffle if <20 m
 - UI hover/click auto via delegation on button/[role=button]/.btn/[data-sfx]/input[type=range]/a
 - Paused in-game: sfx muffled to 900 Hz.
+- Pas selon le sol (`world.surfaceAt`) : tôle, bois, terre, pavé, pour le joueur et les autres.
+- Deux réverbérations (rue / pièce) fondues selon le plafond et les murs proches (`probeRoom`, 4 fois par seconde).
+- Combats au loin (`farBattle`, bus `amb`) : rafales et explosions sourdes venues de hors de la carte, toutes les 5 à 18 s.
 ## Music (music.js, built in music.worker.js ?worker&inline, ~3 s off main thread; fallback main thread after 1.5 s)
 - Stereo, D minor, baked Schroeder reverb (no sfx muffle). One stinger at a time (new one fades the old). audio.stinger(name, opts).
 - round:start -> mus:roundStart (mus:matchPoint if game.isMatchPoint) ; round:live -> mus:go ; round:end -> roundWin/roundLoss

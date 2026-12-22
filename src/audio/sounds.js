@@ -204,7 +204,9 @@ function footstep(sr, rng, surface = 'concrete') {
   thump(out, sr, 0, rng.range(70, 95), 0.35, 0.025);
   const toeAt = rng.range(0.035, 0.065);
   const toe = noise(L, rng); bp(toe, sr, rng.range(1800, 3200), 1.1); envExp(toe, sr, 0.012, 0.001, toeAt); mix(out, toe, 0.35);
-  const grit = crackle(L, sr, surface === 'dirt' ? 900 : 500, rng); hp(grit, sr, 2500); envExp(grit, sr, 0.04, 0.002); mix(out, grit, 0.25);
+  if (surface === 'metal') addRing(out, sr, 0, [[rng.range(210, 290), 1, 0.07], [rng.range(520, 700), 0.6, 0.05], [rng.range(1300, 1900), 0.35, 0.03]], 0.4, rng); // plate ringing under the boot
+  if (surface === 'wood') addRing(out, sr, 0, [[rng.range(120, 170), 1, 0.045], [rng.range(280, 380), 0.5, 0.025]], 0.55, rng); // hollow board
+  const grit = crackle(L, sr, surface === 'dirt' ? 900 : surface === 'concrete' ? 500 : 160, rng); hp(grit, sr, 2500); envExp(grit, sr, 0.04, 0.002); mix(out, grit, 0.25);
   return finish(out, sr, 0.85);
 }
 function landing(sr, rng) {
@@ -473,6 +475,8 @@ export function buildSfx(sr) {
     death: [deathHit(sr, rng)],
     step: v(8, () => footstep(sr, rng, 'concrete')),
     stepDirt: v(6, () => footstep(sr, rng, 'dirt')),
+    stepMetal: v(5, () => footstep(sr, rng, 'metal')),
+    stepWood: v(5, () => footstep(sr, rng, 'wood')),
     land: v(2, () => landing(sr, rng)),
     jump: v(2, () => jumpCloth(sr, rng)),
     bodyFall: v(3, () => bodyFall(sr, rng)),

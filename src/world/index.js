@@ -20,7 +20,8 @@ import { createWeather } from './weather.js';
 import { createDebris } from './debris.js';
 import { ALT, MAP } from './maps/index.js';
 import { loadScans, HD_NEED } from './scans.js';
-import { hdEnabled, loadHDMap } from './hdmap.js';
+import { hdEnabled, loadHDMap, DETAIL } from './hdmap.js';
+import { buildGroundMask, createHDDetail } from './hddetail.js';
 import { createHDProps } from './hdprops.js';
 import { chunkStatics } from '../core/chunks.js';
 import { releaseHidden, prewarm } from './gpuMemory.js';
@@ -141,7 +142,7 @@ export function createWorld(ctx) {
   // frames = micro-stutter). LOW never refreshes (static shadows only).
   renderer.shadowMap.autoUpdate = false;
   const SH = createShadowCache(renderer, atm.sun, scene);
-  let shadowDirty = true, frame = 0, hdProps = null;
+  let shadowDirty = true, frame = 0, hdProps = null, hdDetail = null, gMask = null;
   if (!ALT && hdEnabled()) {
     const scat = fetch((import.meta.env?.BASE_URL ?? '/') + 'assets/world/map/scatter.json').then(r => r.ok ? r.json() : []).catch(() => []);
     Promise.all([loadHDMap({ scene, renderer }), scat.then(l => { HDP.scatter(l); return HDP.load({ scene, renderer }); })]).then(([root, props]) => {
@@ -165,7 +166,13 @@ export function createWorld(ctx) {
       const hm = new Set(); root.traverse(o => { if (o.isMesh && !/glass|water/.test(o.material.name)) hm.add(o.material); }); weather.addMats([...hm]);
       // video memory: free what only the hidden procedural look used, then upload / compile the HD map and props
       // during the menu instead of at first sight in game (gpuMemory.js)
-      Promise.all(reskins).catch(() => {}).then(() => {
+      // sand, debris, weeds, battle damage (hddetail.js); before the prewarm below so that its textures go up in the menu
+      const mask = buildGroundMask({ bounds: { minX: BOUNDS.minX - 1, maxX: BOUNDS.maxX + 1, minZ: BOUNDS.minZ - 1, maxZ: BOUNDS.maxZ + 1 }, colliders: navColliders, floorAt: T.floorAt });
+      gMask = mask; DETAIL.tex.value = mask.texture; DETAIL.rect.value.copy(mask.rect);
+      const detail = createHDDetail({ renderer, mask, levelAt: T.levelCell, bounds: BOUNDS, planters: HDP.planters, hedges: HDP.hedges, tents: HDP.tents, feet: props.userData.feet, brass: [...Object.values(NAV.holds).flat(), ...NAV.chokes.map(([x, z]) => ({ x, z }))].map(h => [h.x, h.z]) })
+        .then(d => { hdDetail = d; scene.add(d.group); noAO.push(...d.noAO); weather.addMats(d.mats); SH.reset(); shadowDirty = true; console.log('[world] HD detail', JSON.stringify(d.stats)); })
+        .catch(e => console.warn('[world] HD detail not loaded', e));
+      Promise.all([...reskins, detail]).catch(() => {}).then(() => {
         const hiddenRoots = [legacy, ...['props_crates', 'props_barrels'].map(n => scene.getObjectByName(n))];
         const freed = releaseHidden(scene, hiddenRoots);
         console.log('[world] freed', freed.textures, 'textures (~' + freed.mb + ' MB) and', freed.geometries, 'geometries of the hidden procedural look');
@@ -220,6 +227,7 @@ export function createWorld(ctx) {
     },
   };
 
+  const _sp = new THREE.Vector3(), _down = new THREE.Vector3(0, -1, 0);
   const V3 = (x, z) => new THREE.Vector3(x, T.floorAt(x, z) ?? 0, z);
   const toSpawn = s => ({ pos: V3(s.x, s.z), yaw: s.yaw });
   const allSites = ALL_SITES.map(s => ({ name: s.name, center: V3(s.x, s.z), radius: s.radius, zone: s.zone }));
@@ -274,10 +282,17 @@ export function createWorld(ctx) {
     noAO, // transparent / fake-volume meshes other modules add (flashlight beams) must stay out of the AO pre-pass
     setNight(on) { const was = night.on; night.set(on, quality); dust.visible = night.dustVisible(quality === 'high'); if (night.on !== was) weather.onNight(dust.visible); return night.on; },
     litAt: (p) => night.litAt(p),
+    // material under the feet for the footsteps: the collider stood on, sand / rubble at the foot of the walls
+    surfaceAt(p) {
+      _sp.set(p.x, p.y + 0.3, p.z); const m = physics.raycast(_sp, _down, 0.7)?.collider?.material;
+      if (m === 'metal' || m === 'wood' || m === 'dirt') return m;
+      return gMask && gMask.at(p.x, p.z) < 0.5 ? 'dirt' : 'concrete';
+    },
     update(dt) {
       night.update(dt);
       weather.update(dt);
       hdProps?.userData.update?.(ctx.camera.position, dt);
+      hdDetail?.update(ctx.camera.position, dt);
       debris.update(dt);
       uTime.value += dt;
       if (waterMat?.normalMap) waterMat.normalMap.offset.set(uTime.value * 0.02, uTime.value * 0.013);

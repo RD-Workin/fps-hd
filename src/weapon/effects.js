@@ -143,7 +143,7 @@ class Decals {
 }
 
 const TILE = { concrete: 0, metal: 1, glass: 1, wood: 2, dirt: 3 };
-const DUST = { concrete: [0.62, 0.58, 0.52], metal: [0.45, 0.45, 0.47], wood: [0.5, 0.38, 0.25], dirt: [0.55, 0.45, 0.33], glass: [0.7, 0.75, 0.8] };
+const DUST = { concrete: [0.4, 0.355, 0.29], metal: [0.45, 0.45, 0.47], wood: [0.5, 0.38, 0.25], dirt: [0.55, 0.45, 0.33], glass: [0.7, 0.75, 0.8] };
 
 export function createEffects(ctx) {
   const { scene, camera, physics } = ctx;
@@ -173,16 +173,23 @@ export function createEffects(ctx) {
       const n = normal || UP; const dc = DUST[material] || DUST.concrete;
       decals.place(decals.sets[TILE[material] ?? 0], point, n, rnd(0.8, 1.25));
       tmp.copy(point).addScaledVector(n, 0.02);
-      // dust puffs
-      for (let k = 0; k < (material === 'dirt' ? 6 : 3); k++) {
-        vel.copy(n).multiplyScalar(rnd(0.6, 1.8)).add(V.set(rnd(-0.4, 0.4), rnd(0, 0.5), rnd(-0.4, 0.4)));
-        alpha.spawn({ pos: tmp, vel, life: rnd(0.7, 1.5), size: rnd(0.1, 0.18), size1: rnd(0.5, 0.9), color: dc, alpha: 0.55, drag: 3, grav: -0.15, tile: 1 + (k & 1), rotVel: rnd(-1, 1) });
+      const soft = material === 'dirt', hard = material === 'concrete';
+      // pulverised wall: a fast jet along the normal, then a thin cloud that hangs and drifts for a couple of seconds
+      for (let k = 0; k < (soft ? 6 : hard ? 6 : 3); k++) {
+        const v = soft ? rnd(1.5, 4.5) : rnd(1.2, hard ? 7 : 3), s = rnd(0.75, 1.15);
+        vel.copy(n).multiplyScalar(v).add(V.set(rnd(-0.6, 0.6), rnd(-0.1, soft ? 1.6 : 0.7), rnd(-0.6, 0.6)));
+        alpha.spawn({ pos: tmp, vel, life: rnd(0.35, 0.95), size: rnd(0.07, 0.14), size1: rnd(0.5, 1.1), color: dc.map(c => c * s), alpha: 0.7, drag: 6, grav: soft ? 1.5 : 0.25, tile: 1 + (k & 1), rotVel: rnd(-2, 2) });
       }
-      // chips / splinters / clumps
-      const chips = material === 'metal' ? 2 : material === 'glass' ? 0 : 7;
+      if (hard || soft) for (let k = 0; k < 2; k++) {
+        vel.copy(n).multiplyScalar(rnd(0.25, 0.6)).add(V.set(rnd(-0.15, 0.15), rnd(0.02, 0.2), rnd(-0.15, 0.15)));
+        alpha.spawn({ pos: tmp, vel, life: rnd(1.6, 2.8), size: rnd(0.25, 0.4), size1: rnd(1.2, 2.0), color: dc, alpha: 0.3, drag: 0.9, grav: -0.02, tile: 1 + (k & 1), rotVel: rnd(-0.4, 0.4), fadeIn: 0.08 });
+      }
+      // chips / splinters / clumps: thrown out, they fall and bounce at the foot of the wall
+      const chips = material === 'metal' ? 2 : material === 'glass' ? 0 : hard ? 11 : 8;
       for (let k = 0; k < chips; k++) {
-        vel.copy(n).multiplyScalar(rnd(1.5, 4)).add(V.set(rnd(-1.5, 1.5), rnd(0, 2), rnd(-1.5, 1.5)));
-        alpha.spawn({ pos: tmp, vel, life: rnd(0.4, 0.8), size: rnd(0.012, 0.025), color: dc.map(c => c * 0.45), alpha: 1, grav: 9.8, tile: 0, stretch: material === 'wood' ? 0.012 : 0 });
+        const big = Math.random(), t = rnd(0.35, 0.8);
+        vel.copy(n).multiplyScalar(rnd(1, 4.5)).add(V.set(rnd(-1.6, 1.6), rnd(-0.3, 2.2), rnd(-1.6, 1.6)));
+        alpha.spawn({ pos: tmp, vel, life: rnd(0.5, 1.1), size: 0.01 + 0.022 * big * big, color: dc.map(c => c * t), alpha: 1, grav: 9.8, tile: 0, stretch: material === 'wood' ? 0.016 : 0, bounce: true });
       }
       // sparks (metal) / glints (glass) / tiny sparks (concrete)
       const sparks = material === 'metal' ? 12 : material === 'glass' ? 10 : material === 'concrete' ? 3 : 0;

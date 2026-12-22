@@ -32,13 +32,23 @@ const NOISE = `
   float hdN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(hdH(i), hdH(i + vec2(1, 0)), f.x), mix(hdH(i + vec2(0, 1)), hdH(i + vec2(1, 1)), f.x), f.y); }
   float hdF(vec2 p){ float a = 0.0, w = 0.5; for (int i = 0; i < 4; i++) { a += w * hdN(p); p = p * 2.03 + 17.1; w *= 0.5; } return a; }`;
-export function surfaceFX(m, { ground = 0, puddles = 0, stains = 0, macro = 0.18 } = {}) {
+// Ground mask of hddetail.js (R: distance to the nearest wall / 3 m, G: local floor height / 16 m), shared by every HD
+// material; until it is built, one texel "far from any wall, floor 0".
+export const DETAIL = {
+  tex: { value: (() => { const t = new THREE.DataTexture(new Uint8Array([255, 0]), 1, 1, THREE.RGFormat); t.needsUpdate = true; return t; })() },
+  rect: { value: new THREE.Vector4(0, 0, 1, 1) },
+};
+// sand: drifts against the walls, in the joints and in patches (dry sand hides puddles and flattens the relief).
+// warm: pulls the grey-blue of the cobble scan towards the local limestone. breakup: the scan's obvious marks (peeled
+// spots) no longer repeat every 3 m, two shifted samples blended by a noise (colour + normal: 2 more fetches).
+export function surfaceFX(m, { ground = 0, puddles = 0, stains = 0, macro = 0.18, sand = 0, warm = 0, breakup = 0, ledge = 1 } = {}) {
   const prev = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     prev?.call(m, sh, r);
+    sh.uniforms.uGM = DETAIL.tex; sh.uniforms.uGB = DETAIL.rect;
     sh.vertexShader = 'varying vec3 vHdP; varying vec3 vHdN;\n' + sh.vertexShader.replace('#include <project_vertex>',
       '#include <project_vertex>\n vHdP = (modelMatrix * vec4(transformed, 1.0)).xyz; vHdN = normalize(mat3(modelMatrix) * objectNormal);');
-    sh.fragmentShader = 'varying vec3 vHdP; varying vec3 vHdN;\n' + NOISE + '\n' + sh.fragmentShader
+    sh.fragmentShader = 'varying vec3 vHdP; varying vec3 vHdN; uniform sampler2D uGM; uniform vec4 uGB;\n' + NOISE + '\n' + sh.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>
         float hdUp = smoothstep(0.75, 0.95, vHdN.y) * ${ground.toFixed(2)};
         vec2 hdXZ = abs(vHdN.y) > 0.5 ? vHdP.xz : vec2(vHdP.x + vHdP.z, vHdP.y);
@@ -48,15 +58,41 @@ export function surfaceFX(m, { ground = 0, puddles = 0, stains = 0, macro = 0.18
         diffuseColor.rgb *= 1.0 - 0.45 * hdSt;
         float hdPd = smoothstep(0.6, 0.66, hdF(vHdP.xz * 0.09 + 7.0) + 0.08 * hdN(vHdP.xz * 1.7)) * hdUp * ${puddles.toFixed(2)};
         float hdWet = max(hdPd, smoothstep(0.5, 0.6, hdF(vHdP.xz * 0.09 + 7.0)) * hdUp * ${puddles.toFixed(2)} * 0.6);
+        float hdSand = 0.0;
+        ${ground ? `
+        float hdD = texture2D(uGM, (vHdP.xz - uGB.xy) / uGB.zw).r * 3.0;
+        float hdL = dot(diffuseColor.rgb, vec3(0.3333));
+        diffuseColor.rgb = mix(diffuseColor.rgb, hdL * vec3(1.16, 1.0, 0.8), ${warm.toFixed(2)});
+        float hdDrift = 1.0 - smoothstep(0.0, 0.5 + 1.5 * hdM, hdD);
+        float hdPatch = smoothstep(0.5, 0.72, hdF(vHdP.xz * 0.13 + 53.0)) * 0.7;
+        hdSand = clamp((max(hdDrift, hdPatch) + 0.27) * (0.6 + 1.0 * hdF(vHdP.xz * 1.9)) - smoothstep(0.08, 0.4, hdL) * 0.5, 0.0, 1.0) * hdUp * ${sand.toFixed(2)};
+        hdPd *= 1.0 - smoothstep(0.1, 0.5, hdDrift); hdWet *= 1.0 - 0.8 * hdDrift;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.40, 0.315, 0.215) * (0.72 + 0.35 * hdN(vHdP.xz * 41.0) + 0.3 * hdN(vHdP.xz * 5.0)), hdSand);
+        diffuseColor.rgb *= mix(0.6, 1.0, smoothstep(0.0, 0.45, hdD));` : `
+        diffuseColor.rgb *= mix(1.0, ${ledge.toFixed(2)}, smoothstep(0.8, 0.95, vHdN.y)); // dirty tops: thin ledges stop sparkling against the wall below
+        if (abs(vHdN.y) < 0.5) { // dirt splashed and drawn up at the foot of the wall, whatever the terrace level
+          float hdH0 = vHdP.y - texture2D(uGM, (vHdP.xz + vHdN.xz * 0.45 - uGB.xy) / uGB.zw).g * 16.0;
+          float hdFoot = (1.0 - smoothstep(0.0, 0.25 + 1.5 * hdF(vec2(hdXZ.x * 0.8, 3.0)) * hdN(vec2(hdXZ.x * 2.7, vHdP.y)), hdH0)) * step(-0.4, hdH0);
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.60, 0.50, 0.38), hdFoot * 0.75);
+        }`}
         diffuseColor.rgb *= 1.0 - 0.35 * hdWet;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = clamp(roughnessFactor * (1.0 + (hdM - 0.5) * 0.4) - 0.15 * hdSt, 0.04, 1.0);
-        roughnessFactor = mix(roughnessFactor, 0.04, hdPd); roughnessFactor = mix(roughnessFactor, roughnessFactor * 0.55, hdWet - hdPd);`)
+        roughnessFactor = mix(roughnessFactor, 0.04, hdPd); roughnessFactor = mix(roughnessFactor, roughnessFactor * 0.55, max(0.0, hdWet - hdPd)); roughnessFactor = mix(roughnessFactor, 0.97, hdSand);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        normal = normalize(mix(normal, normalize(vNormal), hdPd * 0.92));`);
+        normal = normalize(mix(normal, normalize(vNormal), max(hdPd * 0.92, hdSand * 0.8)));`);
+    if (breakup) {
+      sh.fragmentShader = sh.fragmentShader.replace('void main() {', `
+        vec4 hdT(sampler2D t, vec2 uv, float k) { // two shifted copies, blended where the index noise changes
+          float i = floor(k), f = smoothstep(0.35, 0.65, fract(k)); vec2 dx = dFdx(uv), dy = dFdy(uv);
+          return mix(textureGrad(t, uv + sin(vec2(3.0, 7.0) * i), dx, dy), textureGrad(t, uv + sin(vec2(3.0, 7.0) * (i + 1.0)), dx, dy), f); }
+        void main() { float hdK = hdN((abs(vHdN.y) > 0.5 ? vHdP.xz : vec2(vHdP.x + vHdP.z, vHdP.y)) * 0.17) * 5.0;`)
+        .replace('#include <map_fragment>', 'diffuseColor *= hdT(map, vMapUv, hdK);')
+        .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('texture2D( normalMap, vNormalMapUv )', 'hdT(normalMap, vNormalMapUv, hdK)'));
+    }
   };
   const key = m.customProgramCacheKey?.bind(m);
-  m.customProgramCacheKey = () => (key ? key() : '') + `|hdfx${ground}${puddles}${stains}${macro}`;
+  m.customProgramCacheKey = () => (key ? key() : '') + `|hdfx${ground}${puddles}${stains}${macro}${sand}${warm}${breakup}${ledge}`;
 }
 
 // Port / landing concrete: a second scan (cracked slabs) blended in by a world-space mask, cast slabs 5 m wide with
@@ -96,8 +132,9 @@ function concreteFX(m, col2, nor2, slab = 5) {
 }
 
 const GROUND = {
-  asphalt: { ground: 1, puddles: 1, stains: 1, macro: 0.2 }, concrete: { ground: 1, puddles: 0.8, stains: 0.8, macro: 0.2 },
-  cobble: { ground: 1, puddles: 0.7, stains: 0.3, macro: 0.16 }, quay: { ground: 1, puddles: 0.9, stains: 0.6, macro: 0.2 },
+  asphalt: { ground: 1, puddles: 1, stains: 1, macro: 0.2, sand: 0.8, warm: 0.3 }, concrete: { ground: 1, puddles: 0.8, stains: 0.8, macro: 0.2, sand: 0.75 },
+  cobble: { ground: 1, puddles: 0.7, stains: 0.3, macro: 0.2, sand: 1, warm: 0.8 }, quay: { ground: 1, puddles: 0.9, stains: 0.6, macro: 0.2, sand: 0.6 },
+  stone_trim: { macro: 0.16, ledge: 0.75 }, stone: { macro: 0.14, ledge: 0.5 }, plaster_peel: { macro: 0.18, breakup: 1 }, plaster_worn: { macro: 0.18, breakup: 1 }, plaster_red: { macro: 0.18, breakup: 1 },
 };
 export function hdEnabled() {
   return !(typeof location !== 'undefined' && /[?&]hd=0\b/.test(location.search));

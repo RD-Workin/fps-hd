@@ -186,7 +186,36 @@ export function aimFit(def, f) {
 }
 
 const vmMats = new Map();
-const vmMat = src => { if (!vmMats.has(src)) { const m = patchViewmodel(src.clone()); m.envMapIntensity = 1.1; vmMats.set(src, m); } return vmMats.get(src); };
+// The HD models are clean, evenly shaded surfaces: they read as plastic. Use and dirt, in the model's own space (metres):
+// bare metal on worn edges (curvature of the surface), fine scratches, uneven gloss (oil, finger marks), dust on top faces.
+// Wood keeps its colour and gets a grain and a satin finish. Costs a few noise lookups on the pixels of the gun, no texture.
+function wearHD(m) {
+  const wood = m.color.r > m.color.b * 1.7 && !m.metalness || /wood|bois/i.test(m.name), prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    prev(sh, r);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec3 vWn;').replace('#include <begin_vertex>', '#include <begin_vertex>\n{ vec3 k = vec3(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz), length(modelMatrix[2].xyz)); vWp = position * k; vWn = objectNormal; }');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vWp; varying vec3 vWn;
+      float wh(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+      float wn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(mix(wh(i), wh(i + vec3(1,0,0)), f.x), mix(wh(i + vec3(0,1,0)), wh(i + vec3(1,1,0)), f.x), f.y), mix(mix(wh(i + vec3(0,0,1)), wh(i + vec3(1,0,1)), f.x), mix(wh(i + vec3(0,1,1)), wh(i + vec3(1,1,1)), f.x), f.y), f.z); }`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+      { vec3 gn = normalize(vWn); float px = max(length(fwidth(vWp)), 1e-5), big = wn(vWp * 38.0), mid = wn(vWp * 170.0), lum = dot(diffuseColor.rgb, vec3(0.33));
+        float fine = mix(0.5, wn(vWp * 900.0), clamp(0.0011 / px, 0.0, 1.0));
+        ${wood ? `float gr = wn(vWp * vec3(260.0, 260.0, 14.0)); diffuseColor.rgb *= mix(0.62, 1.12, gr) * (0.85 + 0.3 * big); roughnessFactor = clamp(0.42 + 0.25 * big + 0.12 * gr, 0.0, 1.0);`
+    : `float cu = clamp(length(fwidth(gn)) / px * 0.0016, 0.0, 1.0), edge = smoothstep(0.16, 0.6, cu * (0.45 + 1.1 * mid)) * smoothstep(0.32, 0.62, big * 0.6 + mid * 0.45);
+        float sc = wn(vec3(vWp.x * 90.0 + vWp.y * 1500.0, vWp.y * 60.0, vWp.z * 45.0 + vWp.y * 700.0)); sc = smoothstep(0.9, 0.97, sc) * smoothstep(0.55, 0.75, big) * clamp(0.0009 / px, 0.0, 1.0);
+        float w = clamp(edge * 0.75 + sc * 0.45, 0.0, 1.0);
+        diffuseColor.rgb *= 0.86 + 0.18 * mid + 0.12 * (fine - 0.5);
+        float dust = smoothstep(0.35, 0.95, gn.y) * smoothstep(0.35, 0.8, big * 0.7 + mid * 0.4); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.25, 0.18), dust * 0.09);
+        roughnessFactor = clamp(max(roughnessFactor, 0.38) + (big - 0.5) * 0.26 + (fine - 0.5) * 0.16 + dust * 0.2, 0.2, 1.0);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(max(lum * 1.6, 0.30)) * vec3(1.0, 0.98, 0.94), w); metalnessFactor = mix(metalnessFactor, 0.9, w); roughnessFactor = mix(roughnessFactor, 0.36, w);`}
+      }`);
+  };
+  m.customProgramCacheKey = () => 'vmhd' + (wood ? 'w' : '');
+  return m;
+}
+const vmMat = src => { if (!vmMats.has(src)) { const m = wearHD(patchViewmodel(src.clone())); m.envMapIntensity = 1.1; vmMats.set(src, m); } return vmMats.get(src); };
 
 // swap the first-person body of a kit. Returns null, or the fitted points (vm.rifle space) used by index.js:
 // { sightY, rear, front (sight line), palm (left-hand pad rest, null = keep the kit's), mag: { grab, top, bottom, h } | null }

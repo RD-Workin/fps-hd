@@ -58,7 +58,12 @@ export function createAudio(ctx) {
     bank.wind = [toBuffer(windLoop(sr, makeWindRng()))];
     bank.rain = [toBuffer(rainLoop(sr, makeWindRng()))];
     const ir = impulseResponse(sr); const irb = ac.createBuffer(2, ir[0].length, sr); irb.copyToChannel(ir[0], 0); irb.copyToChannel(ir[1], 1);
-    const conv = ac.createConvolver(); conv.buffer = irb; buses.reverb = mk(conv, 1); conv.connect(buses.sfx);
+    const conv = ac.createConvolver(); conv.buffer = irb; buses.reverb = ac.createGain(); conv.connect(buses.sfx);
+    // two acoustics, cross-faded by how enclosed the listener is: the street (long tail, slaps off the façades) and a room
+    // (short, dense). Fed by the same sends.
+    const irR = impulseResponse(sr, 0.7, 0.16, 11), irRb = ac.createBuffer(2, irR[0].length, sr); irRb.copyToChannel(irR[0], 0); irRb.copyToChannel(irR[1], 1);
+    const room = ac.createConvolver(); room.buffer = irRb; room.connect(buses.sfx);
+    buses.street = mk(conv, 1); buses.room = mk(room, 0); buses.reverb.connect(buses.street); buses.reverb.connect(buses.room);
     applyMaster();
     audio.ready = true; audio.ac = ac;
   } catch (e) { console.warn('[audio] disabled:', e); return audio; }
@@ -250,6 +255,28 @@ export function createAudio(ctx) {
     if (dist < 2.5) { lastWhiz = ac.currentTime; play(dist < 1 ? 'whizCrack' : 'whiz', { pos: closest, gain: 0.8, prio: 4, occlude: false, max: 2, send: 0.05 }); }
   }
 
+  // what a boot lands on: sheet metal, boards, sand / rubble, or paving (world.surfaceAt)
+  const STEP = { metal: 'stepMetal', wood: 'stepWood', dirt: 'stepDirt' };
+  const stepSound = p => STEP[ctx.world?.surfaceAt?.(p)] || 'step';
+  // enclosure 0 (open sky) .. 1 (room): a ceiling above and walls close by, probed a few times a second
+  const UP = new ctx.THREE.Vector3(0, 1, 0), SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, z]) => new ctx.THREE.Vector3(x, 0, z));
+  let encT = 0, enclosed = 0;
+  function probeRoom(dt) {
+    if ((encT -= dt) > 0 || !ctx.physics?.raycast) return; encT = 0.25;
+    const e = ctx.physics.raycast(camPos, UP, 7) ? 0.4 + 0.15 * SIDES.filter(d => ctx.physics.raycast(camPos, d, 9)).length : 0;
+    if (Math.abs(e - enclosed) < 0.05) return; enclosed = e;
+    buses.street.gain.setTargetAtTime(1 - 0.8 * e, ac.currentTime, 0.2); buses.room.gain.setTargetAtTime(1.5 * e, ac.currentTime, 0.2);
+  }
+  // the battle beyond the map: muffled bursts and shell hits from behind the citadel and the far quay (where the smoke
+  // columns of hdlife.js rise). Low, dull and out of bounds, so that it never passes for a fight one could walk to.
+  const FAR = [[-60, -190], [70, -180], [-200, 20]]; let farT = 6;
+  function farBattle(dt) {
+    if ((farT -= dt) > 0) return; farT = 5 + Math.random() * 13;
+    const [x, z] = FAR[(Math.random() * FAR.length) | 0], pos = tmpV.set(x, 6, z).clone();
+    if (Math.random() < 0.3) play('explosion', { pos, gain: 20, rate: 0.7, lp: 260, bus: 'amb', send: 0, prio: 0, max: 1, occlude: false });
+    else { const n = 2 + Math.random() * 6, gap = 0.09 + Math.random() * 0.12, rate = 0.75 + Math.random() * 0.25; for (let i = 0; i < n; i++) play('rifleFar', { pos, gain: 15, rate, lp: 650, bus: 'amb', delay: i * gap, send: 0, prio: 0, max: 8, occlude: false }); }
+  }
+
   // ---------------- UI sounds via delegation on the HUD
   const SEL = 'button, [role=button], .btn, [data-sfx], input[type=range], a';
   let lastHover = null;
@@ -294,6 +321,7 @@ export function createAudio(ctx) {
         const v = r ? (0.9 + 0.9 * r) * (1 - 0.55 * (W.covered || 0)) * (inMenu ? 0.55 : ctx.paused ? 0.5 : 1) : 0;
         rainBed.set(Math.round(v * 20) / 20, 1.2); rainBed.tick(dt); }
       if (ctx.paused) return;
+      probeRoom(dt); if (!inMenu) farBattle(dt);
 
       // heartbeat + breathing at low health
       if (p?.alive && p.health < 30 && p.health > 0) {
@@ -326,7 +354,7 @@ export function createAudio(ctx) {
           if (stepAcc >= stride) {
             stepAcc = 0;
             const silent = inp?.walk && !inp?.crouch;
-            if (!silent) play('step', { gain: (inp?.crouch ? 0.25 : 0.55) * Math.min(1, p.moveSpeed / 5), prio: 2, max: 3, send: 0.06, pitchVar: 0.07, lp: 6000 });
+            if (!silent) play(stepSound(p.position), { gain: (inp?.crouch ? 0.25 : 0.55) * Math.min(1, p.moveSpeed / 5), prio: 2, max: 3, send: 0.06, pitchVar: 0.07, lp: 6000 });
           }
         } else stepAcc = 0.6;
       }
@@ -341,7 +369,7 @@ export function createAudio(ctx) {
             const sp = d / Math.max(dt, 1e-3); s.acc += d;
             if (sp > 1.8 && s.acc > 1.0 + sp * 0.14) {
               s.acc = 0; const dist = camPos.distanceTo(a.position);
-              if (dist < 32) play('step', { pos: tmpV.copy(a.position).setY(a.position.y + 0.2), gain: 0.7 * Math.min(1, (sp - 1.5) / 3.5), prio: 1, max: 6, send: 0.08, pitchVar: 0.08 });
+              if (dist < 32) play(stepSound(a.position), { pos: tmpV.copy(a.position).setY(a.position.y + 0.2), gain: 0.7 * Math.min(1, (sp - 1.5) / 3.5), prio: 1, max: 6, send: 0.08, pitchVar: 0.08 });
             }
           }
           if (a.lastShotTime !== s.shot && a.lastShotTime > 0) {

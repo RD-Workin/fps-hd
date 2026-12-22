@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { getWeaponTextures, getFxTextures } from './textures.js';
+import { HANDS } from './handdata.js';
 
 const NOWEAR = 500, BIG = 1000;
 // Viewmodel projection (own FOV, less fisheye than the 75° world camera). Shared uniform, updated by index.js.
@@ -160,6 +161,16 @@ export function patchViewmodel(mat, wear = null) {
   mat.customProgramCacheKey = () => 'vm' + (wear ? 'w' : '');
   return mat;
 }
+// two-tone combat glove: coyote fabric, dark leather on the grip side and the knuckles, with a stitched edge and some dirt
+function patchGlove(mat) {
+  patchViewmodel(mat); const prev = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh) => { prev(sh);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      if (vEdge.w < 5.0) { float d = smoothstep(0.52, 0.56, vEdge.w), seam = 1.0 - smoothstep(0.0, 0.035, abs(vEdge.w - 0.5));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.018, 0.017, 0.016), d); diffuseColor.rgb *= 1.0 - 0.45 * seam; roughnessFactor = mix(roughnessFactor, 0.62, d); }
+      diffuseColor.rgb *= 0.86 + 0.14 * sin(vEdge.x * 61.0 + sin(vEdge.y * 83.0) * 1.7) * sin(vEdge.y * 47.0 + 1.3);`); };
+  mat.customProgramCacheKey = () => 'vmglove'; return mat;
+}
 // simple depth patch for non-standard (basic / additive) materials
 export function patchDepthOnly(mat) {
   mat.onBeforeCompile = (sh) => {
@@ -193,7 +204,7 @@ function makeMaterials() {
   const brass = patchViewmodel(new THREE.MeshStandardMaterial({ color: 0xc9a45a, roughness: 0.3, metalness: 1.0, roughnessMap: metalRough }));
   const glass = patchViewmodel(new THREE.MeshStandardMaterial({ color: 0x2a5577, roughness: 0.02, metalness: 1.0, transparent: true, opacity: 0.32, depthWrite: false, envMapIntensity: 2.2 }));
   const reticle = patchDepthOnly(new THREE.MeshBasicMaterial({ map: T.reticle, color: new THREE.Color(1.8, 0.55, 0.45), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-  const glove = patchViewmodel(new THREE.MeshStandardMaterial({ color: 0x5d5040, roughness: 0.92, metalness: 0, normalMap: rep(T.fabricNormal, 1 / 0.08), normalScale: new THREE.Vector2(0.7, 0.7) }));
+  const glove = patchGlove(new THREE.MeshStandardMaterial({ color: 0x4a4334, roughness: 0.92, metalness: 0, normalMap: rep(T.fabricNormal, 1 / 0.08), normalScale: new THREE.Vector2(0.7, 0.7) }));
   const gloveDark = patchViewmodel(new THREE.MeshStandardMaterial({ color: 0x232325, roughness: 0.7, metalness: 0, normalMap: rep(T.polyNormal, 1 / 0.05), normalScale: new THREE.Vector2(0.5, 0.5) }));
   const sleeveMap = rep(T.camo, 1 / 0.35);
   const sleeve = patchViewmodel(new THREE.MeshStandardMaterial({ color: 0xffffff, map: sleeveMap, roughness: 0.95, metalness: 0, normalMap: rep(T.fabricNormal, 1 / 0.12), normalScale: new THREE.Vector2(0.8, 0.8) }));
@@ -393,49 +404,36 @@ export function makeMuzzle(rifle, y, z, size = 1) {
   return { muzzle, flash, star };
 }
 
+// a hand of the soldier model, posed and baked by scripts/weapons/hands/bake.mjs ('right' | 'left' | 'pistol')
+const handGeos = {};
+export function handGeo(k) {
+  if (!handGeos[k]) {
+    const raw = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer, g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(new Int16Array(raw(HANDS[k].p)), x => x / 32767 * 0.25), 3));
+    g.setIndex(new THREE.BufferAttribute(new Uint16Array(raw(HANDS[k].i)), 1)); g.computeVertexNormals(); const idx = g.index.array, tone = new Uint8Array(raw(HANDS[k].t)), q = genericAttrs(g), ed = q.attributes.aEdge.array;
+    for (let v = 0; v < idx.length; v++) ed[v * 4 + 3] = tone[idx[v]] / 255; // read by the glove material (aEdge.w is a size > 5 everywhere else)
+    handGeos[k] = q;
+  }
+  return handGeos[k].clone();
+}
 // gloved right hand around the pistol grip (grip at (0,-0.1,0.1), rx -0.32) + forearm
 export function addRightHand(b, M) {
     b.base.compose(_p.set(0, -0.1, 0.1), _q.setFromEuler(_e.set(-0.32, 0, 0)), _s.set(1, 1, 1));
-    // back of hand / palm on the right side of the grip
-    b.box(M.glove, 0.03, 0.085, 0.066, 0.027, 0.004, 0.004, 0, 0, 0.06, 0.013);
-    b.box(M.gloveDark, 0.008, 0.06, 0.05, 0.043, 0.006, 0.0, 0, 0, 0.06, 0.004);   // knuckle armour
-    b.box(M.glove, 0.05, 0.034, 0.03, 0.008, 0.036, 0.034, 0, 0, 0, 0.012);        // web over the backstrap
-    // fingers wrapping the front strap
-    for (let i = 0; i < 3; i++) {
-      const y = -0.004 - i * 0.022, r = 0.0098 - i * 0.0006;
-      b.limb(M.glove, [0.03, y, -0.012], [0.016, y, -0.033], r);
-      b.limb(M.glove, [0.016, y, -0.033], [-0.012, y - 0.002, -0.032], r * 0.96);
-      b.limb(M.glove, [-0.012, y - 0.002, -0.032], [-0.024, y - 0.004, -0.014], r * 0.92);
-    }
-    // index finger on the trigger
-    b.limb(M.glove, [0.029, 0.028, -0.014], [0.018, 0.04, -0.045], 0.0098);
-    b.limb(M.glove, [0.018, 0.04, -0.045], [0.004, 0.035, -0.07], 0.0094);
-    // thumb along the left side
-    b.limb(M.glove, [0.0, 0.04, 0.035], [-0.022, 0.05, 0.012], 0.011);
-    b.limb(M.glove, [-0.022, 0.05, 0.012], [-0.026, 0.057, -0.018], 0.0098);
+    b.add(M.glove, handGeo('right'));
     b.base.identity();
     // wrist + forearm + sleeve
-    b.limb(M.glove, [0.022, -0.105, 0.135], [0.045, -0.15, 0.2], 0.026, 0.03);
-    b.limb(M.sleeve, [0.05, -0.16, 0.22], [0.15, -0.33, 0.5], 0.036, 0.05);
-    b.cyl(M.sleeve, 0.042, 0.042, 0.04, 0.052, -0.163, 0.225, 'z', 16, false, 0.5, -0.33, 0);
+    b.limb(M.glove, [0.041, -0.079, 0.162], [0.064, -0.118, 0.24], 0.0275, 0.032);
+    b.limb(M.sleeve, [0.066, -0.122, 0.248], [0.165, -0.3, 0.53], 0.036, 0.05);
+    b.cyl(M.sleeve, 0.042, 0.042, 0.04, 0.067, -0.124, 0.253, 'z', 16, false, 0.5, -0.33, 0);
 }
 // gloved left hand under the handguard at z0 + forearm
 export function addLeftHand(b, M, z0 = -0.36, dy = 0) {
     if (dy) b.base.makeTranslation(0, dy, 0);
-    b.box(M.glove, 0.064, 0.03, 0.09, 0.004, -0.044, z0, 0, 0, -0.08, 0.013);         // palm under the handguard
-    b.box(M.gloveDark, 0.05, 0.008, 0.07, 0.006, -0.06, z0, 0, 0, -0.08, 0.004);
-    // fingers curling up the right side
-    for (let i = 0; i < 4; i++) {
-      const z = z0 - 0.03 + i * 0.021, r = 0.0095 - (i === 3 ? 0.0012 : 0);
-      b.limb(M.glove, [0.03, -0.042, z], [0.04, -0.012, z - 0.004], r);
-      b.limb(M.glove, [0.04, -0.012, z - 0.004], [0.034, 0.016, z - 0.006], r * 0.94);
-    }
-    // thumb on the left side pointing forward
-    b.limb(M.glove, [-0.03, -0.045, z0 + 0.03], [-0.04, -0.016, z0 - 0.005], 0.0115);
-    b.limb(M.glove, [-0.04, -0.016, z0 - 0.005], [-0.036, 0.0, z0 - 0.045], 0.0102);
+    b.add(M.glove, handGeo('left'), 0.004, 0, z0);
+    b.box(M.gloveDark, 0.03, 0.004, 0.04, 0.006, -0.06, z0, 0, 0, -0.08, 0.0015); // palm mark, inside the hand: hdskin.js and weapons3p.js find the palm by it
     // wrist + forearm
-    b.limb(M.glove, [-0.01, -0.06, z0 + 0.04], [-0.04, -0.09, z0 + 0.1], 0.025, 0.029);
-    b.limb(M.sleeve, [-0.045, -0.095, z0 + 0.11], [-0.17, -0.25, z0 + 0.4], 0.035, 0.05);
-    b.cyl(M.sleeve, 0.04, 0.04, 0.035, -0.048, -0.098, z0 + 0.115, 'z', 16, false, 0.6, 0.38, 0);
+    b.limb(M.glove, [-0.052, -0.062, z0 + 0.034], [-0.06, -0.092, z0 + 0.1], 0.0275, 0.031);
+    b.limb(M.sleeve, [-0.062, -0.095, z0 + 0.11], [-0.187, -0.25, z0 + 0.4], 0.035, 0.05);
+    b.cyl(M.sleeve, 0.04, 0.04, 0.035, -0.065, -0.098, z0 + 0.115, 'z', 16, false, 0.6, 0.38, 0);
     b.base.identity();
 }

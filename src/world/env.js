@@ -17,9 +17,25 @@ import { hdEnabled } from './hdmap.js';
 export const HD_LOOK = hdEnabled();
 export const SUN_ELEV = HD_LOOK ? 26 : 38, SUN_AZ = 245; // degrees; azimuth measured from -z (north) clockwise -> 220 = south-west
 
+// Aerial perspective for every fogged material (three's fog chunks): the haze scatters the sun forward, so it glows warm
+// towards the sun and stays pale and cooler away from it, and it lies thicker near the ground. The colours scale the
+// scene's fog colour: night and weather keep working. Costs a few instructions, no pass.
+function sunHaze(sunDir) {
+  const C = THREE.ShaderChunk, v = `vec3(${sunDir.x.toFixed(4)}, ${sunDir.y.toFixed(4)}, ${sunDir.z.toFixed(4)})`;
+  C.fog_pars_vertex = C.fog_pars_vertex.replace('varying float vFogDepth;', 'varying float vFogDepth; varying vec3 vFogV;');
+  C.fog_vertex = C.fog_vertex.replace('vFogDepth = - mvPosition.z;', 'vFogDepth = - mvPosition.z; vFogV = mvPosition.xyz;');
+  C.fog_pars_fragment = C.fog_pars_fragment.replace('varying float vFogDepth;', 'varying float vFogDepth; varying vec3 vFogV;');
+  C.fog_fragment = C.fog_fragment.replace('gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );', `
+    float fogL = length( vFogV ); vec3 fogD = ( vec4( vFogV / max( fogL, 1e-3 ), 0.0 ) * viewMatrix ).xyz; // view -> world (rotation only)
+    float fogS = max( dot( fogD, ${v} ), 0.0 ), fogY = cameraPosition.y + fogD.y * fogL;
+    vec3 fogC = fogColor * mix( vec3( 0.93, 0.98, 1.06 ), vec3( 1.22, 1.06, 0.82 ), smoothstep( 0.0, 1.0, fogS ) ) * ( 1.0 + 0.9 * pow( fogS, 6.0 ) );
+    gl_FragColor.rgb = mix( gl_FragColor.rgb, fogC, clamp( fogFactor * ( 0.72 + 0.6 * exp( - max( fogY, 0.0 ) * 0.12 ) ) * ( 1.0 + 0.8 * pow( fogS, 4.0 ) ), 0.0, 1.0 ) );`);
+}
+
 export function buildAtmosphere(ctx) {
   const { scene, renderer } = ctx;
   const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - SUN_ELEV), THREE.MathUtils.degToRad(180 - SUN_AZ));
+  if (HD_LOOK) sunHaze(sunDir);
   // Sky dome
   const sky = new Sky(); sky.scale.setScalar(900);
   const u = sky.material.uniforms;
@@ -63,9 +79,9 @@ export function buildAtmosphere(ctx) {
   }
   fitShadow();
   sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.00025; sun.shadow.normalBias = 0.035; sun.shadow.radius = 2;
-  const hemi = HD_LOOK ? new THREE.HemisphereLight(0xb9cbe6, 0x8a7458, 0.6) : new THREE.HemisphereLight(0xcfe0ff, 0xb08a64, 0.95); scene.add(hemi);
+  const hemi = HD_LOOK ? new THREE.HemisphereLight(0xcdd0d4, 0xa88a62, 0.72) : new THREE.HemisphereLight(0xcfe0ff, 0xb08a64, 0.95); scene.add(hemi);
   // bounce fill from the opposite side (no shadow): lifts shaded streets so soldiers stay readable
-  const bounce = new THREE.DirectionalLight(0xffd9b0, HD_LOOK ? 0.32 : 0.55); bounce.position.set(-sunDir.x * 100, 40, -sunDir.z * 100); scene.add(bounce);
+  const bounce = new THREE.DirectionalLight(0xffd9b0, HD_LOOK ? 0.5 : 0.55); bounce.position.set(-sunDir.x * 100, 40, -sunDir.z * 100); scene.add(bounce);
   return { sky, sun, hemi, bounce, sunDir, fitShadow, rebuildEnv };
 }
 
@@ -128,7 +144,7 @@ const GradeShader = {
       float l = dot(c, vec3(0.299, 0.587, 0.114));
       c = mix(vec3(l), c, mix(1.1, 0.94, uHD));                   // saturation (HD: photographic, less candy)
       c = mix(c, c * vec3(1.04, 1.0, 0.94), smoothstep(0.4, 1.0, l)); // warm highlights
-      c = mix(c, c * mix(vec3(0.97, 0.99, 1.03), vec3(0.9, 0.97, 1.08), uHD), 1.0 - smoothstep(0.0, 0.35, l)); // cool shadows (teal / orange split in HD)
+      c = mix(c, c * mix(vec3(0.97, 0.99, 1.03), vec3(0.97, 0.985, 1.02), uHD), 1.0 - smoothstep(0.0, 0.35, l)); // cool shadows (barely in HD: the shade is lit by the sunlit walls)
       c = mix(c, c * vec3(0.8, 0.92, 1.25), uNight * (1.0 - smoothstep(0.0, 0.45, l))); // night: moonlit blue darks
       c = c + (1.0 - c) * (0.025 - 0.013 * uNight - 0.012 * uHD); // shadow lift for readability (less at night: keep the blacks)
       c = (c - 0.5) * (1.05 + 0.07 * uHD) + 0.5;

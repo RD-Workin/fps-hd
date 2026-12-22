@@ -35,6 +35,9 @@
   model sideways are dropped at load (M50). Weapon light moved under the HD handguard.
 - Killcam and spectator FPS views (hud/fpview.js) skin their own viewmodels the same way (skinViewmodel + aimFit): same HD
   weapon, hands and sight picture as the player's.
+- Hands: gloves of the soldier model, posed and baked into `handdata.js` by `scripts/weapons/hands/bake.mjs` (right on the grip, left
+  under the handguard, left on a pistol). `aEdge.w` < 5 = amount of dark leather (grip side, knuckles) read by the glove material.
+- HD guns: `wearHD` (hdskin.js) adds worn edges, scratches, uneven gloss and dust in the shader, wood gets a grain. No texture.
 - Checks: `node scripts/weapons/vmlab.cjs outdir [ids]` (lab page, no map, ~15 s per weapon: hip, ADS, reload frames, sheet_<id>.png;
   TAC=1 tactical reload), `node scripts/weapons/vmshots.cjs` (same in the real game, slow under swiftshader).
 ## API (contract + extras)
@@ -45,6 +48,7 @@
 - Audio (audio/): 'sniper' / 'sniperEnemy' shots, 'bolt' cycle; bot shots pick the sound from actor.weapon.
 ## ctx.effects
 - impact, blood, tracer, muzzleFlash(pos, dir, {player}), explosion; extras smoke, casing, dropMag, shake, clear (on 'round:start').
+- Impact : jet de poussière, nuage qui reste en suspension et éclats qui rebondissent, teintés selon la matière (`DUST`).
 ## TODO / ideas
 - HUD prompt still says "CLIC D RECHARGER" (reload is R now) — HUD owner.
 ## Lampe torche (flashlight.js, Ops de nuit)
