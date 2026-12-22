@@ -4,6 +4,7 @@
 // Same contract as the S&D object (phase, round, score, bomb, update…) so the HUD, bots, weapon and audio keep working.
 // Hostility: every actor carries `actor.ffa` (its state, see core/teams.js) => nobody is anybody's teammate. The bots
 // all wear the enemy uniform (team 'DEF'), the player keeps 'ATK'. See docs/decisions/ffa.md.
+import { armSolo } from '../bots/arms.js';
 import { createRespawnRules } from './respawn.js';
 import * as THREE from 'three';
 
@@ -86,8 +87,8 @@ export function createFfa(ctx, sd, options = {}) {
       }
       try { ctx.weapon?.resetForRound?.(); } catch (e) { console.warn(e); }
       placeCameraOnPlayer();
-      // weapon mix after the bots module handed out its own (per team) on round:start: about one sniper in six
-      for (const b of ctx.bots?.list || []) b.setWeapon?.(Math.random() < 0.16 ? 'sniper' : 'rifle');
+      // weapon mix after the bots module handed out its own (per team) on round:start
+      armSolo(ctx.bots?.list || []);
     },
     restart() { this.started = false; this.start(); },
     actorUse() { return 0; },

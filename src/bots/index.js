@@ -1,4 +1,5 @@
 // Bots module: AI soldiers (allies + enemies) for Search & Destroy. See docs/decisions/bots.md.
+import { armTeams } from './arms.js';
 import * as THREE from 'three';
 import { NavGrid } from './nav.js';
 import { Bot, DIFFICULTY } from './bot.js';
@@ -12,13 +13,9 @@ export { DIFFICULTY, SKILLS, SKILL_IDS };
 const _oc = new THREE.Vector3();
 // hitbox segment index -> body part (see Bot.updateHitboxes: torso, 2x(thigh, shin), 2x(upper arm, forearm))
 const SEG_PART = ['torso', 'thigh', 'shin', 'thigh', 'shin', 'upperArm', 'foreArm', 'upperArm', 'foreArm'];
-// weapon mix: each team usually fields one sniper (sometimes two), the rest carry rifles
 function assignWeapons(list, ctx) {
   if (ctx?.game?.mode === 'comp') return; // competitive: weapons come from the bots' purchases (game/comp.js)
-  for (const team of ['ATK', 'DEF']) {
-    const tb = list.filter(b => b.team === team).sort(() => Math.random() - 0.5);
-    tb.forEach((b, i) => b.setWeapon?.(i === 0 && Math.random() < 0.85 ? 'sniper' : i === 1 && Math.random() < 0.2 ? 'sniper' : 'rifle'));
-  }
+  armTeams(list);
 }
 
 // ray (o + t d, t in [0,max]) vs capsule segment [a,b] radius r -> t or -1 (approximate entry point)

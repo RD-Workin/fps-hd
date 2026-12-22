@@ -144,6 +144,7 @@
 .nv-kf-e .a { color: var(--ally); }
 .nv-kf-e .e { color: var(--enemy); }
 .nv-kf-e .rifle { width: 34px; height: 12px; color: #dfe8f0; }
+.nv-kf-e .wpn-ico { width: 44px; height: 18px; color: #dfe8f0; }
 .nv-kf-e .skull { width: 16px; height: 16px; color: var(--gold); }
 @keyframes nv-kf-in { from { opacity: 0; transform: translateX(24px); } }
 
