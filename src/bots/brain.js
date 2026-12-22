@@ -3,13 +3,15 @@
 import { Squads } from './squads.js';
 import { SH } from '../world/storeys.js';
 import { foes } from '../core/teams.js';
+import { Lanes } from './lanes.js';
 const rand = (a, b) => a + Math.random() * (b - a);
 const hd = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export class Brain {
-  constructor(ctx, mgr) { this.ctx = ctx; this.mgr = mgr; this.t = 0; this.squads = new Squads(this); this.spotCache = new Map(); this.roundStart(); }
+  constructor(ctx, mgr) { this.ctx = ctx; this.mgr = mgr; this.t = 0; this.squads = new Squads(this); this.lanes = new Lanes(this); this.spotCache = new Map(); this.roundStart(); }
 
   roundStart() {
+    this.lanes.reset();
     const sites = this.sites();
     this.plan = { liveAt: null, squads: null, member: new Map(), site: sites.length ? sites[Math.random() * sites.length | 0].name : null, via: new Map(), viaDone: new Set(), plantPt: null, roles: null, crouch: new Map() };
     this.threat = {}; for (const s of sites) this.threat[s.name] = -100; this.guardCache = new Map();
@@ -27,8 +29,12 @@ export class Brain {
     if ((this.t -= dt) > 0) return; this.t = 0.4;
     const { ctx } = this, game = ctx.game, nav = this.mgr.nav;
     if (this.mgr.goalProvider) { if (nav) this.mgr.goalProvider(this.mgr.list.filter(b => b.alive)); return; } // zombie mode
-    if (game?.mode === 'ffa' || game?.mode === 'tdm') { // Mêlée générale, Match à mort par équipe: no objective but the enemy
-      if (nav && game.phase === 'live') this.assignHunt(this.mgr.list.filter(b => b.alive)); return;
+    if (game?.mode === 'ffa' || game?.mode === 'tdm') { // no objective but the enemy
+      if (!nav) return;
+      const live = game.phase === 'live', bots = this.mgr.list.filter(b => b.alive);
+      if (game.mode === 'tdm') live ? this.lanes.assign(bots) : this.lanes.build(); // zones cut during the countdown
+      else if (live) this.assignHunt(bots);
+      return;
     }
     if (!game || !nav || !this.sites().length) return;
     const bots = this.mgr.list.filter(b => b.alive);
@@ -44,7 +50,7 @@ export class Brain {
     this.spreadGoals(atk); this.spreadGoals(def);
   }
 
-  // Modes without objective: each bot goes hunting. It roughly knows where the nearest enemy is (a few
+  // Mêlée générale: each bot goes hunting. It roughly knows where the nearest enemy is (a few
   // metres of error, less when few are left) and walks there, sometimes it roams instead; it keeps a destination 6-12 s
   // or until it gets there. Fights themselves are handled by bot.js (target = closest visible foe, then hunt).
   assignHunt(bots) {
