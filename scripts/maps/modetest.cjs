@@ -1,8 +1,8 @@
-// node scripts/maps/modetest.cjs <carte> [seconds] : for each mode (sd, ctf, zombie, ffa) start a game and simulate N seconds of
+// node scripts/maps/modetest.cjs <carte> [seconds] : for each mode (sd, ctf, zombie, ffa, tdm) start a game and simulate N seconds of
 // game time with fixed 1/30 s steps (no rendering in between), then report the state. Rendering is stopped (ctx.paused).
 const { chromium } = require('playwright');
 (async () => {
-  const [map = 'port', secs = '120', modes = 'sd,ctf,zombie,ffa'] = process.argv.slice(2);
+  const [map = 'port', secs = '120', modes = 'sd,ctf,zombie,ffa,tdm'] = process.argv.slice(2);
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-proxy-server'] });
   const p = await b.newPage({ viewport: { width: 320, height: 180 } }); const errs = [];
   p.on('pageerror', e => errs.push(e.message + ' ' + (e.stack || '').split('\n').slice(1, 3).join(' ')));
@@ -16,7 +16,7 @@ const { chromium } = require('playwright');
       g.setMode(mode); if (g.started) g.restart?.(); else g.start();
       if (mode === 'sd') g.setTeamSizes?.(4, 5);
       c.paused = true; // stop the rAF simulation; we step by hand
-      const ev = []; const offs = ['round:end', 'bomb:planted', 'bomb:defused', 'bomb:exploded', 'flag:captured', 'flag:taken', 'zombie:wave', 'zombie:cleared', 'match:end', 'actor:killed'].map(n => c.events.on(n, e => ev.push(n)));
+      const ev = []; const offs = ['round:end', 'bomb:planted', 'bomb:defused', 'bomb:exploded', 'flag:captured', 'flag:taken', 'zombie:wave', 'zombie:cleared', 'match:end', 'actor:killed', 'player:respawn', 'actor:respawn'].map(n => c.events.on(n, e => ev.push(n)));
       const dt = 1 / 30, steps = Math.round(secs / dt), last = new Map(), still = new Map();
       for (let i = 0; i < steps; i++) {
         c.time += dt; c.player.update(dt); c.bots.update(dt); c.weapon.update(dt); g.update(dt); c.paused = false; c.grenades?.update?.(dt); c.paused = true; c.effects?.update?.(dt);

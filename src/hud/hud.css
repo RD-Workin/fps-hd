@@ -615,3 +615,8 @@
 .nv-hud .nv-btn.sec.nv-pf { background: rgba(64, 217, 255, .32); color: #fff; }
 /* Compétitif: format row only in that mode */
 .nv-menu:not(.m-comp) [data-only="comp"] { display: none; }
+
+/* Match à mort par équipe (mode 'tdm'): team scores in points, bar towards the target score (--k) */
+.nv-hud.is-tdm .nv-wins, .nv-hud.is-tdm .nv-bombpill, .nv-hud.is-tdm .nv-flags { display: none; }
+.nv-hud.is-tdm .nv-tm::after { content: ''; height: 4px; background: linear-gradient(90deg, var(--ally) var(--k, 0%), rgba(255, 255, 255, .16) 0); }
+.nv-hud.is-tdm .nv-tm.them::after { background: linear-gradient(270deg, var(--enemy) var(--k, 0%), rgba(255, 255, 255, .16) 0); }

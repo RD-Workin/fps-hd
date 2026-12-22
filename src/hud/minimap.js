@@ -15,9 +15,10 @@ export function createMinimap(ctx, canvas, zoneEl) {
   const C = SIZE / 2, R = SIZE / 2;
   let zoom = 1; // N: 1 = close (≈ 33 m), 0.36 = wide (≈ 90 m); the whole map is the tactical panel (bigmap.js)
 
+  const sites = () => (ctx.game?.mode === 'tdm' ? [] : ctx.world?.bombSites || []); // nothing to plant in a team deathmatch
   function signature() {
     const cols = ctx.world?.minimap?.colliders || ctx.physics?.colliders || [];
-    return cols.length + ':' + (ctx.world?.bombSites || []).map(s => s.name).join('');
+    return cols.length + ':' + sites().map(s => s.name).join('');
   }
 
   function computeBounds(cols) {
@@ -46,7 +47,7 @@ export function createMinimap(ctx, canvas, zoneEl) {
     for (let z = Math.ceil(bb.minZ / 10) * 10; z <= bb.maxZ; z += 10) { o.moveTo(bb.minX, z); o.lineTo(bb.maxX, z); }
     o.stroke();
     // sites
-    for (const s of ctx.world?.bombSites || []) {
+    for (const s of sites()) {
       const r = s.radius || 6;
       o.fillStyle = 'rgba(255, 190, 60, .13)'; o.strokeStyle = 'rgba(255, 200, 80, .6)'; o.lineWidth = 1.4 / S;
       o.setLineDash([3 / S, 2.5 / S]);
@@ -74,7 +75,7 @@ export function createMinimap(ctx, canvas, zoneEl) {
 
   function zoneName(p) {
     let best = null, bd = 1e9;
-    for (const s of ctx.world?.bombSites || []) {
+    for (const s of sites()) {
       const d = Math.hypot(p.x - s.center.x, p.z - s.center.z);
       if (d < (s.radius || 6) + 1.5) return 'Site ' + s.name;
     }
@@ -116,7 +117,7 @@ export function createMinimap(ctx, canvas, zoneEl) {
 
     // site letters (upright)
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    for (const s of ctx.world?.bombSites || []) {
+    for (const s of sites()) {
       toMini(s.center.x, s.center.z, pt);
       const dx = pt.x - C, dy = pt.y - C, d = Math.hypot(dx, dy), lim = R - 13;
       if (d > lim) { pt.x = C + dx / d * lim; pt.y = C + dy / d * lim; }
