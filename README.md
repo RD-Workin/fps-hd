@@ -13,11 +13,11 @@ Version en ligne : https://rd-workin.github.io/fps-hd/ (redéployée automatique
 par `.github/workflows/pages.yml` ; activer une fois Settings > Pages > Source = « GitHub Actions »).
 
 Contrôles : ZQSD (AZERTY) se déplacer · souris viser · clic gauche tirer · clic droit viser · R recharger · E poser/désamorcer · passer sur un cadavre = munitions ·
-Maj sprinter (endurance limitée) · W marcher sans bruit · Espace sauter · C s'accroupir · V grenade · G fumigène · T flash · 1 arme principale, 2 pistolet (ou molette) · Tab scores · B boutique (Compétitif) · X lâcher l'arme (Compétitif) / mort : maintenir X = avance rapide · H lâcher la bombe · E ramasser l'arme visée · mort : clic/Espace allié suivant, V ou clic droit vue FPS de l'allié · M couper le son · F3 compteur de perfs · Échap pause.
+Maj sprinter (endurance limitée) · W marcher sans bruit · Espace sauter · C s'accroupir · V grenade · G fumigène · T flash · A lancer le drone · 1 arme principale, 2 pistolet (ou molette) · Tab scores · B boutique (Compétitif) · X lâcher l'arme (Compétitif) / mort : maintenir X = avance rapide · H lâcher la bombe · E ramasser l'arme visée · mort : clic/Espace allié suivant, V ou clic droit vue FPS de l'allié · M couper le son · F3 compteur de perfs · Échap pause.
 Toutes les touches du clavier se changent dans RÉGLAGES > COMMANDES.
 
 Manette (Xbox, PlayStation, la plupart des manettes USB / Bluetooth) : stick gauche se déplacer (incliner peu = marcher) · stick droit viser · RT tirer ·
-LT viser · A sauter · B s'accroupir · X recharger · Y poser/désamorcer · LB fumigène · RB flash · R3 grenade (boutique pendant l'achat) · L3 en courant sprint · croix ←/→ arme, ↑ carte, ↓ lampe · Vue scores · Menu pause.
+LT viser · A sauter · B s'accroupir · X recharger · Y poser/désamorcer · LB fumigène · RB flash · R3 grenade (boutique pendant l'achat) · L3 en courant sprint · croix ←/→ arme, ↑ carte, ↓ drone s'il est prêt, sinon lampe · Vue scores · Menu pause.
 Les menus se parcourent aussi à la manette (A choisir, B retour). Aide à la visée et vibrations réglables.
 
 Menu RÉGLAGES : qualité graphique (basse, moyenne, haute), résolution de rendu, champ de vision, compteur d'i/s, réticule (couleur, taille, point), viser et s'accroupir en maintenant ou en basculant, sensibilité en visée, sensibilité souris
@@ -26,6 +26,9 @@ et manette, axe vertical inversé, volume et musique. Météo au choix dans la p
 
 Équipement : hors Compétitif, on choisit son arme principale parmi les 9 de l'arsenal (compte à rebours de début de manche ou attente de
 réapparition : molette ou ← →, à la manette croix ← →) ; le pistolet de base du camp est toujours en deuxième arme.
+
+Drone : 3 éliminations d'affilée sans mourir donnent un drone ; lancé avec A, il montre tous les adversaires sur la minimap et la carte pendant
+15 s (tous les modes sauf Zombies). Voir [docs/decisions/drone.md](docs/decisions/drone.md).
 
 Modes (au choix dans le menu). La santé remonte après 6 s sans dégât, sauf en Compétitif :
 - Recherche & Destruction : 10 contre 10, tir allié activé, camp de départ et difficulté des ennemis (Recrue, Normal, Vétéran) au choix, changement de camp à la mi-temps.

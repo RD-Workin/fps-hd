@@ -4,7 +4,7 @@
 // one-shot actions dispatch a synthetic keydown/keyup on window (grenades, lamp, weapon choice, map zoom, spectator…
 // all keep their own listeners), the right stick feeds input.mouseDX/DY, the triggers fire / aim.
 //   LS move (light tilt = walk, L3 = sprint until the stick is released) · RS aim · RT fire · LT aim down sights · A jump · B crouch · X reload · Y plant / defuse
-//   (hold) + spectator view · LB smoke · RB flash · D-pad ← → weapon (buy time), ↑ map zoom, ↓ lamp · View scores (hold) ·
+//   (hold) + spectator view · LB smoke · RB flash · D-pad ← → weapon (buy time), ↑ map zoom, ↓ recon drone when one is ready, else lamp · View scores (hold) ·
 //   Menu pause. R3 buy menu (Compétitif, hud/shop.js: then ← → = items 1 / 2, B / R3 closes) and frag grenade when the shop is not available). Light aim slow-down over an enemy (« Aide à la visée », off in the settings).
 // Without pointer lock the game is paused: playing with the pad uses input.padLocked instead (input.requestLock() picks
 // it when the pad was used last). In menus the HUD reads gamepad.nav (edge-triggered directions / buttons).
@@ -13,7 +13,7 @@ const BTN = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU:
 // buttons that become keyboard keys while playing: [button, code, key]
 const KEYMAP = [
   [BTN.A, 'Space', ' '], [BTN.B, 'KeyC', 'c'], [BTN.X, 'KeyR', 'r'], [BTN.Y, 'KeyE', 'e'], [BTN.LB, 'KeyG', 'g'], [BTN.RB, 'KeyT', 't'],
-  [BTN.LEFT, 'Digit1', '1'], [BTN.RIGHT, 'Digit2', '2'], [BTN.UP, 'KeyN', 'n'], [BTN.DOWN, 'KeyF', 'f'], [BTN.VIEW, 'Tab', 'Tab'], 
+  [BTN.LEFT, 'Digit1', '1'], [BTN.RIGHT, 'Digit2', '2'], [BTN.UP, 'KeyN', 'n'], [BTN.VIEW, 'Tab', 'Tab'], 
 ];
 
 export function createGamepad(ctx) {
@@ -49,7 +49,7 @@ export function createGamepad(ctx) {
   function release(code, k) { if (!held.has(code)) return; held.delete(code); key('keyup', code, k); }
   function releaseAll() {
     for (const [, code, k] of KEYMAP) release(code, k);
-    for (const c of ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ShiftLeft', 'KeyZ', 'KeyX', 'KeyB', 'KeyV']) release(c, '');
+    for (const c of ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ShiftLeft', 'KeyZ', 'KeyX', 'KeyB', 'KeyV', 'KeyQ', 'KeyF']) release(c, '');
     sprint = false;
     if (padFire) { input.fireDown = false; padFire = false; } if (padAim) { input.aimDown = false; padAim = false; }
   }
@@ -86,6 +86,8 @@ export function createGamepad(ctx) {
       // R3: buy menu during the buy time, else frag grenade (hold)
       const shopKey = ctx.shop?.open || !!ctx.game?.economy?.canBuyNow?.(ctx.player);
       if (edge(BTN.R3)) press(shopKey ? 'KeyB' : 'KeyV', ''); else if (!now[BTN.R3]) { release('KeyB', 'b'); release('KeyV', 'v'); }
+      // D-pad ↓: launch the recon drone when one is ready, else the lamp
+      if (edge(BTN.DOWN)) press(ctx.drone?.canLaunch ? 'KeyQ' : 'KeyF', ''); else if (!now[BTN.DOWN]) { release('KeyQ', 'q'); release('KeyF', 'f'); }
       for (const [code, on] of [['KeyW', ly < -0.35 * mag && mag > 0], ['KeyS', ly > 0.35 * mag && mag > 0], ['KeyA', lx < -0.35 * mag && mag > 0], ['KeyD', lx > 0.35 * mag && mag > 0], ['KeyZ', mag > 0 && mag < 0.55], ['ShiftLeft', sprint]]) {
         if (on) press(code, ''); else release(code, '');
       }

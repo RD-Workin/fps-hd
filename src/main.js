@@ -8,6 +8,7 @@ import { createWorld } from './world/index.js';
 import { createWeapon } from './weapon/index.js';
 import { createBots } from './bots/index.js';
 import { createGame } from './game/index.js';
+import { createDrone } from './game/drone.js';
 import { createHud } from './hud/index.js';
 import { createAudio } from './audio/index.js';
 import { createGrenades } from './grenades/index.js';
@@ -57,6 +58,7 @@ ctx.worldChunks = chunkStatics(scene, { bounds: ctx.world.bounds }); // perf: ma
 ctx.weapon = createWeapon(ctx);   // viewmodel, shooting, recoil, reload, effects
 ctx.bots = createBots(ctx);       // AI actors
 ctx.game = createGame(ctx);       // Search & Destroy rules
+ctx.drone = createDrone(ctx);     // recon drone earned every 3 kills in a row (key A)
 ctx.grenades = createGrenades(ctx); // smoke + flash grenades (player keys G / T, bots use them too)
 ctx.audio = createAudio(ctx);     // Web Audio: weapon, steps, bomb, UI (mute: M)
 ctx.hud = createHud(ctx);         // DOM HUD, minimap, hitmarkers, menus
@@ -148,6 +150,7 @@ function frame() {
       const tb = performance.now(); ctx.bots.update(dt); var botsMs = performance.now() - tb;
       ctx.weapon.update(dt);
       ctx.game.update(dt);
+      ctx.drone.update();
     }
     if (i < steps - 1) { ctx.grenades.update(dt); ctx.effects?.update?.(dt); }
   }

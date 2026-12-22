@@ -11,6 +11,7 @@ import { createKillcam } from './killcam.js';
 import { createSpecView } from './specview.js';
 import { createPadNav } from './padnav.js';
 import { createShop } from './shop.js';
+import { createDroneHud } from './drone.js';
 import { createFastForward } from './fastforward.js';
 import { foes } from '../core/teams.js';
 import { MAPS, MAP_ID, switchMap } from '../world/maps/index.js';
@@ -37,7 +38,7 @@ function arcPath() {
 // key list of the menus: [canonical code(s) or fixed text, label]; codes show the key currently bound (core/keybinds.js)
 const KEYS = [
   [['KeyW', 'KeyA', 'KeyS', 'KeyD'], 'Se déplacer'], ['Souris', 'Regarder'], ['Clic G', 'Tirer'], ['Clic D', 'Viser'], [['ShiftLeft'], 'Sprinter'], [['KeyZ'], 'Marcher sans bruit'], [['Space'], 'Sauter'], [['KeyC'], 'S\'accroupir'],
-  [['KeyR'], 'Recharger'], ['1 / 2', 'Arme (préparation)'], [['KeyV'], 'Grenade (maintenir)'], [['KeyG'], 'Fumigène (maintenir)'], [['KeyT'], 'Flash (maintenir)'], ['Clic D', 'Lancer court'],
+  [['KeyR'], 'Recharger'], ['1 / 2', 'Arme (préparation)'], [['KeyV'], 'Grenade (maintenir)'], [['KeyG'], 'Fumigène (maintenir)'], [['KeyT'], 'Flash (maintenir)'], [['KeyQ'], 'Drone (3 éliminations d\'affilée)'], ['Clic D', 'Lancer court'],
   [['KeyE'], 'Poser / désamorcer · ramasser'], [['KeyX'], 'Lâcher l\'arme · mort : avance rapide'], [['KeyH'], 'Lâcher la bombe'], [['KeyB'], 'Boutique (compétitif)'], [['KeyF'], 'Lampe (nuit)'], ['Cadavre', 'Munitions'],
   [['Tab'], 'Scores'], [['KeyN'], 'Dézoomer la carte'], ['M', 'Couper le son'], ['Échap', 'Pause'],
 ];
@@ -47,7 +48,7 @@ function markup() {
   const padKeys = [
     ['Stick G', 'Se déplacer (incliner peu = marcher)'], ['Stick D', 'Viser'], ['RT', 'Tirer'], ['LT', 'Viser (ADS)'], ['A', 'Sauter'], ['B', 'S\'accroupir'],
     ['X', 'Recharger'], ['Y', 'Poser / désamorcer (maintenir)'], ['LB', 'Fumigène (maintenir)'], ['RB', 'Flash (maintenir)'], ['R3', 'Grenade (maintenir) · boutique (Compétitif)'], ['← / →', 'Arme (préparation)'],
-    ['↑', 'Dézoomer la carte'], ['↓', 'Lampe (nuit)'], ['Vue', 'Scores'], ['L3', 'En courant : sprint · arrêté : lâcher l\'arme · mort : avance rapide'], ['Menu', 'Pause'],
+    ['↑', 'Dézoomer la carte'], ['↓', 'Drone s\'il est prêt · sinon lampe (nuit)'], ['Vue', 'Scores'], ['L3', 'En courant : sprint · arrêté : lâcher l\'arme · mort : avance rapide'], ['Menu', 'Pause'],
   ].map(([k, l]) => `<div class="nv-key"><kbd class="wide">${k}</kbd>${l}</div>`).join('');
   const arcs = Array.from({ length: ARC_N }, () =>
     `<svg class="nv-arc" viewBox="0 0 340 340"><defs><radialGradient id="nvdg" cx="170" cy="170" r="${ARC_R}" gradientUnits="userSpaceOnUse">` +
@@ -634,6 +635,7 @@ export function createHud(ctx) {
     while (E.toasts.children.length > 3) E.toasts.firstChild.remove();
     setTimeout(() => { t.classList.add('gone'); setTimeout(() => t.remove(), 520); }, 2600);
   }
+  const droneHud = createDroneHud(ctx, root, { toast, keyLabel: keyL });
   const bq = []; let bTimer = 0, bOn = false;
   function banner(kind, k, t, s, dur = 2.6, urgent = false) {
     const b = { kind, k, t, s, dur };
@@ -1025,6 +1027,7 @@ export function createHud(ctx) {
     killcam?.update(dt);
     if (!ctx.paused || menuMode !== 'main') minimap?.update?.(dt);
     bigmap?.update?.(dt);
+    droneHud.update();
     if (memo(root, 'bigmap', !!bigmap?.open)) root.classList.toggle('is-bigmap', !!bigmap?.open);
   }
   let matchExitScheduled = false;

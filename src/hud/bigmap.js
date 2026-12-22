@@ -10,7 +10,7 @@ export function createBigMap(ctx, root) {
   const el = document.createElement('div');
   el.className = 'nv-bigmap';
   el.innerHTML = `<div class="nv-bm-head"><b>CARTE</b><span class="nv-bm-obj"></span></div><canvas></canvas>
-    <div class="nv-bm-leg"><i class="me"></i><b class="nv-bm-me">Vous</b><i class="al"></i>Alliés<i class="en"></i>Ennemi repéré (tir)<i class="si"></i>Site visé<i class="bo"></i>Bombe<span>N : revenir à la minimap</span></div>`;
+    <div class="nv-bm-leg"><i class="me"></i><b class="nv-bm-me">Vous</b><i class="al"></i>Alliés<i class="en"></i>Ennemi repéré (tir, drone)<i class="si"></i>Site visé<i class="bo"></i>Bombe<span>N : revenir à la minimap</span></div>`;
   root.appendChild(el);
   const cv = el.querySelector('canvas'), g = cv.getContext('2d'), objEl = el.querySelector('.nv-bm-obj'), meEl = el.querySelector('.nv-bm-me');
   let open = false, acc = 1, sig = '', off = null, bb = null, W = 0, H = 0, dpr = 1;
@@ -96,11 +96,12 @@ export function createBigMap(ctx, root) {
       g.fillStyle = `rgba(200, 205, 210, ${(0.5 * d).toFixed(2)})`; g.beginPath(); g.arc(X(c.center.x), Y(c.center.z), ctx.grenades.smokeRadius(c) * k, 0, Math.PI * 2); g.fill();
     }
     const now = ctx.time || 0, actors = ctx.actors || [];
-    // enemies heard firing in the last 3 s
+    // enemies heard firing in the last 3 s, or all of them while the recon drone flies
+    const scan = !!ctx.drone?.active;
     for (const a of actors) {
       if (a === v || a === p || a.team === p.team || !a.alive) continue;
-      const since = now - (a.lastShotTime ?? -1e9); if (since < 0 || since > 3) continue;
-      g.globalAlpha = 1 - since / 3.5;
+      const since = now - (a.lastShotTime ?? -1e9); if (!scan && (since < 0 || since > 3)) continue;
+      g.globalAlpha = scan ? 1 : 1 - since / 3.5;
       g.fillStyle = 'rgba(255, 60, 60, .3)'; g.beginPath(); g.arc(X(a.position.x), Y(a.position.z), 9, 0, Math.PI * 2); g.fill();
       g.fillStyle = ENEMY; g.beginPath(); g.arc(X(a.position.x), Y(a.position.z), 4.5, 0, Math.PI * 2); g.fill();
       g.globalAlpha = 1;
@@ -173,7 +174,7 @@ export function createBigMap(ctx, root) {
       const s = cols().length + ':' + (ctx.game?.mode || '') + ':' + (ctx.world?.bounds?.maxX || 0);
       if (s !== sig || !off) { sig = s; try { buildStatic(); } catch (e) { console.warn('[hud] bigmap static', e); } }
       acc += dt;
-      if (acc >= 1 / 20) { acc = 0; objEl.textContent = objectiveText(); draw(); }
+      if (acc >= 1 / 20) { acc = 0; objEl.textContent = objectiveText() + (ctx.drone?.active ? ` · Drone : ${Math.ceil(ctx.drone.timeLeft)} s` : ''); draw(); }
     },
     get open() { return open; },
     show(v) { hold = !!v; },
