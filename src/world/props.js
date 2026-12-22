@@ -206,7 +206,7 @@ export function createKit(G, Tx, T, physics, addSolid, scene) {
   {
     const g = new THREE.SphereGeometry(0.5, 10, 6); g.scale(0.56, 0.2, 0.34);
     const m = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ map: Tx.sand.map, normalMap: Tx.sand.normalMap, color: 0xc8b48a, roughness: 1 }), bags.length);
-    bags.forEach(([x, y, z, ry], i) => m.setMatrixAt(i, mat4(x, y, z, ry + (r() - 0.5) * 0.15, 1, 1 + (r() - 0.5) * 0.2, 1))); out.push(m);
+    bags.forEach(([x, y, z, ry], i) => m.setMatrixAt(i, mat4(x, y, z, ry + (r() - 0.5) * 0.15, 1, 1 + (r() - 0.5) * 0.2, 1))); m.name = 'props_sandbags'; out.push(m);
   }
   for (const m of out) { m.castShadow = m.receiveShadow = true; m.instanceMatrix.needsUpdate = true; scene.add(m); }
     return { waterMat };

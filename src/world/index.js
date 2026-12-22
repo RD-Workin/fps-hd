@@ -23,6 +23,7 @@ import { hdEnabled, loadHDMap, DETAIL } from './hdmap.js';
 import { buildGroundMask, createHDDetail } from './hddetail.js';
 import { createHDProps } from './hdprops.js';
 import { chunkStatics } from '../core/chunks.js';
+import { buildShots, loadFit, applyFit } from './shots.js';
 import { releaseHidden, prewarm } from './gpuMemory.js';
 
 export function createWorld(ctx) {
@@ -63,7 +64,7 @@ export function createWorld(ctx) {
   const T = createTerrain();
   const navColliders = [];
   function addSolid(box, material, o = {}) {
-    if (!o.navOnly) physics.add(box, material, null);
+    if (!o.navOnly) { const c = physics.add(box, material, null); if (o.floor || o.invisible) physics.addBase(c, o.invisible); }
     if (o.floor || o.noNav) return;
     const cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2;
     const f = T.floorAt(cx, cz);
@@ -143,6 +144,7 @@ export function createWorld(ctx) {
   let hdLoad = Promise.resolve(); // settles when the photoreal map is in (or has failed: procedural look kept)
   if (hdEnabled()) {
     const scat = fetch((import.meta.env?.BASE_URL ?? '/') + 'assets/world/map/scatter.json').then(r => r.ok ? r.json() : []).catch(() => []);
+    const fit = loadFit();
     hdLoad = Promise.all([loadHDMap({ scene, renderer }), scat.then(l => { HDP.scatter(l); return HDP.load({ scene, renderer }); })]).then(([root, props]) => {
       for (const n of ['props_crates', 'props_barrels']) { const m = scene.getObjectByName(n); if (m) m.visible = false; }
       console.log('[world] HD props', props.userData.count, 'tris', props.userData.tris);
@@ -171,7 +173,10 @@ export function createWorld(ctx) {
         .then(d => { hdDetail = d; scene.add(d.group); noAO.push(...d.noAO); weather.addMats(d.mats); SH.reset(); shadowDirty = true; console.log('[world] HD detail', JSON.stringify(d.stats)); })
         .catch(e => console.warn('[world] HD detail not loaded', e));
       ctx.events?.emit?.('world:hd', root);
-      return Promise.all([...reskins, detail]).catch(() => {}).then(() => {
+      return Promise.all([...reskins, detail]).catch(() => {}).then(() => fit).then(fitted => {
+        applyFit(physics, fitted, addSolid); // walking colliders: as close to the models
+        world.shots = buildShots({ scene, physics, camera: ctx.camera, debris, breakables }); // bullets and sight lines follow what is drawn
+        console.log('[world] shots', JSON.stringify(world.shots));
         const hiddenRoots = [legacy, ...['props_crates', 'props_barrels'].map(n => scene.getObjectByName(n))];
         const freed = releaseHidden(scene, hiddenRoots);
         console.log('[world] freed', freed.textures, 'textures (~' + freed.mb + ' MB) and', freed.geometries, 'geometries of the hidden procedural look');

@@ -34,6 +34,7 @@ ctx.gamepad  manette (core/gamepad.js): connected, name, nav (menus), sens, aimA
              ctx.input (keys, mouseDX/DY, fire/aim). Synthetic keydown/keyup on window for one-shot actions.
 ctx.physics  colliders: [{box: Box3, material, mesh}] ; add(box, material, mesh) ;
              raycast(origin, dirNormalized, maxDist) -> {point, normal, distance, collider} | null ;
+             (raycast / lineOfSight follow the drawn triangles once the HD map is in; boxcast = the walking boxes; see world.md)
              lineOfSight(a, b) -> bool ; moveActor(pos, vel, dt, radius, height) -> {onGround} ; groundHeight(...)
 ctx.combat   applyDamage(target, amount, attacker, {headshot, fromPos}) -> killed:bool  (no friendly fire;
              emits 'player:damaged', 'actor:killed', 'player:died'; calls target.onDeath?.(attacker, opts))

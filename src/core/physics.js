@@ -8,7 +8,7 @@ import * as THREE from 'three';
 // (same per-box maths, candidates visited in array order, same tie-break on equal distances).
 const CELL = 4;
 export class Physics {
-  constructor() { this.colliders = []; this.gravity = 22; this._g = null; this._cand = []; }
+  constructor() { this.colliders = []; this.gravity = 22; this._g = null; this._cand = []; this.shape = null; this.movable = null; this.barriers = []; this.base = null; }
   add(box, material = 'concrete', mesh = null) { const c = { box, material, mesh }; this.colliders.push(c); return c; }
   invalidate() { this._g = null; }
 
@@ -36,9 +36,31 @@ export class Physics {
     return out;
   }
 
+  // What bullets, eyes and grenades meet. Once the photoreal map is in (setShape), the drawn triangles (core/shape.js) plus
+  // the breakable props (`movable`); before that, or without it (?hd=0), the boxes. Same result either way:
+  // { point, normal, distance, collider } or null; dir must be normalized.
+  setShape(shape, movable) { this.shape = shape; this.movable = movable; }
+  raycast(origin, dir, maxDist = 1000) {
+    if (!this.shape) return this.boxcast(origin, dir, maxDist);
+    const S = this.shape, d = S.cast(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, maxDist), m = this.movable?.raycast(origin, dir, Math.min(d, maxDist));
+    if (m) return m; if (d === Infinity) return null;
+    return { distance: d, normal: S.normal(dir.x, dir.y, dir.z, new THREE.Vector3()), collider: S.kind, point: origin.clone().addScaledVector(dir, d) };
+  }
+  // Same for something thrown: the floors (a grenade rolling into a corner must not slip under a step) and the edges of the
+  // map that nothing shows (sea wall) also stop it. addBase: called by the world for those boxes.
+  addBase(c, invisible) { (this.base ||= new Physics()).colliders.push(c); if (invisible) this.barriers.push(c); }
+  throwcast(origin, dir, maxDist) {
+    const h = this.raycast(origin, dir, maxDist); if (!this.shape || !this.base) return h;
+    return this.base.boxcast(origin, dir, h ? h.distance : maxDist) || h;
+  }
+  // a small ball squeezed into a floor (bounced off the underside of a low prop) comes back on top of it
+  liftOut(p, r) {
+    if (!this.shape || !this.base) return;
+    for (const i of this.base._query(p.x, p.z, p.x, p.z)) { const b = this.base.colliders[i].box; if (b.containsPoint(p) && b.max.y - p.y < 0.5) p.y = b.max.y + r; }
+  }
   // Ray vs boxes (slab method), walking the grid cells along the ray (DDA). dir must be normalized.
   // Returns { point, normal, distance, collider } or null.
-  raycast(origin, dir, maxDist = 1000) {
+  boxcast(origin, dir, maxDist = 1000) {
     const g = this._grid(); if (!g.n) return null;
     const ox = origin.x, oy = origin.y, oz = origin.z, dx = dir.x, dz = dir.z;
     const ix = 1 / dir.x, iy = 1 / dir.y, iz = 1 / dir.z;
@@ -88,7 +110,9 @@ export class Physics {
   // true if nothing static blocks the segment a->b
   lineOfSight(a, b) {
     const d = _d.subVectors(b, a); const len = d.length(); if (len < 1e-4) return true;
-    d.divideScalar(len); return !this.raycast(a, d, len - 0.05);
+    d.divideScalar(len);
+    if (!this.shape) return !this.boxcast(a, d, len - 0.05);
+    return this.shape.cast(a.x, a.y, a.z, d.x, d.y, d.z, len - 0.05, true) === Infinity && !this.movable?.raycast(a, d, len - 0.05);
   }
   // Highest floor (box top) under (x,z) at or below y+stepUp. Returns -Infinity if none.
   groundHeight(x, z, y, radius = 0.3, stepUp = 0.45) {

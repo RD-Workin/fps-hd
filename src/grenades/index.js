@@ -169,9 +169,9 @@ export function createGrenades(ctx) {
     const len = v.length() * dt; let bounce = 0;
     if (len > 1e-6) {
       _d.copy(v).normalize();
-      const hit = physics.raycast(p, _d, len + R);
+      const hit = physics.throwcast(p, _d, len + R);
       if (hit && hit.distance <= len + R) {
-        p.copy(hit.point).addScaledVector(hit.normal, R + 0.002);
+        p.copy(hit.point).addScaledVector(hit.normal, R + 0.002); physics.liftOut(p, R);
         const vn = v.dot(hit.normal);
         if (vn < 0) {
           bounce = -vn;
