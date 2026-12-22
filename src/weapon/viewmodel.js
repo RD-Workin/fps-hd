@@ -12,7 +12,7 @@ import { HANDS } from './handdata.js';
 const NOWEAR = 500, BIG = 1000;
 // Viewmodel projection (own FOV, less fisheye than the 75° world camera). Shared uniform, updated by index.js.
 export const VM_PROJ = { value: new THREE.Matrix4() };
-const VM_POS = '#include <project_vertex>\ngl_Position = uVmProj * mvPosition;\ngl_Position.z = gl_Position.z * 0.04 - 0.96 * gl_Position.w;';
+export const VM_POS = '#include <project_vertex>\ngl_Position = uVmProj * mvPosition;\ngl_Position.z = gl_Position.z * 0.04 - 0.96 * gl_Position.w;';
 const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
 const _s = new THREE.Vector3(), _p = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 
@@ -404,7 +404,7 @@ export function makeMuzzle(rifle, y, z, size = 1) {
   return { muzzle, flash, star };
 }
 
-// a hand of the soldier model, posed and baked by scripts/weapons/hands/bake.mjs ('right' | 'left' | 'pistol')
+// a hand of the soldier model, posed and baked in handdata.js, fallback of arms.js ('right' | 'left' | 'pistol')
 const handGeos = {};
 export function handGeo(k) {
   if (!handGeos[k]) {

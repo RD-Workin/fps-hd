@@ -10,7 +10,7 @@ const { chromium } = require('playwright');
   const p = await b.newPage({ viewport: { width: 960, height: 540 } });
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await p.goto('http://localhost:5199/scripts/weapons/lab/index.html');
-  await p.waitForFunction(() => window.lab && window.lab.ready, null, { timeout: 120000 });
+  await p.waitForFunction(() => window.lab && window.lab.ready, null, { timeout: 60000 });
   const shot = async name => { await p.waitForTimeout(120); await p.screenshot({ path: `${out}/${name}.png` }); };
   for (const id of ids) {
     await p.evaluate(id => { lab.ctx.input.aimDown = false; lab.give(id); }, id); await shot(`${id}_hip`);

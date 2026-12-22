@@ -40,8 +40,8 @@
 - `def.feel` (index.js FEEL): per-weapon look lag, walk bob, strafe roll, recoil shove, draw time, aim speed. SR-8 only for now.
 - Killcam and spectator FPS views (hud/fpview.js) skin their own viewmodels the same way (skinViewmodel + aimFit): same HD
   weapon, hands and sight picture as the player's.
-- Hands: gloves of the soldier model, posed and baked into `handdata.js` by `scripts/weapons/hands/bake.mjs` (right on the grip, left
-  under the handguard, left on a pistol). `aEdge.w` < 5 = amount of dark leather (grip side, knuckles) read by the glove material.
+- Arms and hands: `arms.js`, the `Arms` mesh of the player's side (soldiers/), IK to the points of hdskin.js, fingers by grip type (soldiers.md).
+  `ANCHOR.straight` / `ANCHOR.pull` for straight stocks and side magazines. `handdata.js` gloves = fallback if the soldiers do not load.
 - HD guns: `wearHD` (hdskin.js) adds worn edges, scratches, uneven gloss and dust in the shader, wood gets a grain. No texture.
 - Checks: `node scripts/weapons/vmlab.cjs outdir [ids]` (lab page, no map, ~15 s per weapon: hip, ADS, reload frames, sheet_<id>.png;
   TAC=1 tactical reload), `node scripts/weapons/vmshots.cjs` (same in the real game, slow under swiftshader).

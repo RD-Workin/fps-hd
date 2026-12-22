@@ -15,8 +15,8 @@ ls -la dist-artifact dist-artifact/assets
 # HD soldiers: .glb is not a served type -> same .wasm trick; basis transcoder .js/.wasm are served as-is
 if [ -d dist/assets/soldiers ]; then
   mkdir -p dist-artifact/assets/soldiers/basis
-  cp dist/assets/soldiers/soldier.glb dist-artifact/assets/soldiers/soldier.glb.wasm
+  for t in atk def; do cp dist/assets/soldiers/soldier_$t.glb dist-artifact/assets/soldiers/soldier_$t.glb.wasm; done
   cp dist/assets/soldiers/basis/* dist-artifact/assets/soldiers/basis/
-  sed -i "s#'soldier\.glb'#'soldier.glb.wasm'#g; s#\"soldier\.glb\"#\"soldier.glb.wasm\"#g" dist-artifact/assets/game.js
-  grep -c "soldier.glb.wasm" dist-artifact/assets/game.js
+  sed -i -E "s#soldier_(atk|def)\.glb#soldier_\1.glb.wasm#g" dist-artifact/assets/game.js dist-artifact/index.html
+  grep -c "soldier_atk.glb.wasm" dist-artifact/assets/game.js
 fi

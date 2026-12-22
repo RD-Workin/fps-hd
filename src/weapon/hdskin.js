@@ -82,13 +82,14 @@ export function bodyBox(root, skip, hand = HAND()) {
 // measured on side silhouettes of each model: [along the barrel (+ = muzzle), up], metres from the model's bbox centre
 const VM_K = 1 / 0.88;
 export const GRIP_TOP = new THREE.Vector3(0, -0.0525, 0.084);
+//  straight: true = straight stock, the right hand holds its neck; pull = [x, y, z] way the magazine comes out (default: down)
 export const ANCHOR = {
   rifle:   { grip: [-0.155, 0.03], fore: [0.12, 0.055] },
   enclume: { grip: [-0.13, 0.035], fore: [0.10, 0.065] },
   kr7:     { grip: [-0.195, 0.01], fore: [0.08, 0.055] },
   c2:      { grip: [-0.07, 0.005], fore: [0.10, -0.02] },
   sr3:     { grip: [-0.075, 0.0], fore: [0.09, -0.01] },
-  sniper:  { grip: [-0.14, -0.01], fore: [0.15, -0.02] },
+  sniper:  { grip: [-0.14, -0.01], fore: [0.15, -0.02], straight: true },
   brisant: { grip: [-0.255, 0.015], fore: [0.08, 0.03] },
   frelon:  { grip: [-0.05, 0.045], fore: [0.045, 0.05] },
   vega:    { grip: [-0.15, 0.025], fore: [-0.02, 0.05] },
@@ -120,7 +121,7 @@ export const VM_FIT = {
 // SR-8 of sniper.glb: points in the model's OWN axes (own: bore on x = 0), not from its bbox centre.
 //  bolt = [along, up] of the bolt axis, knob = [along, up, right] of its handle knob (right hand while the bolt is worked)
 const SR8 = {
-  anchor: { own: true, grip: [-0.335, 0.0], fore: [0.02, 0.02] },
+  anchor: { own: true, straight: true, grip: [-0.335, 0.0], fore: [0.02, 0.02] },
   fit: { palm: [0.02, 0.026], sight: [[-0.256, 0.086], [-0.155, 0.086]], mag: [-0.245, -0.155, -0.045, 0.004], named: true, bolt: [-0.225, 0.0507], knob: [-0.2246, 0.0225, 0.036] },
 };
 // inverse of the model's placement frame: translation only (meshopt quantization puts a dequantization scale on the
@@ -290,7 +291,7 @@ export function skinViewmodel(vm, id, L = lib) {
     const cut = Math.min(F.mag[3], F.cut ?? 9), well = pt([0, cut]).y, h = bb.max.y - bb.min.y;
     const low = Math.min(well, bb.max.y);
     magInfo = { grab: new THREE.Vector3((bb.min.x + bb.max.x) / 2, bb.min.y + 0.35 * (low - bb.min.y), (bb.min.z + bb.max.z) / 2),
-      top: bb.max.y, bottom: bb.min.y, well: low, h, centerZ: (bb.min.z + bb.max.z) / 2 };
+      top: bb.max.y, bottom: bb.min.y, well: low, h, box: bb, centerZ: (bb.min.z + bb.max.z) / 2 };
   }
   // HD bolt: the handle turns and slides with vm.bolt (pivot on the bolt axis), the cocking piece (vm.boltTail) only slides
   let bolt = null;

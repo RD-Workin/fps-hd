@@ -1,0 +1,37 @@
+<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:#000}</style></head><body>
+<script type="module">
+// Soldier lab (vite dev server): window.lab.shot({...}) poses the soldiers and renders one frame. Driver: lab.cjs
+window.__SOLDIER_BASE = '/assets/soldiers/';
+import * as THREE from 'three';
+import { SoldierModel, preloadSoldiers } from '/src/soldiers/index.js';
+import { hdWeapons } from '/src/weapon/hdskin.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x8fa3b8);
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.45;
+const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.03, 200);
+scene.add(new THREE.HemisphereLight(0xcfe0ff, 0x6b5a45, 1.0));
+const sun = new THREE.DirectionalLight(0xfff1dd, 3); sun.position.set(4, 8, -5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5 }); scene.add(sun);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0x7a7468, roughness: 1 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+const ctx = { renderer, camera, scene };
+await Promise.all([preloadSoldiers(renderer), hdWeapons]);
+const pool = [];
+// list: [{ team, w, x, z, yaw, state..., t (s simulated), dead (s after the kill) }], cam: [x,y,z], at: [x,y,z], fov
+window.lab = { THREE, scene, camera, renderer, pool, shot({ list, cam, at, fov = 40 }) {
+  camera.position.set(...cam); camera.lookAt(...at); camera.fov = fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+  for (const p of pool) p.root.visible = false;
+  list.forEach((d, i) => {
+    const m = pool[i] || (pool[i] = new SoldierModel(d.team || 'ATK', ctx)); if (!m.root.parent) scene.add(m.root);
+    m.setTeam(d.team || 'ATK'); m.reset(); m.setWeapon(d.w || 'rifle'); m.root.visible = true;
+    const pos = new THREE.Vector3(d.x || 0, 0, d.z || 0), st = { yaw: 0, pitch: 0, speed: 0, moveX: 0, moveZ: -1, crouch: 0, ready: 1, reload: -1, headYaw: 0, ...d, pos };
+    const n = Math.round((d.t ?? 1) * 60); m.impl.phase = d.phase ?? 0.2;
+    for (let k = 0; k < n; k++) m.pose({ ...st, dt: 1 / 60, fired: d.fireAt !== undefined && k === n - Math.round(d.fireAt * 60) });
+    if (d.dead !== undefined) { m.kill(d.fall || 0); for (let k = 0; k < d.dead * 60; k++) m.pose({ ...st, dt: 1 / 60 }); }
+    if (d.lod !== undefined) m.impl.showLod(d.lod, false, true);
+  });
+  renderer.render(scene, camera);
+} };
+window.__ready = true;
+</script></body></html>
