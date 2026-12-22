@@ -30,7 +30,7 @@ export function createWorld(ctx) {
   const { scene, physics, renderer } = ctx;
   const Tx = buildTextures(renderer);
   const scansDone = () => { ctx.events?.emit?.('world:scans'); renderer.shadowMap.needsUpdate = true; };
-  loadScans(Tx, scansDone, !ALT && hdEnabled() ? HD_NEED : {});
+  const scans = loadScans(Tx, scansDone, !ALT && hdEnabled() ? HD_NEED : {});
   const uTime = { value: 0 };
   renderer.toneMappingExposure = 1.22; // readability: bright, readable shade
 
@@ -143,9 +143,10 @@ export function createWorld(ctx) {
   renderer.shadowMap.autoUpdate = false;
   const SH = createShadowCache(renderer, atm.sun, scene);
   let shadowDirty = true, frame = 0, hdProps = null, hdDetail = null, gMask = null;
+  let hdLoad = Promise.resolve(); // settles when the photoreal map is in (or has failed: procedural look kept)
   if (!ALT && hdEnabled()) {
     const scat = fetch((import.meta.env?.BASE_URL ?? '/') + 'assets/world/map/scatter.json').then(r => r.ok ? r.json() : []).catch(() => []);
-    Promise.all([loadHDMap({ scene, renderer }), scat.then(l => { HDP.scatter(l); return HDP.load({ scene, renderer }); })]).then(([root, props]) => {
+    hdLoad = Promise.all([loadHDMap({ scene, renderer }), scat.then(l => { HDP.scatter(l); return HDP.load({ scene, renderer }); })]).then(([root, props]) => {
       for (const n of ['props_crates', 'props_barrels']) { const m = scene.getObjectByName(n); if (m) m.visible = false; }
       console.log('[world] HD props', props.userData.count, 'tris', props.userData.tris);
       // map meshes straight under the scene (baked transforms) and split into 48 m tiles: frustum culling per tile
@@ -172,15 +173,15 @@ export function createWorld(ctx) {
       const detail = createHDDetail({ renderer, mask, levelAt: T.levelCell, bounds: BOUNDS, planters: HDP.planters, hedges: HDP.hedges, tents: HDP.tents, feet: props.userData.feet, brass: [...Object.values(NAV.holds).flat(), ...NAV.chokes.map(([x, z]) => ({ x, z }))].map(h => [h.x, h.z]) })
         .then(d => { hdDetail = d; scene.add(d.group); noAO.push(...d.noAO); weather.addMats(d.mats); SH.reset(); shadowDirty = true; console.log('[world] HD detail', JSON.stringify(d.stats)); })
         .catch(e => console.warn('[world] HD detail not loaded', e));
-      Promise.all([...reskins, detail]).catch(() => {}).then(() => {
+      ctx.events?.emit?.('world:hd', root);
+      return Promise.all([...reskins, detail]).catch(() => {}).then(() => {
         const hiddenRoots = [legacy, ...['props_crates', 'props_barrels'].map(n => scene.getObjectByName(n))];
         const freed = releaseHidden(scene, hiddenRoots);
         console.log('[world] freed', freed.textures, 'textures (~' + freed.mb + ' MB) and', freed.geometries, 'geometries of the hidden procedural look');
         world.hiddenRoots = hiddenRoots;
-        return prewarm(renderer, scene, ctx.camera, { skip: hiddenRoots, onDone: r => { window.__prewarmed = r; console.log('[world] prewarmed', r.textures, 'textures,', r.materials, 'materials'); } });
+        if (!ctx.loading) return world.prewarm(); // arrived after the player chose not to wait
       });
-      ctx.events?.emit?.('world:hd', root);
-    }).catch(e => { console.warn('[world] HD map not loaded, procedural kept', e); loadScans(Tx, scansDone); });
+    }).catch(e => { console.warn('[world] HD map not loaded, procedural kept', e); return loadScans(Tx, scansDone); });
   }
   function renderShadowsThisFrame() {
     frame++;
@@ -251,6 +252,9 @@ export function createWorld(ctx) {
     return world.objective;
   }
   const world = {
+    ready: Promise.all([hdLoad, scans, atm.ready]).catch(() => {}), // every asset of the world is loaded (main.js, loading screen)
+    // upload every texture and compile every shader (gpuMemory.js), for the render target the scene is drawn into
+    prewarm: (o = {}) => prewarm(renderer, scene, ctx.camera, { skip: world.hiddenRoots || [], target: post.composer.readBuffer, ...o }),
     mapId: MAP.id, mapName: MAP.name, mapShort: MAP.short, // which map is loaded (maps/index.js; the menu switches by reloading)
     mapText: ALT?.TEXT || null, // menu / banner texts of an alternative map (HUD)
     zombieShore: ALT?.zombieShore || null, // Zombies: where the horde climbs out (default: the south quay edge)
@@ -311,7 +315,7 @@ export function createWorld(ctx) {
     // shadow bake and its copy are rebuilt here, then everything is uploaded / compiled again a few per frame
     onContextRestored() {
       SH.reset(); shadowDirty = true; atm.rebuildEnv(); // the sky / HDRI reflections were a render target too
-      prewarm(renderer, scene, ctx.camera, { skip: world.hiddenRoots || [] });
+      world.prewarm();
     },
   };
   setQuality(quality);

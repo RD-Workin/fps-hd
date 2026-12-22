@@ -42,8 +42,10 @@ export function releaseHidden(scene, hiddenRoots) {
 }
 
 // Upload + compile everything, spread over frames (budget ms per frame). Returns a promise resolved when done.
+// target: the render target the scene is drawn into. three's shader variant depends on it (no tone mapping / linear output
+// off screen): compiled without it, every program was built again at the first real frame.
 // skip: roots left alone (the released legacy look: neither re-uploaded nor compiled)
-export function prewarm(renderer, scene, camera, { budget = 6, skip = [], onDone } = {}) {
+export function prewarm(renderer, scene, camera, { budget = 6, skip = [], target = null, onProgress } = {}) {
   const textures = new Set(), mats = new Set(), skipped = new Set(skip.filter(Boolean));
   const walk = (o, f) => { if (skipped.has(o)) return; f(o); for (const c of o.children) walk(c, f); };
   walk(scene, o => { for (const m of [].concat(o.material || [])) { mats.add(tuneMaterial(m)); texturesOf(m, textures); } });
@@ -56,13 +58,14 @@ export function prewarm(renderer, scene, camera, { budget = 6, skip = [], onDone
         const t = list[i++];
         try { renderer.initTexture(t); } catch { /* an image still loading: uploaded on first use */ }
       }
+      onProgress?.(list.length ? i / list.length : 1);
       if (i < list.length) { requestAnimationFrame(step); return; }
       // shaders: every material, hidden objects included (compileAsync only walks the visible ones)
       const hidden = []; walk(scene, o => { if (!o.visible) { o.visible = true; hidden.push(o); } });
-      let p;
-      try { p = renderer.compileAsync(scene, camera); } catch { p = Promise.resolve(); }
+      let p; const rt = renderer.getRenderTarget();
+      try { renderer.setRenderTarget(target); p = renderer.compileAsync(scene, camera); } catch { p = Promise.resolve(); } finally { renderer.setRenderTarget(rt); }
       for (const o of hidden) o.visible = false;
-      Promise.resolve(p).catch(() => {}).then(() => { onDone?.({ textures: list.length, materials: mats.size }); resolve(); });
+      Promise.resolve(p).catch(() => {}).then(() => resolve({ textures: list.length, materials: mats.size }));
     };
     requestAnimationFrame(step);
   });

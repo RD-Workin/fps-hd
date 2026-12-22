@@ -6,12 +6,13 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { track } from '../core/loading.js';
 import { patchViewmodel, getMaterials } from './viewmodel.js';
 
 const BASE = (import.meta.env?.BASE_URL ?? '/') + 'assets/weapons/';
 // weapons.glb = the whole arsenal; sniper.glb = the SR-8 (scripts/gfx/sniper_hd/build.mjs), a textured scan-quality model with
 // its moving parts as named meshes (mag, bolt, bolt_handle). If it fails to load, the SR-8 keeps its older weapons.glb look.
-const loadGlb = f => new Promise((res, rej) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(BASE + f, res, undefined, rej));
+const loadGlb = f => new Promise((res, rej) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(BASE + f, res, track(f), rej));
 let lib = null;
 export const hdWeapons = (typeof location !== 'undefined' && /[?&]hd=0\b/.test(location.search)) ? Promise.resolve(null)
   : Promise.all([loadGlb('weapons.glb'), loadGlb('sniper.glb').catch(e => { console.warn('[weapon] sniper.glb unavailable', e); return null; })]).then(([g, sr8]) => {

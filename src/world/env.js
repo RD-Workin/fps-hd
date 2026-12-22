@@ -47,11 +47,12 @@ export function buildAtmosphere(ctx) {
   scene.environment = pm.fromScene(envScene, 0.02, 1, 1000).texture; scene.environmentIntensity = HD_LOOK ? 0.5 : 0.6; // readability pass: brighter shade
   // Real-world reflections: CC0 Poly Haven HDRI (vendored from the three.js repo). Falls back to the sky PMREM.
   let hdrSrc = null; // kept (CPU copy) to rebuild the PMREM after a WebGL context loss (render targets are lost)
+  let envReady; const ready = new Promise(r => { envReady = r; }); // the final reflections are in (another PMREM = other shaders)
   new RGBELoader().load('./assets/world/venice_sunset_1k.hdr', (hdr) => {
     hdr.mapping = THREE.EquirectangularReflectionMapping; hdrSrc = hdr;
     const env = pm.fromEquirectangular(hdr).texture; hdr.dispose(); pm.dispose();
-    scene.environment = env; scene.environmentRotation = new THREE.Euler(0, THREE.MathUtils.degToRad(-SUN_AZ + 90), 0);
-  }, undefined, () => pm.dispose());
+    scene.environment = env; scene.environmentRotation = new THREE.Euler(0, THREE.MathUtils.degToRad(-SUN_AZ + 90), 0); envReady();
+  }, undefined, () => { pm.dispose(); envReady(); });
   const rebuildEnv = () => {
     const g = new THREE.PMREMGenerator(renderer);
     scene.environment = hdrSrc ? g.fromEquirectangular(hdrSrc).texture : g.fromScene(envScene, 0.02, 1, 1000).texture;
@@ -82,7 +83,7 @@ export function buildAtmosphere(ctx) {
   const hemi = HD_LOOK ? new THREE.HemisphereLight(0xcdd0d4, 0xa88a62, 0.72) : new THREE.HemisphereLight(0xcfe0ff, 0xb08a64, 0.95); scene.add(hemi);
   // bounce fill from the opposite side (no shadow): lifts shaded streets so soldiers stay readable
   const bounce = new THREE.DirectionalLight(0xffd9b0, HD_LOOK ? 0.5 : 0.55); bounce.position.set(-sunDir.x * 100, 40, -sunDir.z * 100); scene.add(bounce);
-  return { sky, sun, hemi, bounce, sunDir, fitShadow, rebuildEnv };
+  return { sky, sun, hemi, bounce, sunDir, fitShadow, rebuildEnv, ready };
 }
 
 // Hills ring, out-of-bounds skyline, landmarks (bell tower N, cranes E, water tower W). No colliders.

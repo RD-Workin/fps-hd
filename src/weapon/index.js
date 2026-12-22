@@ -159,6 +159,7 @@ function shellPose(st, u, out) {
 export function createWeapon(ctx) {
   const { camera, player, events } = ctx;
   const root = new THREE.Group(); camera.add(root);
+  root.visible = false; // shown by update() once playing: at the menu it would sit on the camera and hide the town
   const FOV_HIP = camera.fov;
   // one kit per weapon: viewmodel + rest poses (only the current one is visible)
   const mkKit = (def, vm) => {
