@@ -27,7 +27,7 @@ et manette, axe vertical inversé, volume et musique. Météo au choix dans la p
 Équipement : hors Compétitif, on choisit son arme principale parmi les 9 de l'arsenal (compte à rebours de début de manche ou attente de
 réapparition : molette ou ← →, à la manette croix ← →) ; le pistolet de base du camp est toujours en deuxième arme.
 
-Modes (au choix dans le menu) :
+Modes (au choix dans le menu). La santé remonte après 6 s sans dégât, sauf en Compétitif :
 - Recherche & Destruction : 10 contre 10, tir allié activé, camp de départ et difficulté des ennemis (Recrue, Normal, Vétéran) au choix, changement de camp à la mi-temps.
 - Compétitif : la Recherche & Destruction avec une économie par manche et une boutique (touche B) : pistolets, pistolets-mitrailleurs,
   fusil à pompe, mitrailleuse, fusils, snipers, gilet, casque, grenades et kit de désamorçage. Les bots achètent aussi. Format
