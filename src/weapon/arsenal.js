@@ -50,11 +50,11 @@ export const ARSENAL = {
     sound: { name: 'rifle', rate: 1.22, gain: 0.75 }, bot: { accuracy: 0.5, rangeK: 34, burst: [4, 8], interval: 0.075 },
   },
   vega: {
-    id: 'vega', name: 'Vega .45', label: 'PISTOLET-MITRAILLEUR', blurb: '.45 · 25 coups · viseur reflex', cat: 'smg', slot: 'primary',
+    id: 'vega', name: 'Vega .45', label: 'PISTOLET-MITRAILLEUR', blurb: '.45 · 25 coups', cat: 'smg', slot: 'primary',
     price: 1200, reward: 600, magSize: 25, reserve: 100, maxReserve: 100, loot: 25, interval: 0.09, auto: true,
     dmg: 35, headMult: 4, pen: 0.65, rangeMod: 0.75, speed: 230, reloadTac: 3.2, reloadEmpty: 3.5,
     spread: { base: 0.007, move: 0.016, air: 0.06, bloom: 0.006, maxBloom: 0.045, recover: 0.09, ads: 0.55 }, recoil: { pitch: 0.009, yaw: 0.005, climb: 0.002 },
-    model: 'vega', base: [0.15, -0.125, -0.37], brot: [0, 0.04, 0], adsZ: -0.16, adsFov: 58,
+    model: 'vega', base: [0.155, -0.15, -0.44], brot: [0, 0.04, 0], adsZ: -0.16, adsFov: 58, adsEyeGrip: 0.24,
     magHand: [0, -0.155, 0.155], palm: [0, -0.045, -0.2], chargeHand: [-0.04, 0.06, -0.05], chargePull: 0.06, chargeTravel: 0.06,
     sound: { name: 'rifle', rate: 1.12, gain: 0.8 }, bot: { accuracy: 0.52, rangeK: 38, burst: [3, 7], interval: 0.09 },
   },
@@ -65,12 +65,12 @@ export const ARSENAL = {
     dmg: 26, pellets: 9, pelletCone: 0.042, headMult: 4, pen: 0.5, rangeMod: 0.7, speed: 220,
     pump: 0.55, shell: { start: 0.42, per: 0.5, end: 0.35 }, reloadTac: 4, reloadEmpty: 4,
     spread: { base: 0.012, move: 0.02, air: 0.06, bloom: 0, maxBloom: 0, recover: 0.1, ads: 0.3 }, recoil: { pitch: 0.075, yaw: 0.014 },
-    model: 'brisant', base: [0.15, -0.12, -0.38], brot: [0, 0.04, 0], adsZ: -0.22, adsFov: 62,
+    model: 'brisant', base: [0.15, -0.12, -0.38], brot: [0, 0.04, 0], adsZ: -0.22, adsFov: 62, adsEyeGrip: 0.26,
     magHand: [0, 0, 0], palm: [0, -0.033, -0.33],
     sound: { name: 'sniper', rate: 0.82, gain: 1 }, bot: { accuracy: 0.85, shotgun: true, burst: [1, 1], interval: 0.95 },
   },
   enclume: {
-    id: 'enclume', name: 'Enclume', label: 'MITRAILLEUSE', blurb: '5.56 · bande de 100', cat: 'heavy', slot: 'primary',
+    id: 'enclume', name: 'Enclume', label: 'MITRAILLEUSE', blurb: '5.56 · tambour de 100', cat: 'heavy', slot: 'primary',
     price: 5200, reward: 300, magSize: 100, reserve: 200, maxReserve: 200, loot: 50, interval: 0.08, auto: true,
     dmg: 32, headMult: 4, pen: 0.8, rangeMod: 0.97, speed: 195, reloadTac: 5.7, reloadEmpty: 5.7,
     spread: { base: 0.012, move: 0.05, air: 0.08, bloom: 0.004, maxBloom: 0.05, recover: 0.06, ads: 0.5 }, recoil: { pitch: 0.012, yaw: 0.008, climb: 0.003 },
@@ -80,7 +80,7 @@ export const ARSENAL = {
   },
   // ---------------------------------------------------------------- rifles
   c2: {
-    id: 'c2', name: 'C-2', label: 'CARABINE', blurb: '5.56 · 35 coups', cat: 'rifle', slot: 'primary',
+    id: 'c2', name: 'C-2', label: 'CARABINE', blurb: '5.56 · 35 coups · viseur point rouge', cat: 'rifle', slot: 'primary',
     price: 2000, reward: 300, magSize: 35, reserve: 90, maxReserve: 90, loot: 35, interval: 0.09, auto: true,
     dmg: 30, headMult: 4, pen: 0.775, rangeMod: 0.98, speed: 215, reloadTac: 3.0, reloadEmpty: 3.0,
     spread: { base: 0.005, move: 0.024, air: 0.05, bloom: 0.006, maxBloom: 0.05, recover: 0.08, ads: 0.6 }, recoil: { pitch: 0.012, yaw: 0.006 },

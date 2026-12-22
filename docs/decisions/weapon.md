@@ -33,10 +33,15 @@
   >= 8 cm from the rear sight); the reload path (mag grab point, pull / insert distances) comes from the split HD mag.
   Pistols whose model has only the base plate (M50) keep the procedural mag body (procMag). Tiny loose blocks sticking out of a
   model sideways are dropped at load (M50). Weapon light moved under the HD handguard.
-- SR-8 = `sniper.glb` (scripts/gfx/sniper_hd/build.mjs, Poly Haven CC0, textured, own wear: no wearHD), loaded next to weapons.glb,
-  whose old bulky `sniper` is only the fallback. Named meshes: `mag`, `bolt_handle` (turns + slides, vm.bolt), `bolt` (slides,
-  vm.boltTail). Points in the model's own axes (hdskin.js SR8: grip, palm, sight, bolt axis, knob); K.KNOB shifts the bolt hand to
+- SR-8 = `sniper.glb` (scripts/gfx/sniper_hd/build.mjs, Poly Haven CC0, textured, own wear: no wearHD), loaded next to weapons.glb. Named meshes: `mag`, `bolt_handle` (turns + slides, vm.bolt), `bolt` (slides,
+  vm.boltTail). Points in the model's own axes (hdskin.js NAMED: grip, palm, sight, bolt axis, knob); K.KNOB shifts the bolt hand to
   the real knob. Glass is a plain blend, never `transmission` (it redraws the scene). Gun = 3.6 % of the screen at the hip (was 16 %).
+- P9, Frelon, Vega, Brisant, Enclume, C-2, KR-7, SR-3 = `arsenal.glb` (scripts/gfx/arsenal_hd: prepare.py in Blender, then pack.mjs;
+  CC0 sources, 1k textures, materials `tx_*` without wearHD). Same principle as the SR-8: named meshes, points in the model's own axes
+  (hdskin.js NAMED). `slide` / `charger` go into the kit's charger group and `pump` into its pump group, so shots, reloads and
+  pumping really move them. GLTFLoader numbers repeated node names (`mag_1`): always go through partName(). weapons.glb keeps only NV-4, G45
+  and M50; if arsenal.glb or sniper.glb is missing, those weapons show their procedural kit. The C-2 shares the NV-4's
+  source rifle: kept apart by its sand furniture, short barrel without sight tower and red-dot sight (`dot`).
 - `def.feel` (index.js FEEL): per-weapon look lag, walk bob, strafe roll, recoil shove, draw time, aim speed. SR-8 only for now.
 - Killcam and spectator FPS views (hud/fpview.js) skin their own viewmodels the same way (skinViewmodel + aimFit): same HD
   weapon, hands and sight picture as the player's.
