@@ -1,5 +1,7 @@
 // Rotating minimap. Static layer (walls/props/sites) is pre-rendered once into an offscreen canvas
 // and rebuilt only if the collider set changes. Dynamic layer redrawn at ~30 Hz.
+import { viewActor } from './viewactor.js';
+
 const SIZE = 220;           // CSS px
 const PPM0 = 3.3;           // display pixels per meter at zoom 1 (view radius ≈ 33 m)
 
@@ -7,15 +9,17 @@ export function createMinimap(ctx, canvas, zoneEl) {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = canvas.height = Math.round(SIZE * dpr);
   const g = canvas.getContext('2d');
+  const northEl = canvas.parentElement?.querySelector('.nv-mm-n'); // compass "N", on the rim
   const S = PPM0 * dpr;     // offscreen pixels per meter
   let off = null, offOrigin = { x: 0, z: 0 }, offW = 0, offH = 0, sig = '';
   let acc = 1, sigTimer = 0, zoneTimer = 0, lastZone = null;
   const C = SIZE / 2, R = SIZE / 2;
   let zoom = 1; // N: 1 = close (≈ 33 m), 0.36 = wide (≈ 90 m); the whole map is the tactical panel (bigmap.js)
 
+  const sites = () => (ctx.game?.mode === 'tdm' ? [] : ctx.world?.bombSites || []); // nothing to plant in a team deathmatch
   function signature() {
     const cols = ctx.world?.minimap?.colliders || ctx.physics?.colliders || [];
-    return cols.length + ':' + (ctx.world?.bombSites || []).map(s => s.name).join('');
+    return cols.length + ':' + sites().map(s => s.name).join('');
   }
 
   function computeBounds(cols) {
@@ -44,7 +48,7 @@ export function createMinimap(ctx, canvas, zoneEl) {
     for (let z = Math.ceil(bb.minZ / 10) * 10; z <= bb.maxZ; z += 10) { o.moveTo(bb.minX, z); o.lineTo(bb.maxX, z); }
     o.stroke();
     // sites
-    for (const s of ctx.world?.bombSites || []) {
+    for (const s of sites()) {
       const r = s.radius || 6;
       o.fillStyle = 'rgba(255, 190, 60, .13)'; o.strokeStyle = 'rgba(255, 200, 80, .6)'; o.lineWidth = 1.4 / S;
       o.setLineDash([3 / S, 2.5 / S]);
@@ -72,7 +76,7 @@ export function createMinimap(ctx, canvas, zoneEl) {
 
   function zoneName(p) {
     let best = null, bd = 1e9;
-    for (const s of ctx.world?.bombSites || []) {
+    for (const s of sites()) {
       const d = Math.hypot(p.x - s.center.x, p.z - s.center.z);
       if (d < (s.radius || 6) + 1.5) return 'Site ' + s.name;
     }
@@ -86,7 +90,8 @@ export function createMinimap(ctx, canvas, zoneEl) {
   function draw() {
     const p = ctx.player; if (!p) return;
     const PPM = PPM0 * zoom;
-    const yaw = p.yaw || 0, px = p.position.x, pz = p.position.z;
+    const v = viewActor(ctx); // map centre: the player, or the actor he spectates once dead (p keeps the point of view of the team)
+    const yaw = v.yaw || 0, px = v.position.x, pz = v.position.z;
     const cs = Math.cos(yaw), sn = Math.sin(yaw);
     const toMini = (x, z, out) => { const dx = x - px, dz = z - pz; out.x = C + (dx * cs - dz * sn) * PPM; out.y = C + (dx * sn + dz * cs) * PPM; return out; };
     const pt = { x: 0, y: 0 };
@@ -113,7 +118,7 @@ export function createMinimap(ctx, canvas, zoneEl) {
 
     // site letters (upright)
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    for (const s of ctx.world?.bombSites || []) {
+    for (const s of sites()) {
       toMini(s.center.x, s.center.z, pt);
       const dx = pt.x - C, dy = pt.y - C, d = Math.hypot(dx, dy), lim = R - 13;
       if (d > lim) { pt.x = C + dx / d * lim; pt.y = C + dy / d * lim; }
@@ -138,7 +143,7 @@ export function createMinimap(ctx, canvas, zoneEl) {
     const actors = ctx.actors || [];
     // enemies (only while recently firing)
     for (const a of actors) {
-      if (a === p || a.team === p.team || !a.alive) continue;
+      if (a === v || a === p || a.team === p.team || !a.alive) continue;
       const since = now - (a.lastShotTime ?? -1e9);
       if (since < 0 || since > 2) continue;
       toMini(a.position.x, a.position.z, pt);
@@ -162,7 +167,7 @@ export function createMinimap(ctx, canvas, zoneEl) {
     }
     // allies
     for (const a of actors) {
-      if (a === p || a.team !== p.team) continue;
+      if (a === v || a.team !== p.team) continue; // spectating: the player's own body shows as a cross
       toMini(a.position.x, a.position.z, pt);
       const dx = pt.x - C, dy = pt.y - C, d = Math.hypot(dx, dy), lim = R - 6;
       let edge = false; if (d > lim) { pt.x = C + dx / d * lim; pt.y = C + dy / d * lim; edge = true; }
@@ -222,19 +227,21 @@ export function createMinimap(ctx, canvas, zoneEl) {
         }
         g.strokeStyle = 'rgba(0,0,0,.75)'; g.lineWidth = 1; g.fillStyle = col;
         g.beginPath(); g.moveTo(pt.x - 2, pt.y + 6); g.lineTo(pt.x - 2, pt.y - 7); g.lineTo(pt.x + 6, pt.y - 4); g.lineTo(pt.x - 2, pt.y - 1); g.closePath(); g.fill(); g.stroke();
-        if (F.state === 'carried' && F.carrier && F.carrier !== p) { // carrier dot, even an enemy one
+        if (F.state === 'carried' && F.carrier && F.carrier !== v) { // carrier dot, even an enemy one
           g.fillStyle = F.carrier.team === p.team ? '#40d9ff' : '#ff4a3a'; g.beginPath(); g.arc(pt.x - 2, pt.y + 6, 3, 0, Math.PI * 2); g.fill(); g.stroke();
         }
       }
     }
     g.restore();
 
-    // player arrow
+    // arrow of the player / spectated actor
     g.save(); g.translate(C, C);
     g.fillStyle = '#ffffff'; g.strokeStyle = 'rgba(0, 30, 45, .9)'; g.lineWidth = 1.5;
     g.beginPath(); g.moveTo(0, -8); g.lineTo(6, 6); g.lineTo(0, 3); g.lineTo(-6, 6); g.closePath();
     g.shadowColor = 'rgba(64, 217, 255, .9)'; g.shadowBlur = 8; g.fill(); g.shadowBlur = 0; g.stroke();
     g.restore();
+    // north (-z) on the rim
+    if (northEl) northEl.style.transform = `translate(${(sn * R).toFixed(1)}px, ${(-cs * R).toFixed(1)}px)`;
     // inner ring
     g.strokeStyle = 'rgba(64, 217, 255, .12)'; g.lineWidth = 1;
     g.beginPath(); g.arc(C, C, R * 0.5, 0, Math.PI * 2); g.stroke();
@@ -253,12 +260,12 @@ export function createMinimap(ctx, canvas, zoneEl) {
       zoneTimer -= dt;
       if (zoneTimer <= 0 && zoneEl && ctx.player) {
         zoneTimer = 0.5;
-        const z = zoneName(ctx.player.position) || '';
+        const z = zoneName(viewActor(ctx).position) || '';
         if (z !== lastZone) { lastZone = z; zoneEl.textContent = z; }
       }
     },
     rebuild() { sig = ''; sigTimer = 0; },
     setZoom(z) { zoom = z; acc = 1; },
-    get yaw() { return ctx.player?.yaw || 0; },
+    get yaw() { return viewActor(ctx)?.yaw || 0; },
   };
 }

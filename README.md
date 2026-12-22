@@ -1,6 +1,6 @@
 # Opération Nova — FPS Recherche & Destruction (navigateur)
 
-FPS original jouable dans le navigateur : trois cartes au choix (Port-Cassis, Barrage de la Gorge, Gare de Triage ; menu Réglages > Carte ou `?carte=barrage|gare`), cinq modes (Recherche & Destruction, Compétitif, Capture du drapeau, Zombies et Mêlée générale, jusqu'à 40c40 contre des bots).
+FPS original jouable dans le navigateur : trois cartes au choix (Port-Cassis, Barrage de la Gorge, Gare de Triage ; menu Réglages > Carte ou `?carte=barrage|gare`), six modes (Recherche & Destruction, Compétitif, Capture du drapeau, Match à mort par équipe, Zombies et Mêlée générale, jusqu'à 40c40 contre des bots).
 Three.js 0.170 + Vite 5, 100 % gratuit (code open source, assets procéduraux ou CC0/MIT).
 
 ```bash
@@ -13,7 +13,7 @@ Version en ligne : https://rd-workin.github.io/fps-hd/ (redéployée automatique
 par `.github/workflows/pages.yml` ; activer une fois Settings > Pages > Source = « GitHub Actions »).
 
 Contrôles : ZQSD (AZERTY) se déplacer · souris viser · clic gauche tirer · clic droit viser · R recharger · E poser/désamorcer · passer sur un cadavre = munitions ·
-Maj sprinter (endurance limitée) · W marcher sans bruit · Espace sauter · C s'accroupir · V grenade · G fumigène · T flash · Tab scores · B boutique (Compétitif) · X lâcher l'arme (Compétitif) / mort : maintenir X = avance rapide · H lâcher la bombe · E ramasser l'arme visée · mort : clic/Espace allié suivant, V ou clic droit vue FPS de l'allié · M couper le son · F3 compteur de perfs · Échap pause.
+Maj sprinter (endurance limitée) · W marcher sans bruit · Espace sauter · C s'accroupir · V grenade · G fumigène · T flash · 1 arme principale, 2 pistolet (ou molette) · Tab scores · B boutique (Compétitif) · X lâcher l'arme (Compétitif) / mort : maintenir X = avance rapide · H lâcher la bombe · E ramasser l'arme visée · mort : clic/Espace allié suivant, V ou clic droit vue FPS de l'allié · M couper le son · F3 compteur de perfs · Échap pause.
 Toutes les touches du clavier se changent dans RÉGLAGES > COMMANDES.
 
 Manette (Xbox, PlayStation, la plupart des manettes USB / Bluetooth) : stick gauche se déplacer (incliner peu = marcher) · stick droit viser · RT tirer ·
@@ -23,6 +23,9 @@ Les menus se parcourent aussi à la manette (A choisir, B retour). Aide à la vi
 Menu RÉGLAGES : qualité graphique (basse, moyenne, haute), résolution de rendu, champ de vision, compteur d'i/s, réticule (couleur, taille, point), viser et s'accroupir en maintenant ou en basculant, sensibilité en visée, sensibilité souris
 et manette, axe vertical inversé, volume et musique. Météo au choix dans la partie : dégagé, pluie, orage, brouillard ou aléatoire
 (le brouillard et la pluie réduisent aussi la vue des bots). Jarres, pots et caisses le long des murs se brisent sous les balles.
+
+Équipement : hors Compétitif, on choisit son arme principale parmi les 9 de l'arsenal (compte à rebours de début de manche ou attente de
+réapparition : molette ou ← →, à la manette croix ← →) ; le pistolet de base du camp est toujours en deuxième arme.
 
 Modes (au choix dans le menu) :
 - Recherche & Destruction : 10 contre 10, tir allié activé, camp de départ et difficulté des ennemis (Recrue, Normal, Vétéran) au choix, changement de camp à la mi-temps.
@@ -35,6 +38,8 @@ Modes (au choix dans le menu) :
 - Zombies : vagues de zombies sortant de la mer au port, munitions illimitées, nombre d'alliés au choix (ils vous suivent et tiennent la position avec vous, y compris dans les étages et sur les toits, où les zombies montent aussi par les escaliers), difficulté qui monte par le nombre, la vitesse ou les deux. Voir [docs/decisions/zombies.md](docs/decisions/zombies.md).
 - Mêlée générale : chacun pour soi contre 1 à 39 bots dans la Citadelle, nombre de vies au choix (5 par défaut) ; une mort coûte une vie et
   on réapparaît ailleurs, le dernier en lice gagne (au bout de la durée max : classement aux vies puis aux éliminations). Voir [docs/decisions/ffa.md](docs/decisions/ffa.md).
+- Match à mort par équipe : deux équipes, réapparitions illimitées, 100 points par élimination ; la première équipe au score cible gagne
+  (5000 par défaut), sans manches ni limite de temps. Voir [docs/decisions/tdm.md](docs/decisions/tdm.md).
 
 ## Architecture
 Contrat complet : [ARCHITECTURE.md](ARCHITECTURE.md). Chaque module expose `createX(ctx)` et ne lit les autres que via `ctx`.

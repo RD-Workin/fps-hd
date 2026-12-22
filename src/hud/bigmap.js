@@ -2,15 +2,17 @@
 // fitted in a panel at the minimap's place. Static layer (walls, props, floor) is rendered
 // once per collider set into an offscreen canvas; the dynamic layer (sites, allies, bomb, smokes, flags, enemies heard
 // firing) is redrawn at ~20 Hz while the map is open. Only what the player's team knows is shown.
+import { viewActor } from './viewactor.js';
+
 const ALLY = '#40d9ff', ENEMY = '#ff4a3a', GOLD = '#ffcf4d';
 
 export function createBigMap(ctx, root) {
   const el = document.createElement('div');
   el.className = 'nv-bigmap';
   el.innerHTML = `<div class="nv-bm-head"><b>CARTE</b><span class="nv-bm-obj"></span></div><canvas></canvas>
-    <div class="nv-bm-leg"><i class="me"></i>Vous<i class="al"></i>Alliés<i class="en"></i>Ennemi repéré (tir)<i class="si"></i>Site visé<i class="bo"></i>Bombe<span>N : revenir à la minimap</span></div>`;
+    <div class="nv-bm-leg"><i class="me"></i><b class="nv-bm-me">Vous</b><i class="al"></i>Alliés<i class="en"></i>Ennemi repéré (tir)<i class="si"></i>Site visé<i class="bo"></i>Bombe<span>N : revenir à la minimap</span></div>`;
   root.appendChild(el);
-  const cv = el.querySelector('canvas'), g = cv.getContext('2d'), objEl = el.querySelector('.nv-bm-obj');
+  const cv = el.querySelector('canvas'), g = cv.getContext('2d'), objEl = el.querySelector('.nv-bm-obj'), meEl = el.querySelector('.nv-bm-me');
   let open = false, acc = 1, sig = '', off = null, bb = null, W = 0, H = 0, dpr = 1;
   const SS = 4; // offscreen pixels per meter
 
@@ -18,7 +20,7 @@ export function createBigMap(ctx, root) {
 
   const cols = () => ctx.world?.minimap?.colliders || ctx.physics?.colliders || [];
   function bounds() {
-    const b = ['zombie', 'ctf', 'ffa'].includes(ctx.game?.mode) ? (ctx.world?.coreBounds || ctx.world?.bounds) : ctx.world?.bounds;
+    const b = ['zombie', 'ctf', 'ffa', 'tdm'].includes(ctx.game?.mode) ? (ctx.world?.coreBounds || ctx.world?.bounds) : ctx.world?.bounds;
     return b && isFinite(b.minX) ? { minX: b.minX - 4, maxX: b.maxX + 4, minZ: b.minZ - 4, maxZ: b.maxZ + 4 } : { minX: -60, maxX: 60, minZ: -50, maxZ: 50 };
   }
   function buildStatic() {
@@ -61,6 +63,8 @@ export function createBigMap(ctx, root) {
 
   function draw() {
     const p = ctx.player; if (!p || !off) return;
+    const v = viewActor(ctx), me = v === p ? 'Vous' : v.name || 'Joueur observé'; // arrow: the player, or the actor he spectates once dead
+    if (meEl.textContent !== me) meEl.textContent = me;
     if (cv.width !== Math.round(cv.getBoundingClientRect().width * dpr)) resize();
     const bw = bb.maxX - bb.minX, bh = bb.maxZ - bb.minZ, k = Math.min(W / bw, H / bh);
     const ox = (W - bw * k) / 2 - bb.minX * k, oz = (H - bh * k) / 2 - bb.minZ * k;
@@ -75,7 +79,7 @@ export function createBigMap(ctx, root) {
     for (const l of ctx.world?.minimap?.labels || []) if (l.x > bb.minX && l.x < bb.maxX && l.z > bb.minZ && l.z < bb.maxZ) g.fillText(String(l.text).toUpperCase(), X(l.x), Y(l.z));
     // sites: active ones bright, others dimmed
     const active = new Set((ctx.world?.bombSites || []).map(s => s.name));
-    const sites = ['ctf', 'zombie', 'ffa'].includes(ctx.game?.mode) ? [] : (ctx.world?.allSites || ctx.world?.bombSites || []);
+    const sites = ['ctf', 'zombie', 'ffa', 'tdm'].includes(ctx.game?.mode) ? [] : (ctx.world?.allSites || ctx.world?.bombSites || []);
     for (const s of sites) {
       const on = active.has(s.name), r = (s.radius || 6) * k;
       g.globalAlpha = on ? 1 : 0.35;
@@ -94,7 +98,7 @@ export function createBigMap(ctx, root) {
     const now = ctx.time || 0, actors = ctx.actors || [];
     // enemies heard firing in the last 3 s
     for (const a of actors) {
-      if (a === p || a.team === p.team || !a.alive) continue;
+      if (a === v || a === p || a.team === p.team || !a.alive) continue;
       const since = now - (a.lastShotTime ?? -1e9); if (since < 0 || since > 3) continue;
       g.globalAlpha = 1 - since / 3.5;
       g.fillStyle = 'rgba(255, 60, 60, .3)'; g.beginPath(); g.arc(X(a.position.x), Y(a.position.z), 9, 0, Math.PI * 2); g.fill();
@@ -108,7 +112,7 @@ export function createBigMap(ctx, root) {
     g.font = `600 ${fs * 0.78}px "Barlow Condensed", Rajdhani, sans-serif`;
     const named = [];
     for (const a of actors) {
-      if (a === p || a.team !== p.team) continue;
+      if (a === v || a.team !== p.team) continue; // spectating: the player's own body shows as a cross
       const x = X(a.position.x), y = Y(a.position.z);
       if (!a.alive) { g.strokeStyle = 'rgba(140, 200, 230, .7)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 4, y - 4); g.lineTo(x + 4, y + 4); g.moveTo(x + 4, y - 4); g.lineTo(x - 4, y + 4); g.stroke(); continue; }
       if (typeof a.yaw === 'number') { g.fillStyle = 'rgba(64, 217, 255, .3)'; g.beginPath(); g.moveTo(x, y); g.arc(x, y, 16, -Math.PI / 2 - a.yaw - 0.45, -Math.PI / 2 - a.yaw + 0.45); g.closePath(); g.fill(); }
@@ -118,7 +122,7 @@ export function createBigMap(ctx, root) {
     }
     // bomb
     const bomb = ctx.game?.bomb;
-    if (bomb && !['ctf', 'zombie', 'ffa'].includes(ctx.game?.mode)) {
+    if (bomb && !['ctf', 'zombie', 'ffa', 'tdm'].includes(ctx.game?.mode)) {
       let pos = null;
       if ((bomb.state === 'dropped' && (!bomb.opening || p.team === 'ATK') || bomb.state === 'planted') && bomb.position) pos = bomb.position;
       else if (bomb.state === 'planted' && bomb.site) pos = ctx.world?.bombSites?.find(s => s.name === bomb.site)?.center;
@@ -141,8 +145,8 @@ export function createBigMap(ctx, root) {
       g.fillStyle = col; g.strokeStyle = 'rgba(0,0,0,.75)'; g.lineWidth = 1;
       g.beginPath(); g.moveTo(x - 3, y + 9); g.lineTo(x - 3, y - 10); g.lineTo(x + 9, y - 6); g.lineTo(x - 3, y - 2); g.closePath(); g.fill(); g.stroke();
     }
-    // player arrow
-    g.save(); g.translate(X(p.position.x), Y(p.position.z)); g.rotate(-(p.yaw || 0));
+    // arrow of the player / spectated actor
+    g.save(); g.translate(X(v.position.x), Y(v.position.z)); g.rotate(-(v.yaw || 0));
     g.fillStyle = '#fff'; g.strokeStyle = 'rgba(0, 30, 45, .9)'; g.lineWidth = 1.5; g.shadowColor = 'rgba(64, 217, 255, .9)'; g.shadowBlur = 10;
     g.beginPath(); g.moveTo(0, -11); g.lineTo(8, 8); g.lineTo(0, 4); g.lineTo(-8, 8); g.closePath(); g.fill(); g.shadowBlur = 0; g.stroke();
     g.restore();
@@ -153,6 +157,7 @@ export function createBigMap(ctx, root) {
     if (mode === 'ctf') return 'Capture du drapeau';
     if (mode === 'zombie') return 'Survie';
     if (mode === 'ffa') return 'Mêlée générale — chacun pour soi';
+    if (mode === 'tdm') return `Match à mort par équipe — premier à ${ctx.game.scoreToWin}`;
     const names = (ctx.world?.bombSites || []).map(s => s.name);
     const list = names.length > 1 ? names.slice(0, -1).join(', ') + ' ou ' + names[names.length - 1] : names[0] || '';
     const b = ctx.game?.bomb;

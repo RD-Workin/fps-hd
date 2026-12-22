@@ -16,7 +16,7 @@ Choix « MÊLÉE GÉNÉRALE » dans le menu Mode de jeu (`game.mode === 'ffa'`, 
   ⇒ minimap / grande carte / sons ennemis marchent sans changement.
 - Spectateur après élimination (core/player.js) : n'importe quel joueur vivant.
 ## Bots
-- `Brain.assignFFA` : chaque bot connaît à peu près (erreur 2–10 m, 3 m quand ≤ 4 vivants) la position du joueur le plus proche et y va
+- `Brain.assignHunt` (partagé avec le match à mort par équipe) : chaque bot connaît à peu près (erreur 2–10 m, 3 m quand ≤ 4 vivants) la position du joueur le plus proche et y va
   (70 %), sinon il rôde (30 m). Destination gardée 6–12 s ou jusqu'à l'arrivée. Combat et traque : bot.js inchangé. ~1 bot sur 6 en sniper, les autres avec des armes variées (bots/arms.js).
 ## API / événements
 - `game.settings {bots, lives, minutes}` via `setFfaSettings` ; `remaining`, `leader`, `winner`, `ranking[]` (fin de partie), `placeOf(a)`.

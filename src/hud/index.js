@@ -81,7 +81,7 @@ function markup() {
   <div class="nv-hp nv-alive-only nv-shadow"><div class="num nv-num">${ICONS.cross}<span>100</span></div>
     <div class="lbl"><span>SANTÉ</span><span class="st"></span></div><div class="bar"><i class="ghost"></i><i class="fill"></i><i class="ticks"></i></div><div class="stam"><i></i></div></div>
   <div class="nv-sound">${ICONS.speaker}</div>
-  <div class="nv-am nv-alive-only nv-shadow"><div class="top">${ICONS.rifle}<span class="wn">NV-4</span></div>
+  <div class="nv-am nv-alive-only nv-shadow"><div class="top"><span class="wi">${iconFor('rifle', 'sm')}</span><span class="wn">NV-4</span></div>
     <div class="main"><span class="mag nv-num">30</span><span class="res nv-num"><small>/</small><span>90</span></span></div><div class="nv-pips"></div></div>
   <div class="nv-use nv-alive-only nv-shadow"><div class="lab"></div><div class="bar"><i></i></div><div class="pct">0 %</div></div>
   <div class="nv-death nv-shadow"><div class="band"><div class="k">VOUS ÊTES MORT</div><div class="t"></div><div class="r"></div><div class="h"></div></div></div>
@@ -200,7 +200,7 @@ export function createHud(ctx) {
     hpSt: $('.nv-hp .st'), stam: $('.nv-hp .stam'), stamFill: $('.nv-hp .stam i'), lampK: $('.nv-lamp kbd'),
     aimT: $('[data-set="aimT"]'), crouchT: $('[data-set="crouchT"]'), adsSens: $('[data-set="adsSens"]'), binds: $('.nv-binds'), bindReset: $('.nv-bind-reset'),
     xhColor: $('[data-set="xhColor"]'), xhLen: $('[data-set="xhLen"]'), xhThick: $('[data-set="xhThick"]'), xhDot: $('[data-set="xhDot"]'), xhDyn: $('[data-set="xhDyn"]'), xhPrev: $('.nv-xhp .nv-xh'), hpFill: $('.nv-hp .fill'), hpGhost: $('.nv-hp .ghost'), sound: $('.nv-sound'), am: $('.nv-am'),
-    wn: $('.nv-am .wn'), mag: $('.nv-am .mag'), res: $('.nv-am .res span'), pips: $('.nv-pips'), use: $('.nv-use'), useLab: $('.nv-use .lab'),
+    wn: $('.nv-am .wn'), wi: $('.nv-am .wi'), mag: $('.nv-am .mag'), res: $('.nv-am .res span'), pips: $('.nv-pips'), use: $('.nv-use'), useLab: $('.nv-use .lab'),
     useBar: $('.nv-use .bar'), useFill: $('.nv-use .bar i'), usePct: $('.nv-use .pct'), deathT: $('.nv-death .t'), deathH: $('.nv-death .h'),
     sb: $('.nv-sb'), sbMeta: $('.nv-sb .meta'), sbTb: $('.nv-sb .tb'), menu: $('.nv-menu'), note: $('.nv-note'), pinfo: $('.nv-pinfo'),
     sbEnd: $('.nv-sb-end'), sbEndMeta: $('.nv-sb-end .meta'), sbEndTb: $('.nv-sb-end .tb'), scoresBtn: $('[data-act="scores"]'),
@@ -344,6 +344,7 @@ export function createHud(ctx) {
   // game mode (Recherche & Destruction / Capture du drapeau): menu texts, CTF settings rows, side labels
   const isCtf = () => ctx.game?.mode === 'ctf';
   const isFfa = () => ctx.game?.mode === 'ffa';
+  const isTdm = () => ctx.game?.mode === 'tdm';
   const ord = n => (n === 1 ? '1er' : `${n}e`);
   function applyMode() {
     try { ctx.game?.setMode?.(settings.mode); } catch (e) { console.warn('[hud] mode', e); }
@@ -562,7 +563,7 @@ export function createHud(ctx) {
     while (E.kills.children.length > 3) E.kills.lastChild.remove();
     anim(row, [{ opacity: 0, transform: 'translateY(6px) scale(1.15)' }, { opacity: 1, transform: 'none', offset: 0.12 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: 2200 })
       ?.finished.then(() => row.remove(), () => {});
-    const st = isFfa() && me.roundKills >= 5 ? `SÉRIE DE ${me.roundKills}` : ROUND_STREAK[Math.min(me.roundKills, 5)];
+    const st = (isFfa() || isTdm()) && me.roundKills >= 5 ? `SÉRIE DE ${me.roundKills}` : ROUND_STREAK[Math.min(me.roundKills, 5)];
     if (st) {
       const s = document.createElement('div'); s.className = 'nv-kill-streak'; s.textContent = st; E.kills.appendChild(s);
       anim(s, [{ opacity: 0, letterSpacing: '.6em' }, { opacity: 1, letterSpacing: '.3em', offset: 0.15 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: 2400 })
@@ -570,7 +571,7 @@ export function createHud(ctx) {
     }
     const pt = document.createElement('div');
     pt.className = 'nv-pt';
-    pt.innerHTML = `+${headshot ? 150 : 100}${headshot ? '<small>TÊTE</small>' : ''}`;
+    pt.innerHTML = `+${headshot && !isTdm() ? 150 : 100}${headshot ? '<small>TÊTE</small>' : ''}`;
     E.points.appendChild(pt);
     anim(pt, [{ opacity: 0, transform: 'translate(-6px, 6px) scale(.7)' }, { opacity: 1, transform: 'scale(1.15)', offset: 0.12 },
       { opacity: 1, transform: 'translateY(-14px)', offset: 0.7 }, { opacity: 0, transform: 'translateY(-26px)' }], { duration: 1300, easing: 'ease-out' })
@@ -622,8 +623,8 @@ export function createHud(ctx) {
   ev.on('player:died', ({ killer } = {}) => {
     html(E.deathT, killer && !killer.isPlayer ? `Éliminé par <b>${esc(killer.name)}</b>` : killer?.isPlayer ? 'Tué par vous-même' : 'Tué par l\'explosion');
     if (killer?.isZombie) { html(E.deathH, 'Vous revenez quand la vague est repoussée — observez vos coéquipiers'); return; }
-    html(E.deathH, killer?.alive ? `Santé restante de l'adversaire : <b>${Math.max(0, Math.round(killer.health))}</b>` : isCtf() || isFfa() ? '' : 'Observez vos coéquipiers jusqu\'à la fin de la manche');
-    if (isFfa()) me.roundKills = 0; // kill streaks count per life
+    html(E.deathH, killer?.alive ? `Santé restante de l'adversaire : <b>${Math.max(0, Math.round(killer.health))}</b>` : isCtf() || isFfa() || isTdm() ? '' : 'Observez vos coéquipiers jusqu\'à la fin de la manche');
+    if (isFfa() || isTdm()) me.roundKills = 0; // kill streaks count per life
   });
 
   // ---------------------------------------------------------------- toasts & banners
@@ -655,6 +656,7 @@ export function createHud(ctx) {
     me.roundKills = 0; killerName = ''; hpGhost = lastHp = 100;
     for (const d of dmg) { d.from = null; op(d.el, 0); }
     if (mode === 'ffa') { const L = g?.settings?.lives ?? 5; banner('alert', 'MÊLÉE GÉNÉRALE', 'CHACUN POUR SOI', `<b>${(ctx.actors || []).length}</b> joueurs · <b>${L}</b> vie${L > 1 ? 's' : ''} chacun · le dernier en lice gagne`, 3); return; }
+    if (mode === 'tdm') { const n = t => (ctx.actors || []).filter(a => isAlly(a) === t).length; banner('gold', 'MATCH À MORT PAR ÉQUIPE', `PREMIER À ${g.scoreToWin}`, `<b>${n(true)}</b> contre <b>${n(false)}</b> · <b>${g.rules.KILL}</b> points par élimination`, 3); return; }
     if (mode === 'zombie') { banner('alert', 'MODE ZOMBIES', 'TENEZ LA VILLE', ctx.world?.mapText?.zombieBanner || 'Ils sortent de la mer, au <b>port</b> — trouvez une position', 2.8); return; }
     const mp = g?.isMatchPoint ? ' · <b>BALLE DE MATCH</b>' : '';
     if (isCtf()) {
@@ -729,7 +731,7 @@ export function createHud(ctx) {
     html(tbEl, `<div class="cols ffa"><table class="us"><tr><th class="team">CLASSEMENT · CHACUN POUR SOI</th><th>É</th><th>A</th><th>M</th><th>TÊTE</th><th>DÉG</th><th>VIES</th><th>SCORE</th></tr>${list.map(row).join('')}</table></div>`);
   }
   function buildScoreboard(metaEl = E.sbMeta, tbEl = E.sbTb, final = false) {
-    const g = ctx.game, p = ctx.player, actors = ctx.actors || [], mvp = final ? matchMvp() : null;
+    const g = ctx.game, p = ctx.player, actors = ctx.actors || [], mvp = final ? matchMvp() : null, tdm = isTdm();
     if (isFfa()) return buildFfaScoreboard(metaEl, tbEl, final);
     const sorted = list => list.sort((a, b) => scoreOf(b) - scoreOf(a) || stat(b).kills - stat(a).kills);
     const ours = sorted(actors.filter(isAlly)), theirs = sorted(actors.filter(a => !isAlly(a)));
@@ -740,7 +742,7 @@ export function createHud(ctx) {
         `${!final && g?.mode === 'comp' && isAlly(a) ? `<small class="lives">${(a.money ?? 0).toLocaleString('fr-FR')} $</small>` : ''}` + // Compétitif: teammates' money
         `${!final && a.ctf ? `<small class="lives${a.ctf.out ? ' out' : ''}">${a.ctf.out ? 'ÉLIMINÉ' : a.ctf.lives + ' VIE' + (a.ctf.lives > 1 ? 'S' : '')}</small>` : ''}</div></td>` +
         `<td class="num">${s.kills}</td><td class="num">${x.assists}</td><td class="num">${s.deaths}</td><td class="num">${x.hs}</td><td class="num">${Math.round(s.damage || 0)}</td>` +
-        `<td class="num">${(s.plants || 0) + (s.defuses || 0) + (s.captures || 0) + (s.returns || 0)}</td><td class="num">${s.mvps || 0}</td><td class="num sc">${scoreOf(a)}</td></tr>`;
+        `${tdm ? '' : `<td class="num">${(s.plants || 0) + (s.defuses || 0) + (s.captures || 0) + (s.returns || 0)}</td>`}<td class="num">${s.mvps || 0}</td><td class="num sc">${scoreOf(a)}</td></tr>`;
     };
     // Live board (Tab) in big battles (40c40): too many rows for the screen, so each column shows the top of the ranking,
     // then a window centred on the player's rank (same ranks on both sides, rows stay aligned), "··· n" rows for the cut parts.
@@ -756,10 +758,10 @@ export function createHud(ctx) {
       if (start + W >= L - 1) { const from = L - (cap - SB_TOP - 1); return seg(0, SB_TOP) + gap(from - SB_TOP) + seg(from, L); } // near the bottom
       return seg(0, SB_TOP) + gap(start - SB_TOP) + seg(start, start + W) + gap(L - start - W);
     };
-    const tbl = (k, name, list) => `<table class="${k}"><tr><th class="team">${name}</th><th>É</th><th>A</th><th>M</th><th>TÊTE</th><th>DÉG</th><th>OBJ</th><th>MVP</th><th>SCORE</th></tr>${rows(list)}</table>`;
+    const tbl = (k, name, list) => `<table class="${k}"><tr><th class="team">${name}</th><th>É</th><th>A</th><th>M</th><th>TÊTE</th><th>DÉG</th>${tdm ? '' : '<th>OBJ</th>'}<th>MVP</th><th>SCORE</th></tr>${rows(list)}</table>`;
     const side = t => (isCtf() ? (t === 'DEF' ? 'CITADELLE' : 'PORT') : t === 'DEF' ? 'DÉFENSE' : 'ATTAQUE');
-    const lbl = final ? ['ALLIÉS', 'ENNEMIS'] : [`ALLIÉS · ${side(p?.team)}`, `ENNEMIS · ${side(p?.team === 'ATK' ? 'DEF' : 'ATK')}`];
-    html(metaEl, (final ? (mvp ? `MVP DU MATCH <b class="g">${esc(mvp.name)}</b> &nbsp; ` : '') : `MANCHE <b>${g?.round ?? 1}</b> &nbsp; `) +
+    const lbl = final || tdm ? ['ALLIÉS', 'ENNEMIS'] : [`ALLIÉS · ${side(p?.team)}`, `ENNEMIS · ${side(p?.team === 'ATK' ? 'DEF' : 'ATK')}`];
+    html(metaEl, (final ? (mvp ? `MVP DU MATCH <b class="g">${esc(mvp.name)}</b> &nbsp; ` : '') : tdm ? `PREMIER À <b>${g.scoreToWin}</b> &nbsp; ` : `MANCHE <b>${g?.round ?? 1}</b> &nbsp; `) +
       `<b class="u">${g?.score?.us ?? 0}</b> — <b class="t">${g?.score?.them ?? 0}</b>` + (isCtf() && !final ? ` &nbsp; CAPTURES <b class="u">${g.caps.us}</b> — <b class="t">${g.caps.them}</b>` : ''));
     html(tbEl, `<div class="cols">${tbl('us', lbl[0], ours)}${tbl('them', lbl[1], theirs)}</div>`);
   }
@@ -789,10 +791,10 @@ export function createHud(ctx) {
   function buildPips(n) { pipsN = n; E.pips.innerHTML = '<i></i>'.repeat(Math.min(n, 40)); }
   function updateTop() {
     const g = ctx.game, p = ctx.player; if (!g || !p) return;
-    cls(root, 'is-zombie', g.mode === 'zombie');
+    cls(root, 'is-zombie', g.mode === 'zombie'); cls(root, 'is-ffa', g.mode === 'ffa'); cls(root, 'is-tdm', g.mode === 'tdm');
     if (g.mode === 'zombie') return updateTopZombie(g, p);
-    cls(root, 'is-ffa', g.mode === 'ffa');
     if (g.mode === 'ffa') return updateTopFfa(g, p);
+    if (g.mode === 'tdm') return updateTopTdm(g);
     const ctf = isCtf();
     const rtw = g.roundsToWin ?? 4;
     if (winsN !== rtw) { winsN = rtw; for (const t of [E.us, E.them]) t.querySelector('.nv-wins').innerHTML = '<i></i>'.repeat(rtw); }
@@ -870,6 +872,24 @@ export function createHud(ctx) {
       : lead && (lead.stats?.kills || 0) > 0 ? `EN TÊTE : ${lead.isPlayer ? 'VOUS' : lead.name.toUpperCase()} · ${lead.stats.kills}` : 'CHACUN POUR SOI');
   }
 
+  // Match à mort par équipe: team scores with a bar towards the target, elapsed time (there is no time limit)
+  function updateTopTdm(g) {
+    const actors = ctx.actors || [], teams = [[E.us, 'ALLIÉS', g.score.us, actors.filter(isAlly)], [E.them, 'ENNEMIS', g.score.them, actors.filter(a => !isAlly(a))]];
+    for (const [el, name, score] of teams) {
+      text(el.querySelector('.side'), name); text(el.querySelector('.sc'), String(score));
+      const k = Math.min(100, score / g.scoreToWin * 100).toFixed(1) + '%';
+      if (memo(el, 'bar', k)) el.style.setProperty('--k', k);
+    }
+    const sig = 't' + teams.map(t => t[3].map(a => (a.isPlayer ? 'p' : '') + (a.alive ? 1 : 0)).join('')).join('|');
+    if (sig !== aliveSig) {
+      aliveSig = sig;
+      for (const [el, , , list] of teams) el.querySelector('.nv-alive').innerHTML = list.map(a => `<span class="${a.alive ? '' : 'dead'} ${a.isPlayer ? 'me' : ''}">${ICONS.person}</span>`).join('');
+    }
+    cls(E.clock, 'planted', false); cls(E.flags, 'on', false); cls(E.tm, 'low', false);
+    text(E.rd, 'MATCH À MORT'); text(E.tm, fmtTime(g.phase === 'freeze' ? g.phaseTimeLeft : g.elapsed));
+    text(E.ph, g.phase === 'freeze' ? `PRÉPARATION · ${Math.max(1, Math.ceil(g.phaseTimeLeft || 0))}` : g.phase === 'over' ? 'FIN DU MATCH' : `PREMIER À ${g.scoreToWin}`);
+  }
+
   // CTF: state of both flags + lives left per team, under the score
   function flagState(F, ours) {
     if (!F) return '';
@@ -887,12 +907,12 @@ export function createHud(ctx) {
   }
   // death screen: respawn countdown / out of lives
   function updateRespawn(g, p) {
-    const s = (isCtf() || isFfa()) && g?.started ? (isFfa() ? p?.ffa : p?.ctf) : null;
+    const s = !g?.started ? null : isFfa() ? p?.ffa : isCtf() ? p?.ctf : isTdm() ? p?.tdm : null;
     if (!s || p.alive) { html(E.deathR, ''); text(E.deathK, 'VOUS ÊTES MORT'); return; }
     if (s.out && isFfa()) { text(E.deathK, `ÉLIMINÉ · ${ord(s.place || 0).toUpperCase()} PLACE`); html(E.deathR, `Plus de vie — encore <b>${g.remaining}</b> en lice, suivez la fin de la mêlée`); return; }
     if (s.out) { text(E.deathK, 'ÉLIMINÉ POUR LA MANCHE'); html(E.deathR, 'Plus de vie — attendez la manche suivante'); return; }
     text(E.deathK, 'VOUS ÊTES MORT');
-    if (s.respawnAt != null) html(E.deathR, `Réapparition dans <b>${Math.max(0, ctx.time < s.respawnAt ? (s.respawnAt - ctx.time) : 0).toFixed(1)} s</b> · ${s.lives} vie${s.lives > 1 ? 's' : ''} restante${s.lives > 1 ? 's' : ''}`);
+    if (s.respawnAt != null) html(E.deathR, `Réapparition dans <b>${Math.max(0, ctx.time < s.respawnAt ? (s.respawnAt - ctx.time) : 0).toFixed(1)} s</b>` + (s.lives != null ? ` · ${s.lives} vie${s.lives > 1 ? 's' : ''} restante${s.lives > 1 ? 's' : ''}` : ''));
     else html(E.deathR, '');
   }
 
@@ -970,7 +990,7 @@ export function createHud(ctx) {
     if (w) {
       const ms = w.magSize || 30;
       if (ms !== pipsN) buildPips(ms);
-      text(E.wn, w.name || 'NV-4');
+      text(E.wn, w.name || 'NV-4'); if (memo(E.wi, 'w', w.current)) E.wi.innerHTML = iconFor(w.current, 'sm');
       text(E.mag, String(w.mag ?? 0)); text(E.res, ctx.game?.infiniteAmmo ? '∞' : String(w.reserve ?? 0));
       if (memo(E.pips, 'm', w.mag)) [...E.pips.children].forEach((i, k) => i.classList.toggle('e', k >= ms - (w.mag ?? 0) ? false : true));
       cls(E.am, 'low', (w.mag ?? 0) <= ms * 0.25); cls(E.am, 'reloading', !!w.reloading);
