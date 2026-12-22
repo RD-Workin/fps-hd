@@ -161,10 +161,10 @@ export function weapon3p(id, any = false) {
 }
 
 let lowMat = null;
+export const lowMaterial = () => (lowMat ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.35 }));
 // instance: a group (holder space) with the near version (per material, + a separate magazine group for the reload) and
 // the far version (one mesh); meshes share the template geometry/materials. showLod(near) switches them.
 export function makeWeapon3p(t) {
-  lowMat ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.35 });
   const group = new THREE.Group(); group.name = 'w3p-' + t.id;
   const S = new THREE.Vector3(SCALE, SCALE, SCALE);
   const add = (parent, list) => list.map(([g, m]) => { const o = new THREE.Mesh(g, m); o.castShadow = true; o.receiveShadow = true; parent.add(o); return o; });
@@ -177,7 +177,7 @@ export function makeWeapon3p(t) {
     meshes.push(...add(mag, t.mag));
   }
   for (const m of meshes) m.castShadow = false; // the far mesh casts the shadow (shadow pass draws LOD2)
-  const far = new THREE.Mesh(t.low, lowMat); far.castShadow = true; far.receiveShadow = true; group.add(far);
+  const far = new THREE.Mesh(t.low, lowMaterial()); far.castShadow = true; far.receiveShadow = true; group.add(far);
   const showLod = nearOn => { near.visible = nearOn; far.visible = !nearOn; };
   showLod(true);
   return { group, mag, meshes, far, showLod, t };

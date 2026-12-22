@@ -149,3 +149,6 @@ model.js (procedural soldier), nav.js (grid A*, `node src/bots/navtest.mjs`), se
 - **Boîtes invisibles pour la grille** : un décor HD posé avec `noNav` bloque la physique mais pas la grille, les bots y restaient collés
   (camions, jusqu'à 68 s). `syncNav` (bots/index.js) ajoute à la grille toute boîte de plus de 1 m qu'elle ignore.
   Contrôle : `scripts/bots/stuck.cjs` (0 à 0,2 % du temps de trajet perdu selon le mode).
+- **Armes hors Compétitif** (`arms.js`) : chaque équipe pioche dans un paquet mélangé (NV-4, KR-7, C-2 ×2 chacun ; Frelon, Vega, Brisant, Enclume ×1),
+  plus un sniper dans la plupart des équipes (30 % de SR-3). Même paquet des deux côtés. L'arme montrée est celle qui tire (dégâts, cadence, portée, son).
+  Zombie : armes automatiques à portée seulement. Banc 5c5 : 60 % ATK avant (62 manches), 63 % après (86 manches).

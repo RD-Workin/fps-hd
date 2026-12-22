@@ -12,6 +12,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { SoldierModel as ProceduralSoldier, DIM, RIM_K } from '../bots/model.js';
 import { createCrowd } from './crowd.js';
 import { weapon3p, makeWeapon3p } from './weapons3p.js';
+import { hdWeapons } from '../weapon/hdskin.js';
 
 export { DIM };
 export const TEAM_COLORS = { ATK: 0xc8372d, DEF: 0x2f7fe0 };
@@ -194,6 +195,9 @@ const _frustum = new THREE.Frustum(), _pm = new THREE.Matrix4();
 // (~36 texels tall in the 4096 map: same silhouette) and the half-res AO pre-pass at LOD1 at most. The world module calls
 // the hooks in scene.userData.passHooks around those passes; the colour pass keeps the camera LOD.
 const live = new Set();
+// weapons.glb usually lands after the soldiers: those already armed swap the stand-in (their generic built-in rifle or the
+// procedural model) for the real weapon right away instead of at the next round
+hdWeapons.then(L => { if (L) for (const s of live) if (s.weaponId) s.setWeapon(s.weaponId); });
 function passLod(mode) {
   for (const s of live) {
     if (!s.root.parent?.parent) { live.delete(s); continue; } // disposed bot
@@ -342,7 +346,7 @@ class HDSoldier {
   }
   // weapon in hand: 'rifle' = the rifle baked into soldier.glb, anything else = the procedural model (weapons3p.js)
   setWeapon(id) {
-    const t = weapon3p(id);
+    this.weaponId = id; const t = weapon3p(id);
     if (this.w3) this.w3.group.visible = false;
     this.wt = t; this.w3 = null;
     if (t) {
