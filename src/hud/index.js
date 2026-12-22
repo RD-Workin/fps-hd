@@ -81,7 +81,7 @@ function markup() {
   <div class="nv-hp nv-alive-only nv-shadow"><div class="num nv-num">${ICONS.cross}<span>100</span></div>
     <div class="lbl"><span>SANTÉ</span><span class="st"></span></div><div class="bar"><i class="ghost"></i><i class="fill"></i><i class="ticks"></i></div><div class="stam"><i></i></div></div>
   <div class="nv-sound">${ICONS.speaker}</div>
-  <div class="nv-am nv-alive-only nv-shadow"><div class="top">${ICONS.rifle}<span class="wn">NV-4</span></div>
+  <div class="nv-am nv-alive-only nv-shadow"><div class="top"><span class="wi">${iconFor('rifle', 'sm')}</span><span class="wn">NV-4</span></div>
     <div class="main"><span class="mag nv-num">30</span><span class="res nv-num"><small>/</small><span>90</span></span></div><div class="nv-pips"></div></div>
   <div class="nv-use nv-alive-only nv-shadow"><div class="lab"></div><div class="bar"><i></i></div><div class="pct">0 %</div></div>
   <div class="nv-death nv-shadow"><div class="band"><div class="k">VOUS ÊTES MORT</div><div class="t"></div><div class="r"></div><div class="h"></div></div></div>
@@ -200,7 +200,7 @@ export function createHud(ctx) {
     hpSt: $('.nv-hp .st'), stam: $('.nv-hp .stam'), stamFill: $('.nv-hp .stam i'), lampK: $('.nv-lamp kbd'),
     aimT: $('[data-set="aimT"]'), crouchT: $('[data-set="crouchT"]'), adsSens: $('[data-set="adsSens"]'), binds: $('.nv-binds'), bindReset: $('.nv-bind-reset'),
     xhColor: $('[data-set="xhColor"]'), xhLen: $('[data-set="xhLen"]'), xhThick: $('[data-set="xhThick"]'), xhDot: $('[data-set="xhDot"]'), xhDyn: $('[data-set="xhDyn"]'), xhPrev: $('.nv-xhp .nv-xh'), hpFill: $('.nv-hp .fill'), hpGhost: $('.nv-hp .ghost'), sound: $('.nv-sound'), am: $('.nv-am'),
-    wn: $('.nv-am .wn'), mag: $('.nv-am .mag'), res: $('.nv-am .res span'), pips: $('.nv-pips'), use: $('.nv-use'), useLab: $('.nv-use .lab'),
+    wn: $('.nv-am .wn'), wi: $('.nv-am .wi'), mag: $('.nv-am .mag'), res: $('.nv-am .res span'), pips: $('.nv-pips'), use: $('.nv-use'), useLab: $('.nv-use .lab'),
     useBar: $('.nv-use .bar'), useFill: $('.nv-use .bar i'), usePct: $('.nv-use .pct'), deathT: $('.nv-death .t'), deathH: $('.nv-death .h'),
     sb: $('.nv-sb'), sbMeta: $('.nv-sb .meta'), sbTb: $('.nv-sb .tb'), menu: $('.nv-menu'), note: $('.nv-note'), pinfo: $('.nv-pinfo'),
     sbEnd: $('.nv-sb-end'), sbEndMeta: $('.nv-sb-end .meta'), sbEndTb: $('.nv-sb-end .tb'), scoresBtn: $('[data-act="scores"]'),
@@ -970,7 +970,7 @@ export function createHud(ctx) {
     if (w) {
       const ms = w.magSize || 30;
       if (ms !== pipsN) buildPips(ms);
-      text(E.wn, w.name || 'NV-4');
+      text(E.wn, w.name || 'NV-4'); if (memo(E.wi, 'w', w.current)) E.wi.innerHTML = iconFor(w.current, 'sm');
       text(E.mag, String(w.mag ?? 0)); text(E.res, ctx.game?.infiniteAmmo ? '∞' : String(w.reserve ?? 0));
       if (memo(E.pips, 'm', w.mag)) [...E.pips.children].forEach((i, k) => i.classList.toggle('e', k >= ms - (w.mag ?? 0) ? false : true));
       cls(E.am, 'low', (w.mag ?? 0) <= ms * 0.25); cls(E.am, 'reloading', !!w.reloading);

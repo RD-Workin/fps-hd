@@ -12,9 +12,14 @@
 - Scope: ADS ramps FOV 75->40 (adsK<0.6) then overlay fades in and FOV -> 13 (scopeK = smooth(0.55,0.95,adsK)); viewmodel hidden
   when scopeK > 0.97; weapon.scoped when scopeK > 0.9. Thin black duplex reticle, 2 px dark-red centre dot, no glow.
 - weapon.sensScale (read by core/player.js): rifle 1-0.3*adsK, sniper scoped 0.24.
-## Loadout
-- Shown during game.phase 'freeze' (player alive): keys 1/2 (event.code), mouse wheel, left click cycles, click on card if cursor free.
-  Choice saved in localStorage 'nova.weapon'; resetForRound() equips the saved choice (full ammo + draw anim).
+## Loadout (every mode except Compétitif, loadout.js)
+- Primary = any of the 9 of `PRIMARIES`, second weapon = basic pistol of the side (`DEFAULT_PISTOL`: P9 attack, G45 defence). `weapon.carried`
+  is set by resetForRound(): every mode must call it at round start and at each respawn of the player. `weapon.slots` = carried, or player.kit in comp.
+- In-game picker: freeze (applied at once) and waiting for a respawn (not in S&D). Wheel, ← →, left click (freeze), D-pad (synthetic 1 / 2).
+  Keyboard 1 / 2 and the wheel out of the picker switch slots, ammo kept in `weapon.ammo`. A choice made while alive waits for the next life / round.
+- Menus: `weapon.loadout` {items, primary, setPrimary(id), icon(id), pistolFor(team)}, event 'loadout:change' {primary}. Saved in 'nova.weapon'.
+- The chosen kit and both pistols are built at load so that the loading screen prepares them. Weapon speeds (moveMul) stay Compétitif only.
+- Test: `node scripts/weapons/loadouttest.cjs [outdir]` (dev server on :5199), all modes.
 - Bots (bots/index.js assignWeapons on setup + round:start): per team 1 sniper (85 %), sometimes a 2nd (20 %). Bot.setWeapon(id),
   Bot.wstats = SNIPER | DIFFICULTY (SNIPER: 85 body / 150 head, 1 shot ~1.8 s, mag 5, reload 3 s, accurate at range, x0.7 < 8 m).
   Bot model shows a long-barrel scoped rifle (model.setWeapon). bots.raycast now returns `part`.
