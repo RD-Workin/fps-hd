@@ -135,7 +135,7 @@ function prepare(gltf, defMap = null) {
         sh.uniforms.uRim = { value: rim }; sh.uniforms.uRimK = RIM_K; sh.uniforms.uBand = { value: band };
         patchBand(sh);
         if (RIM_STRENGTH > 0) sh.fragmentShader = 'uniform vec3 uRim; uniform float uRimK;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
-          `#include <emissivemap_fragment>\n float rimF = pow(1.0 - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0), 2.2);\n totalEmissiveRadiance += uRim * rimF * ${RIM_STRENGTH.toFixed(2)} * uRimK * (1.0 - vBand);`);
+          `#include <emissivemap_fragment>\n float rimF = pow(1.0 - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0), 3.0);\n totalEmissiveRadiance += uRim * rimF * ${RIM_STRENGTH.toFixed(2)} * uRimK * (1.0 - vBand) * mix(0.12, 1.0, smoothstep(7.0, 26.0, length(vViewPosition)));`);
       };
       if (t === 'DEF' && defMap && m.map) { // same sampling as the glb texture
         defMap.flipY = m.map.flipY; defMap.colorSpace = m.map.colorSpace; defMap.channel = m.map.channel;
@@ -149,7 +149,7 @@ function prepare(gltf, defMap = null) {
   // grip finger pose (first frame of the pistol idle, same for both hands) + death fall direction in body frame
   const tmp = cloneSkinned(scene), mixer = new THREE.AnimationMixer(tmp);
   const bone = n => tmp.getObjectByName(sanitize(n));
-  const restHand = {}, fingerPose = {};
+  const restHand = {}, fingerPose = {}, foreHand = {};
   tmp.updateMatrixWorld(true);
   for (const s of ['L', 'R']) {
     const h = bone(`DEF-hand.${s}`), m1 = bone(`DEF-f_middle.01.${s}`);
@@ -160,6 +160,14 @@ function prepare(gltf, defMap = null) {
       palm: new THREE.Vector3(0, -1, 0).applyQuaternion(q), // T-pose palms face down
     };
   }
+  // the left hand closed on the handguard (the pistol pose left it open, thumb up): each joint bent from the rest pose
+  // towards the palm, the thumb laid forward along the rail
+  { const wp = b => b.getWorldPosition(new THREE.Vector3()), palm = new THREE.Vector3(0, -1, 0), D = Math.PI / 180, H = bone('DEF-hand.L'), along = wp(bone('DEF-f_middle.01.L')).sub(wp(H)).normalize();
+    for (const f of FINGERS) ['01', '02', '03'].forEach((i, k) => {
+      const b = bone(`DEF-${f}.${i}.L`); if (!b) return; const thumb = f.includes('thumb'), n = b.children.find(c => c.isBone), dir = (n ? wp(n).sub(wp(b)) : along.clone()).normalize();
+      const axis = dir.clone().cross(thumb ? along.clone().addScaledVector(palm, 0.35) : palm).normalize(), ang = (thumb ? [38, 14, 10] : [38, 48, 30])[k] * D;
+      const Q = b.getWorldQuaternion(new THREE.Quaternion()), bend = Q.clone().invert().multiply(new THREE.Quaternion().setFromAxisAngle(axis, ang)).multiply(Q);
+      foreHand[sanitize(`DEF-${f}.${i}.L`)] = b.quaternion.clone().multiply(bend); }); }
   let a = mixer.clipAction(clips.grip); a.play(); mixer.update(0); tmp.updateMatrixWorld(true);
   for (const s of ['L', 'R']) for (const f of FINGERS) for (const i of ['01', '02', '03']) {
     const n = `DEF-${f}.${i}.${s}`, b = bone(n); if (b) fingerPose[sanitize(n)] = b.quaternion.clone();
@@ -173,7 +181,7 @@ function prepare(gltf, defMap = null) {
   // instanced far crowd (crowd.js): LOD2 body + rifle of the source model, base material and team colours
   let lod2Body = null, lod2Rifle = null;
   scene.traverse(o => { if (o.isSkinnedMesh && o.material?.name === 'Soldier' && /LOD2/.test(o.parent?.name || '')) lod2Body = o; if (o.isMesh && o.name === 'Rifle_LOD1') lod2Rifle = o; });
-  return { scene, clips, teamMats, bodyMats, defMap: bodyMats.DEF?.map !== mats.Soldier?.map ? bodyMats.DEF?.map : null, restHand, fingerPose, deathAngle, merged, baseMat: mats.Soldier, lod2Body, lod2Rifle,
+  return { scene, clips, teamMats, bodyMats, defMap: bodyMats.DEF?.map !== mats.Soldier?.map ? bodyMats.DEF?.map : null, restHand, fingerPose, foreHand, deathAngle, merged, baseMat: mats.Soldier, lod2Body, lod2Rifle,
     teamColors: TEAM_COLORS, rimColors: RIM, rimK: RIM_K, rimStrength: RIM_STRENGTH, crowds: new Map() };
 }
 
@@ -254,7 +262,7 @@ class HDSoldier {
     for (const n of ['DEF-hips', 'DEF-spine.001', 'DEF-spine.002', 'DEF-spine.003', 'DEF-neck', 'DEF-head', 'DEF-upper_arm.L', 'DEF-forearm.L', 'DEF-hand.L',
       'DEF-upper_arm.R', 'DEF-forearm.R', 'DEF-hand.R', 'DEF-thigh.L', 'DEF-shin.L', 'DEF-foot.L', 'DEF-thigh.R', 'DEF-shin.R', 'DEF-foot.R'])
       this.b[n.slice(4)] = by(n);
-    this.fingers = Object.keys(A.fingerPose).map(n => [this.model.getObjectByName(n), A.fingerPose[n]]).filter(x => x[0]);
+    this.fingers = Object.keys(A.fingerPose).map(n => [this.model.getObjectByName(n), A.fingerPose[n], A.foreHand[n]]).filter(x => x[0]);
     // LOD meshes + armband material
     this.lods = [[], [], []]; this.armbands = []; this.bodies = [];
     this.model.traverse(o => {
@@ -508,7 +516,7 @@ class HDSoldier {
     setWorldQuat(B['hand.L'], alignQuat(RH.L.finger, RH.L.palm,
       magOut > 0 ? down.clone().addScaledVector(fwd, 0.3).normalize() : fwd.clone().multiplyScalar(0.55).addScaledVector(hr, 0.6).addScaledVector(hup, 0.25).normalize(),
       hup.clone().multiplyScalar(0.7).addScaledVector(hr, 0.6).normalize(), q));
-    if (this.lod === 0) for (const [b, fq] of this.fingers) b.quaternion.copy(fq);
+    if (this.lod === 0) for (const [b, fq, fore] of this.fingers) b.quaternion.copy(fore && !pistol ? fore : fq);
     _top = null;
     r.updateMatrixWorld(true); this.posedDone();
   }
