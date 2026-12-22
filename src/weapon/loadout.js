@@ -7,7 +7,7 @@ function savePref(v) { try { localStorage.setItem(KEY, v); } catch { /* private 
 
 const ICON = {
   rifle: '<svg viewBox="0 0 120 34"><path d="M4 15h22l4-4h44l3 3h18v4h-8v3H76l-4 3h-8l-3 9h-8l2-9H38l-3 6H24l2-7H4z" fill="currentColor"/><rect x="40" y="6" width="16" height="5" rx="1.5" fill="currentColor"/></svg>',
-  sniper: '<svg viewBox="0 0 120 34"><path d="M2 16h20l3-3h40l2 2h50v3H66l-2 3H48l-3 8h-7l2-8H30l-4 6H16l2-6H2z" fill="currentColor"/><rect x="32" y="5" width="30" height="6" rx="3" fill="currentColor"/><rect x="28" y="4" width="6" height="8" rx="2" fill="currentColor"/><rect x="60" y="4" width="6" height="8" rx="2" fill="currentColor"/></svg>',
+  sniper: '<svg viewBox="0 0 120 34"><path d="M3 17l20-3 11-5h8l4-1h33v1h39v2H80v1l-24 2h-3v8H41v-7h-3c0 6-9 6-10 1L6 28z" fill="currentColor"/><rect x="36" y="2" width="20" height="4" rx="1.7" fill="currentColor"/><path d="M39 5h3v4h-3zM49 5h3v4h-3z" fill="currentColor"/></svg>',
 };
 
 export function createLoadout(ctx, defs, onPick) {

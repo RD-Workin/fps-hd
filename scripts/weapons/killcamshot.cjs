@@ -10,6 +10,7 @@ const { chromium } = require('playwright');
   await p.route(u => !u.href.startsWith('http://localhost'), r => r.abort());
   await p.goto('http://localhost:5199/', { waitUntil: 'commit' });
   await p.waitForFunction(() => window.__ctx && window.__ctx.bots && window.__ctx.hud, null, { timeout: 120000 });
+  await p.waitForFunction(() => !window.__ctx.loading, null, { timeout: 240000, polling: 500 }); // nothing is drawn behind the loading screen
   await p.waitForTimeout(3000);
   await p.evaluate(() => { const c = window.__ctx; c.game.setMode('comp'); c.game.setTeamSizes(1, 1); c.game.start(); document.querySelector('.nv-menu')?.classList.remove('on'); });
   await p.waitForFunction(() => window.__ctx.bots.list.some(b => b.model.isHD), null, { timeout: 60000 }).catch(() => {});
