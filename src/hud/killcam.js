@@ -73,14 +73,15 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
 
   // ---------------------------------------------------------------- state
   let kc = null;
-  let pending = null, jumpHeld = false;
+  let pending = null, jumpHeld = false, lastHit = {};
   ctx.events.on('player:died', ({ killer } = {}) => {
     if (!killer || killer.isPlayer || killer.isZombie || !killer.position || ctx.game?.phase === 'over') return;
     const d = Math.round(killer.position.distanceTo(ctx.player.position));
-    pending = { killer, at: ctx.time, wait: DELAY, dist: d, hp: Math.max(0, Math.round(killer.health ?? 100)), hs: false };
+    pending = { killer, at: ctx.time, wait: DELAY, dist: d, hp: Math.max(0, Math.round(killer.health ?? 100)), ...lastHit };
     rig.getKits(); getStand(); // build during the post-death delay, not on the first replayed frame
   });
-  ctx.events.on('actor:killed', ({ victim, headshot } = {}) => { if (victim?.isPlayer && pending) pending.hs = !!headshot; });
+  // sent just before 'player:died'
+  ctx.events.on('actor:killed', ({ victim, headshot, weapon } = {}) => { if (victim?.isPlayer) lastHit = { hs: !!headshot, frag: weapon === 'frag' }; });
   const abort = () => { pending = null; stop(); };
   ctx.events.on('round:start', abort);
   ctx.events.on('player:respawn', abort); // capture du drapeau: back in the fight
@@ -136,7 +137,8 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
     whoEl.textContent = killer.name || 'Ennemi';
     // killer's weapon card: silhouette, name, class and short specs (same data as the shop)
     const W = WEAPONS[wid] || {}, A = ARSENAL[wid] || {};
-    wpnEl.innerHTML = `${iconFor(wid)}<div><b>${esc(W.name || A.name || 'NV-4')}</b><small>${esc(A.label || W.label || '')}</small>` +
+    if (p.frag) wpnEl.innerHTML = `${ICONS.frag}<div><b>Grenade</b><small>à fragmentation</small><em>Explose 2,6 s après le lancer</em></div>`;
+    else wpnEl.innerHTML = `${iconFor(wid)}<div><b>${esc(W.name || A.name || 'NV-4')}</b><small>${esc(A.label || W.label || '')}</small>` +
       `<em>${esc(A.blurb || W.blurb || '')}</em></div>`;
     rowEl.innerHTML = `<span><b>${p.dist}</b> m</span>` +
       `<span>${ICONS.cross}<b>${p.hp}</b> PV restants</span>${p.hs ? `<span class="hs">${ICONS.skull}<b>TIR À LA TÊTE</b></span>` : ''}`;

@@ -43,4 +43,4 @@ Statut : FAIT (build vert). Choix dans le menu « Mode de jeu » (R&D / CTF / Zo
 - HUD : barre du haut ESCOUADE / VAGUE n + zombies restants (ou compte à rebours du répit) / ZOMBIES ; minimap : points verts ;
   killfeed limité aux kills du joueur ; pas de killcam quand un zombie vous tue.
 ## TODO / idées
-- Sons de zombies (râles, coups) dans src/audio ; variantes (gros lents, rampants) ; score par vague et record local.
+- Sons de zombies (râles, coups) dans src/audio ; variantes (gros lents, rampants) ; score par vague. (Record local : fait, `nova.zrecord`, écran de fin.)

@@ -37,7 +37,7 @@ Statut : FAIT (build vert). Fichiers : src/game/comp.js, src/hud/shop.js, src/we
   (pas à travers un mur), son lanceur ne la reprend pas pendant 1,5 s.
 - Avance rapide (hud/fastforward.js, tous les modes en équipe) : joueur mort, X maintenu = 4 pas de simulation par
   image (main.js) jusqu'à la fin de la manche, pastille « AVANCE RAPIDE ×4 ». Manette : L3.
-- Limites connues : pas de revente ; pas de grenade explosive ni incendiaire ; la foule
+- Limites connues : pas de revente ; pas de grenade incendiaire ; la foule
   instanciée (grandes batailles, > 60 m) garde le fusil.
 - Scripts : scripts/weapons/botshot.cjs (bots alignés avec chaque arme), killcamshot.cjs (killcam pas à pas),
   dropstest.cjs (armes et bombe au sol, avance rapide).

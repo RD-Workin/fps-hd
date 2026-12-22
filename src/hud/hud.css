@@ -34,9 +34,12 @@
 /* ---------- center: crosshair & hit feedback ---------- */
 .nv-center { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
 .nv-xh { position: absolute; left: 0; top: 0; transition: opacity .15s; }
-.nv-xh i { position: absolute; left: 0; top: 0; background: #fff; border-radius: 1px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .45); will-change: transform; }
-.nv-xh i.v { width: 2px; height: 9px; }
-.nv-xh i.h { width: 9px; height: 2px; }
+.nv-xh i { position: absolute; left: 0; top: 0; background: var(--xc, #fff); border-radius: 1px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .45); will-change: transform; }
+.nv-xh i.v { width: var(--xt, 2px); height: var(--xl, 9px); }
+.nv-xh i.h { width: var(--xl, 9px); height: var(--xt, 2px); }
+.nv-xh.nodot i.dot { display: none; }
+.nv-xhp { position: relative; height: 84px; background: linear-gradient(100deg, #8d8370, #4a4d50 55%, #c9bfa8); }
+.nv-xhp .nv-xh { left: 50%; top: 50%; }
 .nv-xh i.dot { width: 3px; height: 3px; transform: translate(-1.5px, -1.5px); border-radius: 50%; }
 .nv-xh.hidden { opacity: 0; }
 .nv-xh.aim i { opacity: 0; } /* ADS: the optic's red dot is the only aiming reference */
@@ -586,6 +589,19 @@
 .nv-opts .nv-set.on { display: grid; }
 .nv-opts .nv-set label small { display: block; font-size: 12px; color: var(--faint); letter-spacing: .04em; margin-top: 3px; }
 .nv-opts .nv-span { grid-column: 1 / -1; margin-top: 8px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, .1); }
+/* rebinding */
+.nv-binds { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 18px; }
+.nv-bind { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 8px; font-family: var(--f-ui); font-size: 15px; color: #d9e6f0; background: rgba(255, 255, 255, .04); border: 1px solid transparent; cursor: pointer; text-align: left; }
+.nv-bind:hover { border-color: rgba(64, 217, 255, .5); }
+.nv-bind kbd { font-family: var(--f-num); font-weight: 700; font-size: 13px; min-width: 34px; padding: 2px 8px; text-align: center; border: 1px solid rgba(255, 255, 255, .4); border-radius: 3px; }
+.nv-bind.wait { border-color: var(--gold); } .nv-bind.wait kbd { color: var(--gold); border-color: var(--gold); }
+.nv-bind-reset { justify-self: start; font-family: var(--f-ui); font-size: 13px; font-weight: 700; letter-spacing: .16em; color: var(--dim); background: none; border: 0; cursor: pointer; }
+.nv-bind-reset:hover { color: #fff; }
+/* sprint stamina, under the health bar */
+.nv-hp .stam { height: 3px; margin-top: 4px; background: rgba(255, 255, 255, .14); opacity: 0; transition: opacity .3s; }
+.nv-hp .stam.on { opacity: 1; }
+.nv-hp .stam i { display: block; height: 100%; background: #dfe8ef; transform-origin: 0 50%; }
+.nv-hp .stam.low i { background: var(--gold); }
 .nv-opts .nv-key kbd.wide { min-width: 74px; }
 .nv-padst { font-size: 14px; color: var(--dim); letter-spacing: .04em; max-width: 420px; text-align: right; }
 .nv-padst.ok { color: #9ff0c0; }

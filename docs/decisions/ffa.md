@@ -24,4 +24,4 @@ Choix « MÊLÉE GÉNÉRALE » dans le menu Mode de jeu (`game.mode === 'ffa'`, 
 - HUD : barre du haut VOUS (éliminations, vies en icônes) / EN LICE ; meneur sous l'horloge ; Tab = un seul classement (É, A, M, TÊTE, DÉG, VIES, SCORE) ;
   écran de mort avec compte à rebours ou place finale ; fin : place + éliminations, vainqueur.
 ## TODO / idées
-- Zone qui se resserre pour les grandes parties ; protection de 1–2 s à la réapparition ; record local.
+- Zone qui se resserre pour les grandes parties ; record local.

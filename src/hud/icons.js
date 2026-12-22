@@ -2,6 +2,7 @@
 const svg = (vb, body, cls = '') => `<svg class="nv-ico ${cls}" viewBox="${vb}" aria-hidden="true">${body}</svg>`;
 
 export const ICONS = {
+  frag: svg('0 0 18 24', '<ellipse cx="8.5" cy="15" rx="6.5" ry="7.6" fill="currentColor"/><rect x="5.8" y="4" width="5.4" height="4.5" rx="1" fill="currentColor"/><path d="M11 4.6h3.6l1.6 8" stroke="currentColor" stroke-width="1.6" fill="none"/>'),
   bomb: svg('0 0 24 24',
     '<path d="M8 6.5V4.2c0-.7.5-1.2 1.2-1.2h5.6c.7 0 1.2.5 1.2 1.2v2.3" fill="none" stroke="currentColor" stroke-width="1.6"/>' +
     '<rect x="2.5" y="6.5" width="19" height="13" rx="2.2" fill="currentColor"/>' +

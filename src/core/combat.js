@@ -8,6 +8,7 @@ export class Combat {
     if (!target || !target.alive) return false;
     const friendly = friends(attacker, target);
     if (friendly && !this.friendlyFire) return false;
+    if (target.protectedUntil > ctx.time && attacker && attacker !== target) return false; // just respawned (game/respawn.js)
     if (friendly) {
       amount *= this.friendlyFireScale;
       ctx.events.emit('friendly:fire', { attacker, target, amount });
@@ -32,7 +33,7 @@ export class Combat {
     if (killed) {
       target.alive = false;
       target.onDeath?.(attacker, opts);
-      ctx.events.emit('actor:killed', { killer: attacker, victim: target, headshot: !!opts.headshot });
+      ctx.events.emit('actor:killed', { killer: attacker, victim: target, headshot: !!opts.headshot, weapon: opts.weapon });
       if (target.isPlayer) ctx.events.emit('player:died', { killer: attacker });
     }
     return killed;

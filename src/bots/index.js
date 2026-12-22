@@ -77,6 +77,7 @@ export function createBots(ctx) {
     // multi-level maps export obstacles relative to the local floor (world.nav.colliders); flat maps use physics
     const cols = ctx.world?.nav?.colliders ?? ctx.physics.colliders;
     if (mgr.nav && cols.length === mgr.navCount) return;
+    syncNav(ctx, cols);
     let b = ctx.world?.bounds;
     if (!b) { b = { minX: -60, maxX: 60, minZ: -50, maxZ: 50 }; }
     mgr.nav = wrapPathCache(new NavGrid(cols, b, { cell: 0.5, radius: 0.4 })); mgr.navCount = cols.length;
@@ -136,6 +137,28 @@ export function createBots(ctx) {
   };
   if (typeof window !== 'undefined' && /[?&]bottest/.test(location.search)) import('./selftest.js').then(m => m.install(ctx));
   return bots;
+}
+
+// Props that got a physics box but no nav box (photoreal models replacing a kit prop, world/hdprops.js): bots ran against
+// them for the whole round. Every physics box that blocks somebody standing on the terrain is added to the nav list.
+// A box already covered costs nothing: all its cells are blocked, so only the missing ones are pushed.
+// Under 1 m they may be the first step of a ramp: left alone.
+function syncNav(ctx, cols) {
+  const floorAt = ctx.world?.nav?.floorAt, B = ctx.world?.bounds; if (!floorAt || !B || cols === ctx.physics.colliders) return;
+  const grid = new NavGrid(cols, B, { cell: 0.5, radius: 0.4 }), r = 0.3;
+  for (const c of [...ctx.physics.colliders]) {
+    const b = c.box; if (c.breakable || c.debris) continue; // they manage their own nav box
+    let hit = null;
+    for (let z = Math.max(0, grid.cellZ(b.min.z - r)), z1 = Math.min(grid.h - 1, grid.cellZ(b.max.z + r)); z <= z1 && hit == null; z++) {
+      for (let x = Math.max(0, grid.cellX(b.min.x - r)), x1 = Math.min(grid.w - 1, grid.cellX(b.max.x + r)); x <= x1; x++) {
+        const i = z * grid.w + x; if (grid.blocked[i]) continue;
+        const X = grid.centerX(i), Z = grid.centerZ(i);
+        if (X + r <= b.min.x || X - r >= b.max.x || Z + r <= b.min.z || Z - r >= b.max.z) continue;
+        const f = floorAt(X, Z); if (f != null && b.max.y > f + 1 && b.min.y < f + 1.7) { hit = f; break; }
+      }
+    }
+    if (hit != null) cols.push({ box: new THREE.Box3(new THREE.Vector3(b.min.x, 0, b.min.z), new THREE.Vector3(b.max.x, b.max.y - hit, b.max.z)), material: c.material });
+  }
 }
 
 // Multi-storey houses (world storeys.js): one small NavGrid per upper floor, walls along the inner rect, the stair hole and
