@@ -28,3 +28,5 @@ Walnut texture: `dark_wood` scan by **Poly Haven** (CC0 1.0, https://polyhaven.c
 
 `sniper.glb` (the SR-8 in use, 'w_sniper' + 'w3_sniper') is built by `scripts/gfx/sniper_hd/build.mjs` from **Bolt Action Rifle 7.62**
 by **Poly Haven** (CC0 1.0, https://polyhaven.com/a/bolt_action_rifle_7_62): fore-end shortened, wood darkened, textures reduced.
+
+`bomb.glb` : modèle et textures originaux, créés pour ce jeu (scripts/gfx/bomb/build.py, finish.mjs).
