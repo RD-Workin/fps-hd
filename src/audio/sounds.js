@@ -340,6 +340,15 @@ function grenadeThrow(sr, rng) { // arm swing + cloth
   const cl = noise(L, rng); bp(cl, sr, 900, 0.7); envBell(cl, sr, 0.02, 0.05, 0.12); mix(out, cl, 0.3);
   return finish(out, sr, 0.55);
 }
+function shellWhistle(sr, rng) { // mortar shell coming down: falling pitch, louder and louder, cut by the burst (0.9 s)
+  const T = 0.9, L = N(sr, T + 0.05), out = new Float32Array(L), air = noise(L, rng); let ph = 0;
+  biquad(air, sr, 'bandpass', t => 2600 - 1500 * Math.min(1, t / T), 3);
+  for (let i = 0; i < L; i++) {
+    const t = i / sr, k = Math.min(1, t / T); ph += 6.283 * (1750 - 950 * k * k) / sr;
+    out[i] = (Math.sin(ph + 0.35 * Math.sin(t * 190)) * 0.55 + air[i] * 0.8) * k * k * Math.min(1, Math.max(0, (T - t) / 0.02));
+  }
+  return finish(out, sr, 0.7);
+}
 function grenadeBounce(sr, rng, heavy) { // metal canister on stone
   const L = N(sr, 0.35), out = new Float32Array(L);
   thump(out, sr, 0, heavy ? 180 : 260, 0.5, 0.012);
@@ -504,6 +513,7 @@ export function buildSfx(sr) {
     grenadeBounce: v(3, () => grenadeBounce(sr, rng, false)),
     smokeBounce: v(3, () => grenadeBounce(sr, rng, true)),
     smokeHiss: [smokeHiss(sr, rng)],
+    shellWhistle: v(2, () => shellWhistle(sr, rng)),
     flashBang: v(2, () => flashBang(sr, rng)),
     flashRing: [flashRing(sr)],
     thunder: [thunder(sr, rng, false), thunder(sr, rng, true)],

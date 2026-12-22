@@ -276,6 +276,31 @@ export function createEffects(ctx) {
         alpha.spawn({ pos: p, vel, life: rnd(1.6, 3), size: rnd(0.6, 1), size1: rnd(2.4, 3.6), color: [0.24, 0.23, 0.22].map(c => c * rnd(0.8, 1.3)), alpha: 0.65, drag: 2.2, grav: -0.3, tile: 1 + (k & 1), rotVel: rnd(-0.5, 0.5) });
       }
     },
+    // mortar shell: streak falling from the sky, then a dirt and smoke burst. Six in a row: about half the particles of
+    // the bomb each, and smaller smoke (big transparent quads close to the camera are what costs)
+    shellFall(pos) { add.spawn({ pos: V2.copy(pos).setY(pos.y + 78), vel: vel.set(0, -300, 0), life: 0.26, size: 0.16, color: [3.4, 2, 0.8], alpha: 0.9, tile: 3, stretch: 0.03 }); },
+    shell(pos) {
+      const p = V2.copy(pos).clone();
+      lights[2].color.setHex(0xff9a4a); flashLight(2, V.copy(p).setY(p.y + 1.2), 700, 0.35);
+      add.spawn({ pos: p, life: 0.14, size: 5, size1: 9, color: [4, 2.8, 1.6], alpha: 1, tile: 0 });
+      for (let k = 0; k < 10; k++) {
+        vel.set(rnd(-1, 1), rnd(0.3, 1.5), rnd(-1, 1)).normalize().multiplyScalar(rnd(3, 9));
+        add.spawn({ pos: p, vel, life: rnd(0.2, 0.5), size: rnd(0.7, 1.2), size1: rnd(2, 3.4), color: [3, 1.4, 0.45], alpha: 0.85, drag: 4, tile: 1 + (k & 1), rotVel: rnd(-1, 1) });
+      }
+      for (let k = 0; k < 8; k++) { // earth thrown up
+        vel.set(rnd(-0.5, 0.5), rnd(1, 2.4), rnd(-0.5, 0.5)).multiplyScalar(rnd(2.5, 5.5));
+        alpha.spawn({ pos: p, vel, life: rnd(1.4, 2.8), size: rnd(0.8, 1.4), size1: rnd(2.6, 4), color: [0.27, 0.24, 0.2].map(c => c * rnd(0.8, 1.3)), alpha: 0.7, drag: 1.8, grav: 1.2, tile: 1 + (k & 1), rotVel: rnd(-0.6, 0.6) });
+      }
+      for (let k = 0; k < 7; k++) {
+        const a = k / 7 * 6.283; vel.set(Math.cos(a), 0.06, Math.sin(a)).multiplyScalar(rnd(6, 10));
+        alpha.spawn({ pos: p, vel, life: rnd(0.9, 1.6), size: 0.7, size1: 2.8, color: [0.56, 0.49, 0.4], alpha: 0.5, drag: 2.8, tile: 2 });
+      }
+      for (let k = 0; k < 30; k++) {
+        vel.set(rnd(-1, 1), rnd(0.2, 1.4), rnd(-1, 1)).normalize().multiplyScalar(rnd(8, 24));
+        add.spawn({ pos: p, vel, life: rnd(0.3, 0.9), size: 0.03, color: [3.2, 1.8, 0.6], alpha: 1, drag: 1, grav: 9.8, tile: 3, stretch: 0.02, bounce: true });
+      }
+      camera.getWorldPosition(V); e.shake(Math.max(0, 1 - V.distanceTo(p) / 35), 0.5);
+    },
     // flash grenade: white light burst (shares the explosion light, recoloured), glare, sparks, a puff of smoke
     flashbang(pos) {
       const p = tmp.copy(pos);

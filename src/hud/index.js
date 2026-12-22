@@ -11,7 +11,7 @@ import { createKillcam } from './killcam.js';
 import { createSpecView } from './specview.js';
 import { createPadNav } from './padnav.js';
 import { createShop } from './shop.js';
-import { createDroneHud } from './drone.js';
+import { createStreaksHud } from './streaks.js';
 import { createFastForward } from './fastforward.js';
 import { foes } from '../core/teams.js';
 import { createMenu, menuMarkup, modeName } from './menu.js';
@@ -486,7 +486,7 @@ const preset = settings.allies + 1 === settings.enemies && [5, 10, 20, 40].inclu
     const c = a => (isAlly(a) ? 'a' : 'e');
     const e = document.createElement('div');
     e.className = 'nv-kf-e' + (killer?.isPlayer || victim.isPlayer ? ' me' : '');
-    e.innerHTML = (killer && killer !== victim ? `<span class="${c(killer)}">${esc(killer.name)}</span>${weapon === 'frag' ? ICONS.frag : ARSENAL[weapon] ? iconFor(weapon) : ICONS.rifle}` : weapon === 'frag' ? ICONS.frag : ICONS.bomb) +
+    e.innerHTML = (killer && killer !== victim ? `<span class="${c(killer)}">${esc(killer.name)}</span>${weapon === 'frag' ? ICONS.frag : weapon === 'strike' ? ICONS.bomb : ARSENAL[weapon] ? iconFor(weapon) : ICONS.rifle}` : weapon === 'frag' ? ICONS.frag : ICONS.bomb) +
       (headshot ? ICONS.skull : '') + `<span class="${c(victim)}">${esc(victim.name)}</span>`;
     E.kf.appendChild(e);
     while (E.kf.children.length > 6) E.kf.firstChild.remove();
@@ -507,7 +507,7 @@ const preset = settings.allies + 1 === settings.enemies && [5, 10, 20, 40].inclu
     while (E.toasts.children.length > 3) E.toasts.firstChild.remove();
     setTimeout(() => { t.classList.add('gone'); setTimeout(() => t.remove(), 520); }, 2600);
   }
-  const droneHud = createDroneHud(ctx, root, { toast, keyLabel: keyL });
+  const streaksHud = createStreaksHud(ctx, root, { toast, keyLabel: keyL });
   const bq = []; let bTimer = 0, bOn = false;
   function banner(kind, k, t, s, dur = 2.6, urgent = false) {
     const b = { kind, k, t, s, dur };
@@ -898,7 +898,7 @@ const preset = settings.allies + 1 === settings.enemies && [5, 10, 20, 40].inclu
     killcam?.update(dt);
     if (!ctx.paused || menuMode !== 'main') minimap?.update?.(dt);
     bigmap?.update?.(dt);
-    droneHud.update();
+    streaksHud.update();
     if (memo(root, 'bigmap', !!bigmap?.open)) root.classList.toggle('is-bigmap', !!bigmap?.open);
   }
   let matchExitScheduled = false;

@@ -13,7 +13,7 @@ const { chromium } = require('playwright');
   await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await p.waitForFunction(() => window.__ctx?.bots && window.__ctx.game, null, { timeout: 120000 });
   await p.evaluate(() => { window.__ctx.world.render = () => {}; });
-  await p.waitForTimeout(8000); // HD map props and their colliders
+  await p.waitForFunction(() => window.__ctx.world.hiddenRoots, null, { timeout: 180000 }); // HD map props and their colliders (a fixed delay could start before them)
   const r = await p.evaluate(async ([mode, side, secs]) => {
     const ctx = window.__ctx, g = ctx.game, DT = 1 / 30;
     g.setMode?.(mode); g.setTeamSizes?.(side - 1, side); g.setFfaSettings?.({ bots: side * 2 }); g.start(); ctx.paused = true;

@@ -154,7 +154,7 @@ export function createDebris(ctx, { navColliders, floorAt, Tx, bounds, avoid = [
 
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion();
   return {
-    list, counts, restore, shatter, blast,
+    list, geo, counts, restore, shatter, blast,
     update(dt) {
       if (!moving || ctx.paused) return;
       let changed = false;
