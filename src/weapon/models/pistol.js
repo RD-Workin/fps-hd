@@ -4,7 +4,7 @@
 // Variants: 'p9' (P9 Vesna, compact 9 mm, polymer), 'g45' (G45 Garde, full-size .45, OD frame, threaded barrel),
 // 'm50' (M50 Magnum, heavy gas-operated .50 with a ribbed barrel and exposed hammer).
 import * as THREE from 'three';
-import { Builder, getMaterials, makeMuzzle, addRightHand } from '../viewmodel.js';
+import { Builder, getMaterials, makeMuzzle, addRightHand, handGeo } from '../viewmodel.js';
 
 const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(1, 1, 1);
 const VARIANTS = {
@@ -16,21 +16,12 @@ const VARIANTS = {
 // left hand cupping the right hand (two-handed isosceles grip), built in grip space
 export function addLeftHandPistol(b, M) {
   b.base.compose(_p.set(0, -0.1, 0.1), _q.setFromEuler(_e.set(-0.32, 0, 0)), _s);
-  b.box(M.glove, 0.026, 0.085, 0.062, -0.035, -0.012, 0.004, 0, 0, -0.08, 0.012);      // palm on the left panel
-  b.box(M.gloveDark, 0.007, 0.06, 0.046, -0.05, -0.012, 0.004, 0, 0, -0.08, 0.004);   // knuckle armour
-  for (let i = 0; i < 4; i++) { // fingers over the right hand's fingers, in front of the grip
-    const y = -0.006 - i * 0.02, r = 0.0096 - (i === 3 ? 0.0012 : 0);
-    b.limb(M.glove, [-0.034, y, -0.02], [-0.02, y - 0.002, -0.052], r);
-    b.limb(M.glove, [-0.02, y - 0.002, -0.052], [0.016, y - 0.004, -0.054], r * 0.95);
-    b.limb(M.glove, [0.016, y - 0.004, -0.054], [0.038, y - 0.006, -0.036], r * 0.9);
-  }
-  // thumb forward along the frame, under the slide
-  b.limb(M.glove, [-0.03, 0.03, 0.012], [-0.03, 0.05, -0.026], 0.011);
-  b.limb(M.glove, [-0.03, 0.05, -0.026], [-0.026, 0.062, -0.058], 0.0098);
+  b.add(M.glove, handGeo('pistol'));
+  b.box(M.gloveDark, 0.003, 0.03, 0.03, -0.046, -0.012, 0.004); // palm mark, inside the hand (weapons3p.js)
   b.base.identity();
-  b.limb(M.glove, [-0.045, -0.135, 0.12], [-0.068, -0.17, 0.19], 0.025, 0.029);
-  b.limb(M.sleeve, [-0.072, -0.178, 0.205], [-0.2, -0.34, 0.5], 0.035, 0.05);
-  b.cyl(M.sleeve, 0.04, 0.04, 0.035, -0.074, -0.182, 0.21, 'z', 16, false, 0.55, 0.4, 0);
+  b.limb(M.glove, [-0.062, -0.077, 0.152], [-0.086, -0.115, 0.232], 0.0275, 0.032);
+  b.limb(M.sleeve, [-0.088, -0.119, 0.24], [-0.21, -0.29, 0.53], 0.035, 0.05);
+  b.cyl(M.sleeve, 0.04, 0.04, 0.035, -0.089, -0.121, 0.245, 'z', 16, false, 0.55, 0.4, 0);
 }
 
 export function buildPistol(variant = 'p9') {

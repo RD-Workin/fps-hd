@@ -103,5 +103,7 @@ for (const [L, nu, nv] of [['LOD0', 16, 10], ['LOD1', 10, 6], ['LOD2', 6, 4]]) {
     for (let t = 0; t < ix.length; t += 3) { if (!own.has(ix[t])) continue; const q = P0.getElement(ix[t], []); if (q[1] < 0.3 || Math.abs(q[0]) > 0.45) continue; const [a, b, d] = [0, 1, 2].map(k => U0.getElement(ix[t + k], []).map(x => x * S)), n = Math.ceil(Math.max(Math.hypot(a[0] - b[0], a[1] - b[1]), Math.hypot(a[0] - d[0], a[1] - d[1]))) * 2;
       for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) { const x = Math.floor(a[0] + ((b[0] - a[0]) * i + (d[0] - a[0]) * j) / n), y = Math.floor(a[1] + ((b[1] - a[1]) * i + (d[1] - a[1]) * j) / n), o = (y * S + x) * 3; if (data[o] < 165) data[o] = 165; if (data[o + 1] < 190) data[o + 1] = 215; } } }
   texture('_orm').setImage(new Uint8Array(await sharp(data, { raw: { width: info.width, height: info.height, channels: 3 } }).webp({ quality: 90, effort: 6 }).toBuffer())); }
+for (const n of doc.getRoot().listNodes()) for (const p of n.getMesh()?.listPrimitives() || []) if (p.getMaterial().getName() === 'Armband') { const P = p.getAttribute('POSITION'), N = P.getCount(), v = []; let y = 0, z = 0; // it floated around the sleeve
+  for (let i = 0; i < N; i++) { P.getElement(i, v); y += v[1] / N; z += v[2] / N; } for (let i = 0; i < N; i++) { P.getElement(i, v); P.setElement(i, [v[0], y + (v[1] - y) * 0.9, z + (v[2] - z) * 0.86]); } }
 console.log('rigid parts', moved, '/', all.length, 'normalized', one);
 await io.write(dst, doc);
