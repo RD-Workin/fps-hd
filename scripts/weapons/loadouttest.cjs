@@ -18,7 +18,7 @@ const out=process.argv[2];
  const ok=(c,m,x)=>console.log(c?'OK  ':'FAIL',m,c?'':JSON.stringify(x));
  const start=m=>p.evaluate(m=>{const c=window.__ctx;if(c.game.started)c.game.stop?.();c.game.setMode(m);if(m==='sd'||m==='comp')c.game.setTeamSizes?.(3,3);if(c.game.started)c.game.restart();else c.game.start();document.querySelector('.nv-menu')?.classList.remove('on');},m);
  let s;
- for(const m of ['sd','ctf','ffa','zombie']){
+ for(const m of ['sd','ctf','ffa','tdm','zombie']){
   await start(m);await step(2);
   for(const id of ['rifle','kr7','c2','frelon','vega','brisant','enclume','sr3','sniper']){await p.evaluate(id=>window.__ctx.weapon.loadout.setPrimary(id),id);await step(1);s=await st();if(s.cur!==id||s.slots.primary!==id)ok(false,m+' pick '+id,s);}
   await p.evaluate(()=>window.__ctx.weapon.loadout.setPrimary('rifle'));
