@@ -144,7 +144,11 @@ function buildDebris({ mask, levelAt, bounds, craters, planters, hedges, tents }
     const A = (x1 - x0 - 0.2) * (z1 - z0 - 0.2), n = Math.min(70, Math.round(A * 16));
     for (let i = 0; i < n; i++) K.weed(S(x0, z0), x0 + 0.12 + r() * (x1 - x0 - 0.24), y, z0 + 0.12 + r() * (z1 - z0 - 0.24), 0.18 + r() * 0.36, 11);
   }
-  const quad = (a, b, c, d, col, n) => { g.tri(a, b, c, col, n); g.tri(a, c, d, col, n); };
+  // wound to face its normal: the AO pre-pass draws front faces only, and would print what is behind on the canvas
+  const quad = (a, b, c, d, col, n) => {
+    const u = [0, 1, 2].map(i => c[i] - a[i]), v = [0, 1, 2].map(i => d[i] - b[i]);
+    if ((u[1] * v[2] - u[2] * v[1]) * n[0] + (u[2] * v[0] - u[0] * v[2]) * n[1] + (u[0] * v[1] - u[1] * v[0]) * n[2] < 0) [b, d] = [d, b];
+    g.tri(a, b, c, col, n); g.tri(a, c, d, col, n); };
   for (const [x0, y0, z0, x1, y1, z1] of hedges) {
     const e = 0.09, X0 = x0 + e, X1 = x1 - e, Z0 = z0 + e, Z1 = z1 - e, Y1 = y1 - e, dk = [0.075, 0.095, 0.038];
     const F = [[[X0, y0, Z1], [X1, y0, Z1], [X1, Y1, Z1], [X0, Y1, Z1], [0, 0, 1]], [[X1, y0, Z0], [X0, y0, Z0], [X0, Y1, Z0], [X1, Y1, Z0], [0, 0, -1]], [[X1, y0, Z1], [X1, y0, Z0], [X1, Y1, Z0], [X1, Y1, Z1], [1, 0, 0]], [[X0, y0, Z0], [X0, y0, Z1], [X0, Y1, Z1], [X0, Y1, Z0], [-1, 0, 0]], [[X0, Y1, Z1], [X1, Y1, Z1], [X1, Y1, Z0], [X0, Y1, Z0], [0, 1, 0]]];
@@ -224,7 +228,7 @@ export async function createHDDetail({ renderer, mask, levelAt, bounds, planters
   mat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')); };
   mat.customProgramCacheKey = () => 'hddebris';
   for (const s of D.tiles.values()) { if (!s.p.length) continue; const m = new THREE.Mesh(s.geometry(), mat); m.receiveShadow = true; m.name = 'hd_debris'; m.matrixAutoUpdate = false; group.add(m); tiles.push(m); noAO.push(m); }
-  { const m = new THREE.Mesh(D.fixed.geometry(), mat); m.name = 'hd_plants'; m.receiveShadow = m.castShadow = true; m.matrixAutoUpdate = false; m.userData.static = true; group.add(m); noAO.push(m); }
+  { const m = new THREE.Mesh(D.fixed.geometry(), mat); m.name = 'hd_plants'; m.receiveShadow = m.castShadow = true; m.matrixAutoUpdate = false; m.userData.static = true; group.add(m); }
   { const m = buildContacts(feet, levelAt); group.add(m); noAO.push(m); }
   let acc = 1;
   const update = (cam, dt) => { if ((acc += dt) < 0.2) return; acc = 0; for (const m of tiles) { const b = m.geometry.boundingSphere; m.visible = cam.distanceTo(b.center) - b.radius < VIEW - TILE * 0.7; } };
