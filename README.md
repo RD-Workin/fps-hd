@@ -1,6 +1,6 @@
 # Opération Nova — FPS Recherche & Destruction (navigateur)
 
-FPS original jouable dans le navigateur : une carte (Port-Cassis), sept modes (Recherche & Destruction, Compétitif, Capture du drapeau, Match à mort par équipe, Zombies, Mêlée générale et Course aux armes, jusqu'à 40c40 contre des bots).
+FPS original jouable dans le navigateur : une carte (Port-Cassis), huit modes (Recherche & Destruction, Compétitif, Capture du drapeau, Match à mort par équipe, Domination, Zombies, Mêlée générale et Course aux armes, jusqu'à 40c40 contre des bots).
 Three.js 0.170 + Vite 5, 100 % gratuit (code open source, assets procéduraux ou CC0/MIT).
 
 ```bash
@@ -45,6 +45,8 @@ Modes (au choix dans le menu). La santé remonte après 6 s sans dégât, sauf e
   réussir une élimination avec chacune des 12 armes gagne. Voir [docs/decisions/gungame.md](docs/decisions/gungame.md).
 - Match à mort par équipe : deux équipes, réapparitions illimitées, 100 points par élimination ; la première équipe au score cible gagne
   (5000 par défaut), sans manches ni limite de temps. Voir [docs/decisions/tdm.md](docs/decisions/tdm.md).
+- Domination : trois zones A, B et C à prendre en restant dedans ; chaque zone tenue rapporte 1 point par seconde, la première équipe au
+  score cible gagne (500 par défaut), réapparitions illimitées. Voir [docs/decisions/domination.md](docs/decisions/domination.md).
 
 ## Architecture
 Contrat complet : [ARCHITECTURE.md](ARCHITECTURE.md). Chaque module expose `createX(ctx)` et ne lit les autres que via `ctx`.

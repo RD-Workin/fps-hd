@@ -18,6 +18,8 @@ export const MODES = [
     text: s => `Comme Recherche & Destruction, mais vous achetez armes et équipement avec l'argent gagné à chaque manche. La première équipe à ${s.cformat} manches gagne.` },
   { id: 'tdm', name: 'Match à mort par équipe', tag: 'Éliminez, réapparaissez, recommencez.',
     text: s => `Deux équipes, pas de limite de vies. Une élimination rapporte 100 points, la première équipe à ${fmt(s.tscore)} points gagne.` },
+  { id: 'dom', name: 'Domination', tag: 'Prenez les zones A, B et C, et tenez-les.',
+    text: s => `Trois zones à prendre en restant dedans. Chaque zone tenue rapporte 1 point par seconde à votre équipe, les éliminations ne rapportent rien. La première équipe à ${fmt(s.dscore)} points gagne.` },
   { id: 'ctf', name: 'Capture du drapeau', tag: 'Volez leur drapeau, protégez le vôtre.',
     text: s => `Ramenez le drapeau adverse à votre base pour marquer. ${s.ccaps} capture${s.ccaps > 1 ? 's' : ''} ou le meilleur score après ${s.cmin} min gagnent la manche, en deux manches gagnantes. Chaque mort coûte une vie.` },
   { id: 'ffa', name: 'Mêlée générale', tag: 'Chacun pour soi, le premier au score gagne.',
@@ -32,7 +34,7 @@ const fmt = n => Number(n || 0).toLocaleString('fr-FR');
 
 const seg = (set, opts, cls = '') => `<div class="nv-seg ${cls}" data-set="${set}">${opts.map(([v, l]) => `<button data-v="${v}">${l}</button>`).join('')}</div>`;
 const range = (set, min, max, step) => `<div class="nv-range"><input type="range" data-set="${set}" min="${min}" max="${max}" step="${step}"><output></output></div>`;
-const TEAMS = 'sd comp tdm ctf';
+const TEAMS = 'sd comp tdm dom ctf';
 // one setting of the game panel. for: modes that use it; adv: modes where it sits under « Plus d'options »; live: also in the pause menu
 const row = (modes, label, control, { adv = '', live = false } = {}) => `<div class="nv-row" data-for="${modes}" data-adv="${adv}"${live ? ' data-live' : ''}><label>${label}</label>${control}</div>`;
 const set = (label, control, hint = '') => `<label>${label}${hint ? `<small>${hint}</small>` : ''}</label>${control}`;
@@ -92,6 +94,7 @@ export function menuMarkup() {
           ${row(TEAMS, 'Taille des équipes', seg('preset', [[5, '5 c 5'], [10, '10 c 10'], [20, '20 c 20'], [40, '40 c 40']]) + '<div class="nv-perfwarn"></div>')}
           ${row('comp', 'Durée du match', seg('cformat', [[4, 'Court · 4'], [7, 'Standard · 7'], [13, 'Long · 13']]))}
           ${row('tdm', 'Score à atteindre', seg('tscore', [[3000, '3 000'], [5000, '5 000'], [7500, '7 500'], [10000, '10 000']]))}
+          ${row('dom', 'Score à atteindre', seg('dscore', [[250, '250'], [500, '500'], [750, '750'], [1000, '1 000']]))}
           ${row('ctf', 'Captures pour gagner', range('ccaps', 1, 7, 1))}
           ${row('ffa gun', 'Adversaires', range('fbots', 1, 39, 1))}
           ${row('ffa', 'Score à atteindre', seg('fscore', [[1000, '1 000'], [2000, '2 000'], [3000, '3 000'], [5000, '5 000']]))}

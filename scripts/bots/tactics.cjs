@@ -41,7 +41,7 @@ const { chromium } = require('playwright');
       g.update(DT); c.world.update?.(DT); c.paused = false; c.grenades.update(DT); c.paused = true; c.effects?.update?.(DT);
       if (g.phase === 'over') g.restart();
       if (sd) { if (g.phase === 'live' && c.player.alive) { c.player.position.set(0, -50, 0); c.combat.applyDamage(c.player, 999, c.actors.find(a => a.team !== c.player.team && a.alive)); } }
-      else { c.player.alive = false; for (const k of ['tdm', 'ffa', 'ctf']) if (c.player[k]) c.player[k].respawnAt = null; c.player.position.set(0, -50, 0); }
+      else { c.player.alive = false; for (const k of ['tdm', 'dom', 'ffa', 'ctf']) if (c.player[k]) c.player[k].respawnAt = null; c.player.position.set(0, -50, 0); }
       if (f % 900 === 0) await new Promise(r => setTimeout(r, 0));
       if (g.phase !== 'live') { wasLive = false; continue; }
       if (!wasLive) born.clear(); wasLive = true;

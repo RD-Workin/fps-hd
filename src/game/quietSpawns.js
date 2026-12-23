@@ -1,4 +1,4 @@
-// Respawn spots for the modes where people come back anywhere on the Citadelle (Mêlée générale, Match à mort par équipe).
+// Respawn spots for the modes where people come back anywhere on the Citadelle (Mêlée générale, Match à mort par équipe, Domination).
 // Pool: walkable ground cells connected to the defenders' yard (flood fill on the bots' nav grid), at least 1 m from any
 // wall. Each (re)spawn draws a few candidates and keeps the one far from the living opponents and out of their sight; in a
 // team mode, being near a team-mate counts too, so nobody comes back alone at the other end of the map.
@@ -33,7 +33,7 @@ export function openGround(ctx) {
   return out;
 }
 
-export function createQuietSpawns(ctx, { nearMates = false } = {}) {
+export function createQuietSpawns(ctx, { nearMates = false, bias = null } = {}) {
   let pool = null; // computed once per match
   const world = () => ctx.world || {}, actors = () => ctx.actors || [];
   const eye = new THREE.Vector3(), at = new THREE.Vector3();
@@ -62,6 +62,7 @@ export function createQuietSpawns(ctx, { nearMates = false } = {}) {
           let dm = Infinity, close = 0; for (const m of mates) { const d = hd(m, c); dm = Math.min(dm, d); if (d < 15) close++; }
           sc -= (dm < 1.5 ? 20 : Math.min(10, Math.max(0, dm - 20) * 0.3)) + Math.max(0, close - 1) * 8;
         }
+        if (bias) sc += bias(a, c); // objectives of the mode (Domination: come back near the zones held)
         if (dmin < SAFE && ctx.physics?.lineOfSight) { // seen by somebody close enough to shoot: a lot worse
           at.set(c.x, (floorAt?.(c.x, c.z) ?? 0) + 1.5, c.z);
           for (const o of against) {
