@@ -675,9 +675,9 @@ const preset = settings.allies + 1 === settings.enemies && [5, 10, 20, 40].inclu
   function updateTop() {
     const g = ctx.game, p = ctx.player; if (!g || !p) return;
     cls(root, 'is-zombie', g.mode === 'zombie'); cls(root, 'is-ffa', isFfa()); cls(root, 'is-gun', isGun()); cls(root, 'is-tdm', isTdm());
+    zonesHud.update(); // in every mode: it also hides the zones when Domination is left
     if (g.mode === 'zombie') return updateTopZombie(g, p);
     if (isFfa()) return updateTopFfa(g, p);
-    zonesHud.update();
     if (isTdm()) return updateTopTdm(g);
     const ctf = isCtf();
     const rtw = g.roundsToWin ?? 4;

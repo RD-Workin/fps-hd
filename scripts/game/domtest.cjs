@@ -49,8 +49,11 @@ const out = process.argv[2] === '-' ? '' : process.argv[2];
     return bad;
   }); ok(over === 0, 'markers never on top of each other', over);
   await step(30 * 90); s = await st(); ok(s.ph === 'over' && s.log.includes('end') && s.s.us === 100 && !s.on, 'first at 100 wins', s);
-  await p.evaluate(() => { const c = window.__ctx; c.game.setMode('tdm'); c.game.restart(); }); await step(5); s = await p.evaluate(() => ({ m: window.__ctx.game.mode, on: document.querySelector('.nv-zones').classList.contains('on'), l: window.__ctx.game.useLabel, vis: window.__ctx.scene.children.filter(o => o.visible && o.children.length === 3 && o.children[2].geometry?.index?.count === 576).length }));
-  ok(s.m === 'tdm' && !s.on && !s.l && s.vis === 0, 'other mode: no zone left on the HUD nor in the world', s);
+  const go = async m => { await p.evaluate(m => { const c = window.__ctx; c.game.setMode(m); c.game.restart(); }, m); await step(5); };
+  for (const m of ['gun', 'ffa', 'zombie', 'ctf', 'sd', 'tdm']) {
+    await go('dom'); const before = await p.evaluate(() => document.querySelector('.nv-zones').classList.contains('on')); await go(m); s = await p.evaluate(() => ({ m: window.__ctx.game.mode, on: document.querySelector('.nv-zones').classList.contains('on') || document.querySelector('.nv-zmarks').style.display !== 'none', l: window.__ctx.game.useLabel, vis: window.__ctx.scene.children.filter(o => o.visible && o.children.length === 3 && o.children[2].geometry?.index?.count === 576).length }));
+    ok(before && s.m === m && !s.on && !/zone/i.test(s.l) && s.vis === 0, `Domination left for ${m}: no zone left on the HUD nor in the world`, s);
+  }
   if (out) {
     const shot = async (name, zone, off, look) => {
       await p.evaluate(([zone, off, look]) => {
