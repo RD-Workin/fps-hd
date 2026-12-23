@@ -18,7 +18,7 @@ export function createMinimap(ctx, canvas, zoneEl) {
   let zoom = 1; // N: 1 = close (≈ 33 m), 0.36 = wide (≈ 90 m); the whole map is the tactical panel (bigmap.js)
 
   const zones = () => (ctx.game?.mode === 'dom' ? ctx.game.zones || [] : []); // Domination
-  const sites = () => (['tdm', 'ffa', 'dom'].includes(ctx.game?.mode) ? [] : ctx.world?.bombSites || []); // modes without objective: nothing to plant
+  const sites = () => (['tdm', 'ffa', 'gun', 'dom'].includes(ctx.game?.mode) ? [] : ctx.world?.bombSites || []); // modes without objective: nothing to plant
   function signature() {
     const cols = ctx.world?.minimap?.colliders || ctx.physics?.colliders || [];
     return cols.length + ':' + sites().map(s => s.name).join('');

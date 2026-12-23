@@ -16,7 +16,7 @@ const { chromium } = require('playwright');
 
   if (part === 'mouse') {
     await p.waitForTimeout(1000); await shot('accueil');
-    for (const m of ['comp', 'tdm', 'dom', 'ctf', 'ffa', 'zombie', 'sd']) { await p.click(`.nv-modes [data-v=${m}]`); ok(`mode ${m}`, await p.evaluate(m => __ctx.game.mode === m && document.querySelector('.nv-ph h2').textContent.length > 3, m)); }
+    for (const m of ['comp', 'tdm', 'dom', 'ctf', 'ffa', 'gun', 'zombie', 'sd']) { await p.click(`.nv-modes [data-v=${m}]`); ok(`mode ${m}`, await p.evaluate(m => __ctx.game.mode === m && document.querySelector('.nv-ph h2').textContent.length > 3, m)); }
     await p.click('[data-set=preset] [data-v="20"]'); ok('20 v 20', await ev(() => __ctx.game.allyCount === 19 && __ctx.game.enemyCount === 20)); await p.click('[data-set=preset] [data-v="5"]');
     await p.click('[data-set=night] [data-v=night]'); ok('night', await ev(() => __ctx.world.night === true)); await p.click('[data-set=night] [data-v=day]');
     await p.click('[data-set=skill] [data-v=veteran]'); ok('skill', (await hud()).skill === 'veteran');

@@ -11,8 +11,10 @@ export const FFA_RULES = { FREEZE: 4, RESPAWN: 4, BOTS: 11, MAX_BOTS: 39, KILL: 
 
 const shuffle = arr => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-export function createFfa(ctx, sd, options = {}) {
-  const R = { ...FFA_RULES, ...(options.rules || {}) };
+// V: variant built on this mode (gungame.js): id, rules, fixedScore (no target score setting), arm(bots) weapons at the start,
+// freeze() / live() every frame of these phases
+export function createFfa(ctx, sd, options = {}, V = {}) {
+  const R = { ...FFA_RULES, ...V.rules, ...(options.rules || {}) }, id = V.id || 'ffa';
   const ev = (n, p) => ctx.events?.emit?.(n, p);
   const actors = () => ctx.actors || [];
   const world = () => ctx.world || {};
@@ -20,7 +22,7 @@ export function createFfa(ctx, sd, options = {}) {
   const spots = createQuietSpawns(ctx);
 
   const game = {
-    mode: 'ffa', phase: 'menu', round: 1, roundTimeLeft: Infinity, phaseTimeLeft: 0, elapsed: 0, scoreToWin: R.SCORE,
+    mode: id, phase: 'menu', round: 1, roundTimeLeft: Infinity, phaseTimeLeft: 0, elapsed: 0, scoreToWin: R.SCORE,
     roundsToWin: 1, started: false, rules: R, winner: null, ranking: [],
     bomb: { state: 'none', carrier: null, position: null, site: null, timeLeft: 0, planter: null, defuser: null },
     useProgress: 0, useLabel: '', useAction: null, lastResult: null, history: [],
@@ -29,9 +31,9 @@ export function createFfa(ctx, sd, options = {}) {
     setFfaSettings(s = {}) {
       const S = this.settings, was = S.bots;
       if (s.bots != null) S.bots = Math.max(1, Math.min(R.MAX_BOTS, s.bots | 0));
-      if (Number.isFinite(+s.score) && +s.score > 0) S.score = Math.max(R.MIN_SCORE, Math.min(R.MAX_SCORE, Math.ceil(s.score / R.KILL) * R.KILL));
+      if (!V.fixedScore && Number.isFinite(+s.score) && +s.score > 0) S.score = Math.max(R.MIN_SCORE, Math.min(R.MAX_SCORE, Math.ceil(s.score / R.KILL) * R.KILL));
       if (!this.started) this.scoreToWin = S.score;
-      if (S.bots !== was && !this.started && ctx.game?.mode === 'ffa') this.init();
+      if (S.bots !== was && !this.started && ctx.game?.mode === id) this.init();
     },
     // shared menu settings stay on the S&D object, never rebuild its roster from here
     setTeamSizes(a, e) { sd.allyCount = Math.max(0, a | 0); sd.enemyCount = Math.max(1, e | 0); sd.applyTimings?.(); },
@@ -75,7 +77,7 @@ export function createFfa(ctx, sd, options = {}) {
       spots.reset();
       this.elapsed = 0; this.scoreToWin = this.settings.score;
       this.phase = 'freeze'; this.phaseTimeLeft = R.FREEZE;
-      ev('round:start', { round: 1, playerTeam: ctx.player.team, mode: 'ffa' }); // first: the bots build their nav grid
+      ev('round:start', { round: 1, playerTeam: ctx.player.team, mode: id }); // first: the bots build their nav grid
       const taken = [];
       for (const a of actors()) {
         a.stats = null; ensureStats(a);
@@ -85,7 +87,7 @@ export function createFfa(ctx, sd, options = {}) {
       try { ctx.weapon?.resetForRound?.(); } catch (e) { console.warn(e); }
       placeCameraOnPlayer();
       // weapon mix after the bots module handed out its own (per team) on round:start
-      armSolo(ctx.bots?.list || []);
+      (V.arm || armSolo)(ctx.bots?.list || []);
     },
     restart() { this.started = false; this.start(); },
     actorUse() { return 0; },
@@ -94,7 +96,7 @@ export function createFfa(ctx, sd, options = {}) {
       for (const a of actors()) ensureStats(a);
       switch (this.phase) {
         case 'freeze':
-          this.phaseTimeLeft -= dt;
+          this.phaseTimeLeft -= dt; V.freeze?.();
           for (const a of actors()) a.frozen = true;
           if (this.phaseTimeLeft <= 0) {
             this.phase = 'live'; this.phaseTimeLeft = 0;
@@ -104,7 +106,7 @@ export function createFfa(ctx, sd, options = {}) {
           break;
         case 'live':
           this.elapsed += dt;
-          if (this.winner) finish(); else { respawns(); rules.update(dt); }
+          if (this.winner) finish(); else { respawns(); V.live?.(); rules.update(dt); }
           break;
         default: break;
       }
@@ -118,7 +120,7 @@ export function createFfa(ctx, sd, options = {}) {
     a.hasBomb = false; a.hasFlag = false; a.spawnedAt = ctx.time;
     taken.push(s.pos);
   }
-  const rules = createRespawnRules(ctx, () => ctx.game?.mode === 'ffa');
+  const rules = createRespawnRules(ctx, () => ctx.game?.mode === id);
   function respawns() {
     const taken = [];
     for (const a of actors()) {
@@ -133,7 +135,7 @@ export function createFfa(ctx, sd, options = {}) {
 
   // ---------------------------------------------------------------- score (individual stats are counted by S&D's listener)
   ctx.events?.on?.('actor:killed', ({ killer, victim } = {}) => {
-    if (ctx.game?.mode !== 'ffa' || !game.started || game.phase !== 'live' || !victim?.ffa) return;
+    if (ctx.game?.mode !== id || !game.started || game.phase !== 'live' || !victim?.ffa) return;
     victim.ffa.respawnAt = ctx.time + R.RESPAWN;
     if (!game.winner && killer?.ffa && killer !== victim && game.scoreOf(killer) >= game.scoreToWin) game.winner = killer; // the match ends on the next update
   });
@@ -150,9 +152,9 @@ export function createFfa(ctx, sd, options = {}) {
     game.ranking.forEach((a, i) => { a.frozen = true; if (a.ffa) { a.ffa.respawnAt = null; a.ffa.place = i + 1; } });
     winner.stats.mvps = (winner.stats.mvps || 0) + 1;
     const place = game.placeOf(p), score = { ...game.score };
-    game.lastResult = { round: 1, winner: winner.name, weWon, reason, mvp: winner, place, score, mode: 'ffa', matchOver: true };
+    game.lastResult = { round: 1, winner: winner.name, weWon, reason, mvp: winner, place, score, mode: id, matchOver: true };
     game.history.push({ round: 1, winner: winner.name, weWon, reason, place });
-    ev('match:end', { weWon, mode: 'ffa', winner, place, reason, score });
+    ev('match:end', { weWon, mode: id, winner, place, reason, score });
   }
 
   function placeCameraOnPlayer() {

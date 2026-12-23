@@ -1,0 +1,17 @@
+/* Course aux armes: weapon list under the score */
+.nv-gun { position: absolute; top: 104px; left: 50%; transform: translateX(-50%); display: none; flex-direction: column; align-items: center; gap: 4px; }
+.nv-gun.on { display: flex; }
+.nv-gun .l { display: flex; gap: 3px; }
+.nv-gun i { position: relative; display: flex; align-items: center; justify-content: center; width: 46px; height: 26px; background: rgba(8, 13, 20, .78); border-bottom: 2px solid rgba(255, 255, 255, .16); color: rgba(255, 255, 255, .55); }
+.nv-gun svg { width: 36px; height: 16px; }
+.nv-gun .done { color: var(--ally); border-bottom-color: var(--ally); }
+.nv-gun .cur { width: 62px; color: #1a1205; background: var(--gold); border-bottom-color: var(--gold); }
+.nv-gun .cur svg { width: 50px; height: 21px; }
+.nv-gun .riv { box-shadow: inset 0 3px var(--enemy); }
+.nv-gun .n { padding: 2px 12px; background: rgba(8, 13, 20, .78); font-size: 15px; font-weight: 600; letter-spacing: .06em; color: #fff; }
+.nv-gun .n b { color: var(--gold); }
+.nv-hud:is(.is-mainmenu, .is-killcam, .is-bigmap) .nv-gun { display: none; }
+.nv-hud.is-gun .nv-toasts { top: 172px; }
+.nv-hud.is-gun .nv-banner, .nv-hud.is-gun.is-freeze .nv-banner { top: max(26%, 172px); }
+@media (max-width: 900px) { .nv-gun i { width: 30px; } .nv-gun svg { width: 26px; } .nv-gun .cur { width: 42px; } .nv-gun .cur svg { width: 36px; } }
+.nv-sb :is(th, td).gw { width: 118px; white-space: nowrap; }
