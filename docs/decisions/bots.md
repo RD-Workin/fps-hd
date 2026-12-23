@@ -83,9 +83,9 @@ model.js (procedural soldier), nav.js (grid A*, `node src/bots/navtest.mjs`), se
   à la base, toujours ≥ 1 attaquant. Garde de 35-60 s puis le défenseur passe à l'attaque, relevé par l'attaquant le plus proche.
 - Défense mobile : interception des ennemis vus à < 40 m du drapeau (intel), sinon patrouille entre les points du socle
   (guardAround) et des lignes à 16-30 m (laneHolds), 3-7 s de guet par point, huntRange 30.
-- Attaquants : lignes attribuées par binômes, à tour de rôle (toutes les lignes servent, personne ne part seul).
+- Attaquants : chacun son trajet de zones vers le drapeau (`lanes.toward`, voir la dernière section).
 - Priorités : porteur bot → base (goal.push) ; 2 plus proches → drapeau au sol ; porteur ennemi traqué (défenseurs + bots à
-  < 35 m, moitié de l'équipe) ; escorte ≤ 6 bots à < 25 m de notre porteur. Impasse (les deux drapeaux pris) : 2 gardes
+  < 35 m, moitié de l'équipe) ; escorte ≤ 4 bots à < 25 m de notre porteur. Impasse (les deux drapeaux pris) : 2 gardes
   autour de notre porteur caché, tout le reste chasse le porteur adverse.
 
 ## Ops de nuit (lamps.js)
@@ -175,3 +175,20 @@ model.js (procedural soldier), nav.js (grid A*, `node src/bots/navtest.mjs`), se
   | manches ATK | 11 → 10 / 27 | 22 → 20 / 47 | |
   Capture du drapeau 20c20 : tas inchangés (1,9 → 2,1 %, surtout aux bases), coéquipiers collés 15 → 6 %. La part des éliminations prises de côté
   ne change pas nettement (7 % en R&D). Calcul des bots : inchangé (1,8 → 1,9 ms par image en R&D 20c20).
+
+## Capture du drapeau : une rue par attaquant, et les coins
+- **Causes des tas (20c20)** : 6 lignes fixes qui se rejoignent toutes aux deux bases (la Médina x = 0 servait à 2 lignes sur 6, le Bastion à 3) ;
+  escorte de 4 bots à moins de 5,5 m du porteur, donc un tas par construction ; en duel, les suivants s'arrêtaient derrière les premiers.
+- **Attaque** (`lanes.toward`) : chaque attaquant a son trajet de zones (celles de la MME), une zone coûte plus cher pour chaque coéquipier qui y
+  passe. Si 3 coéquipiers se battent déjà au même endroit, il repart par une autre rue (au plus une fois toutes les 8 s), en visant l'ennemi à plus de 16 m.
+- **Notre camp a le drapeau** : 2 escorteurs à 5 m, un éclaireur et une arrière-garde à 11-12 m ; les autres tiennent chacun une zone à 14-55 m de la
+  base (`lanes.hold`). `world.ctf.lanes` ne sert plus qu'aux rondes des défenseurs.
+- **Réapparition** : quand les places sont prises, le point de secours doit être sur la grille (des bots renaissaient derrière le mur du fond, 156 s perdues en 5 min).
+- **Bot coincé** : au 2e blocage de suite, il marche droit vers une place libre à 1,2 m (`wayOut`), puis reprend un chemin. Les coins : `physics._corner` (world.md).
+- **Mesures** (`tactics.cjs`, avant / après, mêmes graines, bots seuls ; tas = 4 coéquipiers ou plus à < 8 m) :
+  | | CTF 20c20 (8 parties) | CTF 10c10 (4) | MME 20c20 (6) | R&D 20c20 (16) |
+  |---|---|---|---|---|
+  | temps en tas | 5,6 → 1,6 % | 1,0 → 0,1 % | 3,9 → 4,1 % | 5,3 → 6,1 % |
+  | éliminations par minute | 33 → 33 | 18 → 18 | 47 → 48 | 20 → 20 |
+  | drapeaux pris / marqués | 27 / 20 → 22 / 19 | 22 / 7 → 20 / 10 | | |
+  R&D et MME ne changent que par les coins et `wayOut` : écarts dans la dispersion d'une partie à l'autre (2 à 10 % en R&D). Calcul stable.
