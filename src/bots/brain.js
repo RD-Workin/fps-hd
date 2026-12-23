@@ -29,7 +29,7 @@ export class Brain {
     if ((this.t -= dt) > 0) return; this.t = 0.4;
     const { ctx } = this, game = ctx.game, nav = this.mgr.nav;
     if (this.mgr.goalProvider) { if (nav) this.mgr.goalProvider(this.mgr.list.filter(b => b.alive)); return; } // zombie mode
-    if (game?.mode === 'ffa' || game?.mode === 'tdm') { // no objective but the enemy
+    if (game?.mode === 'ffa' || game?.mode === 'gun' || game?.mode === 'tdm') { // no objective but the enemy
       if (!nav) return;
       const live = game.phase === 'live', bots = this.mgr.list.filter(b => b.alive);
       if (game.mode === 'tdm') live ? this.lanes.assign(bots) : this.lanes.build(); // zones cut during the countdown

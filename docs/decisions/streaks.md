@@ -8,7 +8,7 @@ et une frappe à 7, à la suite du drone ». Les réglages ci-dessous ont été 
 - Série du joueur seul (les bots n'ont pas de récompenses). Tir allié, suicide et kills de la frappe ne comptent pas (une frappe ne paie pas la suivante).
 - Mourir remet la série à zéro mais garde les récompenses gagnées ; elles se cumulent. Survivre à la manche garde la série ; tout repart à
   zéro à la manche 1. Un début de manche arrête ce qui est en cours.
-- Utilisable vivant, en phase `live`. Tous les modes sauf Zombies (horde déjà visible, kills trop faciles).
+- Utilisable vivant, en phase `live`. Tous les modes sauf Zombies (horde déjà visible, kills trop faciles) et Course aux armes (`game.noStreaks`).
 - Manette, croix ↓ : appui court = première récompense prête (drone, caisse, frappe), appui long ou rien de prêt = lampe.
 ## Drone — `DRONE = { DURATION: 15 }`
 Tous les ennemis vivants en direct sur la minimap (petit point au bord si hors de portée) et la carte (N). Une mort n'arrête pas le vol.
