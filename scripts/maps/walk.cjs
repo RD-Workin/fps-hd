@@ -24,7 +24,7 @@ const { chromium } = require('playwright');
           if (m > 0.02) { let t = 0, w = -1; for (let h = 0.55; h < 1.7; h += 0.23) if (S.cast(px, pos.y + h, pz, dx, 0, dz, m + 0.02) < Infinity) { t++; w = h; }
             if (t) { nThr++; S.cast(px, pos.y + w, pz, dx, 0, dz, m + 0.02); add(thr, Math.round(px) + ' ' + Math.round(pz), { at: [px, pos.y, pz].map(v => +v.toFixed(1)).join(' '), h: +w.toFixed(1), what: S.kind.material, hits: t }); break; } continue; }
           stops++; const g = gap(pos.x, pos.y, pos.z, dx, dz) - RAD * (Math.abs(dx * dz) > 0.1 ? 1.41 : 1); if (g <= 0.3) break;
-          nInv++; let who = null, near = 9; for (const q of P.colliders) { const b = q.box; if (b.max.y < pos.y + 0.46 || b.min.y > pos.y + H || pos.x + RAD < b.min.x - 0.03 || pos.x - RAD > b.max.x + 0.03 || pos.z + RAD < b.min.z - 0.03 || pos.z - RAD > b.max.z + 0.03) continue; who = q; }
+          nInv++; let who = null, near = 9; for (const q of P.colliders) { const b = q.box; if (b.max.y < pos.y + 0.46 || b.min.y > pos.y + H || pos.x + RAD < b.min.x - 0.03 || pos.x - RAD > b.max.x + 0.03 || pos.z + RAD < b.min.z - 0.03 || pos.z - RAD > b.max.z + 0.03) continue; who = q; if (P.barriers.includes(q)) break; } // the sea wall behind a bollard is the edge of the map
           if (P.barriers.includes(who)) { nInv--; break; }
           const b = who?.box; add(inv, b ? [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z].map(v => +v.toFixed(2)).join(' ') : 'step ' + Math.round(pos.x) + ' ' + Math.round(pos.z), { mat: who?.material, gap: +g.toFixed(2), at: [pos.x, pos.y, pos.z].map(v => +v.toFixed(1)).join(' '), dir: dx + ',' + dz }); break;
         }

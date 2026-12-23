@@ -99,7 +99,7 @@
   objet ou une façade bouge (`?fit=0` : boîtes d'origine). Une boîte qui a changé depuis garde sa forme d'origine.
 - Coins (`physics._corner`) : un corps qui n'accroche un coin que de 25 cm ou moins, ou qui bute sur un objet de moins de 45 cm de large
   (poteau, bout de mur mince), glisse autour si la voie est libre à côté. Il s'arrête toujours net sur un vrai mur, ou si on vise vers le mur.
-- Audits : `scripts/maps/shots.cjs` (tirs, réf. indépendante), `walk.cjs` (marche : 7,9 % d'arrêts invisibles avant, 1,9 % après,
+- Audits : `scripts/maps/shots.cjs` (tirs, réf. indépendante), `walk.cjs` (marche : 7,9 % d'arrêts invisibles au départ, 1,8 %, puis 0,9 % avec les coins,
   surtout des bouts de murs), `throws.cjs` (grenades).
 ## (historique) Grande carte « Port-Cassis » (v5, chantier Immersion R&D — voir aussi docs/DECISIONS.md)
 - Grille étendue à x[-176,176] (GX0 -176, GW 176) ; la Citadelle v4 est inchangée au centre. `grand.js` = données de
