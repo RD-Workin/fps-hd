@@ -17,7 +17,7 @@ const SHARDS = 600, GRAVITY = 18;
 
 function lathe(profile, seg = 10) { const g = new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), seg); g.computeVertexNormals(); return g; }
 
-export function createDebris(ctx, { navColliders, floorAt, Tx, bounds, avoid = [], breakables }) {
+export function createDebris(ctx, { navColliders, floorAt, Tx, bounds, avoid = [], breakables, none = false }) {
   const { scene, physics, events } = ctx;
   let seed = 424242; const rnd = () => { seed ^= seed << 13; seed >>>= 0; seed ^= seed >>> 17; seed ^= seed << 5; seed >>>= 0; return seed / 4294967296; };
 
@@ -57,7 +57,7 @@ export function createDebris(ctx, { navColliders, floorAt, Tx, bounds, avoid = [
     return { kind, x: cx, z: cz, y: f, r, h, size, nx, nz };
   }
   const counts = { jar: 0, pot: 0, crate: 0 };
-  for (let tries = 0; tries < 9000 && tall.length; tries++) {
+  for (let tries = 0; tries < 9000 && tall.length && !none; tries++) {
     const kind = rnd() < 0.42 ? 'jar' : rnd() < 0.45 ? 'pot' : 'crate';
     if (counts[kind] >= KINDS[kind].want) { if (counts.jar >= KINDS.jar.want && counts.pot >= KINDS.pot.want && counts.crate >= KINDS.crate.want) break; continue; }
     const b = tall[(rnd() * tall.length) | 0].box, side = (rnd() * 4) | 0, u = 0.15 + rnd() * 0.7;

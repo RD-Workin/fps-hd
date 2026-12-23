@@ -16,8 +16,8 @@ import { createStreaksHud } from './streaks.js';
 import { createFastForward } from './fastforward.js';
 import { foes } from '../core/teams.js';
 import { createMenu, menuMarkup, modeName } from './menu.js';
+import { LS_HUD as LS_KEY, MAP, FORCED, mapFor, reloadMap } from '../world/maps/index.js';
 
-const LS_KEY = 'nova.hud';
 const WX_LABEL = { rain: 'PLUIE', storm: 'ORAGE', fog: 'BROUILLARD' };
 const WX_RANDOM = ['clear', 'clear', 'rain', 'storm', 'fog'];
 const ROUND_STREAK = ['', '', 'DOUBLE ÉLIMINATION', 'TRIPLE ÉLIMINATION', 'QUADRUPLE ÉLIMINATION', 'AS — ÉQUIPE RASÉE'];
@@ -112,7 +112,7 @@ export function createHud(ctx) {
     sbEnd: $('.nv-sb-end'), sbEndMeta: $('.nv-sb-end .meta'), sbEndTb: $('.nv-sb-end .tb'),
     result: $('.nv-result'), statgrid: $('.nv-statgrid'),
     mutes: $$('.nv-mute'), sens: $('[data-set="sens"]'), vol: $('[data-set="vol"]'), quality: $('[data-set="quality"]'), fps: $('[data-set="fps"]'), side: $('[data-set="side"]'), skill: $('[data-set="skill"]'), night: $('[data-set="night"]'), lamp: $('.nv-lamp'), allies: $('[data-set="allies"]'), enemies: $('[data-set="enemies"]'), perfwarn: $('.nv-perfwarn'), preset: $('[data-set="preset"]'), rtime: $('[data-set="rtime"]'), btime: $('[data-set="btime"]'),
-    mode: $('[data-set="mode"]'), tscore: $('[data-set="tscore"]'), cformat: $('[data-set="cformat"]'), zprog: $('[data-set="zprog"]'), ccaps: $('[data-set="ccaps"]'), cmin: $('[data-set="cmin"]'), cstep: $('[data-set="cstep"]'), clives: $('[data-set="clives"]'), fbots: $('[data-set="fbots"]'), fscore: $('[data-set="fscore"]'),
+    mode: $('[data-set="mode"]'), map: $('[data-set="map"]'), tscore: $('[data-set="tscore"]'), cformat: $('[data-set="cformat"]'), zprog: $('[data-set="zprog"]'), ccaps: $('[data-set="ccaps"]'), cmin: $('[data-set="cmin"]'), cstep: $('[data-set="cstep"]'), clives: $('[data-set="clives"]'), fbots: $('[data-set="fbots"]'), fscore: $('[data-set="fscore"]'),
     flags: $('.nv-flags'), flagUs: $('.nv-flags .us'), flagThem: $('.nv-flags .them'), deathK: $('.nv-death .k'), deathR: $('.nv-death .r'),
     weather: $('[data-set="weather"]'), rscale: $('[data-set="rscale"]'), fov: $('[data-set="fov"]'), invY: $('[data-set="invY"]'), padSens: $('[data-set="padSens"]'),
     assist: $('[data-set="assist"]'), vib: $('[data-set="vib"]'), music: $('[data-set="music"]'), opts: $('.nv-opts'), padSt: $('.nv-padst'),
@@ -131,7 +131,11 @@ export function createHud(ctx) {
   const op = (el, v) => { v = Math.round(v * 100) / 100; if (memo(el, 'op', v)) el.style.opacity = v; };
 
   // ---------------------------------------------------------------- state
-  const settings = { obj: 'auto', night: 'day', skill: 'normal', mode: 'sd', zallies: 3, zprog: 'both', ccaps: 3, cmin: 10, cstep: 0, clives: 0, fbots: 11, fscore: 2000, cformat: 7, tscore: 5000, rtime: 0, btime: 0, allies: 9, enemies: 10, side: 'ATK', quality: 'high', weather: 'clear', rscale: 100, fov: 75, invY: 0, padSens: 3.2, assist: 1, vib: 1, adsSens: 100, aimT: 0, crouchT: 0, xhColor: 'white', xhLen: 9, xhThick: 2, xhDot: 1, xhDyn: 1, sens: +((input?.sensitivity ?? 0.0022) * 1000).toFixed(1), ...load() };
+  const settings = { obj: 'auto', night: 'day', skill: 'normal', mode: 'sd', map: 'port', small: { allies: 5, enemies: 6, fbots: 11 }, zallies: 3, zprog: 'both', ccaps: 3, cmin: 10, cstep: 0, clives: 0, fbots: 11, fscore: 2000, cformat: 7, tscore: 5000, rtime: 0, btime: 0, allies: 9, enemies: 10, side: 'ATK', quality: 'high', weather: 'clear', rscale: 100, fov: 75, invY: 0, padSens: 3.2, assist: 1, vib: 1, adsSens: 100, aimT: 0, crouchT: 0, xhColor: 'white', xhLen: 9, xhThick: 2, xhDot: 1, xhDyn: 1, sens: +((input?.sensitivity ?? 0.0022) * 1000).toFixed(1), ...load() };
+  // Map: tdm and ffa can be played on the small map, which keeps its own team sizes (settings.small)
+  if (FORCED) settings.map = MAP.id; // ?carte= (tests)
+  const mapNow = () => mapFor(settings.mode, settings.map), size = () => (mapNow().teams ? settings.small : settings);
+  const MAXT = () => mapNow().teams?.max ?? 40, MAXF = () => mapNow().ffaMax ?? 39;
   let lastSpec = '';
   const tally = new Map(); // actor -> {kills, deaths}  (fallback when actor.stats missing)
   const me = { shots: 0, hits: 0, hs: 0, kills: 0, deaths: 0, roundKills: 0 };
@@ -210,17 +214,18 @@ export function createHud(ctx) {
     }
     applyWeather(false);
     for (const b of E.fps.children) b.classList.toggle('on', b.dataset.v === (ctx.perf?.on ? '1' : '0'));
-    try { ctx.game?.setTeamSizes?.(settings.allies, settings.enemies); } catch (e) { console.warn('[hud] team sizes', e); }
-    for (const [el, v, mn, mx] of [[E.allies, settings.mode === 'zombie' ? settings.zallies : settings.allies, 0, settings.mode === 'zombie' ? 19 : 39], [E.enemies, settings.enemies, 1, 40]]) {
+    try { ctx.game?.setTeamSizes?.(size().allies, size().enemies); } catch (e) { console.warn('[hud] team sizes', e); }
+    for (const [el, v, mn, mx] of [[E.allies, settings.mode === 'zombie' ? settings.zallies : size().allies, 0, settings.mode === 'zombie' ? 19 : MAXT() - 1], [E.enemies, size().enemies, 1, MAXT()]]) {
       el.max = mx; el.value = v; el.nextElementSibling.value = v; el.style.setProperty('--p', ((v - mn) / (mx - mn) * 100) + '%');
     }
-    { const n = settings.allies + settings.enemies + 1; const t = `${settings.allies + 1} contre ${settings.enemies}`;
+    { const { allies, enemies } = size(), sizes = mapNow().teams?.presets || [5, 10, 20, 40], n = allies + enemies + 1, t = `${allies + 1} contre ${enemies}`;
       // 40c40: bots far from the player think less often and are drawn simplified (docs/decisions/scale.md)
-const preset = settings.allies + 1 === settings.enemies && [5, 10, 20, 40].includes(settings.enemies);
+      const preset = allies + 1 === enemies && sizes.includes(enemies);
       E.perfwarn.textContent = n > 60 ? 'Grande bataille : prenez la qualité Basse sur un PC portable' : n > 32 ? 'Lourd : pour un PC puissant, ou en qualité Basse' : n > 24 ? 'Peut ramer sur un PC modeste' : '';
       if (!preset) E.perfwarn.textContent = `${t}. ${E.perfwarn.textContent}`;
       E.perfwarn.classList.toggle('warn', n > 24);
-      for (const b of E.preset.children) b.classList.toggle('on', +b.dataset.v === settings.allies + 1 && +b.dataset.v === settings.enemies); }
+      for (const b of E.preset.children) { b.hidden = !sizes.includes(+b.dataset.v); b.classList.toggle('on', +b.dataset.v === allies + 1 && +b.dataset.v === enemies); } }
+    for (const b of E.map.children) b.classList.toggle('on', b.dataset.v === mapNow().id);
     try { ctx.game?.setTimings?.(settings.rtime || null, settings.btime || null); } catch (e) { console.warn('[hud] timings', e); }
     try { ctx.game?.setObjectiveMode?.(settings.obj); } catch (e) { console.warn('[hud] objectives', e); }
     { const auto = ctx.game?.autoTimings?.() || { round: 105, bomb: 40 }, mmss = v => `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`;
@@ -257,7 +262,7 @@ const preset = settings.allies + 1 === settings.enemies && [5, 10, 20, 40].inclu
     try { ctx.game?.setTdmSettings?.({ score: settings.tscore }); } catch (e) { console.warn('[hud] tdm', e); }
     const ctf = settings.mode === 'ctf';
     const [b0, b1] = E.side.children; b0.textContent = ctf ? 'Port' : 'Attaque'; b1.textContent = ctf ? 'Citadelle' : 'Défense';
-    const n = Math.max(settings.allies + 1, settings.enemies);
+    const n = Math.max(size().allies + 1, size().enemies);
     E.legObj.textContent = ctf ? 'OBJ captures + drapeaux rendus' : 'OBJ poses + désamorçages';
     // CTF sliders (0 = automatic from the team size)
     const g = ctx.game, auto = { step: Math.round(2 * n / 5 * 10) / 10, lives: Math.max(3, Math.round(9.5 - 0.27 * n)) };
@@ -267,8 +272,8 @@ const preset = settings.allies + 1 === settings.enemies && [5, 10, 20, 40].inclu
     // Zombies: wave progression
     for (const b of E.zprog.children) b.classList.toggle('on', b.dataset.v === settings.zprog);
     // Mêlée générale
-    try { ctx.game?.setFfaSettings?.({ bots: settings.fbots, score: settings.fscore }); } catch (e) { console.warn('[hud] ffa', e); }
-    E.fbots.value = E.fbots.nextElementSibling.value = settings.fbots; E.fbots.style.setProperty('--p', ((settings.fbots - 1) / 38 * 100) + '%');
+    try { ctx.game?.setFfaSettings?.({ bots: size().fbots, score: settings.fscore }); } catch (e) { console.warn('[hud] ffa', e); }
+    E.fbots.max = MAXF(); E.fbots.value = E.fbots.nextElementSibling.value = size().fbots; E.fbots.style.setProperty('--p', ((size().fbots - 1) / (MAXF() - 1) * 100) + '%');
     for (const b of E.fscore.children) b.classList.toggle('on', +b.dataset.v === settings.fscore);
     // Compétitif: format · Match à mort: target score
     try { ctx.game?.setCompFormat?.(settings.cformat); } catch (e) { console.warn('[hud] comp', e); }
@@ -315,20 +320,21 @@ const preset = settings.allies + 1 === settings.enemies && [5, 10, 20, 40].inclu
   E.night.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v && v !== settings.night) { settings.night = v; save(settings); applySettings(); if (ctx.game?.started) toast(v === 'night' ? `Ops de nuit : lampe torche sur ${keyL('KeyF')}` : 'Retour au jour'); } });
   E.zprog.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { settings.zprog = v; save(settings); applySettings(); if (ctx.game?.started && zmode()) toast('Appliqué à partir de la prochaine vague'); } });
   E.sens.addEventListener('input', () => { settings.sens = +E.sens.value; save(settings); applySettings(); });
-  for (const k of ['allies', 'enemies']) E[k].addEventListener('change', () => { settings[k === 'allies' && settings.mode === 'zombie' ? 'zallies' : k] = +E[k].value; save(settings); applySettings(); if (ctx.game?.started) toast('Effectifs appliqués à la prochaine partie (Recommencer)'); });
-  E.preset.addEventListener('click', e => { const n = +e.target.closest('button')?.dataset.v; if (!n) return; settings.allies = n - 1; settings.enemies = n; save(settings); applySettings(); if (ctx.game?.started) toast('Effectifs appliqués à la prochaine partie (Recommencer)'); });
+  for (const k of ['allies', 'enemies']) E[k].addEventListener('change', () => { if (k === 'allies' && settings.mode === 'zombie') settings.zallies = +E[k].value; else size()[k] = +E[k].value; save(settings); applySettings(); if (ctx.game?.started) toast('Effectifs appliqués à la prochaine partie (Recommencer)'); });
+  E.preset.addEventListener('click', e => { const n = +e.target.closest('button')?.dataset.v; if (!n) return; size().allies = n - 1; size().enemies = n; save(settings); applySettings(); if (ctx.game?.started) toast('Effectifs appliqués à la prochaine partie (Recommencer)'); });
   for (const k of ['allies', 'enemies']) E[k].addEventListener('input', () => { E[k].nextElementSibling.value = E[k].value; });
   for (const [k, auto] of [['rtime', 45], ['btime', 20]]) E[k].addEventListener('input', () => { const v = +E[k].value; settings[k] = v <= auto ? 0 : v; save(settings); applySettings(); });
   for (const k of ['rtime', 'btime']) E[k].addEventListener('change', () => { if (ctx.game?.started) toast('Durées appliquées à la prochaine manche'); });
   E.vol.addEventListener('input', () => { ctx.audio?.setVolume?.(E.vol.value / 100); reflectAudio(); });
   E.cformat.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { settings.cformat = +v; save(settings); applyMode(); if (ctx.game?.started) toast('Format appliqué à la prochaine partie (Recommencer)'); } });
+  E.map.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { settings.map = v; save(settings); applySettings(); } });
   E.mode.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (!v) return; settings.mode = v; save(settings); applySettings(); if (ctx.game?.started) toast('Mode appliqué à la prochaine partie (Recommencer)'); });
   for (const k of ['tscore', 'fscore']) E[k].addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { settings[k] = +v; save(settings); applyMode(); } });
   for (const k of ['ccaps', 'cmin', 'cstep', 'clives']) {
     E[k].addEventListener('input', () => { settings[k] = +E[k].value; save(settings); applyMode(); });
     E[k].addEventListener('change', () => { if (ctx.game?.started) toast('Réglage appliqué à la prochaine manche'); });
   }
-  E.fbots.addEventListener('input', () => { settings.fbots = +E.fbots.value; save(settings); E.fbots.nextElementSibling.value = E.fbots.value; });
+  E.fbots.addEventListener('input', () => { size().fbots = +E.fbots.value; save(settings); E.fbots.nextElementSibling.value = E.fbots.value; });
   E.fbots.addEventListener('change', applyMode); // rebuilds the roster: once, when the slider is released
   for (const b of E.mutes) b.addEventListener('click', () => { ctx.audio?.toggleMute?.(); reflectAudio(); });
   ev.on('audio:muted', ({ muted } = {}) => { reflectAudio(); if (!ctx.paused) toast(muted ? 'Son coupé' : 'Son activé', muted ? 'warn' : ''); });
@@ -392,8 +398,10 @@ const preset = settings.allies + 1 === settings.enemies && [5, 10, 20, 40].inclu
     const g = ctx.game;
     if (a === 'resume') { // back from « Changer de mode »: the current game keeps its own mode
       if (g?.started && settings.mode !== g.mode) { settings.mode = g.mode; save(settings); applySettings(); }
+      if (mapNow() !== MAP) { settings.map = MAP.id; save(settings); applySettings(); }
       lock();
     } else if (a === 'play') {
+      if (mapNow() !== MAP) { save(settings); E.note.textContent = 'Chargement de la carte…'; reloadMap(); return; }
       if (g?.started) { restart(); return; } // chosen while another game was on
       applyWeather(true); lock(); g?.start?.();
     } else if (a === 'replay' || a === 'restart') restart();

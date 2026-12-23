@@ -6,10 +6,11 @@
 // House: {id, x0,x1,z0,z1 (footprint, even metres), base (ground floor level), floors (2-3 storeys), roof (bool),
 //   stair: 'N'|'S'|'E'|'W' (wall the stair runs along, from its low-coordinate end), doors: [[side, centre]],
 //   win: sides with windows (string, e.g. 'SE'), m?: wall material}
+import { ALT } from './maps/index.js';
 export const SH = 3.4, SLAB = 0.25, LW = 1.2, RUN = 0.4, NSTEP = 11; // storey height, slab, stair lane width, tread, risers
 export const HCHAR = { 0: 'h', 1.5: 'i', 3: 'I' };
 
-export const HOUSES = [
+export const HOUSES = ALT ? [] : [
   // Citadelle
   { id: 'capitainerie', x0: 14, x1: 24, z0: 42, z1: 48, base: 0, floors: 2, roof: true, stair: 'N', doors: [['S', 21]], win: 'SEW' },    // over the port
 ];

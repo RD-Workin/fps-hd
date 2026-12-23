@@ -66,8 +66,8 @@ body.nv-menuopen .nv-game, body.nv-menuopen > .nv-scope, body.nv-menuopen > div:
 .nv-row > label { display: block; font-size: 16px; font-weight: 500; color: var(--soft); margin-bottom: 5px; }
 .nv-row .nv-seg { width: 100%; }
 .nv-row .nv-seg button { flex: 1 1 auto; }
-.nv-perfwarn:empty { display: none; }
-.nv-perfwarn { font-size: 15px; color: var(--soft); margin-top: 5px; }
+.nv-perfwarn:empty, .nv-mapnote:empty { display: none; }
+.nv-perfwarn, .nv-mapnote { font-size: 15px; color: var(--soft); margin-top: 5px; }
 .nv-perfwarn.warn { color: var(--gold); }
 .nv-menu .nv-more { order: 1; flex: none; align-self: flex-start; color: #fff; font-weight: 600; padding: 4px 0; }
 .nv-more::after { content: ''; display: inline-block; width: 7px; height: 7px; margin: 0 0 3px 10px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }

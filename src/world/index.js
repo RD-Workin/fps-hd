@@ -25,12 +25,15 @@ import { createHDProps } from './hdprops.js';
 import { chunkStatics } from '../core/chunks.js';
 import { buildShots, loadFit, applyFit } from './shots.js';
 import { releaseHidden, prewarm } from './gpuMemory.js';
+import { ALT, MAP } from './maps/index.js';
+import { buildGrey } from './maps/grey.js';
 
 export function createWorld(ctx) {
   const { scene, physics, renderer } = ctx;
   const Tx = buildTextures(renderer);
   const scansDone = () => { ctx.events?.emit?.('world:scans'); renderer.shadowMap.needsUpdate = true; };
-  const scans = loadScans(Tx, scansDone, hdEnabled() ? HD_NEED : {});
+  const HD = hdEnabled() && !ALT; // photoreal Port-Cassis (hdmap.js)
+  const scans = ALT ? Promise.resolve() : loadScans(Tx, scansDone, HD ? HD_NEED : {});
   const uTime = { value: 0 };
   renderer.toneMappingExposure = 1.22; // readability: bright, readable shade
 
@@ -77,17 +80,17 @@ export function createWorld(ctx) {
   // terrain + buildings: colliders as always; their procedural look goes to a separate set (GO) that is hidden once the
   // photoreal Citadelle (hdmap.js) is loaded, and stays as the fallback if it fails / with ?hd=0
   const GO = {}; for (const k in MAT) GO[k] = new Geo(TILE[k]); GO.groundTop = new Geo(2.4);
-  buildTerrain(T, GO, addSolid);
-  buildBuildings(GO, T, addSolid);
+  const grey = ALT ? buildGrey(T, ALT, addSolid) : null;
+  if (!ALT) { buildTerrain(T, GO, addSolid); buildBuildings(GO, T, addSolid); }
   const B3 = a => new THREE.Box3(new THREE.Vector3(a[0], a[1], a[2]), new THREE.Vector3(a[3], a[4], a[5]));
   const storeyNav = buildStoreys(G, addSolid, B3, col);
   // floor under (x, z): with a height y, the storey of a multi-storey house the actor stands on (else the terrain)
   let roofLayers = []; // filled once the roof stairs exist (below)
   const floorAt = (x, z, y) => storeyFloorAt(x, z, y) ?? roofFloorAt(roofLayers, x, z, y) ?? T.floorAt(x, z);
   const K = extendKit(createKit(G, Tx, T, physics, addSolid, scene));
-  const HDP = hdEnabled() ? createHDProps() : null; // photoreal props: kit look redirected to the legacy set
+  const HDP = HD ? createHDProps() : null; // photoreal props: kit look redirected to the legacy set
   if (HDP) HDP.wrap(K, GO);
-  buildShip(K); dressZones(K);
+  if (!ALT) { buildShip(K); dressZones(K); }
   const breakables = createBreakables(ctx, { T, navColliders, Tx }); // boards / fences / doors that bullets break
   // roofs are out of play (no outdoor stairs up to them): simpler, denser street-level dressing. ?roofs=1 brings them back
   const ROOFS = typeof location !== 'undefined' && /[?&]roofs=1\b/.test(location.search);
@@ -95,10 +98,11 @@ export function createWorld(ctx) {
   if (ROOFS) { const R = roofNav(roofStairs, T); roofLayers = R.nav; storeyNav.push(...R.nav); HOUSE_HOLDS.push(...R.holds); } // bots: roofs = one-floor 'houses'
   const { waterMat } = K.finish();
   if (HDP) HDP.fromKit(K);
-  buildDistant(G, scene);
+  if (!ALT) buildDistant(G, scene);
   const noAO = [];
   const GB = { minX: -82, maxX: 82, minZ: -66, maxZ: 66 };
-  const groundMat = groundMaterial(Tx, groundMask(T, navColliders, GB), GB);
+  const groundMat = grey ? grey.material : groundMaterial(Tx, groundMask(T, navColliders, GB), GB);
+  if (grey) scene.add(grey.mesh);
   for (const k in G) {
     if (!G[k].p.length) continue;
     const m = G[k].mesh(k === 'groundTop' ? groundMat : MAT[k], { cast: k !== 'decal' && k !== 'glow' && k !== 'groundTop', receive: true });
@@ -116,20 +120,21 @@ export function createWorld(ctx) {
   const gGeo = new Geo(2.4); const E = 300;
   const ZS = 56; // the sea starts at the quay (z 56)
   gGeo.quad([-E, 0, ZS], [E, 0, ZS], [E, 0, -E], [-E, 0, -E], [0, 1, 0], [-E / 2.4, -ZS / 2.4, E / 2.4, E / 2.4], [1, 1, 1]);
-  const ground = gGeo.mesh(groundMat, { cast: false }); ground.name = 'world_ground'; ground.userData.static = true; legacy.add(ground);
+  const ground = gGeo.mesh(groundMat, { cast: false }); ground.name = 'world_ground'; ground.userData.static = true; if (!ALT) legacy.add(ground);
   const seaMat = new THREE.MeshStandardMaterial({ color: 0x2f6474, roughness: 0.1, metalness: 0.15, normalMap: Tx.sand.normalMap, normalScale: new THREE.Vector2(0.35, 0.35) });
   seaMat.normalMap = Tx.sand.normalMap.clone(); seaMat.normalMap.repeat.set(40, 40); seaMat.normalMap.needsUpdate = true;
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, 500), seaMat); sea.rotation.x = -Math.PI / 2; sea.position.set(0, -1.1, 306); sea.receiveShadow = true; sea.userData.static = true; scene.add(sea);
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, 500), seaMat); sea.rotation.x = -Math.PI / 2; sea.position.set(0, -1.1, 306); sea.receiveShadow = true; sea.userData.static = true; if (!ALT) scene.add(sea);
 
   // ---------- atmosphere / lights / post ----------
   const atm = buildAtmosphere(ctx);
+  if (ALT) atm.fitShadow(BOUNDS.minX, BOUNDS.maxX, BOUNDS.minZ, BOUNDS.maxZ);
   const dust = buildDust(scene, uTime);
   noAO.push(atm.sky, dust);
   const post = buildComposer(ctx, { noAO });
   const night = createNight(ctx, { atm, dust, post, glowMat: MAT.glow, lights: K.lights, floorAt: T.floorAt, noAO });
   scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh) { o.updateMatrix(); o.updateMatrixWorld(true); } if (o.isMesh) o.userData.static = true; });
   // light destructibles (jars, crates): instanced, NOT static (instances vanish when shot, so no chunking / shadow bake)
-  const debris = createDebris(ctx, { navColliders, floorAt: T.floorAt, Tx, bounds: BOUNDS, avoid: [...SPAWNS.ATK, ...SPAWNS.DEF, ...Object.values(INSERTIONS).flat(), ...Object.values(POSTS).flat(), ...ALL_SITES, ...Object.values(CTF.bases).map(([x, z]) => ({ x, z })), ...NAV.chokes.map(([x, z]) => ({ x, z })), ...Object.values(NAV.routes).flat(2).map(([x, z]) => ({ x, z }))].filter(Boolean), breakables });
+  const debris = createDebris(ctx, { navColliders, floorAt: T.floorAt, Tx, bounds: BOUNDS, none: !!ALT, avoid: [...SPAWNS.ATK, ...SPAWNS.DEF, ...Object.values(INSERTIONS).flat(), ...Object.values(POSTS).flat(), ...ALL_SITES, ...Object.values(CTF.bases).map(([x, z]) => ({ x, z })), ...NAV.chokes.map(([x, z]) => ({ x, z })), ...Object.values(NAV.routes).flat(2).map(([x, z]) => ({ x, z }))].filter(Boolean), breakables });
   // weather (rain / storm / fog) over the day or night lighting: weather.js
   const weather = createWeather(ctx, { atm, night, mats: [MAT.plaster, MAT.stone, MAT.concrete, MAT.roof, MAT.wood, MAT.metal, MAT.paint, groundMat], dust, noAO, bounds: BOUNDS });
 
@@ -142,7 +147,7 @@ export function createWorld(ctx) {
   const SH = createShadowCache(renderer, atm.sun, scene);
   let shadowDirty = true, frame = 0, hdProps = null, hdDetail = null, gMask = null;
   let hdLoad = Promise.resolve(); // settles when the photoreal map is in (or has failed: procedural look kept)
-  if (hdEnabled()) {
+  if (HD) {
     const scat = fetch((import.meta.env?.BASE_URL ?? '/') + 'assets/world/map/scatter.json').then(r => r.ok ? r.json() : []).catch(() => []);
     const fit = loadFit();
     hdLoad = Promise.all([loadHDMap({ scene, renderer }), scat.then(l => { HDP.scatter(l); return HDP.load({ scene, renderer }); })]).then(([root, props]) => {
@@ -248,12 +253,13 @@ export function createWorld(ctx) {
     const def = classic ? SPAWNS.DEF : interleave(objective.sites.map(n => POSTS[n] || SPAWNS.DEF.filter(p => (n === 'A' ? p.x < -8 : p.x > -8))));
     world.spawns = { ATK: atk.map(toSpawn), DEF: def.map(toSpawn) };
     const xs = objective.sites.flatMap(n => REGION[n]);
-    atm.fitShadow(Math.min(...xs) - 3, Math.max(...xs) + 3, -67, 59); shadowDirty = true;
+    atm.fitShadow(Math.min(...xs) - 3, Math.max(...xs) + 3, BOUNDS.minZ - 3, BOUNDS.maxZ + 3); shadowDirty = true;
     world.objective = { sites: [...objective.sites], insertion: [...objective.insertion] };
     ctx.events?.emit?.('world:objectives', world.objective);
     return world.objective;
   }
   const world = {
+    map: MAP.id, // which map is loaded (maps/index.js)
     ready: Promise.all([hdLoad, scans, atm.ready]).catch(() => {}), // every asset of the world is loaded (main.js, loading screen)
     // upload every texture and compile every shader (gpuMemory.js), for the render target the scene is drawn into
     prewarm: (o = {}) => prewarm(renderer, scene, ctx.camera, { skip: world.hiddenRoots || [], target: post.composer.readBuffer, ...o }),

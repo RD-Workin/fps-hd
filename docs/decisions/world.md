@@ -145,3 +145,7 @@
 - Physique : boîte déplacée à y = −1000 quand l'objet casse (pas de reconstruction de la grille, indexée en XZ). Le collider
   de nav reste (les bots contournent les éclats ; ni re-nav ni minimap à refaire).
 - Qualité MOYENNE (nouvelle) : bloom, ombres 4096 + ombres des soldats, pr ≤ 1,25, sans AO. `world.setRenderScale(0.5..1)`.
+
+## Deuxième carte
+
+`layout.js`, `grand.js` et `storeys.js` lisent `ALT` (`maps/index.js`) : null sur Port-Cassis, sinon les données de la petite carte. Voir carte2.md.
