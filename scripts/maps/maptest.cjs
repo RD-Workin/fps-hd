@@ -1,13 +1,13 @@
-// node scripts/maps/maptest.cjs [seconds] : loads the game on the preview server (npx vite preview, :4173), checks that
+// node scripts/maps/maptest.cjs [seconds] [map id] : loads the game on the preview server (npx vite preview, :4173), checks that
 // every bot route / hold / CTF lane / spawn is on the nav grid and connected, then plays 40 s of 5v5 R&D and reports errors.
 const { chromium } = require('playwright');
 (async () => {
-  const [secs = '40'] = process.argv.slice(2);
+  const [secs = '40', map = 'port'] = process.argv.slice(2);
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-proxy-server'] });
   const p = await b.newPage({ viewport: { width: 480, height: 270 } }); const errs = [];
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errs.push('console: ' + m.text().slice(0, 200)); });
   await p.route(u => !u.href.startsWith('http://localhost'), r => r.abort());
-  await p.goto('http://localhost:4173/', { waitUntil: 'commit' });
+  await p.goto(`http://localhost:4173/?carte=${map}`, { waitUntil: 'commit' });
   await p.waitForFunction(() => window.__ctx && window.__ctx.bots, null, { timeout: 180000 });
   await p.evaluate(() => { const c = window.__ctx; c.world.setQuality('low'); c.game.setTeamSizes(4, 5); c.game.start(); c.paused = false; c.hud?.showMenu?.(null); });
   await p.waitForTimeout(2500);

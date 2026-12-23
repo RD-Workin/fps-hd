@@ -7,6 +7,7 @@
 import './menu.css';
 import { ICONS } from './icons.js';
 import { WEAPONS } from '../weapon/index.js';
+import { MAPS, MAP, mapFor } from '../world/maps/index.js';
 
 const ASSET = f => `${import.meta.env?.BASE_URL ?? './'}assets/ui/${f}`;
 
@@ -91,7 +92,8 @@ export function menuMarkup() {
       <aside class="nv-panel">
         <div class="nv-ph"><h2></h2><p></p></div>
         <div class="nv-rows">
-          ${row(TEAMS, 'Taille des équipes', seg('preset', [[5, '5 c 5'], [10, '10 c 10'], [20, '20 c 20'], [40, '40 c 40']]) + '<div class="nv-perfwarn"></div>')}
+          ${row('tdm ffa', 'Carte', seg('map', MAPS.map(m => [m.id, m.name])) + '<div class="nv-mapnote"></div>')}
+          ${row(TEAMS, 'Taille des équipes', seg('preset', [5, 6, 8, 10, 20, 40].map(n => [n, `${n} c ${n}`])) + '<div class="nv-perfwarn"></div>')}
           ${row('comp', 'Durée du match', seg('cformat', [[4, 'Court · 4'], [7, 'Standard · 7'], [13, 'Long · 13']]))}
           ${row('tdm', 'Score à atteindre', seg('tscore', [[3000, '3 000'], [5000, '5 000'], [7500, '7 500'], [10000, '10 000']]))}
           ${row('dom', 'Score à atteindre', seg('dscore', [[250, '250'], [500, '500'], [750, '750'], [1000, '1 000']]))}
@@ -244,6 +246,11 @@ export function createMenu(ctx, root, h) {
     $('.nv-ph p').textContent = state === 'pause' ? 'Ces réglages changent tout de suite.' : M.text(s);
     $('.nv-row .al').textContent = mode === 'zombie' ? 'Alliés avec vous' : 'Bots alliés';
     el.classList.toggle('night', s.night === 'night');
+    { // the map chosen here may not be the one loaded: JOUER then loads it first (hud/index.js)
+      const m = mapFor(mode, s.map), other = m !== MAP && state !== 'pause';
+      $('.nv-play').textContent = other ? 'Charger la carte' : 'Jouer';
+      $('.nv-mapnote').textContent = m.id === 'neon' ? 'Petite carte nerveuse, encore en blocs gris : le décor viendra ensuite.' : '';
+    }
     layoutRows(); picture(); weapon();
   }
 

@@ -2,6 +2,7 @@
 // quay + sea. Exposes floorAt(x,z) and the walkable-cell queries used by buildings, props and bot nav.
 import * as THREE from 'three';
 import { CELL, GX0, GZ0, GW, GH, LEVEL, buildGrid } from './layout.js';
+import { ALT } from './maps/index.js';
 import { col } from './build.js';
 
 const STAIR = { '^': [0, -1], 'v': [0, 1], '>': [1, 0], '<': [-1, 0] };
@@ -143,6 +144,7 @@ export function buildTerrain(T, G, addSolid) {
     addSolid(new THREE.Box3(new THREE.Vector3(box[0], 0, box[1]), new THREE.Vector3(box[2], 1.5, box[3])), 'concrete', { navOnly: true, navH: 1.5 });
     }
   }
+  if (ALT) return; // no sea front there
   // quay edge + invisible sea wall
   G.stone.box(-82, -2.5, 56, 82, 0.18, 57.4, col(0xcbbb9c), '', 2);
   // (gap x[-7.4,7.4] = landing-ship ramp, see props.js)

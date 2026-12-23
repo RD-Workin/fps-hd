@@ -1,5 +1,7 @@
 // Port-Cassis: formerly the "Grande carte" (352 x 120 m); now the Citadelle alone (160 x 120 m), see world.md.
 
+import { ALT } from './maps/index.js';
+
 // [char, x0, x1, z0, z1] (world metres, multiples of 2)
 // Citadelle seule (v7): the Vieille-Ville / Gare extension was removed at the player's request. The exports stay (empty
 // or reduced to the classic A/B pair) so the world / bots / game modules keep one code path.
@@ -22,7 +24,7 @@ for (const r of ROOMS) {
 }
 
 // The four bomb sites. Each round activates some of them (see OBJECTIVES); both teams are told which.
-export const ALL_SITES = [
+export const ALL_SITES = ALT ? ALT.SITES : [
   { name: 'A', x: -56, z: -12, radius: 7, zone: "Place de l'Église" },
   { name: 'B', x: 60, z: -6, radius: 7, zone: 'Chantier naval' },
 ];
@@ -34,7 +36,7 @@ export const INSERTIONS = { port: null };   // layout.SPAWNS.ATK (quay in front 
 export const POSTS = { A: null, B: null };  // layout.SPAWNS.DEF (citadel yard)
 export const OBJECTIVES = { 2: [{ sites: ['A', 'B'], insertion: ['port'] }] };
 // Region (x range) that matters for each site: shadows are fitted to it.
-export const REGION = { A: [-80, 10], B: [10, 80] };
+export const REGION = ALT ? { A: [ALT.BOUNDS.minX, ALT.BOUNDS.maxX], B: [ALT.BOUNDS.minX, ALT.BOUNDS.maxX] } : { A: [-80, 10], B: [10, 80] };
 
 export const GRAND_LABELS = [];
 
