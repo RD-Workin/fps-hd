@@ -63,7 +63,7 @@ export function createLoadout(ctx, defs, weapon, onPick) {
       ctx.events.emit('loadout:change', { primary: id });
     },
     update() {
-      const g = ctx.game, p = ctx.player, play = !!g?.started && !ctx.paused && g.mode !== 'comp'; // competitive: the shop replaces it
+      const g = ctx.game, p = ctx.player, play = !!g?.started && !ctx.paused && g.mode !== 'comp' && !g.weaponFor; // competitive: the shop replaces it; Course aux armes: imposed weapon
       const life = g?.mode === 'ctf' ? p.ctf : null; // the only one with a limited number of lives
       const wait = play && !p.alive && g.phase === 'live' && g.mode !== 'sd' && !life?.out; // modes with respawns
       const want = wait || (play && p.alive && g.phase === 'freeze');

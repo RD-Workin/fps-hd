@@ -1,6 +1,6 @@
 # Opération Nova — FPS Recherche & Destruction (navigateur)
 
-FPS original jouable dans le navigateur : une carte (Port-Cassis), six modes (Recherche & Destruction, Compétitif, Capture du drapeau, Match à mort par équipe, Zombies et Mêlée générale, jusqu'à 40c40 contre des bots).
+FPS original jouable dans le navigateur : une carte (Port-Cassis), sept modes (Recherche & Destruction, Compétitif, Capture du drapeau, Match à mort par équipe, Zombies, Mêlée générale et Course aux armes, jusqu'à 40c40 contre des bots).
 Three.js 0.170 + Vite 5, 100 % gratuit (code open source, assets procéduraux ou CC0/MIT).
 
 ```bash
@@ -24,10 +24,10 @@ Menu RÉGLAGES : qualité graphique (basse, moyenne, haute), résolution de rend
 et manette, axe vertical inversé, volume et musique. Météo au choix dans la partie : dégagé, pluie, orage, brouillard ou aléatoire
 (le brouillard et la pluie réduisent aussi la vue des bots). Jarres, pots et caisses le long des murs se brisent sous les balles.
 
-Équipement : hors Compétitif, on choisit son arme principale parmi les 9 de l'arsenal (compte à rebours de début de manche ou attente de
+Équipement : hors Compétitif et Course aux armes, on choisit son arme principale parmi les 9 de l'arsenal (compte à rebours de début de manche ou attente de
 réapparition : molette ou ← →, à la manette croix ← →) ; le pistolet de base du camp est toujours en deuxième arme.
 
-Séries de kills (sans mourir, tous les modes sauf Zombies) : 3 donnent un drone (A, ennemis sur la carte pendant 15 s), 5 une caisse de ravitaillement
+Séries de kills (sans mourir, tous les modes sauf Zombies et Course aux armes) : 3 donnent un drone (A, ennemis sur la carte pendant 15 s), 5 une caisse de ravitaillement
 (Y, munitions, grenades et soin), 7 une frappe de mortier (U, cible à choisir sur la carte). Voir [docs/decisions/streaks.md](docs/decisions/streaks.md).
 
 Modes (au choix dans le menu). La santé remonte après 6 s sans dégât, sauf en Compétitif :
@@ -41,6 +41,8 @@ Modes (au choix dans le menu). La santé remonte après 6 s sans dégât, sauf e
 - Zombies : vagues de zombies sortant de la mer au port, munitions illimitées, nombre d'alliés au choix (ils vous suivent et tiennent la position avec vous, y compris dans les étages et sur les toits, où les zombies montent aussi par les escaliers), difficulté qui monte par le nombre, la vitesse ou les deux. Voir [docs/decisions/zombies.md](docs/decisions/zombies.md).
 - Mêlée générale : chacun pour soi contre 1 à 39 bots dans la Citadelle, réapparitions illimitées, 100 points par élimination ; le premier
   joueur au score cible gagne (2000 par défaut). Voir [docs/decisions/ffa.md](docs/decisions/ffa.md).
+- Course aux armes : chacun pour soi, tout le monde commence avec la même arme et chaque élimination donne la suivante ; le premier à
+  réussir une élimination avec chacune des 12 armes gagne. Voir [docs/decisions/gungame.md](docs/decisions/gungame.md).
 - Match à mort par équipe : deux équipes, réapparitions illimitées, 100 points par élimination ; la première équipe au score cible gagne
   (5000 par défaut), sans manches ni limite de temps. Voir [docs/decisions/tdm.md](docs/decisions/tdm.md).
 

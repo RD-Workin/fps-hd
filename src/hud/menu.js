@@ -1,7 +1,7 @@
 // Menus (home, pause, end of match): markup, game-mode list, pages and weapon choice. The settings themselves (values,
 // saving, applying to the game) stay in hud/index.js, which finds its controls through [data-set]. See docs/decisions/menu.md.
 //   JOUER      modes on the left, the selected mode's picture behind, its settings and the big JOUER button on the right
-//   ARMES      primary weapon used in every mode except Compétitif (ctx.weapon.loadout)
+//   ARMES      primary weapon used in every mode except Compétitif and Course aux armes (ctx.weapon.loadout)
 //   COMMANDES  mouse settings + every key, click to rebind
 //   RÉGLAGES   image / crosshair / gamepad / sound
 import './menu.css';
@@ -22,6 +22,8 @@ export const MODES = [
     text: s => `Ramenez le drapeau adverse à votre base pour marquer. ${s.ccaps} capture${s.ccaps > 1 ? 's' : ''} ou le meilleur score après ${s.cmin} min gagnent la manche, en deux manches gagnantes. Chaque mort coûte une vie.` },
   { id: 'ffa', name: 'Mêlée générale', tag: 'Chacun pour soi, le premier au score gagne.',
     text: s => `Chacun pour soi, bots compris. Chaque élimination rapporte 100 points et vous réapparaissez quelques secondes après chaque mort. Le premier joueur à ${fmt(s.fscore)} points gagne.` },
+  { id: 'gun', name: 'Course aux armes', tag: 'Chaque élimination vous donne l\'arme suivante.',
+    text: () => 'Chacun pour soi, bots compris. Tout le monde commence avec la même arme et chaque élimination donne la suivante. Mourir ne fait rien perdre. Le premier à réussir une élimination avec chacune des 12 armes gagne.' },
   { id: 'zombie', name: 'Zombies', tag: 'Tenez le plus de vagues possible.',
     text: () => 'Les morts sortent de la mer par vagues de plus en plus dures. Munitions illimitées, et vos alliés tiennent la position avec vous.' },
 ];
@@ -91,13 +93,13 @@ export function menuMarkup() {
           ${row('comp', 'Durée du match', seg('cformat', [[4, 'Court · 4'], [7, 'Standard · 7'], [13, 'Long · 13']]))}
           ${row('tdm', 'Score à atteindre', seg('tscore', [[3000, '3 000'], [5000, '5 000'], [7500, '7 500'], [10000, '10 000']]))}
           ${row('ctf', 'Captures pour gagner', range('ccaps', 1, 7, 1))}
-          ${row('ffa', 'Adversaires', range('fbots', 1, 39, 1))}
+          ${row('ffa gun', 'Adversaires', range('fbots', 1, 39, 1))}
           ${row('ffa', 'Score à atteindre', seg('fscore', [[1000, '1 000'], [2000, '2 000'], [3000, '3 000'], [5000, '5 000']]))}
           ${row('zombie', 'La difficulté monte par', seg('zprog', [['count', 'Nombre'], ['speed', 'Vitesse'], ['both', 'Les deux']]))}
-          ${row(TEAMS + ' ffa', 'Niveau des ennemis', seg('skill', [['easy', 'Recrue'], ['normal', 'Normal'], ['veteran', 'Vétéran']]), { live: true })}
+          ${row(TEAMS + ' ffa gun', 'Niveau des ennemis', seg('skill', [['easy', 'Recrue'], ['normal', 'Normal'], ['veteran', 'Vétéran']]), { live: true })}
           ${row(TEAMS + ' zombie', '<span class="al">Bots alliés</span>', range('allies', 0, 39, 1), { adv: TEAMS })}
-          ${row(TEAMS + ' ffa zombie', 'Moment', seg('night', [['day', 'Jour'], ['night', 'Nuit']]), { live: true })}
-          ${row(TEAMS + ' ffa zombie', 'Météo', seg('weather', [['clear', 'Dégagé'], ['rain', 'Pluie'], ['storm', 'Orage'], ['fog', 'Brouillard'], ['random', 'Au hasard']], 'tight'), { live: true })}
+          ${row(TEAMS + ' ffa gun zombie', 'Moment', seg('night', [['day', 'Jour'], ['night', 'Nuit']]), { live: true })}
+          ${row(TEAMS + ' ffa gun zombie', 'Météo', seg('weather', [['clear', 'Dégagé'], ['rain', 'Pluie'], ['storm', 'Orage'], ['fog', 'Brouillard'], ['random', 'Au hasard']], 'tight'), { live: true })}
           <button class="nv-more" data-act="more" data-sfx aria-expanded="false">Plus d'options</button>
           ${row(TEAMS, 'Bots adverses', range('enemies', 1, 40, 1), { adv: TEAMS })}
           ${row(TEAMS, 'Camp de départ', seg('side', [['ATK', 'Attaque'], ['DEF', 'Défense'], ['RND', 'Au hasard']]), { adv: TEAMS })}
@@ -259,10 +261,10 @@ export function createMenu(ctx, root, h) {
   }
   $('.nv-wlist').addEventListener('click', e => { const id = e.target.closest('button')?.dataset.w; if (id) { L().setPrimary(id); weapon(); } });
   function weapon() {
-    const has = !!L()?.items, comp = mode === 'comp', d = has && L().items.find(i => i.id === L().primary);
-    $('.nv-wpn').hidden = !d || comp || state === 'pause'; $('.nv-shopnote').hidden = !comp || state === 'pause';
-    $('.nv-shopnote').textContent = 'Les armes s\'achètent en jeu, à la boutique (touche B).';
-    $('.nv-acts [data-page="arms"]').hidden = !d || comp;
+    const has = !!L()?.items, comp = mode === 'comp', gun = mode === 'gun', own = !comp && !gun, d = has && L().items.find(i => i.id === L().primary);
+    $('.nv-wpn').hidden = !d || !own || state === 'pause'; $('.nv-shopnote').hidden = own || state === 'pause';
+    $('.nv-shopnote').textContent = gun ? 'Les armes sont imposées, dans le même ordre pour tout le monde. Munitions illimitées.' : 'Les armes s\'achètent en jeu, à la boutique (touche B).';
+    $('.nv-acts [data-page="arms"]').hidden = !d || !own;
     if (!d) return;
     $('.nv-wpn img').src = pic(d.id); $('.nv-wpn b').textContent = d.name;
     for (const b of $$('.nv-wlist button')) { const on = b.dataset.w === d.id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }

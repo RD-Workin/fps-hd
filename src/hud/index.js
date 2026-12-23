@@ -11,6 +11,7 @@ import { createKillcam } from './killcam.js';
 import { createSpecView } from './specview.js';
 import { createPadNav } from './padnav.js';
 import { createShop } from './shop.js';
+import { createGunHud, gunName } from './gungame.js';
 import { createStreaksHud } from './streaks.js';
 import { createFastForward } from './fastforward.js';
 import { foes } from '../core/teams.js';
@@ -246,7 +247,8 @@ const preset = settings.allies + 1 === settings.enemies && [5, 10, 20, 40].inclu
   }
   // game mode (Recherche & Destruction / Capture du drapeau): menu texts, CTF settings rows, side labels
   const isCtf = () => ctx.game?.mode === 'ctf';
-  const isFfa = () => ctx.game?.mode === 'ffa';
+  const isGun = () => ctx.game?.mode === 'gun'; // Course aux armes: a Mêlée générale where the score counts weapons
+  const isFfa = () => ctx.game?.mode === 'ffa' || isGun();
   const isTdm = () => ctx.game?.mode === 'tdm';
   const ord = n => (n === 1 ? '1er' : `${n}e`);
   function applyMode() {
@@ -344,7 +346,8 @@ const preset = settings.allies + 1 === settings.enemies && [5, 10, 20, 40].inclu
     const g = ctx.game;
     if (mode === 'pause') {
       const p = ctx.player, sc = `<b class="u">${g?.score?.us ?? 0}</b> — <b class="t">${g?.score?.them ?? 0}</b>`, b = v => `<b>${v}</b>`;
-      const info = isFfa() ? [['Vos points', b(g.scoreOf(p))], ['Objectif', b(g.scoreToWin)], ['Place', b(g.placeOf(p) ? ord(g.placeOf(p)) : '—')], ['Éliminations', b(p?.stats?.kills ?? 0)]]
+      const info = isGun() ? [['Armes finies', b(`${g.scoreOf(p)} / ${g.scoreToWin}`)], ['Arme', b(esc(gunName(g.weaponFor(p))))], ['Place', b(g.placeOf(p) ? ord(g.placeOf(p)) : '—')]]
+        : isFfa() ? [['Vos points', b(g.scoreOf(p))], ['Objectif', b(g.scoreToWin)], ['Place', b(g.placeOf(p) ? ord(g.placeOf(p)) : '—')], ['Éliminations', b(p?.stats?.kills ?? 0)]]
         : zmode() ? [['Vague', b(g?.zombie?.wave ?? 0)], ['Zombies éliminés', b(g?.zombie?.kills ?? 0)]]
         : isTdm() ? [['Score', sc], ['Objectif', b(g.scoreToWin)], ['Éliminations', b(p?.stats?.kills ?? 0)]]
         : [['Manche', b(g?.round ?? 1)], ['Score', sc], ...(isCtf() ? [['Captures', `<b class="u">${g?.caps?.us ?? 0}</b> — <b class="t">${g?.caps?.them ?? 0}</b>`]] : []),
@@ -371,13 +374,13 @@ const preset = settings.allies + 1 === settings.enemies && [5, 10, 20, 40].inclu
         E.result.className = 'nv-result ffa ' + (pl === 1 ? 'win' : 'lose');
         E.result.querySelector('.r').textContent = pl === 1 ? 'VICTOIRE' : `${ord(pl).toUpperCase()} PLACE`;
         E.result.querySelector('.u').textContent = sc.us; E.result.querySelector('.t').textContent = sc.them;
-        E.result.querySelector('.note').textContent = pl === 1 ? 'Vos points et ceux du deuxième' : `Vos points et ceux du vainqueur, ${g.lastResult?.winner || '?'}`;
+        E.result.querySelector('.note').textContent = isGun() ? (pl === 1 ? 'Vos armes finies et celles du deuxième' : `Vos armes finies et celles du vainqueur, ${g.lastResult?.winner || '?'}`) : pl === 1 ? 'Vos points et ceux du deuxième' : `Vos points et ceux du vainqueur, ${g.lastResult?.winner || '?'}`;
       }
       const p = ctx.player, s = p ? stat(p) : me, kills = s.kills ?? me.kills, deaths = s.deaths ?? me.deaths;
       const cells = [
         [kills, 'Éliminations'], [deaths, 'Morts'], [(kills / Math.max(1, deaths)).toFixed(2).replace('.', ','), 'Éliminations par mort'],
         [me.kills ? Math.round(me.hs / me.kills * 100) + '%' : '0%', 'Tirs à la tête'],
-        [me.shots ? Math.round(me.hits / me.shots * 100) + '%' : '—', 'Précision'], [p?.stats?.score ?? kills * 100, 'Score'],
+        [me.shots ? Math.round(me.hits / me.shots * 100) + '%' : '—', 'Précision'], isGun() ? [Math.round(p?.stats?.damage || 0), 'Dégâts infligés'] : [p?.stats?.score ?? kills * 100, 'Score'],
       ];
       E.statgrid.innerHTML = cells.map(([v, l]) => `<div class="nv-stat"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
     }
@@ -410,7 +413,7 @@ const preset = settings.allies + 1 === settings.enemies && [5, 10, 20, 40].inclu
   ev.on('game:resumed', () => showMenu(null));
   ev.on('match:end', ({ weWon } = {}) => {
     endWon = !!weWon;
-    if (isFfa()) { const g = ctx.game, pl = g.placeOf(ctx.player), w = g.winner; banner(weWon ? 'win' : 'lose', 'FIN DE LA MÊLÉE', weWon ? 'VICTOIRE' : `${ord(pl).toUpperCase()} PLACE`, `Vainqueur : <b>${esc(w?.isPlayer ? 'vous' : w?.name || '?')}</b> · <b>${g.scoreOf(w)}</b> points`, 3.2, true); }
+    if (isFfa()) { const g = ctx.game, pl = g.placeOf(ctx.player), w = g.winner; banner(weWon ? 'win' : 'lose', isGun() ? 'FIN DE LA COURSE' : 'FIN DE LA MÊLÉE', weWon ? 'VICTOIRE' : `${ord(pl).toUpperCase()} PLACE`, `Vainqueur : <b>${esc(w?.isPlayer ? 'vous' : w?.name || '?')}</b> · ${isGun() ? `<b>${g.scoreOf(ctx.player)}</b> armes finies sur <b>${g.scoreToWin}</b>` : `<b>${g.scoreOf(w)}</b> points`}`, 3.2, true); }
     else if (zmode()) banner('lose', 'FIN DE PARTIE', 'SUBMERGÉS', `Vague <b>${ctx.game?.zombie?.wave ?? 0}</b> · <b>${ctx.game?.zombie?.kills ?? 0}</b> zombies éliminés`, 3.2, true);
     else banner(weWon ? 'win' : 'lose', 'FIN DU MATCH', weWon ? 'VICTOIRE' : 'DÉFAITE', `Score final <b>${ctx.game?.score?.us ?? 0} — ${ctx.game?.score?.them ?? 0}</b>`, 3.2, true);
     setTimeout(() => { if (input?.locked) input.exitLock(); else showMenu('end'); }, 3400);
@@ -444,7 +447,7 @@ const preset = settings.allies + 1 === settings.enemies && [5, 10, 20, 40].inclu
     }
     const pt = document.createElement('div');
     pt.className = 'nv-pt';
-    pt.innerHTML = `+${headshot && !isTdm() && !isFfa() ? 150 : 100}${headshot ? '<small>TÊTE</small>' : ''}`;
+    pt.innerHTML = isGun() ? (ctx.game.scoreOf(ctx.player) < ctx.game.scoreToWin ? gunName(ctx.game.weaponFor(ctx.player)) : '') : `+${headshot && !isTdm() && !isFfa() ? 150 : 100}${headshot ? '<small>TÊTE</small>' : ''}`;
     E.points.appendChild(pt);
     anim(pt, [{ opacity: 0, transform: 'translate(-6px, 6px) scale(.7)' }, { opacity: 1, transform: 'scale(1.15)', offset: 0.12 },
       { opacity: 1, transform: 'translateY(-14px)', offset: 0.7 }, { opacity: 0, transform: 'translateY(-26px)' }], { duration: 1300, easing: 'ease-out' })
@@ -508,6 +511,7 @@ const preset = settings.allies + 1 === settings.enemies && [5, 10, 20, 40].inclu
     setTimeout(() => { t.classList.add('gone'); setTimeout(() => t.remove(), 520); }, 2600);
   }
   const streaksHud = createStreaksHud(ctx, root, { toast, keyLabel: keyL });
+  const gunHud = createGunHud(ctx, root, { toast });
   const bq = []; let bTimer = 0, bOn = false;
   function banner(kind, k, t, s, dur = 2.6, urgent = false) {
     const b = { kind, k, t, s, dur };
@@ -530,6 +534,7 @@ const preset = settings.allies + 1 === settings.enemies && [5, 10, 20, 40].inclu
     me.roundKills = 0; killerName = ''; hpGhost = lastHp = 100;
     for (const d of dmg) { d.from = null; op(d.el, 0); }
     if (mode === 'ffa') { banner('gold', 'MÊLÉE GÉNÉRALE', `PREMIER À ${g.scoreToWin}`, `<b>${(ctx.actors || []).length}</b> joueurs, chacun pour soi · <b>${g.rules.KILL}</b> points par élimination`, 3); return; }
+    if (mode === 'gun') { banner('gold', 'COURSE AUX ARMES', `${g.scoreToWin} ARMES À FINIR`, `<b>${(ctx.actors || []).length}</b> joueurs, chacun pour soi · une élimination = l'arme suivante`, 3); return; }
     if (mode === 'tdm') { const n = t => (ctx.actors || []).filter(a => isAlly(a) === t).length; banner('gold', 'MATCH À MORT PAR ÉQUIPE', `PREMIER À ${g.scoreToWin}`, `<b>${n(true)}</b> contre <b>${n(false)}</b> · <b>${g.rules.KILL}</b> points par élimination`, 3); return; }
     if (mode === 'zombie') { banner('alert', 'MODE ZOMBIES', 'TENEZ LA VILLE', 'Ils sortent de la mer, au <b>port</b> — trouvez une position', 2.8); return; }
     const mp = g?.isMatchPoint ? ' · <b>BALLE DE MATCH</b>' : '';
@@ -589,15 +594,15 @@ const preset = settings.allies + 1 === settings.enemies && [5, 10, 20, 40].inclu
   }
   // Mêlée générale: one ranking for everybody, by score
   function buildFfaScoreboard(metaEl, tbEl, final) {
-    const g = ctx.game, list = g.standings();
+    const g = ctx.game, list = g.standings(), gun = isGun() && !final;
     const row = (a, i) => {
       const s = stat(a), x = extra.get(a) || { assists: 0, hs: 0 }, win = final && a === g.winner;
       return `<tr class="${a.alive || final ? '' : 'dead'} ${a.isPlayer ? 'me' : ''} ${win ? 'mvp' : ''}"><td class="n"><div class="nm"><span class="rk">${i + 1}</span><span class="st"></span><span class="nmt">${esc(a.name)}</span>` +
         `${win ? '<b class="mvpb">VAINQUEUR</b>' : ''}</div></td>` +
-        `<td class="num">${s.kills}</td><td class="num">${x.assists}</td><td class="num">${s.deaths}</td><td class="num">${x.hs}</td><td class="num">${Math.round(s.damage || 0)}</td><td class="num sc">${g.scoreOf(a)}</td></tr>`;
+        `<td class="num">${s.kills}</td><td class="num">${x.assists}</td><td class="num">${s.deaths}</td><td class="num">${x.hs}</td><td class="num">${Math.round(s.damage || 0)}</td><td class="num sc">${g.scoreOf(a)}</td>${gun ? `<td class="num gw">${gunName(g.weaponFor(a))}</td>` : ''}</tr>`;
     };
     html(metaEl, `PREMIER À <b>${g.scoreToWin}</b> &nbsp; VOTRE PLACE <b class="u">${ord(g.placeOf(ctx.player))}</b> / ${list.length}` + (final && g.winner ? ` &nbsp; VAINQUEUR <b class="g">${esc(g.winner.name)}</b>` : ''));
-    html(tbEl, `<div class="cols ffa"><table class="us"><tr><th class="team">CLASSEMENT · CHACUN POUR SOI</th><th>É</th><th>A</th><th>M</th><th>TÊTE</th><th>DÉG</th><th>SCORE</th></tr>${list.map(row).join('')}</table></div>`);
+    html(tbEl, `<div class="cols ffa"><table class="us"><tr><th class="team">CLASSEMENT${gun ? '' : ' · CHACUN POUR SOI'}</th><th>É</th><th>A</th><th>M</th><th>TÊTE</th><th>DÉG</th><th>${isGun() ? 'ARMES' : 'SCORE'}</th>${gun ? '<th class="gw">EN MAIN</th>' : ''}</tr>${list.map(row).join('')}</table></div>`);
   }
   function buildScoreboard(metaEl = E.sbMeta, tbEl = E.sbTb, final = false) {
     const g = ctx.game, p = ctx.player, actors = ctx.actors || [], mvp = final ? matchMvp() : null, tdm = isTdm();
@@ -659,9 +664,9 @@ const preset = settings.allies + 1 === settings.enemies && [5, 10, 20, 40].inclu
   function buildPips(n) { pipsN = n; E.pips.innerHTML = '<i></i>'.repeat(Math.min(n, 40)); }
   function updateTop() {
     const g = ctx.game, p = ctx.player; if (!g || !p) return;
-    cls(root, 'is-zombie', g.mode === 'zombie'); cls(root, 'is-ffa', g.mode === 'ffa'); cls(root, 'is-tdm', g.mode === 'tdm');
+    cls(root, 'is-zombie', g.mode === 'zombie'); cls(root, 'is-ffa', isFfa()); cls(root, 'is-gun', isGun()); cls(root, 'is-tdm', g.mode === 'tdm');
     if (g.mode === 'zombie') return updateTopZombie(g, p);
-    if (g.mode === 'ffa') return updateTopFfa(g, p);
+    if (isFfa()) return updateTopFfa(g, p);
     if (g.mode === 'tdm') return updateTopTdm(g);
     const ctf = isCtf();
     const rtw = g.roundsToWin ?? 4;
@@ -735,7 +740,8 @@ const preset = settings.allies + 1 === settings.enemies && [5, 10, 20, 40].inclu
     scoreBar(E.us, `VOUS · ${ord(pl)}`, g.scoreOf(p), g.scoreToWin);
     scoreBar(E.them, r ? r.name.toUpperCase() : '—', g.scoreOf(r), g.scoreToWin);
     if (aliveSig !== 'f') { aliveSig = 'f'; for (const el of [E.us, E.them]) el.querySelector('.nv-alive').innerHTML = ''; }
-    scoreClock(g, 'MÊLÉE GÉNÉRALE', `PREMIER À ${g.scoreToWin}`);
+    if (isGun()) scoreClock(g, 'COURSE AUX ARMES', `${g.scoreToWin} ARMES`);
+    else scoreClock(g, 'MÊLÉE GÉNÉRALE', `PREMIER À ${g.scoreToWin}`);
   }
 
   // Match à mort par équipe: team scores with a bar towards the target, elapsed time (there is no time limit)
@@ -898,7 +904,7 @@ const preset = settings.allies + 1 === settings.enemies && [5, 10, 20, 40].inclu
     killcam?.update(dt);
     if (!ctx.paused || menuMode !== 'main') minimap?.update?.(dt);
     bigmap?.update?.(dt);
-    streaksHud.update();
+    streaksHud.update(); gunHud.update();
     if (memo(root, 'bigmap', !!bigmap?.open)) root.classList.toggle('is-bigmap', !!bigmap?.open);
   }
   let matchExitScheduled = false;
