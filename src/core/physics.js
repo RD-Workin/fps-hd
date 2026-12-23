@@ -153,8 +153,10 @@ export class Physics {
         if (b.min.y > pos.y + 0.9) { const p0 = pos[axis] - vel[axis] * dt; if (axis === 'x' ? p0 + radius > b.min.x && p0 - radius < b.max.x : p0 + radius > b.min.z && p0 - radius < b.max.z) continue; }
         // step up small ledges
         if (b.max.y - pos.y <= stepUp && this._free(pos.x, b.max.y, pos.z, radius, height, c)) { pos.y = b.max.y; continue; }
+        const slip = this._corner(axis, pos, vel, dt, radius, height, stepUp, b);
         if (axis === 'x') { pos.x = vel.x > 0 ? b.min.x - radius - 1e-4 : (vel.x < 0 ? b.max.x + radius + 1e-4 : (pos.x < (b.min.x + b.max.x) / 2 ? b.min.x - radius - 1e-4 : b.max.x + radius + 1e-4)); }
         else { pos.z = vel.z > 0 ? b.min.z - radius - 1e-4 : (vel.z < 0 ? b.max.z + radius + 1e-4 : (pos.z < (b.min.z + b.max.z) / 2 ? b.min.z - radius - 1e-4 : b.max.z + radius + 1e-4)); }
+        if (slip) { const o = axis === 'x' ? 'z' : 'x', at = pos[o]; pos[o] += slip; if (!this._free(pos.x, pos.y + stepUp, pos.z, radius, height - stepUp, null)) pos[o] = at; }
         if (out()) return null;
       }
     }
@@ -172,6 +174,17 @@ export class Physics {
     }
     if (pos.y <= 0) { pos.y = 0; if (vel.y < 0) vel.y = 0; res.onGround = true; }
     return res;
+  }
+  // The body only clips the end of a wall or the corner of a crate (CORNER m or less) and the way is open beside it: slide
+  // round it, as a round body would, instead of stopping dead. Something thinner than THIN met end-on (post, end of a thin
+  // wall) always lets the body go round. Returns the sideways move for this step (0 = a real wall).
+  _corner(axis, pos, vel, dt, radius, height, stepUp, b) {
+    const o = axis === 'x' ? 'z' : 'x', v = Math.abs(vel[axis]); if (v < 0.5) return 0;
+    const low = pos[o] + radius - b.min[o], high = b.max[o] - (pos[o] - radius), s = low < high ? -1 : 1, over = Math.min(low, high);
+    if (over > (b.max[o] - b.min[o] < THIN ? 2 * radius : CORNER) || vel[o] * s < -0.3 * v) return 0; // steering into the wall: stay there
+    const to = pos[o] + s * (over + 0.002);
+    if (!this._free(axis === 'x' ? pos.x : to, pos.y + stepUp, axis === 'x' ? to : pos.z, radius, height - stepUp, null)) return 0;
+    return s * Math.min(over + 0.002, v * dt);
   }
   // free height above the feet at (x, y, z), capped at maxH (crouch -> stand under a ceiling / lintel)
   headroom(x, y, z, r, maxH) {
@@ -194,5 +207,5 @@ export class Physics {
     return true;
   }
 }
-const AXES = ['x', 'z'];
+const AXES = ['x', 'z'], CORNER = 0.25, THIN = 0.45;
 const _d = new THREE.Vector3();

@@ -78,7 +78,7 @@ export class Bot {
     this.mag = this.wstats.mag; this.reloadT = -1; this.target = null; this.targetSeenAt = -100; this.reactUntil = 0; this.trackStart = 0;
     this.lastKnown = null; this.lastKnownT = -100; this.alertT = -100; this.seen = new Map();
     this.burstLeft = 0; this.shotIdx = 0; this.nextShot = 0; this.aimHead = false;
-    this.path = null; this.pathI = 0; this.pathGoal = null; this.repathT = 0; this.stuckT = 0; this.stuckPos = this.position.clone();
+    this.path = null; this.pathI = 0; this.pathGoal = null; this.repathT = 0; this.stuckT = 0; this.stuckN = 0; this.escape = null; this.stuckPos = this.position.clone();
     this.goal = null; this.cover = null; this.coverUntil = 0; this.recoverUntil = 0; this.flank = null; this.crowdT = 0; this.strafeDir = Math.random() < 0.5 ? -1 : 1; this.strafeT = 0;
     this.crouching = false; this.crouchUntil = 0; this.using = false; this.fired = false; this.scanPhase = Math.random() * 6;
     this.aimYaw = this.yaw; this.aimPitch = 0; this.lookYaw = this.yaw; this.ready = 0.3;
@@ -331,7 +331,7 @@ export class Bot {
         else if (!needCover) this.cover = null;
         else if (t > this.coverUntil) { this.cover = this.mgr.findCover(this, tp); this.coverUntil = t + (this.cover ? 4 : 1); this.recoverUntil = t + S.recover; }
         // long-range duel and the spot is already full of team-mates: keep going, weapon on the enemy, instead of joining the line
-        const full = !pushing && !needCover && goal && dist > 30 && this.weapon !== 'sniper' && this.crowdedSpot(t) && Math.hypot(goal.x - this.position.x, goal.z - this.position.z) > (goal.tol ?? 1) + 1;
+        const full = !pushing && !needCover && goal && dist > (goal.spread ? 16 : 30) && this.weapon !== 'sniper' && this.crowdedSpot(t) && Math.hypot(goal.x - this.position.x, goal.z - this.position.z) > (goal.tol ?? 1) + 1;
         if (full) { dest = goal; speed = D.tac; faceMove = false; }
         if (pushing || full) { /* keep moving */ } else if (needCover && this.cover) {
           dest = this.cover; speed = D.run; faceMove = false;
@@ -374,6 +374,7 @@ export class Bot {
     }
     if (locked && this.using) crouch = true;
 
+    if (this.escape && !locked) { if (t < this.escape.until) { dest = this.escape; speed = D.run; } else this.escape = null; }
     // --- movement
     const want = _c.set(0, 0, 0);
     if (dest && !locked) {
@@ -405,7 +406,7 @@ export class Bot {
     // stuck detection
     if (dest && !locked) {
       this.stuckT += dt;
-      if (this.stuckT > 1.2) { if (this.stuckPos.distanceTo(this.position) < 0.35) { if (this.jumpWp?.link) this.jumpWp.link.cost += 30; this.path = null; this.repathT = 0; if (!dest.direct) this.position.x += rand(-0.05, 0.05); this.strafeDir *= -1; } this.stuckT = 0; this.stuckPos.copy(this.position); }
+      if (this.stuckT > 1.2) { if (this.stuckPos.distanceTo(this.position) < 0.35) { if (this.jumpWp?.link) this.jumpWp.link.cost += 30; this.path = null; this.repathT = 0; if (!dest.direct) this.position.x += rand(-0.05, 0.05); this.strafeDir *= -1; if (++this.stuckN > 1) this.wayOut(t); } else this.stuckN = 0; this.stuckT = 0; this.stuckPos.copy(this.position); }
     }
 
     // --- look / aim
@@ -451,6 +452,15 @@ export class Bot {
 
     this.model.pose(this.poseState(dt));
     this.updateHitboxes();
+  }
+
+  // Still held up after a new path: walk straight to a free spot close by, then path from there
+  wayOut(t) {
+    const nav = this.mgr.nav, P = this.position, ph = this.ctx.physics, a0 = Math.random() * Math.PI * 2, r = this.radius;
+    for (let k = 0; k < 12; k++) {
+      const a = a0 + k * Math.PI / 6, dx = Math.cos(a), dz = Math.sin(a), ok = d => ph._free(P.x + dx * d, P.y + 0.45, P.z + dz * d, r, 1.3, null);
+      if (nav?.isWalkable(P.x + dx * 1.2, P.z + dz * 1.2, P.y) && ok(0.3) && ok(0.7) && ok(1.2)) { this.escape = { x: P.x + dx * 1.2, z: P.z + dz * 1.2, direct: true, until: t + 0.45 }; return; }
+    }
   }
 
   inUseRange(goal) {

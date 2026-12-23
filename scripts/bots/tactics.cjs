@@ -7,6 +7,7 @@
 // heap: share of all living bots inside the most crowded 12 m circle · stuck2: share of the time with a team-mate < 1.6 m away ·
 // drop: seconds a bomb dropped by a dead carrier stays on the ground (mean, 90th percentile, longest, share over 15 s) ·
 // nearMean: same mean when an attacker was within 40 m of it · lost: rounds that end with the bomb on the ground · flank: share of the kills where the victim was not facing the killer (> 60 deg) ·
+// flag (ctf): flags taken, captured, returned ·
 // open: share of the time a hurt or reloading bot in a fight spends in sight of its enemy · atk: rounds won by the attackers · ms: CPU per frame for the bots (mean, 99.9th percentile, worst).
 const { chromium } = require('playwright');
 (async () => {
@@ -32,6 +33,7 @@ const { chromium } = require('playwright');
     c.events.on('round:end', e => { S.rounds++; if (e.winner === 'ATK') S.atk++; reasons[e.reason] = (reasons[e.reason] || 0) + 1; if (g.bomb.state === 'dropped') { S.lost++; if (since != null) { drops.push(c.time - since); if (near) nears.push(c.time - since); } } since = null; });
     c.events.on('bomb:dropped', () => { since = c.time; const q = g.bomb.position; near = c.bots.list.some(a => a.alive && a.team === 'ATK' && hd(a.position, q) < 40); });
     c.events.on('bomb:pickup', () => { if (since != null) { const d = c.time - since; drops.push(d); if (near) nears.push(d); } since = null; });
+    const flag = { taken: 0, captured: 0, returned: 0 }; for (const k in flag) c.events.on('flag:' + k, () => flag[k]++);
     c.events.on('bomb:planted', () => S.plants++);
     const V = c.THREE.Vector3, e1 = new V(), e2 = new V(), wall = performance.now();
     for (let f = 0; f < secs / DT && performance.now() - wall < 540000; f++) {
@@ -60,6 +62,7 @@ const { chromium } = require('playwright');
     const pc = (a, b, d = 1) => +(100 * a / Math.max(1, b)).toFixed(d); drops.sort((a, b) => a - b); costs.sort((a, b) => a - b);
     return { crowded: pc(S.crowd, S.n), mates: pc(S.mates, S.n), heap: pc(S.heap, S.ticks, 0), stuck2: pc(S.close, S.n), kpm: +(S.kills / S.live * 60).toFixed(1), flank: pc(S.flank, S.kills), open: pc(S.open, S.weak), k: [S.kA, S.kD],
       ...(sd ? { rounds: S.rounds, atk: S.atk, plants: S.plants, lost: S.lost, drops: drops.map(d => +d.toFixed(1)), nearMean: +(nears.reduce((a, b) => a + b, 0) / Math.max(1, nears.length)).toFixed(1), dropMean: +(drops.reduce((a, b) => a + b, 0) / Math.max(1, drops.length)).toFixed(1), drop90: +(drops[Math.floor(drops.length * 0.9)] || 0).toFixed(1), over15: pc(drops.filter(d => d > 15).length, drops.length), reasons } : {}),
+      ...(mode === 'ctf' ? { flag, ctfRounds: S.rounds, atk: S.atk } : {}),
       ms: +(S.ms / S.frames).toFixed(2), ms999: +(costs[Math.floor(costs.length * 0.999)] || 0).toFixed(1), msMax: +(costs[costs.length - 1] || 0).toFixed(0), sim: Math.round(S.frames * DT), wall: Math.round((performance.now() - wall) / 1000), hot: [...cells].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => k + ':' + pc(v, S.crowd, 0) + '%') };
   }, [mode, +side, +secs, level, +seed]);
   console.log(mode, side + 'c' + side, level, 's' + seed, JSON.stringify(r)); if (process.env.TRACE) console.log((await p.evaluate(() => window.__out || [])).join('\n')); if (errs.length) console.log('ERRORS', [...new Set(errs)].slice(0, 5));
