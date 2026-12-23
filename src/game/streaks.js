@@ -1,7 +1,7 @@
 // Kill streaks: enemies killed by the player in a row without dying earn rewards, each one every `kills` kills:
 // recon drone (3, game/drone.js), supply crate (5, game/supply.js), mortar strike (7, game/strike.js).
 // A reward is kept until used, even after a death; only the count restarts. This file owns the count, the stock and the
-// keys; each reward owns its rules (canLaunch, launch, update, cancel). Not in Zombies. HUD: hud/streaks.js.
+// keys; each reward owns its rules (canLaunch, launch, update, cancel). Not in Zombies nor in Course aux armes (game.noStreaks). HUD: hud/streaks.js.
 // See docs/decisions/streaks.md.
 import { foes } from '../core/teams.js';
 import { createDrone } from './drone.js';
@@ -19,7 +19,7 @@ export function createStreaks(ctx) {
   const stock = Object.fromEntries(REWARDS.map(r => [r.id, 0]));
   const streaks = {
     list: REWARDS,
-    get enabled() { return ctx.game?.mode !== 'zombie'; },
+    get enabled() { return ctx.game?.mode !== 'zombie' && !ctx.game?.noStreaks; },
     get count() { return count; },
     stock,
     // common conditions of every reward: one in stock, round running, player alive

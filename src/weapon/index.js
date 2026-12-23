@@ -276,7 +276,11 @@ export function createWeapon(ctx) {
       if (vm.pump) vm.pump.position.z = k.PUMP_REST;
       events.emit('weapon:equip', { id: d.id, name: d.name, switched });
     },
+    // Course aux armes (game/gungame.js): this weapon and nothing else
+    arm(id, switched = true) { this.ammo = {}; this.carried = { primary: id, secondary: null }; this.equip(id, switched); },
+    prepare(id) { kitFor(id); },
     resetForRound() {
+      const only = ctx.game?.weaponFor?.(player); if (only) { this.arm(only, false); return; }
       if (this.comp) { const kit = player.kit; this.ammo = {}; this.equip(kit?.primary || kit?.secondary || 'p9'); return; }
       this.ammo = {}; this.carried = { primary: loadout.primary, secondary: loadout.pistolFor(player.team) };
       this.equip(this.carried.primary);
@@ -597,7 +601,7 @@ export function createWeapon(ctx) {
   addEventListener('wheel', e => { if (slotKeys() && !loadout.open && !ctx.shop?.open && Math.abs(e.deltaY) > 0) switchTo = 'toggle'; }, { passive: true });
   const loadout = createLoadout(ctx, WEAPONS, w, id => {
     kitFor(id); // built now, not at the respawn
-    if (w.comp || !ctx.game?.started || ctx.game.phase !== 'freeze' || !player.alive) return; // next round / respawn
+    if (w.comp || ctx.game?.weaponFor || !ctx.game?.started || ctx.game.phase !== 'freeze' || !player.alive) return; // next round / respawn
     w.carried.primary = id; w.ammo[id] = null;
     if (id !== w.current) w.equip(id, true);
   });

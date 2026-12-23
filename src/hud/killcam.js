@@ -81,7 +81,7 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
     rig.getKits(); getStand(); // build during the post-death delay, not on the first replayed frame
   });
   // sent just before 'player:died'
-  ctx.events.on('actor:killed', ({ victim, headshot, weapon } = {}) => { if (victim?.isPlayer) lastHit = { hs: !!headshot, frag: weapon === 'frag' }; });
+  ctx.events.on('actor:killed', ({ victim, headshot, weapon } = {}) => { if (victim?.isPlayer) lastHit = { hs: !!headshot, frag: weapon === 'frag', wid: weapon }; });
   const abort = () => { pending = null; stop(); };
   ctx.events.on('round:start', abort);
   ctx.events.on('player:respawn', abort); // capture du drapeau: back in the fight
@@ -122,7 +122,7 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
     const killer = p.killer, t1 = p.at, oldest = buf.reduce((m, s) => (s.t >= 0 && s.t < m ? s.t : m), Infinity);
     const t0 = Math.max(oldest, t1 - REPLAY);
     if (!(t1 - t0 > 0.5)) return;
-    const wid = rig.widOf(killer);
+    const wid = WEAPONS[p.wid] ? p.wid : rig.widOf(killer); // the weapon of the kill: he may have changed since (Course aux armes)
     const K = kc = Object.assign(rig.newState(wid, killer.team), {
       killer, t0, t1, T: t0, shotIdx: shots.findIndex(s => s.t >= t0), roots: new Map(), hs: p.hs,
       kShots: shots.filter(s => s.shooter === killer && s.t >= t0 - 1 && s.t <= t1 + 0.1).map(s => s.t),
