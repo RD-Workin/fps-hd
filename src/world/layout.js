@@ -151,3 +151,17 @@ export const CTF = ALT ? ALT.CTF : {
     [[0, 46], [20, 52], [70, 48], [71, 26], [71, 10], [66, 3], [62, -8], [59, -18], [59, -25], [56, -35], [44, -44], [30, -45], [15, -44], [0, -43]], // Quai Est -> B -> Bastion
   ],
 };
+
+// Domination: the three zones to hold. A and B are the bomb sites (their letters are painted on the ground and the walls),
+// C is the middle of the map, at the top of the Grand Escalier: about as far on foot from both spawns.
+export const DOMINATION = ALT ? ALT.DOMINATION : [
+  { name: 'A', x: -56, z: -12, radius: 7, zone: "Place de l'Église" },
+  { name: 'B', x: 60, z: -6, radius: 7, zone: 'Chantier naval' },
+  { name: 'C', x: 2, z: -3, radius: 6.5, zone: 'Médina' },
+];
+// Start of a Domination match. The citadel is closer to A and C than the quay: the port side starts in two groups, one at
+// each end of the quay, which makes the first run to the zones about as long for both teams.
+export const DOMINATION_STARTS = ALT ? SPAWNS : {
+  ATK: [-32, 26].flatMap(x0 => [50, 53].flatMap((z, r) => [0, 2, 4, 6, 8].map(k => ({ x: x0 + k + r, z, yaw: 0 })))),
+  DEF: SPAWNS.DEF,
+};

@@ -1,6 +1,6 @@
 // How spread out are the bots? Matches without rendering, bots only (the player stays out).
 // npx vite build && npx vite preview --port 4173, then
-// node scripts/bots/spread.cjs http://localhost:4173/ <tdm|ffa|ctf> <perSide> <simulated seconds> [heatmap.png]
+// node scripts/bots/spread.cjs http://localhost:4173/ <tdm|dom|ffa|ctf> <perSide> <simulated seconds> [heatmap.png]
 // near: other bots of the side (ffa: any) within 8 m of each bot · heap: share of all living bots inside the most crowded 12 m circle ·
 // crowded: share of the time with 5 bots or more within 8 m of a bot · area: effective number of 8 m cells in use (exp of the entropy) ·
 // centre: share of the time within 25 m of the middle of the map · kpm: kills per minute.
@@ -21,7 +21,7 @@ const { chromium } = require('playwright');
     for (let f = 0; f < secs / DT; f++) {
       c.time += DT; c.bots.update(DT); g.update(DT); c.paused = false; c.grenades.update(DT); c.paused = true; c.effects?.update?.(DT);
       if (g.phase === 'over') { g.restart(); S.games++; }
-      c.player.alive = false; for (const k of ['tdm', 'ffa', 'ctf']) if (c.player[k]) c.player[k].respawnAt = null; c.player.position.set(0, -50, 0);
+      c.player.alive = false; for (const k of ['tdm', 'dom', 'ffa', 'ctf']) if (c.player[k]) c.player[k].respawnAt = null; c.player.position.set(0, -50, 0);
       if (f % 900 === 0) await new Promise(r => setTimeout(r, 0));
       if (g.phase === 'live') S.live += DT;
       if (f % 15 || g.phase !== 'live') continue;

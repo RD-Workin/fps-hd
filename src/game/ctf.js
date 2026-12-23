@@ -153,6 +153,7 @@ export function createCtf(ctx, sd, options = {}) {
     for (let ring = 1; ring < 4; ring++) for (let k = 0; k < 8; k++) {
       const ang = k * Math.PI / 4 + ring, x = s.pos.x + Math.cos(ang) * 1.3 * ring, z = s.pos.z + Math.sin(ang) * 1.3 * ring;
       const p = new THREE.Vector3(x, s.pos.y, z);
+      if (ctx.bots?.nav && !ctx.bots.nav.isWalkable(x, z, s.pos.y)) continue; // the far side of the wall behind the spawns
       if ((!ph?._free || ph._free(x, s.pos.y + 0.05, z, 0.4, 1.7, null)) && !occupied(p)) return { pos: p, yaw: s.yaw };
     }
     return s;

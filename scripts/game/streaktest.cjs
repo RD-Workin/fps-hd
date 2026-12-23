@@ -1,8 +1,8 @@
 // Kill streak rewards: count, drone (3), supply crate (5), mortar strike (7), in every mode; death, new match, D-pad, keys.
-// node scripts/game/streaktest.cjs [outdir|-] [parts: modes and/or "rules", "perf"; default sd,comp,ctf,tdm,ffa,rules]
+// node scripts/game/streaktest.cjs [outdir|-] [parts: modes and/or "rules", "perf"; default sd,comp,ctf,tdm,dom,ffa,rules]
 // (vite dev server on :5199). Steps the game by hand, draw loop stopped. Parts are independent: run them in parallel.
 const { chromium } = require('playwright');
-const out = process.argv[2] === '-' ? '' : process.argv[2], parts = (process.argv[3] || 'sd,comp,ctf,tdm,ffa,rules').split(',');
+const out = process.argv[2] === '-' ? '' : process.argv[2], parts = (process.argv[3] || 'sd,comp,ctf,tdm,dom,ffa,rules').split(',');
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-proxy-server'] });
   const p = await b.newPage({ viewport: parts.includes('perf') ? { width: 480, height: 270 } : { width: 1280, height: 720 } }); const errs = []; let fails = 0;

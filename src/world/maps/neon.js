@@ -57,9 +57,10 @@ const LABELS = [['Base Ouest', -34, 0], ['Base Est', 34, 0], ['Place', 0, 9], ['
 
 export const NEON = {
   GX0, GZ0, GW, GH, BOUNDS, CARVES, WALLS, COVERS, SPAWNS, LABELS,
-  // The modes with a bomb or flags are not played here (maps/index.js `modes`). The game modules still expect both to
-  // exist, so they get plain walkable points of the map.
+  // The modes with a bomb, flags or zones are not played here yet (maps/index.js `modes`). The game modules still expect
+  // them to exist, so they get plain walkable points of the map.
   SITES: [{ name: 'A', x: -20, z: -11, radius: 5, zone: 'Atelier ouest' }, { name: 'B', x: 20, z: 11, radius: 5, zone: 'Atelier est' }],
+  DOMINATION: [{ name: 'A', x: -20, z: -11, radius: 5, zone: 'Atelier ouest' }, { name: 'B', x: 0, z: 8, radius: 5, zone: 'Place' }, { name: 'C', x: 20, z: 11, radius: 5, zone: 'Atelier est' }],
   NAV: { routes: { A: [], B: [] }, holds: { A: [], B: [] }, chokes: [[-24, 5], [24, -5], [-24, -21.5], [24, 21.5], [-3, -14], [3, 14], [-10, 3], [10, -3]] },
   CTF: { bases: { ATK: [-35, 0], DEF: [35, 0] }, lanes: [] },
 };

@@ -11,6 +11,7 @@ import { createKillcam } from './killcam.js';
 import { createSpecView } from './specview.js';
 import { createPadNav } from './padnav.js';
 import { createShop } from './shop.js';
+import { createZonesHud } from './zones.js';
 import { createGunHud, gunName } from './gungame.js';
 import { createStreaksHud } from './streaks.js';
 import { createFastForward } from './fastforward.js';
@@ -65,6 +66,8 @@ function markup() {
     <div class="nv-clock"><span class="rd">MANCHE 1</span><span class="tm nv-num">1:45</span><span class="bt nv-num">${ICONS.bomb}<span>40.0</span></span><span class="ph"></span></div>
     <div class="nv-tm them"><div class="row"><span class="side">ENNEMIS</span><div class="nv-wins"></div><span class="sc nv-num">0</span></div><div class="nv-alive"></div></div>
   </div>
+  <div class="nv-zmarks"></div>
+  <div class="nv-zones nv-shadow"></div>
   <div class="nv-flags nv-shadow"><div class="f us"></div><div class="f them"></div></div>
   <div class="nv-kf nv-shadow"></div>
   <div class="nv-toasts"></div>
@@ -112,7 +115,7 @@ export function createHud(ctx) {
     sbEnd: $('.nv-sb-end'), sbEndMeta: $('.nv-sb-end .meta'), sbEndTb: $('.nv-sb-end .tb'),
     result: $('.nv-result'), statgrid: $('.nv-statgrid'),
     mutes: $$('.nv-mute'), sens: $('[data-set="sens"]'), vol: $('[data-set="vol"]'), quality: $('[data-set="quality"]'), fps: $('[data-set="fps"]'), side: $('[data-set="side"]'), skill: $('[data-set="skill"]'), night: $('[data-set="night"]'), lamp: $('.nv-lamp'), allies: $('[data-set="allies"]'), enemies: $('[data-set="enemies"]'), perfwarn: $('.nv-perfwarn'), preset: $('[data-set="preset"]'), rtime: $('[data-set="rtime"]'), btime: $('[data-set="btime"]'),
-    mode: $('[data-set="mode"]'), map: $('[data-set="map"]'), tscore: $('[data-set="tscore"]'), cformat: $('[data-set="cformat"]'), zprog: $('[data-set="zprog"]'), ccaps: $('[data-set="ccaps"]'), cmin: $('[data-set="cmin"]'), cstep: $('[data-set="cstep"]'), clives: $('[data-set="clives"]'), fbots: $('[data-set="fbots"]'), fscore: $('[data-set="fscore"]'),
+    mode: $('[data-set="mode"]'), map: $('[data-set="map"]'), tscore: $('[data-set="tscore"]'), dscore: $('[data-set="dscore"]'), cformat: $('[data-set="cformat"]'), zprog: $('[data-set="zprog"]'), ccaps: $('[data-set="ccaps"]'), cmin: $('[data-set="cmin"]'), cstep: $('[data-set="cstep"]'), clives: $('[data-set="clives"]'), fbots: $('[data-set="fbots"]'), fscore: $('[data-set="fscore"]'),
     flags: $('.nv-flags'), flagUs: $('.nv-flags .us'), flagThem: $('.nv-flags .them'), deathK: $('.nv-death .k'), deathR: $('.nv-death .r'),
     weather: $('[data-set="weather"]'), rscale: $('[data-set="rscale"]'), fov: $('[data-set="fov"]'), invY: $('[data-set="invY"]'), padSens: $('[data-set="padSens"]'),
     assist: $('[data-set="assist"]'), vib: $('[data-set="vib"]'), music: $('[data-set="music"]'), opts: $('.nv-opts'), padSt: $('.nv-padst'),
@@ -131,7 +134,7 @@ export function createHud(ctx) {
   const op = (el, v) => { v = Math.round(v * 100) / 100; if (memo(el, 'op', v)) el.style.opacity = v; };
 
   // ---------------------------------------------------------------- state
-  const settings = { obj: 'auto', night: 'day', skill: 'normal', mode: 'sd', map: 'port', small: { allies: 5, enemies: 6, fbots: 11 }, zallies: 3, zprog: 'both', ccaps: 3, cmin: 10, cstep: 0, clives: 0, fbots: 11, fscore: 2000, cformat: 7, tscore: 5000, rtime: 0, btime: 0, allies: 9, enemies: 10, side: 'ATK', quality: 'high', weather: 'clear', rscale: 100, fov: 75, invY: 0, padSens: 3.2, assist: 1, vib: 1, adsSens: 100, aimT: 0, crouchT: 0, xhColor: 'white', xhLen: 9, xhThick: 2, xhDot: 1, xhDyn: 1, sens: +((input?.sensitivity ?? 0.0022) * 1000).toFixed(1), ...load() };
+  const settings = { obj: 'auto', night: 'day', skill: 'normal', mode: 'sd', map: 'port', small: { allies: 5, enemies: 6, fbots: 11 }, zallies: 3, zprog: 'both', ccaps: 3, cmin: 10, cstep: 0, clives: 0, fbots: 11, fscore: 2000, cformat: 7, tscore: 5000, dscore: 500, rtime: 0, btime: 0, allies: 9, enemies: 10, side: 'ATK', quality: 'high', weather: 'clear', rscale: 100, fov: 75, invY: 0, padSens: 3.2, assist: 1, vib: 1, adsSens: 100, aimT: 0, crouchT: 0, xhColor: 'white', xhLen: 9, xhThick: 2, xhDot: 1, xhDyn: 1, sens: +((input?.sensitivity ?? 0.0022) * 1000).toFixed(1), ...load() };
   // Map: tdm and ffa can be played on the small map, which keeps its own team sizes (settings.small)
   if (FORCED) settings.map = MAP.id; // ?carte= (tests)
   const mapNow = () => mapFor(settings.mode, settings.map), size = () => (mapNow().teams ? settings.small : settings);
@@ -254,16 +257,18 @@ export function createHud(ctx) {
   const isCtf = () => ctx.game?.mode === 'ctf';
   const isGun = () => ctx.game?.mode === 'gun'; // Course aux armes: a Mêlée générale where the score counts weapons
   const isFfa = () => ctx.game?.mode === 'ffa' || isGun();
-  const isTdm = () => ctx.game?.mode === 'tdm';
+  const isDom = () => ctx.game?.mode === 'dom';
+  const isTdm = () => ctx.game?.mode === 'tdm' || isDom(); // won at a team score, no rounds
   const ord = n => (n === 1 ? '1er' : `${n}e`);
   function applyMode() {
     try { ctx.game?.setMode?.(settings.mode); } catch (e) { console.warn('[hud] mode', e); }
     try { ctx.game?.setCtfSettings?.({ caps: settings.ccaps, minutes: settings.cmin, step: settings.cstep || null, lives: settings.clives || null }); } catch (e) { console.warn('[hud] ctf', e); }
     try { ctx.game?.setTdmSettings?.({ score: settings.tscore }); } catch (e) { console.warn('[hud] tdm', e); }
+    try { ctx.game?.setDomSettings?.({ score: settings.dscore }); } catch (e) { console.warn('[hud] dom', e); }
     const ctf = settings.mode === 'ctf';
     const [b0, b1] = E.side.children; b0.textContent = ctf ? 'Port' : 'Attaque'; b1.textContent = ctf ? 'Citadelle' : 'Défense';
     const n = Math.max(size().allies + 1, size().enemies);
-    E.legObj.textContent = ctf ? 'OBJ captures + drapeaux rendus' : 'OBJ poses + désamorçages';
+    E.legObj.textContent = ctf ? 'OBJ captures + drapeaux rendus' : settings.mode === 'dom' ? 'OBJ zones prises' : 'OBJ poses + désamorçages';
     // CTF sliders (0 = automatic from the team size)
     const g = ctx.game, auto = { step: Math.round(2 * n / 5 * 10) / 10, lives: Math.max(3, Math.round(9.5 - 0.27 * n)) };
     const rows = [[E.ccaps, settings.ccaps, 1, 7, v => String(v)], [E.cmin, settings.cmin, 3, 20, v => v + ' min'],
@@ -278,7 +283,7 @@ export function createHud(ctx) {
     // Compétitif: format · Match à mort: target score
     try { ctx.game?.setCompFormat?.(settings.cformat); } catch (e) { console.warn('[hud] comp', e); }
     for (const b of E.cformat.children) b.classList.toggle('on', +b.dataset.v === settings.cformat);
-    for (const b of E.tscore.children) b.classList.toggle('on', +b.dataset.v === settings.tscore);
+    for (const k of ['tscore', 'dscore']) for (const b of E[k].children) b.classList.toggle('on', +b.dataset.v === settings[k]);
     menu?.refresh(settings);
   }
   function reflectAudio() {
@@ -329,7 +334,7 @@ export function createHud(ctx) {
   E.cformat.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { settings.cformat = +v; save(settings); applyMode(); if (ctx.game?.started) toast('Format appliqué à la prochaine partie (Recommencer)'); } });
   E.map.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { settings.map = v; save(settings); applySettings(); } });
   E.mode.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (!v) return; settings.mode = v; save(settings); applySettings(); if (ctx.game?.started) toast('Mode appliqué à la prochaine partie (Recommencer)'); });
-  for (const k of ['tscore', 'fscore']) E[k].addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { settings[k] = +v; save(settings); applyMode(); } });
+  for (const k of ['tscore', 'dscore', 'fscore']) E[k].addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { settings[k] = +v; save(settings); applyMode(); } });
   for (const k of ['ccaps', 'cmin', 'cstep', 'clives']) {
     E[k].addEventListener('input', () => { settings[k] = +E[k].value; save(settings); applyMode(); });
     E[k].addEventListener('change', () => { if (ctx.game?.started) toast('Réglage appliqué à la prochaine manche'); });
@@ -453,14 +458,17 @@ export function createHud(ctx) {
       anim(s, [{ opacity: 0, letterSpacing: '.6em' }, { opacity: 1, letterSpacing: '.3em', offset: 0.15 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: 2400 })
         ?.finished.then(() => s.remove(), () => {});
     }
+    showPoints(headshot && !isTdm() && !isFfa() ? 150 : 100, headshot ? 'TÊTE' : '');
+  });
+  function showPoints(n, label = '') {
     const pt = document.createElement('div');
     pt.className = 'nv-pt';
-    pt.innerHTML = isGun() ? (ctx.game.scoreOf(ctx.player) < ctx.game.scoreToWin ? gunName(ctx.game.weaponFor(ctx.player)) : '') : `+${headshot && !isTdm() && !isFfa() ? 150 : 100}${headshot ? '<small>TÊTE</small>' : ''}`;
+    pt.innerHTML = isGun() ? (ctx.game.scoreOf(ctx.player) < ctx.game.scoreToWin ? gunName(ctx.game.weaponFor(ctx.player)) : '') : `+${n}${label ? `<small>${label}</small>` : ''}`;
     E.points.appendChild(pt);
     anim(pt, [{ opacity: 0, transform: 'translate(-6px, 6px) scale(.7)' }, { opacity: 1, transform: 'scale(1.15)', offset: 0.12 },
       { opacity: 1, transform: 'translateY(-14px)', offset: 0.7 }, { opacity: 0, transform: 'translateY(-26px)' }], { duration: 1300, easing: 'ease-out' })
       ?.finished.then(() => pt.remove(), () => {});
-  });
+  }
 
   // ---------------------------------------------------------------- damage direction
   ev.on('player:damaged', ({ amount = 10, fromPos } = {}) => {
@@ -518,6 +526,7 @@ export function createHud(ctx) {
     while (E.toasts.children.length > 3) E.toasts.firstChild.remove();
     setTimeout(() => { t.classList.add('gone'); setTimeout(() => t.remove(), 520); }, 2600);
   }
+  const zonesHud = createZonesHud(ctx, root, { toast, points: showPoints });
   const streaksHud = createStreaksHud(ctx, root, { toast, keyLabel: keyL });
   const gunHud = createGunHud(ctx, root, { toast });
   const bq = []; let bTimer = 0, bOn = false;
@@ -542,6 +551,7 @@ export function createHud(ctx) {
     me.roundKills = 0; killerName = ''; hpGhost = lastHp = 100;
     for (const d of dmg) { d.from = null; op(d.el, 0); }
     if (mode === 'ffa') { banner('gold', 'MÊLÉE GÉNÉRALE', `PREMIER À ${g.scoreToWin}`, `<b>${(ctx.actors || []).length}</b> joueurs, chacun pour soi · <b>${g.rules.KILL}</b> points par élimination`, 3); return; }
+    if (mode === 'dom') { banner('gold', 'DOMINATION', `PREMIER À ${g.scoreToWin}`, 'Restez dans les zones <b>A</b>, <b>B</b> et <b>C</b> pour les prendre · <b>1</b> point par seconde et par zone', 3.4); return; }
     if (mode === 'gun') { banner('gold', 'COURSE AUX ARMES', `${g.scoreToWin} ARMES À FINIR`, `<b>${(ctx.actors || []).length}</b> joueurs, chacun pour soi · une élimination = l'arme suivante`, 3); return; }
     if (mode === 'tdm') { const n = t => (ctx.actors || []).filter(a => isAlly(a) === t).length; banner('gold', 'MATCH À MORT PAR ÉQUIPE', `PREMIER À ${g.scoreToWin}`, `<b>${n(true)}</b> contre <b>${n(false)}</b> · <b>${g.rules.KILL}</b> points par élimination`, 3); return; }
     if (mode === 'zombie') { banner('alert', 'MODE ZOMBIES', 'TENEZ LA VILLE', 'Ils sortent de la mer, au <b>port</b> — trouvez une position', 2.8); return; }
@@ -613,7 +623,7 @@ export function createHud(ctx) {
     html(tbEl, `<div class="cols ffa"><table class="us"><tr><th class="team">CLASSEMENT${gun ? '' : ' · CHACUN POUR SOI'}</th><th>É</th><th>A</th><th>M</th><th>TÊTE</th><th>DÉG</th><th>${isGun() ? 'ARMES' : 'SCORE'}</th>${gun ? '<th class="gw">EN MAIN</th>' : ''}</tr>${list.map(row).join('')}</table></div>`);
   }
   function buildScoreboard(metaEl = E.sbMeta, tbEl = E.sbTb, final = false) {
-    const g = ctx.game, p = ctx.player, actors = ctx.actors || [], mvp = final ? matchMvp() : null, tdm = isTdm();
+    const g = ctx.game, p = ctx.player, actors = ctx.actors || [], mvp = final ? matchMvp() : null, tdm = isTdm(), noObj = tdm && !isDom();
     if (isFfa()) return buildFfaScoreboard(metaEl, tbEl, final);
     const sorted = list => list.sort((a, b) => scoreOf(b) - scoreOf(a) || stat(b).kills - stat(a).kills);
     const ours = sorted(actors.filter(isAlly)), theirs = sorted(actors.filter(a => !isAlly(a)));
@@ -624,7 +634,7 @@ export function createHud(ctx) {
         `${!final && g?.mode === 'comp' && isAlly(a) ? `<small class="lives">${(a.money ?? 0).toLocaleString('fr-FR')} $</small>` : ''}` + // Compétitif: teammates' money
         `${!final && a.ctf ? `<small class="lives${a.ctf.out ? ' out' : ''}">${a.ctf.out ? 'ÉLIMINÉ' : a.ctf.lives + ' VIE' + (a.ctf.lives > 1 ? 'S' : '')}</small>` : ''}</div></td>` +
         `<td class="num">${s.kills}</td><td class="num">${x.assists}</td><td class="num">${s.deaths}</td><td class="num">${x.hs}</td><td class="num">${Math.round(s.damage || 0)}</td>` +
-        `${tdm ? '' : `<td class="num">${(s.plants || 0) + (s.defuses || 0) + (s.captures || 0) + (s.returns || 0)}</td>`}<td class="num">${s.mvps || 0}</td><td class="num sc">${scoreOf(a)}</td></tr>`;
+        `${noObj ? '' : `<td class="num">${(s.plants || 0) + (s.defuses || 0) + (s.captures || 0) + (s.returns || 0)}</td>`}<td class="num">${s.mvps || 0}</td><td class="num sc">${scoreOf(a)}</td></tr>`;
     };
     // Live board (Tab) in big battles (40c40): too many rows for the screen, so each column shows the top of the ranking,
     // then a window centred on the player's rank (same ranks on both sides, rows stay aligned), "··· n" rows for the cut parts.
@@ -640,7 +650,7 @@ export function createHud(ctx) {
       if (start + W >= L - 1) { const from = L - (cap - SB_TOP - 1); return seg(0, SB_TOP) + gap(from - SB_TOP) + seg(from, L); } // near the bottom
       return seg(0, SB_TOP) + gap(start - SB_TOP) + seg(start, start + W) + gap(L - start - W);
     };
-    const tbl = (k, name, list) => `<table class="${k}"><tr><th class="team">${name}</th><th>É</th><th>A</th><th>M</th><th>TÊTE</th><th>DÉG</th>${tdm ? '' : '<th>OBJ</th>'}<th>MVP</th><th>SCORE</th></tr>${rows(list)}</table>`;
+    const tbl = (k, name, list) => `<table class="${k}"><tr><th class="team">${name}</th><th>É</th><th>A</th><th>M</th><th>TÊTE</th><th>DÉG</th>${noObj ? '' : '<th>OBJ</th>'}<th>MVP</th><th>SCORE</th></tr>${rows(list)}</table>`;
     const side = t => (isCtf() ? (t === 'DEF' ? 'CITADELLE' : 'PORT') : t === 'DEF' ? 'DÉFENSE' : 'ATTAQUE');
     const lbl = final || tdm ? ['ALLIÉS', 'ENNEMIS'] : [`ALLIÉS · ${side(p?.team)}`, `ENNEMIS · ${side(p?.team === 'ATK' ? 'DEF' : 'ATK')}`];
     html(metaEl, (final ? (mvp ? `MVP DU MATCH <b class="g">${esc(mvp.name)}</b> &nbsp; ` : '') : tdm ? `PREMIER À <b>${g.scoreToWin}</b> &nbsp; ` : `MANCHE <b>${g?.round ?? 1}</b> &nbsp; `) +
@@ -672,10 +682,11 @@ export function createHud(ctx) {
   function buildPips(n) { pipsN = n; E.pips.innerHTML = '<i></i>'.repeat(Math.min(n, 40)); }
   function updateTop() {
     const g = ctx.game, p = ctx.player; if (!g || !p) return;
-    cls(root, 'is-zombie', g.mode === 'zombie'); cls(root, 'is-ffa', isFfa()); cls(root, 'is-gun', isGun()); cls(root, 'is-tdm', g.mode === 'tdm');
+    cls(root, 'is-zombie', g.mode === 'zombie'); cls(root, 'is-ffa', isFfa()); cls(root, 'is-gun', isGun()); cls(root, 'is-tdm', isTdm());
+    zonesHud.update(); // in every mode: it also hides the zones when Domination is left
     if (g.mode === 'zombie') return updateTopZombie(g, p);
     if (isFfa()) return updateTopFfa(g, p);
-    if (g.mode === 'tdm') return updateTopTdm(g);
+    if (isTdm()) return updateTopTdm(g);
     const ctf = isCtf();
     const rtw = g.roundsToWin ?? 4;
     if (winsN !== rtw) { winsN = rtw; for (const t of [E.us, E.them]) t.querySelector('.nv-wins').innerHTML = '<i></i>'.repeat(rtw); }
@@ -761,7 +772,7 @@ export function createHud(ctx) {
       aliveSig = sig;
       for (const [el, , , list] of teams) el.querySelector('.nv-alive').innerHTML = list.map(a => `<span class="${a.alive ? '' : 'dead'} ${a.isPlayer ? 'me' : ''}">${ICONS.person}</span>`).join('');
     }
-    scoreClock(g, 'MATCH À MORT', `PREMIER À ${g.scoreToWin}`);
+    scoreClock(g, isDom() ? 'DOMINATION' : 'MATCH À MORT', `PREMIER À ${g.scoreToWin}`);
   }
 
   // CTF: state of both flags + lives left per team, under the score
@@ -781,7 +792,7 @@ export function createHud(ctx) {
   }
   // death screen: respawn countdown / out of lives
   function updateRespawn(g, p) {
-    const s = !g?.started ? null : isFfa() ? p?.ffa : isCtf() ? p?.ctf : isTdm() ? p?.tdm : null;
+    const s = !g?.started ? null : isFfa() ? p?.ffa : isCtf() ? p?.ctf : isTdm() ? p?.[g.mode] : null;
     if (!s || p.alive) { html(E.deathR, ''); text(E.deathK, 'VOUS ÊTES MORT'); return; }
     if (s.out) { text(E.deathK, 'ÉLIMINÉ POUR LA MANCHE'); html(E.deathR, 'Plus de vie — attendez la manche suivante'); return; }
     text(E.deathK, 'VOUS ÊTES MORT');

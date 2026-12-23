@@ -2,10 +2,10 @@
 // player: our flag cyan-blue, the enemy flag red (same code as the HUD and minimap).
 import * as THREE from 'three';
 
-const ALLY = new THREE.Color('#2fb8f0'), ENEMY = new THREE.Color('#ff4a32');
+export const ALLY = new THREE.Color('#2fb8f0'), ENEMY = new THREE.Color('#ff4a32');
 const CW = 1.15, CH = 0.72, SX = 12, SY = 6; // cloth size (m) and segments
 
-function makeFlag() {
+export function makeFlag() {
   const root = new THREE.Group();
   const metal = new THREE.MeshStandardMaterial({ color: 0xc9ccd2, metalness: 0.85, roughness: 0.35 });
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 2.5, 8), metal);
@@ -28,7 +28,18 @@ function makePad() {
   return { root: g, mat };
 }
 
-function makeBeam() {
+// cloth in the wind at time t (s)
+export function waveFlag(f, t, speed) {
+  const pos = f.cloth.geometry.attributes.position, a = pos.array, b = f.base;
+  for (let i = 0; i < a.length; i += 3) {
+    const x = b[i], y = b[i + 1], k = x / CW;
+    a[i + 2] = Math.sin(t * speed + f.phase - x * 5.2 + y * 1.3) * 0.13 * k + Math.sin(t * speed * 1.7 - x * 9) * 0.035 * k;
+    a[i + 1] = y - k * k * 0.08;
+  }
+  pos.needsUpdate = true; f.cloth.geometry.computeVertexNormals();
+}
+
+export function makeBeam() {
   const mat = new THREE.MeshBasicMaterial({ color: ALLY, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
   const m = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.3, 26, 12, 1, true), mat); m.position.y = 13; m.renderOrder = 2;
   const g = new THREE.Group(); g.add(m); return { root: g, mat };
@@ -51,16 +62,6 @@ export function createFlagVisuals(ctx) {
   }
   let t = 0;
   const v = new THREE.Vector3();
-
-  function wave(f, speed) {
-    const pos = f.cloth.geometry.attributes.position, a = pos.array, b = f.base;
-    for (let i = 0; i < a.length; i += 3) {
-      const x = b[i], y = b[i + 1], k = x / CW;
-      a[i + 2] = Math.sin(t * speed + f.phase - x * 5.2 + y * 1.3) * 0.13 * k + Math.sin(t * speed * 1.7 - x * 9) * 0.035 * k;
-      a[i + 1] = y - k * k * 0.08;
-    }
-    pos.needsUpdate = true; f.cloth.geometry.computeVertexNormals();
-  }
 
   return {
     hide() { for (const p of Object.values(parts)) for (const o of [p.flag.root, p.pad.root, p.beam.root, p.drop.mesh]) o.visible = false; },
@@ -88,7 +89,7 @@ export function createFlagVisuals(ctx) {
         } else if (F.position) {
           fr.position.copy(F.position); fr.rotation.set(0, t * 0.35 + (team === 'ATK' ? 0 : 2), F.state === 'dropped' ? 0.35 : 0); fr.scale.setScalar(1);
         }
-        wave(P.flag, F.state === 'carried' ? 9 : 5);
+        waveFlag(P.flag, t, F.state === 'carried' ? 9 : 5);
         // beam: always on the flag (helps to find it across the map)
         const bp = F.state === 'carried' && F.carrier ? F.carrier.position : F.position;
         P.beam.root.visible = !!bp && !(F.state === 'carried' && F.carrier?.isPlayer);

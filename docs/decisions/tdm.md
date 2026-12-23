@@ -1,6 +1,6 @@
 # Décisions — Match à mort par équipe (src/game/tdm.js)
 
-`game.mode === 'tdm'`, objet à part branché dans la façade de createGame. Effectifs et camp de départ : ceux de l'objet R&D.
+`game.mode === 'tdm'`, objet à part branché dans la façade de createGame. Déroulement partagé avec la Domination : `src/game/teamScore.js`. Effectifs et camp de départ : ceux de l'objet R&D.
 ## Règles
 - Demande de Romain (déc. 2026) : pas de vies, juste un score, la première équipe à X gagne, 1 élimination = 100.
 - 100 points par ennemi éliminé, tête ou non ; tir allié mortel et suicide : 0. Pas de manches, pas de limite de temps.
