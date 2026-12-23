@@ -463,3 +463,18 @@
 .nv-hud.is-tdm .nv-wins, .nv-hud.is-tdm .nv-bombpill, .nv-hud.is-tdm .nv-flags { display: none; }
 :is(.nv-hud.is-tdm, .nv-hud.is-ffa) .nv-tm::after { content: ''; height: 4px; background: linear-gradient(90deg, var(--ally) var(--k, 0%), rgba(255, 255, 255, .16) 0); }
 :is(.nv-hud.is-tdm, .nv-hud.is-ffa) .nv-tm.them::after { background: linear-gradient(270deg, var(--enemy) var(--k, 0%), rgba(255, 255, 255, .16) 0); }
+
+/* Domination: state of the three zones under the score, and their markers in the world */
+.nv-zones { position: absolute; top: 100px; left: 50%; transform: translateX(-50%); display: none; gap: 14px; }
+.nv-zones.on { display: flex; }
+.nv-hud:has(.nv-zones.on) .nv-toasts { top: 150px; }
+.nv-hud.is-mainmenu :is(.nv-zones, .nv-zmarks), .nv-hud.is-bigmap .nv-zmarks { display: none; }
+.nv-z { --c: #e8edf0; position: relative; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font: 700 20px/1 var(--f-num); color: #fff;
+  background: radial-gradient(circle, rgba(6, 12, 18, .82) 0 61%, transparent 63%), conic-gradient(var(--p, var(--c)) var(--k, 0%), rgba(255, 255, 255, .28) 0); }
+.nv-z.us { --c: var(--ally); color: var(--ally); } .nv-z.them { --c: var(--enemy); color: var(--enemy); }
+.nv-z.busy { animation: nv-blink .7s step-end infinite; }
+.nv-zmarks { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.nv-zm { position: absolute; left: 0; top: 0; text-align: center; will-change: transform; }
+.nv-zm .nv-z { width: 32px; height: 32px; font-size: 17px; margin: 0 auto; }
+.nv-zm small { display: block; margin-top: 2px; font: 600 11px/1 var(--f-num); color: #fff; text-shadow: 0 1px 3px #000; }
+.nv-zm b { display: block; margin-bottom: 3px; font-size: 11px; letter-spacing: .12em; color: #fff; text-shadow: 0 1px 3px #000; }

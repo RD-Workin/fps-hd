@@ -201,6 +201,9 @@ export function createAudio(ctx) {
   E.on('flag:taken', p => { if (me(p?.actor)) play('pickup', { bus: 'ui', prio: 4 }); else if (p?.team === P()?.team) play('keypad', { bus: 'ui', rate: 0.7, prio: 4 }); });
   E.on('flag:returned', p => { if (p?.actor && me(p.actor)) play('pickup', { bus: 'ui', prio: 3 }); });
   E.on('flag:captured', p => stinger(p?.weScored ? 'mus:roundWin' : 'mus:roundLoss', { gain: 0.6 }));
+  // domination: a zone taken by us rings up, one lost or under attack rings down
+  E.on('zone:captured', p => { const ours = p?.team === P()?.team; play(ours ? 'pickup' : 'keypad', { bus: 'ui', prio: 4, rate: ours ? 1 : 0.6 }); });
+  E.on('zone:attacked', p => { if (p?.team !== P()?.team) play('keypad', { bus: 'ui', prio: 4, rate: 0.8, gain: 0.8 }); });
   // météo: thunder (delay = distance / speed of sound), debris (jars, crates)
   E.on('weather:thunder', p => { const close = (p?.dist ?? 1000) < 700; play('thunder', { variant: close ? 1 : 0, gain: close ? 1.2 : 0.8, delay: p?.delay ?? 1, prio: 7, send: 0.35, max: 2 }); });
   E.on('world:debris', p => play(p?.sound === 'crate' ? 'crackCrate' : 'shatterJar', { pos: p?.position || null, gain: 0.9, prio: 3, max: 4, send: 0.2, pitchVar: 0.08 }));

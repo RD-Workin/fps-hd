@@ -1,6 +1,7 @@
 // Rotating minimap. Static layer (walls/props/sites) is pre-rendered once into an offscreen canvas
 // and rebuilt only if the collider set changes. Dynamic layer redrawn at ~30 Hz.
 import { viewActor } from './viewactor.js';
+import { drawZone } from './zones.js';
 
 const SIZE = 220;           // CSS px
 const PPM0 = 3.3;           // display pixels per meter at zoom 1 (view radius ≈ 33 m)
@@ -16,7 +17,8 @@ export function createMinimap(ctx, canvas, zoneEl) {
   const C = SIZE / 2, R = SIZE / 2;
   let zoom = 1; // N: 1 = close (≈ 33 m), 0.36 = wide (≈ 90 m); the whole map is the tactical panel (bigmap.js)
 
-  const sites = () => (['tdm', 'ffa'].includes(ctx.game?.mode) ? [] : ctx.world?.bombSites || []); // modes without objective: nothing to plant
+  const zones = () => (ctx.game?.mode === 'dom' ? ctx.game.zones || [] : []); // Domination
+  const sites = () => (['tdm', 'ffa', 'dom'].includes(ctx.game?.mode) ? [] : ctx.world?.bombSites || []); // modes without objective: nothing to plant
   function signature() {
     const cols = ctx.world?.minimap?.colliders || ctx.physics?.colliders || [];
     return cols.length + ':' + sites().map(s => s.name).join('');
@@ -80,6 +82,7 @@ export function createMinimap(ctx, canvas, zoneEl) {
       const d = Math.hypot(p.x - s.center.x, p.z - s.center.z);
       if (d < (s.radius || 6) + 1.5) return 'Site ' + s.name;
     }
+    for (const z of zones()) if (Math.hypot(p.x - z.center.x, p.z - z.center.z) < z.radius && Math.abs((p.y ?? z.center.y) - z.center.y) < 2.2) return 'Zone ' + z.name;
     for (const l of ctx.world?.minimap?.labels || []) {
       const d = Math.hypot(p.x - l.x, p.z - l.z);
       if (d < bd) { bd = d; best = l.text; }
@@ -125,6 +128,10 @@ export function createMinimap(ctx, canvas, zoneEl) {
       g.fillStyle = 'rgba(20, 14, 2, .75)'; g.beginPath(); g.arc(pt.x, pt.y, 10, 0, Math.PI * 2); g.fill();
       g.strokeStyle = '#ffcf4d'; g.lineWidth = 1.5; g.stroke();
       g.fillStyle = '#ffcf4d'; g.font = '700 13px Rajdhani, "Barlow Condensed", sans-serif'; g.fillText(s.name, pt.x, pt.y + 1);
+    }
+    for (const z of zones()) {
+      toMini(z.center.x, z.center.z, pt);
+      drawZone(g, z, p.team, pt.x, pt.y, z.radius * PPM, { font: 13, clamp: { x: C, y: C, r: R - 13 } });
     }
     // labels
     const labels = ctx.world?.minimap?.labels;

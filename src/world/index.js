@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { buildTextures } from './textures.js';
 import { Geo, grime, sway, groundMaterial, col } from './build.js';
-import { BOUNDS, CORE_BOUNDS, SPAWNS, LABELS, NAV, CTF, GX0, GZ0, GW, GH, CELL } from './layout.js';
+import { BOUNDS, CORE_BOUNDS, SPAWNS, LABELS, NAV, CTF, DOMINATION, DOMINATION_STARTS, GX0, GZ0, GW, GH, CELL } from './layout.js';
 import { ALL_SITES, INSERTIONS, POSTS, OBJECTIVES, REGION } from './grand.js';
 import { createTerrain, buildTerrain } from './terrain.js';
 import { buildBuildings } from './buildings.js';
@@ -264,6 +264,8 @@ export function createWorld(ctx) {
     allSites, objectives: OBJECTIVES, objective: { sites: ['A', 'B'], insertion: ['port'] },
     setObjectives,
     ctf: { bases: { ATK: V3(...CTF.bases.ATK), DEF: V3(...CTF.bases.DEF) }, lanes: CTF.lanes }, // Capture du drapeau
+    domination: DOMINATION.map(z => ({ name: z.name, center: V3(z.x, z.z), radius: z.radius, zone: z.zone })),
+    dominationStarts: { ATK: DOMINATION_STARTS.ATK.map(toSpawn), DEF: DOMINATION_STARTS.DEF.map(toSpawn) },
     minimap: { labels: LABELS, colliders: navColliders, floorAt },
     // storeys: per house {house, layers:[{k, y, rect, blocks}], portals:[{k, bottom, top}]} (bots/nav.js setLayers)
     // highHolds: window / roof positions {x, z, y, yaw, high, roof?, house} ; holdsHigh[site] = those within 50 m of a site
