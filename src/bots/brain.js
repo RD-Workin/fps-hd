@@ -42,6 +42,7 @@ export class Brain {
     const atk = bots.filter(b => b.team === 'ATK'), def = bots.filter(b => b.team === 'DEF');
     if (game.mode === 'ctf') { // Capture du drapeau
       if (game.phase === 'live') { this.assignCTF(atk, 'ATK', game); this.assignCTF(def, 'DEF', game); this.spreadGoals(atk); this.spreadGoals(def); }
+      else this.lanes.build(); // zones cut during the countdown
       return;
     }
     this.assignATK(atk, game);
@@ -391,14 +392,14 @@ export class Brain {
 
   // ------------------------------------------------------------ capture the flag
   // Roles per team: ~25 % defenders around the own flag (half on the pad, half on the lanes ~20 m out), the rest attack,
-  // each one on the least used lane so every street of the map gets traffic. Overrides, in order: our bot carrier runs
+  // each one by the streets its team-mates use least (lanes.js). Overrides, in order: our bot carrier runs
   // home; 2 closest return our dropped flag / grab the dropped enemy flag; bots near the enemy carrier hunt him; bots
   // near our carrier (bot or player) escort him.
   assignCTF(list, team, game) {
     if (!list.length) return;
     const nav = this.mgr.nav, flags = game.flags, own = flags?.[team], foe = flags?.[team === 'ATK' ? 'DEF' : 'ATK'];
     if (!own?.base || !foe?.base) return;
-    const P = this.plan, C = P.ctf ||= { role: new Map(), shiftEnd: new Map(), patrol: new Map(), lane: new Map(), shift: Math.floor(Math.random() * 6), seq: {} };
+    const P = this.plan, C = P.ctf ||= { role: new Map(), shiftEnd: new Map(), patrol: new Map(), held: {} };
     const lanes = (this.ctx.world?.ctf?.lanes || []).map(l => (team === 'ATK' ? l : [...l].reverse()));
     const now = this.ctx.time, rest = new Set(list);
     const mates = (this.ctx.actors || []).filter(a => a.team === team);
@@ -447,8 +448,8 @@ export class Brain {
       const cp = carrierAny.position, v = carrierAny.velocity || { x: 0, z: 0 }, sp = Math.hypot(v.x, v.z);
       const fx = sp > 0.5 ? v.x / sp : 0, fz = sp > 0.5 ? v.z / sp : -1;
       const near = [...rest].filter(b => hd(b.position, cp) < 25).sort((a, b) => hd(a.position, cp) - hd(b.position, cp)).slice(0, standoff ? 2 : 4);
-      // formation: one ahead, two on the flanks, the others behind (relative to the carrier's motion)
-      const slots = [[4.5, 0], [1, -2.8], [1, 2.8], [-3, -1.8], [-3, 1.8], [-5.5, 0], [6.5, -2.5], [6.5, 2.5]];
+      // open formation: one just ahead, one just behind, a scout and a rear guard 10-12 m off (relative to the carrier's motion)
+      const slots = [[5, -1.5], [-5, 1.5], [12, 2], [-11, -2]];
       near.forEach((b, i) => {
         const [f, s] = slots[i % slots.length];
         const p = nav.snap(cp.x + fx * f - fz * s, cp.z + fz * f + fx * s) || cp;
@@ -481,40 +482,21 @@ export class Brain {
         b.goal = { x: s.x, z: s.z, tol: 1, speed: pt.until == null && hd(b.position, s) < 12 ? 'walk' : 'run', look: s.look || own.base, crouch: pt.until != null && i % 2 === 0, anchor: own.base, huntRange: 30 };
       });
     }
-    // 6. attackers: one lane each (least used first), then the enemy flag (base or wherever it lies)
+    // 6. attackers: each its own way through the streets (lanes.toward), then the enemy flag (base or wherever it lies)
     const target = fpos(foe);
-    // our side already holds their flag: the others do not trail behind the carrier, they hold the lanes he comes home by;
-    // flag still to take: the 2 closest go for it, the rest of those already there cover from around it
-    if (carrierAny?.alive) {
-      const spots = this.laneHolds(team, lanes, own.base); let k = 0;
-      if (spots.length) for (const b of [...rest].sort((a, b) => (a.id < b.id ? -1 : 1))) {
-        const s = spots[k++ % spots.length]; rest.delete(b);
-        b.goal = { x: s.x, z: s.z, tol: 1.5, speed: 'run', look: s.look, anchor: s, huntRange: 25 };
-      }
-    } else if (target) {
+    // our side already holds their flag: the others do not trail behind the carrier, they hold the ground around home, one per
+    // zone; flag still to take: the 2 closest go for it, the rest of those already there cover from around it
+    const held = C.held[team] ||= new Map();
+    if (carrierAny?.alive) { if (this.lanes.hold([...rest], own.base, 14, 55, held)) return; } else held.clear();
+    if (!target) return;
+    if (!carrierAny?.alive) {
       const there = [...rest].filter(b => hd(b.position, target) < 22).sort((a, b) => hd(a.position, target) - hd(b.position, target)).slice(2);
       const ring = there.length ? this.guardAround(foe.state === 'base' ? foe.base : target, 'atk') : [];
       there.forEach((b, i) => { const s = ring[i % ring.length]; rest.delete(b); b.goal = { x: s.x, z: s.z, tol: 1, speed: 'run', anchor: s, huntRange: 16 }; });
     }
-    const used = new Array(lanes.length).fill(0);
-    for (const [b, m] of C.lane) if (b.alive && b.team === team && rest.has(b) && m.at === b.spawnedAt) used[m.k]++;
-    for (const b of rest) {
-      let m = C.lane.get(b);
-      if (lanes.length && (!m || m.at !== b.spawnedAt || m.team !== team)) { // (re)spawned (or new attacker): next lane
-        // lanes go round-robin by pairs: attackers never walk alone, and every lane of the map gets its turn
-        const q = C.seq[team] = (C.seq[team] ?? -1) + 1;
-        const k = (C.shift + (q >> 1)) % lanes.length;
-        used[k]++; m = { k, i: 0, at: b.spawnedAt, team }; C.lane.set(b, m);
-        // a defender back in the attack, already far from home: start from the lane point closest to him
-        if (hd(b.position, own.base) > 20) { let bi = 0, bd = 1e9; lanes[k].forEach(([x, z], i) => { const d = hd(b.position, { x, z }); if (d < bd) { bd = d; bi = i; } }); m.i = bi; }
-      }
-      const route = m ? lanes[m.k] : null;
-      if (route) while (m.i < route.length && (hd(b.position, { x: route[m.i][0], z: route[m.i][1] }) < 3.5 ||
-        hd(b.position, foe.base) < hd({ x: route[m.i][0], z: route[m.i][1] }, foe.base) - 2)) m.i++;
-      const close = target && hd(b.position, target) < 22;
-      if (route && m.i < route.length - 1 && !close && foe.state === 'base') { const [x, z] = route[m.i]; b.goal = { x, z, tol: 2.5, speed: 'run', huntRange: 16 }; continue; }
-      if (target) b.goal = { x: target.x, z: target.z, tol: 0.3, speed: 'run', exact: foe.state !== 'carried', huntRange: 14, noHunt: hd(b.position, target) < 6, push: foe.state !== 'carried' && hd(b.position, target) < 8 };
-    }
+    const far = [...rest].filter(b => foe.state === 'base' && hd(b.position, target) >= 22);
+    if (far.length && this.lanes.toward(far, list, target)) for (const b of far) rest.delete(b);
+    for (const b of rest) b.goal = { x: target.x, z: target.z, tol: 0.3, speed: 'run', exact: foe.state !== 'carried', huntRange: 14, noHunt: hd(b.position, target) < 6, push: foe.state !== 'carried' && hd(b.position, target) < 8 };
   }
   // spots on each lane ~16-24 m out of the base, looking down the lane (cached per team)
   laneHolds(team, lanes, base) {

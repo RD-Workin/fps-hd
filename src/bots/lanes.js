@@ -86,6 +86,55 @@ export class Lanes {
       b.goal = { x: r.p.x, z: r.p.z, tol: 2, speed: near < 25 ? 'tac' : 'run', huntRange: 30 };
     }
   }
+  // Capture du drapeau: every attacker of a side gets its own way to the flag, through the zones its team-mates use least
+  toward(bots, mates, target) {
+    this.build(); if (!this.zones.length) return false;
+    const t = this.brain.ctx.time, to = this.zoneAt(target), going = new Set(bots), team = bots[0]?.team;
+    for (const b of this.routes.keys()) if (!b.alive || (b.team === team && !going.has(b))) this.routes.delete(b);
+    for (const b of mates) b._zone = this.zoneAt(b.position);
+    for (const b of bots) {
+      let r = this.routes.get(b);
+      if (r && r.at === b.spawnedAt && r.to === to) {
+        if (hd(b.position, r.p) < 3 || (r.i < r.way.length - 1 && b._zone === r.way[r.i + 1])) this.step(r, t);
+        if (t > r.until && !(b.target && b.isVisible(b.target))) r.i = r.way.length; // held up: another way
+        // a firefight with three team-mates already on the spot: go round by another street
+        else if (b.target && b.crowdedSpot(t) && t > (b._peelT ?? 0) && r.i < r.way.length - 1) { b._peelT = t + 8; r.peel = r.way[r.i]; r.i = r.way.length; }
+      }
+      if (!r || r.at !== b.spawnedAt || r.to !== to || r.i >= r.way.length) {
+        const load = this.load(b, mates); if (r?.peel) load[b._zone] = load[r.peel] = 12;
+        const way = this.route(b._zone, to, load);
+        r = { at: b.spawnedAt, to, way: way?.length ? way : [to], i: 0, end: target, prey: null }; this.aim(r, t); this.routes.set(b, r);
+      }
+      b.goal = { x: r.p.x, z: r.p.z, tol: 2, speed: 'run', huntRange: 16, spread: true };
+    }
+    return true;
+  }
+  // One bot per zone between r0 and r1 m from `base`, each on the free one closest to it; kept until `held` is emptied
+  hold(bots, base, r0, r1, held) {
+    this.build(); const Z = this.zones, ring = Z.map((_, k) => k).filter(k => { const d = hd(Z[k], base); return d > r0 && d < r1; });
+    if (!ring.length) return false;
+    const n = new Map(); for (const b of [...held.keys()]) if (!bots.includes(b)) held.delete(b); else n.set(held.get(b), (n.get(held.get(b)) || 0) + 1);
+    for (const b of bots) {
+      let k = held.get(b);
+      if (k == null) {
+        let bs = Infinity; for (const j of ring) { const v = hd(Z[j], b.position) + (n.get(j) || 0) * 60; if (v < bs) { bs = v; k = j; } }
+        held.set(b, k); n.set(k, (n.get(k) || 0) + 1);
+      }
+      const z = Z[k], dx = z.x - base.x, dz = z.z - base.z, L = Math.hypot(dx, dz) || 1;
+      b.goal = { x: z.x, z: z.z, tol: 1.5, speed: 'run', look: { x: z.x + dx / L * 12, z: z.z + dz / L * 12 }, anchor: z, huntRange: 25 };
+    }
+    return true;
+  }
+  // team-mates in each zone or on their way through it
+  load(b, mates) {
+    const load = new Uint8Array(this.zones.length);
+    for (const o of mates) {
+      if (o === b) continue;
+      load[o._zone]++; const r = this.routes.get(o); if (!r) continue;
+      for (let i = r.i; i < r.way.length; i++) if (r.way[i] !== o._zone) load[r.way[i]]++;
+    }
+    return load;
+  }
   step(r, t) { r.i++; if (r.i < r.way.length) this.aim(r, t); }
   aim(r, t) { // not the exact centre: two bots in the same street do not walk in each other's steps
     const last = r.i === r.way.length - 1 && r.end, c = last || this.zones[r.way[r.i]];

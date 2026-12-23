@@ -97,6 +97,8 @@
   solide doit avoir un `name` (sinon ignoré, voir `shapeMaterial`). `physics.boxcast` = les boîtes. `throwcast` ajoute les sols et la limite du quai.
 - `moveActor` garde des boîtes, ajustées hors ligne au décor : `scripts/maps/fit.cjs` écrit `fit.json`, à relancer dès qu'un
   objet ou une façade bouge (`?fit=0` : boîtes d'origine). Une boîte qui a changé depuis garde sa forme d'origine.
+- Coins (`physics._corner`) : un corps qui n'accroche un coin que de 25 cm ou moins, ou qui bute sur un objet de moins de 45 cm de large
+  (poteau, bout de mur mince), glisse autour si la voie est libre à côté. Il s'arrête toujours net sur un vrai mur, ou si on vise vers le mur.
 - Audits : `scripts/maps/shots.cjs` (tirs, réf. indépendante), `walk.cjs` (marche : 7,9 % d'arrêts invisibles avant, 1,9 % après,
   surtout des bouts de murs), `throws.cjs` (grenades).
 ## (historique) Grande carte « Port-Cassis » (v5, chantier Immersion R&D — voir aussi docs/DECISIONS.md)
