@@ -79,7 +79,7 @@ export class Bot {
     this.lastKnown = null; this.lastKnownT = -100; this.alertT = -100; this.seen = new Map();
     this.burstLeft = 0; this.shotIdx = 0; this.nextShot = 0; this.aimHead = false;
     this.path = null; this.pathI = 0; this.pathGoal = null; this.repathT = 0; this.stuckT = 0; this.stuckN = 0; this.escape = null; this.stuckPos = this.position.clone();
-    this.goal = null; this.cover = null; this.coverUntil = 0; this.recoverUntil = 0; this.flank = null; this.crowdT = 0; this.strafeDir = Math.random() < 0.5 ? -1 : 1; this.strafeT = 0;
+    this.goal = null; this.cover = null; this.coverUntil = 0; this.recoverUntil = 0; this.flank = null; this.trade = null; this.crowdT = 0; this.strafeDir = Math.random() < 0.5 ? -1 : 1; this.strafeT = 0;
     this.crouching = false; this.crouchUntil = 0; this.using = false; this.fired = false; this.scanPhase = Math.random() * 6;
     this.aimYaw = this.yaw; this.aimPitch = 0; this.lookYaw = this.yaw; this.ready = 0.3;
     // grenades: flash blindness, a throw being wound up, looking away from our own flash, push after a flash
@@ -353,6 +353,11 @@ export class Bot {
         // our flash just popped: rush the flashed spot
         dest = this.lastKnown; speed = D.run; look = this.lastKnown; faceMove = false;
         if (this.lastKnown.distanceTo(this.position) < 1.5) this.pushUntil = 0;
+      } else if (this.trade && t < this.trade.until && this.trade.who.alive && this.reloadT < 0 && !goal?.noHunt) {
+        // a team-mate has just fallen (roles.js): straight at his killer, weapon on the spot he fired from
+        const k = this.trade, d = Math.hypot(k.x - this.position.x, k.z - this.position.z);
+        dest = k; speed = d > 9 ? D.run : D.tac; look = k; faceMove = false;
+        if (d < 1.5) this.trade = null;
       } else if (this.holdsCover(goal, S, t)) {
         // out of sight, reloading or hurt: stay down behind the cover, weapon on the spot the enemy will come from
         const c = this.cover, d = Math.hypot(c.x - this.position.x, c.z - this.position.z);

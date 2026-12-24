@@ -5,14 +5,15 @@ import { SH } from '../world/storeys.js';
 import { foes } from '../core/teams.js';
 import { Lanes } from './lanes.js';
 import { ZonePlay } from './domination.js';
+import { Roles } from './roles.js';
 const rand = (a, b) => a + Math.random() * (b - a);
 const hd = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export class Brain {
-  constructor(ctx, mgr) { this.ctx = ctx; this.mgr = mgr; this.t = 0; this.squads = new Squads(this); this.lanes = new Lanes(this); this.zonePlay = new ZonePlay(this); this.spotCache = new Map(); this.roundStart(); }
+  constructor(ctx, mgr) { this.ctx = ctx; this.mgr = mgr; this.t = 0; this.squads = new Squads(this); this.lanes = new Lanes(this); this.zonePlay = new ZonePlay(this); this.roles = new Roles(this); this.spotCache = new Map(); this.roundStart(); }
 
   roundStart() {
-    this.lanes.reset(); this.zonePlay.reset();
+    this.lanes.reset(); this.zonePlay.reset(); this.roles.reset();
     const sites = this.sites();
     this.plan = { liveAt: null, squads: null, member: new Map(), site: sites.length ? sites[Math.random() * sites.length | 0].name : null, via: new Map(), viaDone: new Set(), plantPt: null, roles: null, crouch: new Map() };
     this.threat = {}; for (const s of sites) this.threat[s.name] = -100; this.guardCache = new Map();
@@ -52,6 +53,7 @@ export class Brain {
       else this.lanes.build(); // zones cut during the countdown
       return;
     }
+    if (game.phase !== 'live') this.roles.warm();
     this.assignATK(atk, game);
     this.assignDEF(def, game);
     this.retakeUtility(def, game);
@@ -133,6 +135,9 @@ export class Brain {
       // the defuse is heard (kit noise): the 3 closest attackers within 40 m rush the bomb, running and gunning
       const df = bomb.state === 'planted' && bomb.defuser?.alive ? bomb.defuser : null;
       const rushers = df ? [...list].filter(b => hd(b.position, bomb.position) < 40).sort((a, b) => hd(a.position, bomb.position) - hd(b.position, bomb.position)).slice(0, 3) : [];
+      const guards = list.filter(b => !P.ow?.has(b) && !rushers.includes(b) && !(bomb.state === 'planted' && hd(b.position, bomb.position) > 60));
+      const deny = [...guards].sort((a, b) => hd(a.position, bomb.position) - hd(b.position, bomb.position)).slice(0, 2), site = bomb.site && this.site(bomb.site);
+      const posts = site ? this.roles.place(guards.filter(b => !deny.includes(b)), site, 'post') : null;
       list.forEach((b, i) => {
         // the marksman on a roof / window over the site keeps his perch (covers the retake from above)
         const ow = P.ow?.get(b);
@@ -144,10 +149,12 @@ export class Brain {
           b.goal = { x: b._lurk.x, z: b._lurk.z, tol: 2, speed: 'tac', look: bomb.position, crouch: true, anchor: b._lurk, huntRange: 14 };
           return;
         }
-        // one guard denies the defuse (eyes on the bomb), the others face where the retake will come from: the freshest
+        const post = posts?.get(b); // a post of his own on one of the retake streets
+        if (post) { b.goal = { x: post.x, z: post.z, tol: 0.8, speed: 'run', look: post.look, crouch: i % 2 === 0, anchor: post, huntRange: 10, exact: true }; return; }
+        // the two closest stay by the bomb: one denies the defuse (eyes on the bomb), the others face where the retake will come from: the freshest
         // defenders seen within 80 m, else the defenders' posts
-        const s = spots[i % spots.length], th = this.retakeDir(bomb.position), dx = th.x - s.x, dz = th.z - s.z, L = Math.hypot(dx, dz) || 1;
-        const look = i === 1 ? bomb.position : { x: s.x + dx / L * 12, z: s.z + dz / L * 12 };
+        const j = deny.includes(b) ? deny.indexOf(b) : i, s = spots[j % spots.length], th = this.retakeDir(bomb.position), dx = th.x - s.x, dz = th.z - s.z, L = Math.hypot(dx, dz) || 1;
+        const look = j === 1 ? bomb.position : { x: s.x + dx / L * 12, z: s.z + dz / L * 12 };
         b.goal = { ...s, tol: 0.8, speed: 'run', look, crouch: i % 2 === 0, anchor: s, huntRange: 10 };
       });
       return;
@@ -561,7 +568,7 @@ export class Brain {
       const mine = list.filter(o => hd(o.position, st.center) < st.radius + 12);
       if (mine.length <= 1) swarmed[st.name] = true;
     }
-    const counters = {};
+    const counters = {}, stay = new Map();
     list.forEach((b, i) => {
       let role = P.roles.get(b) || 'mid';
       if (swarmed[role] && hd(b.position, this.site(role).center) < this.site(role).radius + 25) {
@@ -580,7 +587,6 @@ export class Brain {
         b.goal = { x: s.x, z: s.z, tol: 0.8, speed: 'run', look: s.look, anchor: s, huntRange: 12, crouch: false };
         return;
       }
-      const spots = this.holdSpots(role); const k = counters[role] = (counters[role] ?? -1) + 1;
       // the site's 2nd (and 5th) defender takes an upper-floor window / roof overlooking the site: crossfire from above
       // (who: the closest non-anchor defender of that site, chosen once per round)
       const hs = this.highSpots(role); P.high ||= new Map();
@@ -599,10 +605,17 @@ export class Brain {
         b.goal = { x: high.x, z: high.z, y: high.y, tol: 0.7, speed: 'run', look: high.look, crouch: !high.roof && Math.random() < 0.3, anchor: high, huntRange: 3, noCover: true };
         return;
       }
-      const s = spots[k % spots.length];
-      if (!P.crouch.has(b)) P.crouch.set(b, Math.random() < 0.7);
-      b.goal = { x: s.x, z: s.z, tol: 0.7, speed: hot === role ? 'run' : 'run', look: s.look, crouch: P.crouch.get(b), anchor: s, huntRange: 10 };
+      (stay.get(role) || stay.set(role, []).get(role)).push(b);
     });
+    for (const [name, bots] of stay) { // one post each, on the site and on the streets around it (roles.js)
+      const posts = this.roles.place(bots, this.site(name), 'hold'), hold = this.holdSpots(name);
+      bots.forEach((b, k) => {
+        const s = posts.get(b) || hold[k % hold.length];
+        if (!P.crouch.has(b)) P.crouch.set(b, Math.random() < 0.7);
+        const w = hot === name ? null : this.roles.street(b, k, this.site(name)); if (w) { b.goal = { x: w.x, z: w.z, tol: 2, speed: 'run', huntRange: 12 }; return; }
+        b.goal = { x: s.x, z: s.z, tol: 0.7, speed: 'run', look: s.look, crouch: P.crouch.get(b), anchor: s, huntRange: 10 };
+      });
+    }
   }
 
   // high spot inside a house whose lower floors hold attackers (seen < 4 s): the corner of the spot's floor farthest
