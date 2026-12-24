@@ -49,6 +49,7 @@ export function createKeybinds() {
       e.preventDefault(); e.stopImmediatePropagation();
       const f = capture; capture = null; f(e.code === 'Escape' ? null : e.code); return;
     }
+    if (e.target?.type === 'text') return; // typing a name
     const c = actionOf(e.code);
     if (c === e.code || (!c && !CODES.has(e.code))) return; // untouched key
     e.stopImmediatePropagation(); e.preventDefault();

@@ -10,6 +10,7 @@ const { chromium } = require('playwright');
   const ev = f => p.evaluate(f), hud = () => ev(() => JSON.parse(localStorage.getItem('nova.hud') || '{}'));
   const shot = n => p.screenshot({ path: `${out}/${n}.png`, timeout: 60000 });
   await p.addInitScript(() => { if (!localStorage.getItem('nova.hud')) localStorage.setItem('nova.hud', JSON.stringify({ quality: 'low', rscale: 50, allies: 4, enemies: 5 })); });
+  await p.addInitScript(() => { if (!localStorage.getItem('nova.profiles')) localStorage.setItem('nova.profiles', JSON.stringify({ last: 'test', list: [{ id: 'test', name: 'Testeur' }] })); }); // otherwise the menu asks who is playing
   await p.addInitScript(() => { window.__btn = -1; const pad = () => ({ index: 0, id: 'Test pad', connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === window.__btn, value: +(i === window.__btn) })) }); if (window.__pad !== 0) navigator.getGamepads = () => (window.__usePad ? [pad()] : []); });
   await p.goto(process.env.GAME_URL || 'http://localhost:5199/'); await p.waitForFunction(() => window.__ctx && !window.__ctx.loading, null, { timeout: 240000 });
   await ev(() => { __ctx.world.render = () => {}; }); // the menus are DOM: no software rendering while testing them

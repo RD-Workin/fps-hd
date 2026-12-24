@@ -11,6 +11,7 @@ const { chromium } = require('playwright'), fs = require('fs');
   const ok = (name, v, x) => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', name, v || x === undefined ? '' : JSON.stringify(x)); };
   await p.route(u => !u.href.startsWith('http://localhost'), r => r.abort());
   await p.addInitScript(() => localStorage.setItem('nova.hud', JSON.stringify({ quality: 'medium', fbots: 11 })));
+  await p.addInitScript(() => { if (!localStorage.getItem('nova.profiles')) localStorage.setItem('nova.profiles', JSON.stringify({ last: 'test', list: [{ id: 'test', name: 'Testeur' }] })); }); // otherwise the menu asks who is playing
   await p.goto(process.env.GAME_URL || 'http://localhost:5199/', { waitUntil: 'commit' }); await p.waitForFunction(() => window.__ctx?.hud && !window.__ctx.loading, null, { timeout: 400000 });
   await p.evaluate(() => {
     const c = __ctx; window.requestAnimationFrame = () => 0; window.__lock = false; Object.defineProperty(c.input, 'locked', { get: () => window.__lock, configurable: true });
