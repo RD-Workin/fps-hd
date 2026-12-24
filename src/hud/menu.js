@@ -257,7 +257,7 @@ export function createMenu(ctx, root, h) {
     { // the map chosen here may not be the one loaded: JOUER then loads it first (hud/index.js)
       const m = mapFor(mode, s.map), other = m !== MAP && state !== 'pause';
       $('.nv-play').textContent = other ? 'Charger la carte' : 'Jouer';
-      $('.nv-mapnote').textContent = m.id === 'ruines' ? 'Petite carte nerveuse. Le décor avance rue par rue : la Ruelle ouest est terminée.' : '';
+      $('.nv-mapnote').textContent = m.id === 'ruines' ? 'Petite carte nerveuse : des rues barricadées autour d’une tour d’horloge.' : '';
     }
     layoutRows(); picture(); weapon();
   }
