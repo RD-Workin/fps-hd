@@ -182,13 +182,14 @@ export function createHDProps() {
     }
   }
 
-  function load({ scene, renderer }) {
+  // file / port: another map's own models, without the port's gulls and distant fires
+  function load({ scene, renderer, file = BASE + 'props.glb', port = true }) {
     // textures are KTX2 / UASTC (scripts/gfx/ktx2/compress.mjs): kept compressed on the GPU (BC7 / ASTC / ETC2), 4x less
     // video memory than the WebP they replace; the transcoder is the one shipped with the soldiers
     const ktx2 = new KTX2Loader().setTranscoderPath((import.meta.env?.BASE_URL ?? '/') + 'assets/soldiers/basis/').setWorkerLimit(2).detectSupport(renderer);
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(ktx2);
     const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy?.() || 1);
-    return new Promise((resolve, reject) => loader.load(BASE + 'props.glb', (gltf) => {
+    return new Promise((resolve, reject) => loader.load(file, (gltf) => {
       ktx2.dispose(); // transcoder workers: not needed any more
       tuneMaterials(gltf.scene); // no transmission (it redraws the whole scene), no double pass on glass
       const lib = {};
@@ -243,11 +244,11 @@ export function createHDProps() {
       // small clutter tiles fade out of the draw list beyond 45 m (checked a few times a second)
       const small = group.children.filter(m => m.userData.small).map(m => ({ m, c: m.boundingSphere.center.clone(), r: m.boundingSphere.radius }));
       let acc = 0;
-      const life = createLife({ lines, smokes }); group.add(life);
+      const life = createLife({ lines, smokes, port }); group.add(life);
       group.userData.update = (cam, dt) => { life.userData.update(dt, renderer, cam); if ((acc += dt) < 0.25) return; acc = 0; for (const s of small) s.m.visible = cam.distanceTo(s.c) - s.r < 45; };
       scene.add(group); resolve(group);
     }, track('props.glb'), reject));
   }
 
-  return { add, wrap, fromKit, scatter, load, req, planters, hedges, tents };
+  return { add, wrap, fromKit, scatter, load, req, planters, hedges, tents, smokes };
 }

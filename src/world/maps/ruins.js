@@ -1,6 +1,6 @@
-// « Quartier Néon », the small map for Match à mort par équipe and Mêlée générale: 80 x 60 m, 8 to 16 players (20 at most).
+// « Ville en ruine », the small map for Match à mort par équipe and Mêlée générale: 80 x 60 m, 8 to 16 players (20 at most).
 // Same cell codes as layout.js. Everything is described for the west half, then turned by 180 degrees around the centre:
-// both sides have exactly the same routes. Step 1 of its plan: plain grey blocks (maps/grey.js), no dressing yet.
+// both sides have exactly the same routes. Look: maps/ruinslook.js.
 // Plan, measures and rules: docs/decisions/carte2.md. The measures are checked by scripts/maps/smallmap.cjs.
 const GX0 = -40, GZ0 = -30, GW = 40, GH = 30;
 const BOUNDS = { minX: -40, maxX: 40, minZ: -30, maxZ: 30 };
@@ -55,7 +55,9 @@ const LABELS_HALF = [['Atelier', -20, -14], ['Galerie', -18, 12], ['Voie nord', 
 const LABELS = [['Base Ouest', -34, 0], ['Base Est', 34, 0], ['Place', 0, 9], ['Perchoir', 0, -3], ['Hall nord', 0, -26], ['Hall sud', 0, 26],
   ...LABELS_HALF, ...LABELS_HALF.map(([t, x, z]) => [t.replace(/nord|sud/, k => (k === 'nord' ? 'sud' : 'nord')), -x, -z])];
 
-export const NEON = {
+export const RUINS = {
+  LIGHT: { elev: 34, az: 238, fog: 0xcdb999, haze: 0.0075 }, // late afternoon; the dust is thick on the skyline, thin in the streets (a sand-coloured soldier must stand out at 30 m)
+
   GX0, GZ0, GW, GH, BOUNDS, CARVES, WALLS, COVERS, SPAWNS, LABELS,
   // The modes with a bomb, flags or zones are not played here yet (maps/index.js `modes`). The game modules still expect
   // them to exist, so they get plain walkable points of the map.

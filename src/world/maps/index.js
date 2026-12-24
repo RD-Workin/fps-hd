@@ -2,13 +2,13 @@
 // BEFORE anything else and changing it reloads the page (hud/index.js): every module (bots' nav grid, minimap, shadows)
 // is then built for the new map, and only the chosen map is downloaded.
 // The choice is the menu's own setting (localStorage 'nova.hud': mode + map); `?carte=<id>` overrides it for tests.
-// ALT = the data of the loaded map when it is not Port-Cassis (null there): see maps/neon.js and docs/decisions/carte2.md.
-import { NEON } from './neon.js';
+// ALT = the data of the loaded map when it is not Port-Cassis (null there): see maps/ruins.js and docs/decisions/carte2.md.
+import { RUINS } from './ruins.js';
 
 // modes: the game modes a map is made for (absent = all). teams: its own team sizes (players per side), ffa: opponents.
 export const MAPS = [
   { id: 'port', name: 'Port-Cassis' },
-  { id: 'neon', name: 'Quartier Néon', modes: ['tdm', 'ffa'], teams: { presets: [5, 6, 8, 10], max: 10 }, ffaMax: 19, data: NEON },
+  { id: 'ruines', name: 'Ville en ruine', modes: ['tdm', 'ffa'], teams: { presets: [5, 6, 8, 10], max: 10 }, ffaMax: 19, data: RUINS },
 ];
 export const LS_HUD = 'nova.hud';
 const known = id => MAPS.some(m => m.id === id);

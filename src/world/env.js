@@ -12,10 +12,12 @@ import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { rng } from './textures.js';
 import { col } from './build.js';
 import { hdEnabled } from './hdmap.js';
+import { ALT } from './maps/index.js';
 
 // HD look (photoreal map): lower late-afternoon sun, long shadows, less fill light (contrast), deeper haze
 export const HD_LOOK = hdEnabled();
-export const SUN_ELEV = HD_LOOK ? 26 : 38, SUN_AZ = 245; // degrees; azimuth measured from -z (north) clockwise -> 220 = south-west
+const LIGHT = HD_LOOK && ALT?.LIGHT || null; // a map's own sun and haze
+export const SUN_ELEV = LIGHT?.elev ?? (HD_LOOK ? 26 : 38), SUN_AZ = LIGHT?.az ?? 245; // degrees; azimuth measured from -z (north) clockwise -> 220 = south-west
 
 // Aerial perspective for every fogged material (three's fog chunks): the haze scatters the sun forward, so it glows warm
 // towards the sun and stays pale and cooler away from it, and it lies thicker near the ground. The colours scale the
@@ -58,7 +60,7 @@ export function buildAtmosphere(ctx) {
     scene.environment = hdrSrc ? g.fromEquirectangular(hdrSrc).texture : g.fromScene(envScene, 0.02, 1, 1000).texture;
     hdrSrc?.dispose(); g.dispose();
   };
-  scene.fog = HD_LOOK ? new THREE.FogExp2(0xc9bba6, 0.0042) : new THREE.FogExp2(0xd8c0a0, 0.0022); // lighter haze for readability
+  scene.fog = HD_LOOK ? new THREE.FogExp2(LIGHT?.fog ?? 0xc9bba6, LIGHT?.haze ?? 0.0042) : new THREE.FogExp2(0xd8c0a0, 0.0022); // lighter haze for readability
   // Sun
   const sun = HD_LOOK ? new THREE.DirectionalLight(0xffcf9a, 5.0) : new THREE.DirectionalLight(0xffdcb0, 4.2);
   sun.position.copy(sunDir).multiplyScalar(120); sun.castShadow = true;

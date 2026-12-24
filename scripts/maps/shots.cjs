@@ -2,13 +2,13 @@
 //   invisible: the shot stops > 25 cm before the first visible surface · through: it goes > 25 cm past one
 // "boxes" = the walking colliders (what bullets used before core/shape.js), "game" = physics.raycast as played. The
 // reference is three's own Raycaster on the visible meshes, independent of core/shape.js (a sample: it is slow).
-// usage: node scripts/maps/shots.cjs [port] [rays]   (vite preview running)
+// usage: node scripts/maps/shots.cjs [port] [rays] [map id]   (vite preview running)
 const { chromium } = require('playwright');
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-proxy-server'] });
   const p = await b.newPage({ viewport: { width: 64, height: 36 } }); p.on('pageerror', e => console.log('ERR', e.message)); p.on('console', m => /shots|not loaded/.test(m.text()) && console.log(m.text()));
-  await p.goto(`http://localhost:${process.argv[2] || 4173}/`, { waitUntil: 'commit' });
-  await p.waitForFunction(() => window.__ctx?.world?.hiddenRoots, null, { timeout: 180000 });
+  await p.goto(`http://localhost:${process.argv[2] || 4173}/?carte=${process.argv[4] || 'port'}`, { waitUntil: 'commit' });
+  await p.waitForFunction(() => window.__ctx?.world?.shots, null, { timeout: 180000 });
   const r = await p.evaluate((N) => {
     const c = __ctx, T = __THREE, B = c.world.bounds, F = c.world.nav.floorAt, P = c.physics; c.paused = true; c.world.render = () => {};
     let seed = 7; const R = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };

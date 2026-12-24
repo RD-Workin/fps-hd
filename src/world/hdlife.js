@@ -142,16 +142,17 @@ function birdsMesh() {
   return im;
 }
 
-export function createLife({ lines = [], smokes = [] }) {
+// port: false for another map: neither its distant fires nor its gulls
+export function createLife({ lines = [], smokes = [], port = true }) {
   const { group, uT } = linesMesh(lines);
   group.name = 'world_life_hd';
   // distant fires behind the citadel and on the far quay: the battle is not only here
-  const sm = smokeMesh([...smokes, [-30, 2, -92, 3.2], [55, 2, -88, 2.6], [-95, 0, 20, 2.2]], uT);
+  const sm = smokeMesh([...smokes, ...(port ? [[-30, 2, -92, 3.2], [55, 2, -88, 2.6], [-95, 0, 20, 2.2]] : [])], uT);
   group.add(sm);
-  const birds = birdsMesh(); group.add(birds);
+  const birds = port ? birdsMesh() : null; if (birds) group.add(birds);
   let t = 0;
   group.userData.update = (dt, renderer, cam) => {
-    t += dt; uT.value = t; birds.userData.update(t);
+    t += dt; uT.value = t; birds?.userData.update(t);
     sm.material.uniforms.uScale.value = renderer.domElement.height * 0.5 / Math.tan(THREE.MathUtils.degToRad((cam.fov || 70) / 2));
   };
   return group;
