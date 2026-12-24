@@ -98,9 +98,9 @@ export function createBigMap(ctx, root) {
       const d = ctx.grenades.smokeDensity(c); if (d <= 0.05) continue;
       g.fillStyle = `rgba(200, 205, 210, ${(0.5 * d).toFixed(2)})`; g.beginPath(); g.arc(X(c.center.x), Y(c.center.z), ctx.grenades.smokeRadius(c) * k, 0, Math.PI * 2); g.fill();
     }
-    // supply crate
-    if (ctx.supply?.active) {
-      const x = X(ctx.supply.position.x), y = Y(ctx.supply.position.z);
+    // supply crates of the player's side
+    for (const c of ctx.supply?.usable || []) {
+      const x = X(c.position.x), y = Y(c.position.z);
       g.fillStyle = '#59e08a'; g.strokeStyle = 'rgba(0,0,0,.75)'; g.lineWidth = 1.2; g.beginPath(); g.rect(x - 7, y - 7, 14, 14); g.fill(); g.stroke();
       g.fillStyle = '#0b2415'; g.fillRect(x - 1.5, y - 5, 3, 10); g.fillRect(x - 5, y - 1.5, 10, 3);
     }
@@ -165,11 +165,14 @@ export function createBigMap(ctx, root) {
 
   // mortar strike: zone on its way, or the target being chosen
   function drawStrike() {
-    const S = ctx.strike; if (!S || !(S.aiming || S.active)) return;
-    const c = S.aiming ? S.cursor : S.target, x = X(c.x), y = Y(c.z), r = S.radius * scale;
-    g.fillStyle = 'rgba(255, 150, 40, .2)'; g.strokeStyle = '#ffa028'; g.lineWidth = 2;
-    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.stroke();
+    const S = ctx.strike; if (!S) return;
+    const r = S.radius * scale, zone = (x, y, foe) => {
+      g.fillStyle = foe ? 'rgba(255, 60, 60, .25)' : 'rgba(255, 150, 40, .2)'; g.strokeStyle = foe ? ENEMY : '#ffa028'; g.lineWidth = 2;
+      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.stroke();
+    };
+    for (const z of S.zones) zone(X(z.x), Y(z.z), z.foe);
     if (!S.aiming) return;
+    const x = X(S.cursor.x), y = Y(S.cursor.z); zone(x, y, false);
     g.beginPath(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.moveTo(x + dx * 5, y + dy * 5); g.lineTo(x + dx * (r + 7), y + dy * (r + 7)); } g.stroke();
     g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 2, 0, Math.PI * 2); g.fill();
   }

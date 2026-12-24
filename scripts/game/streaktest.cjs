@@ -1,14 +1,16 @@
-// Kill streak rewards: count, drone (3), supply crate (5), mortar strike (7), in every mode; death, new match, D-pad, keys.
-// node scripts/game/streaktest.cjs [outdir|-] [parts: modes and/or "rules", "perf"; default sd,comp,ctf,tdm,dom,ffa,rules]
+// Kill streak rewards: count, drone (3), supply crate (5), mortar strike (7), nuke (25), in every mode, for the player and the
+// bots; death, new match, D-pad, keys.
+// node scripts/game/streaktest.cjs [outdir|-] [parts: modes and/or "rules", "bots", "perf"; default sd,comp,ctf,tdm,dom,ffa,rules,bots]
 // (vite dev server on :5199). Steps the game by hand, draw loop stopped. Parts are independent: run them in parallel.
 const { chromium } = require('playwright');
-const out = process.argv[2] === '-' ? '' : process.argv[2], parts = (process.argv[3] || 'sd,comp,ctf,tdm,dom,ffa,rules').split(',');
+const out = process.argv[2] === '-' ? '' : process.argv[2], parts = (process.argv[3] || 'sd,comp,ctf,tdm,dom,ffa,rules,bots').split(',');
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-proxy-server'] });
   const p = await b.newPage({ viewport: parts.includes('perf') ? { width: 480, height: 270 } : { width: 1280, height: 720 } }); const errs = []; let fails = 0;
   p.on('pageerror', e => errs.push(e.message + ' ' + (e.stack || '').split('\n')[1]));
   p.on('console', m => { if (m.type() === 'warning' && /\[hud\]|\[audio\]/.test(m.text())) errs.push(m.text()); });
   await p.route(u => !u.href.startsWith('http://localhost'), r => r.abort());
+  await p.addInitScript(() => { if (!localStorage.getItem('nova.profiles')) localStorage.setItem('nova.profiles', JSON.stringify({ last: 'test', list: [{ id: 'test', name: 'Testeur' }] })); }); // otherwise the menu asks who is playing
   await p.goto('http://localhost:5199/', { waitUntil: 'commit' });
   await p.waitForFunction(() => window.__ctx && window.__ctx.hud && !window.__ctx.loading, null, { timeout: 400000 });
   await p.evaluate(() => {
@@ -33,11 +35,11 @@ const out = process.argv[2] === '-' ? '' : process.argv[2], parts = (process.arg
   const mouse = (dx, dy) => p.evaluate(([x, y]) => { const i = window.__ctx.input; i.mouseDX += x; i.mouseDY += y; }, [dx, dy]);
   const click = () => p.evaluate(() => { const i = window.__ctx.input; i.firePressed = true; i.fireDown = true; });
   const release = () => p.evaluate(() => { window.__ctx.input.fireDown = false; });
-  const start = async m => { await p.evaluate(m => { const c = window.__ctx; c.game.setMode(m); if (m !== 'zombie') c.game.setTeamSizes?.(4, 14); if (c.game.started) c.game.restart(); else c.game.start(); c.hud.showMenu(null); }, m); await step(2); };
+  const start = async m => { await p.evaluate(m => { const c = window.__ctx; c.game.setMode(m); if (m !== 'zombie') c.game.setTeamSizes?.(4, 14); if (m === 'ffa') c.game.setFfaSettings({ score: 9000 }); if (c.game.started) c.game.restart(); else c.game.start(); c.hud.showMenu(null); }, m); await step(2); };
   const live = async () => { for (let k = 0; k < 30 && (await st()).ph === 'freeze'; k++) await step(30); };
   const pad = (down, dt = 1 / 30) => p.evaluate(([down, dt]) => { const g = { index: 0, id: 'Test', connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === 13 && down, value: 0 })) }; navigator.getGamepads = () => [g]; window.__ctx.gamepad.update(dt); }, [down, dt]);
   let s;
-  for (const m of parts.filter(x => !['rules', 'perf'].includes(x))) {
+  for (const m of parts.filter(x => !['rules', 'bots', 'perf'].includes(x))) {
     await start(m); await live(); await step(80);
     s = await st(); const red0 = s.red; // CTF: the enemy flag is red too
     ok(s.ph === 'live' && s.n === 0 && s.shown && (m === 'ctf' || s.red === 0), m + ' starts empty, no enemy on the minimap', s);
@@ -73,6 +75,18 @@ const out = process.argv[2] === '-' ? '' : process.argv[2], parts = (process.arg
     await step(150); s = await st(); ok(!s.strike && s.dead - d0 >= 2, m + ` strike: ${s.dead - d0} of 3 enemies in the street killed`, s);
     ok(s.n === n0, m + ' strike kills do not feed the streak', [s.n, n0]);
     if (m !== 'ffa') ok(await p.evaluate(() => window.T.health === 100), m + ' strike: teammate spared');
+    // nuke: the match is won whatever the score, by the player who is even dead by then
+    const nk = () => p.evaluate(() => { const c = window.__ctx; return { stock: c.streaks.stock.nuke, on: c.nuke.active, left: c.nuke.timeLeft, box: document.querySelector('.nv-nuke').classList.contains('on'), ph: c.game.phase, res: { ...c.game.lastResult, mvp: null }, score: c.game.score, foes: window.foes().length, mates: window.mates().length, kills: c.player.stats.kills, tile: document.querySelector('[data-id=nuke]').innerText.replace(/\s+/g, ' ') }; });
+    for (let k = 0; k < 40 && !(await st()).alive; k++) await step(15);
+    await p.evaluate(() => { window.__ctx.streaks.of(window.__ctx.player).count = 24; }); await kill(1); await step(1); let k = await nk(); ok(k.stock === 1 && /I/.test(k.tile), m + ' 25 kills: nuke', k);
+    await p.keyboard.press('i'); await step(2); k = await nk(); ok(k.on && k.box && k.left > 9 && k.stock === 0, m + ' nuke: countdown', k);
+    if (m === 'sd') await shot('5_nuke_compte_a_rebours');
+    if (m === 'tdm' || m === 'ctf') await p.evaluate(() => { const c = window.__ctx; c.player.protectedUntil = 0; c.combat.applyDamage(c.player, 999, c.bots.list[0], {}); });
+    await step(30 * 9); k = await nk(); ok(k.on && k.ph !== 'over', m + ' nuke: not before 10 s', k); const kills = k.kills;
+    await step(31); k = await nk(); ok(!k.on && !k.box && k.res.weWon && k.res.reason === 'Nuke' && k.res.matchOver && ['post', 'over'].includes(k.ph), m + ` nuke: match won at ${k.score.us}-${k.score.them}`, k);
+    if (m === 'dom') await shot('6_nuke_explosion'); await step(40); if (m === 'dom') await shot('7_nuke_champignon'); k = await nk(); ok(k.foes === 0 && k.mates > 0 === (m !== 'ffa') && k.kills === kills, m + ' nuke: enemies down, not counted as kills', k);
+    for (let i = 0; i < 20 && (await nk()).ph !== 'over'; i++) await step(30); await p.waitForTimeout(6800);
+    const end = await p.evaluate(() => { window.__ctx.hud.showMenu('end'); return [window.__ctx.game.phase, document.querySelector('.nv-result .r').textContent, document.querySelector('.nv-result .note').textContent]; }); ok(end[0] === 'over' && end[1] === 'VICTOIRE', m + ' nuke: end screen ' + end.join(' · '), end);
   }
   if (parts.includes('rules')) {
     // death: count lost, rewards kept (tdm)
@@ -101,7 +115,38 @@ const out = process.argv[2] === '-' ? '' : process.argv[2], parts = (process.arg
     s = await st(); ok(s.n === 14 && s.stock.strike === 2 && s.stock.supply === 2, 'next round alive: count and rewards kept', s);
     await p.keyboard.press('u'); await step(1); s = await st(); ok(!s.aim, 'no launch during the countdown', s);
     await start('zombie'); s = await st(); ok(!s.shown, 'zombies: hidden', s);
-    const binds = await p.evaluate(() => [...document.querySelectorAll('.nv-bind')].map(x => x.textContent.replace(/\s+/g, ' ')).filter(t => /liminations/i.test(t))); ok(binds.length === 3, 'in the key list: ' + binds.join(' | '), binds);
+    const binds = await p.evaluate(() => [...document.querySelectorAll('.nv-bind')].map(x => x.textContent.replace(/\s+/g, ' ')).filter(t => /liminations/i.test(t))); ok(binds.length === 4, 'in the key list: ' + binds.join(' | '), binds);
+  }
+  if (parts.includes('bots')) {
+    const give = (foe, id, n = 1) => p.evaluate(([foe, id, n]) => { const c = window.__ctx, a = (foe ? window.foes() : window.mates())[0]; c.streaks.of(a).stock[id] = n; c.streaks.of(a).at = c.time - 60; window.A = a; return a.name; }, [foe, id, n]);
+    const look = () => p.evaluate(() => { const c = window.__ctx, A = window.A; return { left: c.streaks.of(A).stock, mine: c.streaks.stock, drone: c.drone.active, foeDrone: c.drone.covers(A), crates: c.supply.usable.length, busy: c.strike.busy, zones: c.strike.zones, nuke: c.nuke.owner?.name, own: c.nuke.active, toasts: [...document.querySelectorAll('.nv-toast')].map(x => x.textContent), hp: c.player.health, alive: c.player.alive, ph: c.game.phase, res: { ...c.game.lastResult, mvp: null } }; });
+    await start('tdm'); await live(); await step(80);
+    // earned by real kills
+    await p.evaluate(() => { const c = window.__ctx, a = window.mates()[0]; window.A = a; for (const v of window.foes().slice(0, 3)) { v.protectedUntil = 0; c.combat.applyDamage(v, 999, a, {}); } });
+    let k = await look(); ok(k.left.drone === 1 && k.mine.drone === 0, 'teammate with 3 kills: drone for him, not for the player', k);
+    await step(75); k = await look(); s = await st(); ok(k.drone && k.left.drone === 0 && s.red > 20, 'teammate uses it: enemies on the player\'s minimap', [k, s.red]);
+    await give(false, 'drone'); await step(30 * 16); k = await look(); ok(!k.drone && k.left.drone === 1, 'second drone of the side waits its turn', k);
+    await step(30 * 25); k = await look(); ok(k.left.drone === 0, 'then it is used', k);
+    await step(30 * 20); await give(true, 'drone'); await p.evaluate(() => { const c = window.__ctx, b = window.foes()[1]; b.target = null; b.lastKnown = null; b.position.copy(c.player.position); b.position.x += 8; window.B = b; }); await step(30); k = await look(); ok(k.foeDrone && !k.drone && k.toasts.some(t => /Drone ennemi/.test(t)), 'enemy drone: player warned, no dots for him', k);
+    ok(await p.evaluate(() => !!window.B.lastKnown), 'enemy drone: enemy bots know where to look');
+    // crates
+    await p.evaluate(() => { window.mates()[0].health = 30; }); await give(false, 'supply'); await step(20); k = await look(); ok(k.crates === 1 && k.left.supply === 0, 'hurt teammate puts down a crate, usable by the player', k);
+    await step(80); ok(await p.evaluate(() => window.A.health > 95), 'and heals in it');
+    await give(true, 'supply'); await step(20); k = await look(); ok(k.crates === 1 && k.left.supply === 0, 'enemy crate: not for the player', k);
+    // strike on the player and a teammate standing together, both known (just fired)
+    await p.evaluate(() => { const c = window.__ctx, q = window.street(), P = c.player; P.position.set(q.x, 0, q.z); P.health = 100; P.protectedUntil = 0; P.lastShotTime = c.time; window.mates().forEach(m => { m.position.set(q.x + 1, 0, q.z); m.lastShotTime = c.time; }); window.foes().forEach(f => f.position.set(q.x > 0 ? q.x - 40 : q.x + 40, 0, q.z)); });
+    await give(true, 'strike'); await step(18); k = await look(); ok(k.busy && k.zones.some(z => z.foe) && k.toasts.some(t => /Frappe ennemie/.test(t)), 'enemy strike on the player: called, zone shown, warned', k);
+    await step(30 * 6); k = await look(); ok((!k.alive || k.hp < 100) && !k.busy, 'enemy strike hurts the player', k);
+    ok(await p.evaluate(() => window.foes().every(f => f.health === 100)), 'and none of its own side');
+    // nuke of an enemy: match lost
+    await give(true, 'nuke'); await step(18); k = await look(); ok(k.nuke && !k.own, 'enemy nuke: countdown', k); await shot('8_nuke_ennemie');
+    await step(30 * 10 + 5); k = await look(); ok(k.ph === 'over' && k.res.weWon === false && k.res.reason === 'Nuke', 'enemy nuke: match lost', k);
+    await p.waitForTimeout(6800); const t = await p.evaluate(() => { window.__ctx.hud.showMenu('end'); return document.querySelector('.nv-result .r').textContent + ' · ' + document.querySelector('.nv-result .note').textContent; }); ok(/^DÉFAITE/.test(t), 'enemy nuke: end screen ' + t, t);
+    await start('tdm'); ok(await p.evaluate(() => window.__ctx.bots.list.every(b => { const x = window.__ctx.streaks.of(b); return !x.count && Object.values(x.stock).every(v => !v); })), 'new match: bots start from zero');
+    // countdown across two rounds of S&D
+    await start('sd'); await live(); await p.evaluate(() => { const c = window.__ctx; c.streaks.of(c.player).count = 24; }); await kill(1); await step(1); await p.keyboard.press('i'); await step(2); await kill(20); await step(30 * 7);
+    k = await look(); ok(k.own && k.ph === 'freeze', 'S&D: countdown goes on in the next round', k); await step(30 * 3 + 5); k = await look(); ok(k.res.weWon && k.res.reason === 'Nuke', 'S&D: match won between two rounds', k); await step(30 * 6); k = await look(); ok(k.ph === 'over', 'S&D: match over', k);
+await p.evaluate(() => { const c = window.__ctx; c.game.setMode('ffa'); c.game.setFfaSettings({ score: 2000 }); c.game.restart(); c.hud.showMenu(null); }); await step(2); ok(await p.evaluate(() => document.querySelector('[data-id=nuke]').style.display === 'none'), 'Mêlée générale at 20 kills: nuke not shown');
   }
   if (parts.includes('perf')) { // 40c40-like load: script time per frame and particles, compared with the bomb explosion
     await start('tdm'); await live(); await step(30);
@@ -110,10 +155,11 @@ const out = process.argv[2] === '-' ? '' : process.argv[2], parts = (process.arg
       const run = (n, f) => { const js = [], gpu = []; for (let i = 0; i < n; i++) { c.time += dt; let t = performance.now(); f?.(i); c.streaks.update(dt); c.effects.update(dt); js.push(performance.now() - t); if (i % 20 === 10) { c.player.update(0.0001); t = performance.now(); c.world.render(dt); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); gpu.push(performance.now() - t); } } return { jsMax: +Math.max(...js).toFixed(2), jsAvg: +(js.reduce((a, b) => a + b) / n).toFixed(2), renderAvg: +(gpu.reduce((a, b) => a + b) / gpu.length).toFixed(0), renderMax: +Math.max(...gpu).toFixed(0) }; };
       c.player.protectedUntil = 1e9; window.kill(7); run(150); const idle = run(120);
       c.strike.launch(); Object.assign(c.strike.cursor, { x: q.x, z: q.z }); c.input.firePressed = true; c.streaks.update(dt); c.input.endFrame(); const strike = run(330);
-      run(420); const bomb = run(180, i => { if (!i) c.effects.explosion(new c.THREE.Vector3(q.x, 0.4, q.z)); });
-      return { idle, strike, bomb };
+      run(420); const back = c.player.update, far = () => { c.camera.position.set(0, 38, 120); c.camera.lookAt(0, 40, 0); }; c.player.update = far; const above = run(120), nuke = run(300, i => { if (!i) c.effects.nuke(new c.THREE.Vector3(0, 0, 0)); });
+      c.player.update = back; run(600); const bomb = run(180, i => { if (!i) c.effects.explosion(new c.THREE.Vector3(q.x, 0.4, q.z)); });
+      return { idle, strike, above, nuke, bomb };
     });
-    console.log('perf (software renderer, compare the lines):\n idle  ', JSON.stringify(r.idle), '\n strike', JSON.stringify(r.strike), '\n bomb  ', JSON.stringify(r.bomb));
+    console.log('perf (software renderer, compare the lines):\n idle  ', JSON.stringify(r.idle), '\n strike', JSON.stringify(r.strike), '\n above the town', JSON.stringify(r.above), '\n nuke seen from there', JSON.stringify(r.nuke), '\n bomb  ', JSON.stringify(r.bomb));
   }
   if (errs.length) fails++;
   console.log('errors', JSON.stringify([...new Set(errs)].slice(0, 8)), 'fails', fails); await b.close(); process.exit(fails ? 1 : 0);

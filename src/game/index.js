@@ -411,6 +411,14 @@ function createSearchDestroy(ctx, options = {}) {
     ev('round:end', result);
   }
 
+  // the match is won at once by this actor's side, whatever the score (nuke, game/nuke.js); false if it is already decided
+  game.forceWin = (actor, reason) => {
+    if (!game.started || game.zmode || matchWinner || !['live', 'post', 'freeze'].includes(game.phase)) return false;
+    matchWinner = actor.team === ctx.player.team ? 'us' : 'them';
+    if (game.phase === 'live') endRound(actor.team, reason);
+    else { game.phase = 'post'; game.phaseTimeLeft = R.POST; for (const a of actors()) a.frozen = false; game.lastResult = { ...game.lastResult, reason, winner: actor.team, weWon: matchWinner === 'us', matchOver: true }; } // between two rounds
+    return true;
+  };
   function endMatch() {
     game.phase = 'over'; game.phaseTimeLeft = 0;
     for (const a of actors()) a.frozen = true;

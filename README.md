@@ -13,7 +13,7 @@ Version en ligne : https://rd-workin.github.io/fps-hd/ (redéployée automatique
 par `.github/workflows/pages.yml` ; activer une fois Settings > Pages > Source = « GitHub Actions »).
 
 Contrôles : ZQSD (AZERTY) se déplacer · souris viser · clic gauche tirer · clic droit viser · R recharger · E poser/désamorcer · passer sur un cadavre = munitions ·
-Maj sprinter (endurance limitée) · W marcher sans bruit · Espace sauter · C s'accroupir · V grenade · G fumigène · T flash · A drone, Y caisse, U frappe (séries de kills) · 1 arme principale, 2 pistolet (ou molette) · Tab scores · B boutique (Compétitif) · X lâcher l'arme (Compétitif) / mort : maintenir X = avance rapide · H lâcher la bombe · E ramasser l'arme visée · mort : clic/Espace allié suivant, V ou clic droit vue FPS de l'allié · M couper le son · F3 compteur de perfs · Échap pause.
+Maj sprinter (endurance limitée) · W marcher sans bruit · Espace sauter · C s'accroupir · V grenade · G fumigène · T flash · A drone, Y caisse, U frappe, I nuke (séries de kills) · 1 arme principale, 2 pistolet (ou molette) · Tab scores · B boutique (Compétitif) · X lâcher l'arme (Compétitif) / mort : maintenir X = avance rapide · H lâcher la bombe · E ramasser l'arme visée · mort : clic/Espace allié suivant, V ou clic droit vue FPS de l'allié · M couper le son · F3 compteur de perfs · Échap pause.
 Toutes les touches du clavier se changent sur la page Commandes du menu.
 
 Manette (Xbox, PlayStation, la plupart des manettes USB / Bluetooth) : stick gauche se déplacer (incliner peu = marcher) · stick droit viser · RT tirer ·
@@ -31,7 +31,7 @@ Jusqu'à 8 profils par navigateur, choisis au lancement. Rien ne se débloque, l
 réapparition : molette ou ← →, à la manette croix ← →) ; le pistolet de base du camp est toujours en deuxième arme.
 
 Séries de kills (sans mourir, tous les modes sauf Zombies et Course aux armes) : 3 donnent un drone (A, ennemis sur la carte pendant 15 s), 5 une caisse de ravitaillement
-(Y, munitions, grenades et soin), 7 une frappe de mortier (U, cible à choisir sur la carte). Voir [docs/decisions/streaks.md](docs/decisions/streaks.md).
+(Y, munitions, grenades et soin), 7 une frappe de mortier (U, cible à choisir sur la carte), 25 une nuke (I, gagne la partie). Les bots ont les mêmes. Voir [docs/decisions/streaks.md](docs/decisions/streaks.md).
 
 Modes (au choix dans le menu). La santé remonte après 6 s sans dégât, sauf en Compétitif :
 - Recherche & Destruction : 10 contre 10, tir allié activé, camp de départ et difficulté des ennemis (Recrue, Normal, Vétéran) au choix, changement de camp à la mi-temps.

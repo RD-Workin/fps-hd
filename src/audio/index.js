@@ -235,6 +235,14 @@ export function createAudio(ctx) {
     if (d < 45) play('explosionSub', { gain: 0.8 * (1 - d / 45), rate: 1.15, prio: 6, send: 0, max: 2 });
     duck('music', 0.4, 0.4, 0.6); duck('amb', 0.3, 0.6, 1);
   });
+  E.on('nuke:launch', () => play('siren', { bus: 'ui', gain: 0.45, prio: 9, max: 1 }));
+  E.on('nuke:tick', p => play('keypad', { bus: 'ui', send: 0, prio: 6, rate: p.left <= 3 ? 1.5 : 1 }));
+  E.on('nuke:blast', () => {
+    play('explosion', { gain: 1.5, rate: 0.55, prio: 9, send: 0.6, max: 2 });
+    play('explosionSub', { gain: 1.3, rate: 0.6, prio: 9, send: 0 }); play('thunder', { variant: 0, gain: 1.2, delay: 0.9, rate: 0.7, prio: 8, send: 0.4 });
+    play('tinnitus', { gain: 0.25, bus: 'ui', send: 0, prio: 8 }); blastMuffle = 1;
+    duck('amb', 0.1, 3, 3);
+  });
   E.on('grenade:flash', p => {
     if (!p?.pos) return; const d = camPos.distanceTo(p.pos);
     play('flashBang', { pos: p.pos, gain: 1.4, prio: 8, max: 3, send: 0.45, occlude: false });

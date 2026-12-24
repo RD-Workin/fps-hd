@@ -349,6 +349,15 @@ function shellWhistle(sr, rng) { // mortar shell coming down: falling pitch, lou
   }
   return finish(out, sr, 0.7);
 }
+function siren(sr) { // air raid siren: slow rise, hold, fall (10 s, the countdown of the nuke)
+  const T = 10, L = N(sr, T), out = new Float32Array(L); let a = 0, b = 0;
+  for (let i = 0; i < L; i++) {
+    const t = i / sr, k = 0.5 - 0.5 * Math.cos(Math.min(1, (t % 5) / 5) * 6.283), f = 260 + 330 * Math.sqrt(k);
+    a = (a + f / sr) % 1; b = (b + f * 1.2 / sr) % 1; // two rotors, a minor third apart
+    out[i] = (Math.tanh(3 * Math.sin(6.283 * a)) + 0.7 * Math.tanh(3 * Math.sin(6.283 * b))) * Math.min(1, t / 0.4, (T - t) / 0.4);
+  }
+  return finish(lp(out, sr, 1500), sr, 0.6);
+}
 function grenadeBounce(sr, rng, heavy) { // metal canister on stone
   const L = N(sr, 0.35), out = new Float32Array(L);
   thump(out, sr, 0, heavy ? 180 : 260, 0.5, 0.012);
@@ -514,6 +523,7 @@ export function buildSfx(sr) {
     smokeBounce: v(3, () => grenadeBounce(sr, rng, true)),
     smokeHiss: [smokeHiss(sr, rng)],
     shellWhistle: v(2, () => shellWhistle(sr, rng)),
+    siren: [siren(sr)],
     flashBang: v(2, () => flashBang(sr, rng)),
     flashRing: [flashRing(sr)],
     thunder: [thunder(sr, rng, false), thunder(sr, rng, true)],

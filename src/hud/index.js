@@ -14,6 +14,7 @@ import { createShop } from './shop.js';
 import { createZonesHud } from './zones.js';
 import { createGunHud, gunName } from './gungame.js';
 import { createStreaksHud } from './streaks.js';
+import { createNukeHud } from './nuke.js';
 import { createFastForward } from './fastforward.js';
 import { foes } from '../core/teams.js';
 import { createCareerUi } from './career.js';
@@ -369,12 +370,12 @@ export function createHud(ctx) {
           ['Camp', b(isCtf() ? (p?.team === 'DEF' ? 'Citadelle' : 'Port') : p?.team === 'DEF' ? 'Défense' : 'Attaque')]];
       E.pinfo.innerHTML = `<p>${esc(modeName(g?.mode))}</p>` + info.map(([l, v]) => `<div><small>${l}</small>${v}</div>`).join('');
     } else if (mode === 'end') {
-      const won = !!(g?.lastResult ? (g.score?.us ?? 0) > (g.score?.them ?? 0) : endWon);
+      const won = endWon; // not the score: a nuke wins with fewer points
       E.result.className = 'nv-result ' + (won ? 'win' : 'lose');
       E.result.querySelector('.r').textContent = won ? 'VICTOIRE' : 'DÉFAITE';
       E.result.querySelector('.u').textContent = g?.score?.us ?? 0;
       E.result.querySelector('.t').textContent = g?.score?.them ?? 0;
-      E.result.querySelector('.note').textContent = won ? 'Mission accomplie, la ville est à vous' : 'L\'escouade adverse l\'emporte';
+      E.result.querySelector('.note').textContent = endNuke ? (won ? 'Victoire par la nuke, quel que soit le score' : 'La nuke ennemie a mis fin à la partie') : won ? 'Mission accomplie, la ville est à vous' : 'L\'escouade adverse l\'emporte';
       if (zmode()) {
         E.result.className = 'nv-result lose zm'; E.result.querySelector('.r').textContent = 'SUBMERGÉS';
         E.result.querySelector('.u').textContent = g?.zombie?.wave ?? 0; E.result.querySelector('.t').textContent = g?.zombie?.kills ?? 0;
@@ -401,7 +402,7 @@ export function createHud(ctx) {
       career.xpPanel();
     }
   }
-  let endWon = false;
+  let endWon = false, endNuke = false;
   function lock() { try { input?.requestLock?.(); } catch { /* handled by pointerlockerror */ } }
   // buttons of the menus (hud/menu.js)
   function menuAct(a) {
@@ -430,12 +431,16 @@ export function createHud(ctx) {
   ev.on('game:paused', () => showMenu(ctx.game?.phase === 'over' ? 'end' : (ctx.game?.started ? 'pause' : 'main')));
   ev.on('game:resumed', () => showMenu(null));
   ev.on('match:end', ({ weWon } = {}) => {
-    endWon = !!weWon;
+    endWon = !!weWon; endNuke = ctx.game?.lastResult?.reason === 'Nuke';
+    const wait = (ctx.nuke?.showLeft || 0) * 1000; // the explosion is watched first
+    if (wait) setTimeout(() => { if (ctx.game?.phase === 'over') endBanner(weWon); }, wait); else endBanner(weWon);
+    setTimeout(() => { if (ctx.game?.phase !== 'over') return; if (input?.locked) input.exitLock(); else showMenu('end'); }, wait + 3400);
+  });
+  function endBanner(weWon) {
     if (isFfa()) { const g = ctx.game, pl = g.placeOf(ctx.player), w = g.winner; banner(weWon ? 'win' : 'lose', isGun() ? 'FIN DE LA COURSE' : 'FIN DE LA MÊLÉE', weWon ? 'VICTOIRE' : `${ord(pl).toUpperCase()} PLACE`, `Vainqueur : <b>${esc(w?.isPlayer ? 'vous' : w?.name || '?')}</b> · ${isGun() ? `<b>${g.scoreOf(ctx.player)}</b> armes finies sur <b>${g.scoreToWin}</b>` : `<b>${g.scoreOf(w)}</b> points`}`, 3.2, true); }
     else if (zmode()) banner('lose', 'FIN DE PARTIE', 'SUBMERGÉS', `Vague <b>${ctx.game?.zombie?.wave ?? 0}</b> · <b>${ctx.game?.zombie?.kills ?? 0}</b> zombies éliminés`, 3.2, true);
-    else banner(weWon ? 'win' : 'lose', 'FIN DU MATCH', weWon ? 'VICTOIRE' : 'DÉFAITE', `Score final <b>${ctx.game?.score?.us ?? 0} — ${ctx.game?.score?.them ?? 0}</b>`, 3.2, true);
-    setTimeout(() => { if (input?.locked) input.exitLock(); else showMenu('end'); }, 3400);
-  });
+    else banner(weWon ? 'win' : 'lose', 'FIN DU MATCH', weWon ? 'VICTOIRE' : 'DÉFAITE', `Score final <b>${ctx.game?.score?.us ?? 0} — ${ctx.game?.score?.them ?? 0}</b>${endNuke ? ' · <b>NUKE</b>' : ''}`, 3.2, true);
+  }
   showMenu('main'); career.start();
 
   // ---------------------------------------------------------------- feedback: hitmarkers, kills, points
@@ -533,6 +538,7 @@ export function createHud(ctx) {
   }
   const zonesHud = createZonesHud(ctx, root, { toast, points: showPoints });
   const streaksHud = createStreaksHud(ctx, root, { toast, keyLabel: keyL });
+  const nukeHud = createNukeHud(ctx, root);
   const gunHud = createGunHud(ctx, root, { toast });
   const bq = []; let bTimer = 0, bOn = false;
   function banner(kind, k, t, s, dur = 2.6, urgent = false) {
@@ -914,7 +920,7 @@ export function createHud(ctx) {
       cls(E.freeze, 'on', fz); cls(root, 'is-freeze', fz);
       if (fz) text(E.freezeN, String(Math.max(1, Math.ceil(g.freezeTimeLeft ?? g.phaseTimeLeft ?? 0))));
       updateTop();
-      if (g.phase === 'over' && input?.locked && tAcc > 0 && !matchExitScheduled) { matchExitScheduled = true; setTimeout(() => input.locked && input.exitLock(), 3600); }
+      if (g.phase === 'over' && input?.locked && tAcc > 0 && !matchExitScheduled) { matchExitScheduled = true; setTimeout(() => input.locked && input.exitLock(), 3600 + (ctx.nuke?.showLeft || 0) * 1000); }
       if (g.phase !== 'over') matchExitScheduled = false;
     }
 
@@ -929,7 +935,7 @@ export function createHud(ctx) {
     killcam?.update(dt);
     if (!ctx.paused || menuMode !== 'main') minimap?.update?.(dt);
     bigmap?.update?.(dt);
-    streaksHud.update(); gunHud.update();
+    streaksHud.update(); nukeHud.update(); gunHud.update();
     if (memo(root, 'bigmap', !!bigmap?.open)) root.classList.toggle('is-bigmap', !!bigmap?.open);
   }
   let matchExitScheduled = false;

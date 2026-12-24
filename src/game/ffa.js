@@ -91,6 +91,7 @@ export function createFfa(ctx, sd, options = {}, V = {}) {
     },
     restart() { this.started = false; this.start(); },
     actorUse() { return 0; },
+    forceWin(actor, reason) { if (this.phase !== 'live' || this.winner) return false; this.winner = actor; finish(reason); return true; }, // nuke: see index.js
 
     update(dt) {
       for (const a of actors()) ensureStats(a);
@@ -145,9 +146,9 @@ export function createFfa(ctx, sd, options = {}, V = {}) {
     const w = game.winner;
     return [...actors()].sort((a, b) => (b === w) - (a === w) || game.scoreOf(b) - game.scoreOf(a) || (a.stats?.deaths || 0) - (b.stats?.deaths || 0));
   }
-  function finish() {
+  function finish(reason = 'Score atteint') {
     game.ranking = rank();
-    const winner = game.winner, p = ctx.player, weWon = winner === p, reason = 'Score atteint';
+    const winner = game.winner, p = ctx.player, weWon = winner === p;
     game.phase = 'over'; game.phaseTimeLeft = 0;
     game.ranking.forEach((a, i) => { a.frozen = true; if (a.ffa) { a.ffa.respawnAt = null; a.ffa.place = i + 1; } });
     winner.stats.mvps = (winner.stats.mvps || 0) + 1;
