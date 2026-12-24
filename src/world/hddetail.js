@@ -96,12 +96,13 @@ function makePieces(r) {
   };
 }
 
-function buildDebris({ mask, levelAt, bounds, craters, planters, hedges, tents }) {
+function buildDebris({ mask, levelAt, bounds, craters, planters, hedges, tents, amount, port: hasPort }) {
   const r = rng(20261222), K = makePieces(r), tiles = new Map();
   const S = (x, z) => { const k = Math.floor(x / TILE) + ',' + Math.floor(z / TILE); let s = tiles.get(k); if (!s) tiles.set(k, s = new Soup()); return s; };
   // y of the visible floor, null on stairs / in buildings / against a prop
   const spot = (x, z, min = 0.04) => { if (mask.at(x, z) < min) return null; return levelAt(x, z); };
-  const port = (x, z, y) => z >= 40 || (x > 28 && z > -24 && y < 2);
+  const area = amount * (hasPort ? 1 : (bounds.maxX - bounds.minX) * (bounds.maxZ - bounds.minZ) / 19200); // the counts below are those of the Citadelle (160 x 120 m)
+  const port = (x, z, y) => hasPort && (z >= 40 || (x > 28 && z > -24 && y < 2));
   const drop = (x, z, kind, size) => {
     const y = spot(x, z); if (y == null) return;
     const s = S(x, z), pal = port(x, z, y) ? PAL.port : PAL.town;
@@ -109,7 +110,7 @@ function buildDebris({ mask, levelAt, bounds, craters, planters, hedges, tents }
   };
   // 1. scattered over the whole town, mostly swept against the walls, in loose clusters
   const W = bounds.maxX - bounds.minX, H = bounds.maxZ - bounds.minZ;
-  for (let i = 0; i < 32000; i++) {
+  for (let i = 0; i < 32000 * area; i++) {
     const x = bounds.minX + r() * W, z = bounds.minZ + r() * H, d = mask.at(x, z); if (d <= 0.04) continue;
     if (r() > Math.exp(-d / 0.5) + 0.07) continue;
     const u = r(), y = levelAt(x, z); if (y == null) continue; const inPort = port(x, z, y);
@@ -130,7 +131,7 @@ function buildDebris({ mask, levelAt, bounds, craters, planters, hedges, tents }
     }
   }
   // rubble swept to the foot of the walls when the streets were cleared for the vehicles
-  for (let i = 0, k = 0; i < 12000 && k < 280; i++) {
+  for (let i = 0, k = 0; i < 12000 && k < 280 * area; i++) {
     const x = bounds.minX + r() * W, z = bounds.minZ + r() * H, d = mask.at(x, z); if (d < 0.2 || d > 0.6 || levelAt(x, z) == null) continue; k++;
     const n = 14 + r() * r() * 90, R = 0.3 + n * 0.008;
     for (let q = 0; q < n; q++) { const a = r() * 6.28, l = R * r(), u = r(); drop(x + Math.cos(a) * l, z + Math.sin(a) * l, u < 0.05 ? 'brick' : u < 0.12 ? 'tile' : u < 0.14 ? 'plank' : 'stone', 0.014 + 0.085 * r() * r() * (1 - 0.6 * l / R)); }
@@ -216,12 +217,13 @@ function buildContacts(feet, levelAt) {
 }
 
 // -> { group, noAO, update(cam, dt) }
-export async function createHDDetail({ renderer, mask, levelAt, bounds, planters, hedges = [], tents = [], feet = [], brass = [] }) {
+// marks: another map's own wall marks { decals, craters } instead of detail.json · amount: debris per m2, 1 = Port-Cassis
+export async function createHDDetail({ renderer, mask, levelAt, bounds, planters = [], hedges = [], tents = [], feet = [], brass = [], marks = null, amount = 1 }) {
   const tl = new THREE.TextureLoader(), tex = (n, srgb) => new Promise(res => tl.load(BASE + n, t => { t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy?.() || 1); if (srgb) t.colorSpace = THREE.SRGBColorSpace; res(t); }, undefined, () => res(null)));
-  const [data, col, nor] = await Promise.all([fetch(BASE + 'detail.json').then(r => (r.ok ? r.json() : null)).catch(() => null), tex('detail_col.webp', true), tex('detail_nor.webp')]);
+  const [data, col, nor] = await Promise.all([marks || fetch(BASE + 'detail.json').then(r => (r.ok ? r.json() : null)).catch(() => null), tex('detail_col.webp', true), tex('detail_nor.webp')]);
   const group = new THREE.Group(); group.name = 'world_detail_hd'; const noAO = [];
   if (data && col && nor) { const m = buildDecals(data.decals, col, nor); group.add(m); noAO.push(m); }
-  const D = buildDebris({ mask, levelAt, bounds, craters: data?.craters || [], planters, hedges, tents }); D.brassAt(brass);
+  const D = buildDebris({ mask, levelAt, bounds, craters: data?.craters || [], planters, hedges, tents, amount, port: !marks }); D.brassAt(brass);
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, side: THREE.DoubleSide }), tiles = [];
   mat.name = 'hd_debris';
   // blades and paper are single sheets lit by the normal they carry (up), whichever side is seen

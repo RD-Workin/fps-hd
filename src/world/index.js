@@ -19,14 +19,14 @@ import { createNight } from './night.js';
 import { createWeather } from './weather.js';
 import { createDebris } from './debris.js';
 import { loadScans, HD_NEED } from './scans.js';
-import { hdEnabled, loadHDMap, DETAIL } from './hdmap.js';
+import { hdEnabled, loadHDMap, hdMaterials, DETAIL } from './hdmap.js';
 import { buildGroundMask, createHDDetail } from './hddetail.js';
 import { createHDProps } from './hdprops.js';
 import { chunkStatics } from '../core/chunks.js';
 import { buildShots, loadFit, applyFit } from './shots.js';
 import { releaseHidden, prewarm } from './gpuMemory.js';
 import { ALT, MAP } from './maps/index.js';
-import { buildGrey } from './maps/grey.js';
+import { buildRuins } from './maps/ruinslook.js';
 
 export function createWorld(ctx) {
   const { scene, physics, renderer } = ctx;
@@ -80,7 +80,7 @@ export function createWorld(ctx) {
   // terrain + buildings: colliders as always; their procedural look goes to a separate set (GO) that is hidden once the
   // photoreal Citadelle (hdmap.js) is loaded, and stays as the fallback if it fails / with ?hd=0
   const GO = {}; for (const k in MAT) GO[k] = new Geo(TILE[k]); GO.groundTop = new Geo(2.4);
-  const grey = ALT ? buildGrey(T, ALT, addSolid) : null;
+  const other = ALT ? buildRuins(T, ALT, addSolid) : null; // the other map: its colliders and its look (maps/ruinslook.js)
   if (!ALT) { buildTerrain(T, GO, addSolid); buildBuildings(GO, T, addSolid); }
   const B3 = a => new THREE.Box3(new THREE.Vector3(a[0], a[1], a[2]), new THREE.Vector3(a[3], a[4], a[5]));
   const storeyNav = buildStoreys(G, addSolid, B3, col);
@@ -101,8 +101,8 @@ export function createWorld(ctx) {
   if (!ALT) buildDistant(G, scene);
   const noAO = [];
   const GB = { minX: -82, maxX: 82, minZ: -66, maxZ: 66 };
-  const groundMat = grey ? grey.material : groundMaterial(Tx, groundMask(T, navColliders, GB), GB);
-  if (grey) scene.add(grey.mesh);
+  const groundMat = groundMaterial(Tx, groundMask(T, navColliders, GB), GB);
+  if (other) { scene.add(...other.meshes); const b = other.bulbs.mesh(MAT.glow, { cast: false }); b.name = 'world_glow'; scene.add(b); K.lights.push(...other.lights); }
   for (const k in G) {
     if (!G[k].p.length) continue;
     const m = G[k].mesh(k === 'groundTop' ? groundMat : MAT[k], { cast: k !== 'decal' && k !== 'glow' && k !== 'groundTop', receive: true });
@@ -127,6 +127,7 @@ export function createWorld(ctx) {
 
   // ---------- atmosphere / lights / post ----------
   const atm = buildAtmosphere(ctx);
+  if (other) scene.add(other.hazeSky(scene.fog));
   if (ALT) atm.fitShadow(BOUNDS.minX, BOUNDS.maxX, BOUNDS.minZ, BOUNDS.maxZ);
   const dust = buildDust(scene, uTime);
   noAO.push(atm.sky, dust);
@@ -189,6 +190,24 @@ export function createWorld(ctx) {
         if (!ctx.loading) return world.prewarm(); // arrived after the player chose not to wait
       });
     }).catch(e => { console.warn('[world] HD map not loaded, procedural kept', e); return loadScans(Tx, scansDone); });
+  }
+  if (other) hdLoad = loadOther().catch(e => console.warn('[world] map look incomplete', e));
+  // the other map: scans on its surfaces, its few props, debris and wall marks, then what bullets and eyes meet
+  async function loadOther() {
+    const mask = buildGroundMask({ bounds: { minX: BOUNDS.minX - 1, maxX: BOUNDS.maxX + 1, minZ: BOUNDS.minZ - 1, maxZ: BOUNDS.maxZ + 1 }, colliders: navColliders, floorAt: T.floorAt });
+    gMask = mask; DETAIL.tex.value = mask.texture; DETAIL.rect.value.copy(mask.rect);
+    const material = hdMaterials(renderer, { puddles: 0.25 }), P = createHDProps();
+    for (const [n, x, y, z, o] of other.props) P.add(n, x, y, z, o);
+    P.scatter(other.lines); P.smokes.push(...other.smokes);
+    const [props, mats] = await Promise.all([P.load({ scene, renderer, file: './assets/world/ruins/props.glb', port: false }), Promise.all(Object.keys(other.bare).map(async n => [other.bare[n], await material(n)]))]);
+    const swap = new Map(mats); for (const [, m] of mats) m.vertexColors = true;
+    scene.traverse(o => { if (o.isMesh && swap.has(o.material)) o.material = swap.get(o.material); });
+    const d = await createHDDetail({ renderer, mask, levelAt: T.levelCell, bounds: BOUNDS, feet: props.userData.feet, marks: other.decals, amount: 1.6 });
+    hdProps = props; hdDetail = d; scene.add(d.group); noAO.push(props, ...d.noAO); weather.addMats([...swap.values(), ...d.mats]);
+    console.log('[world] map look', JSON.stringify({ props: props.userData.count, ...d.stats }));
+    SH.reset(); shadowDirty = true;
+    world.shots = buildShots({ scene, physics, camera: ctx.camera, debris, breakables });
+    if (!ctx.loading) return world.prewarm();
   }
   function renderShadowsThisFrame() {
     frame++;

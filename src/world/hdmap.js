@@ -21,6 +21,7 @@ const DEF = {
   asphalt: { tex: 1 }, concrete: { tex: 1 }, corr: { tex: 1, metal: 0.4, grime: 0.3 }, quay: { tex: 1, grime: 0.3 },
   glass: { color: 0x0d0f11, rough: 0.05, metal: 0.2 }, frame: { color: 0xc8c2b4, rough: 0.55 }, frame_dark: { color: 0x221c16, rough: 0.6 },
   zinc: { color: 0x8c8f90, rough: 0.4, metal: 0.85 }, cable: { color: 0x050505, rough: 0.6 },
+  cast: { tex: 'quay', grime: 0.35 }, brick: { tex: 1, dir: './assets/world/ruins/' }, hesco: { tex: 1, dir: './assets/world/ruins/' }, burlap: { tex: 1, dir: './assets/world/ruins/' }, dark: { rough: 1, color: 0xffffff }, far: { tex: 'quay', dust: 2.2 }, far_dark: { rough: 1, color: 0xffffff, dust: 2.2 }, // « Ville en ruine »
   zellige_band: { tex: 1 }, zellige_green: { tex: 1 }, pool: { color: 0x1b4044, rough: 0.03, metal: 0.25 }, // Moorish fountains
   awning_red: { color: 0x9a2a20, rough: 0.85, side: 2 }, awning_green: { color: 0x255a3a, rough: 0.85, side: 2 }, awning_blue: { color: 0x22406e, rough: 0.85, side: 2 },
 };
@@ -136,34 +137,41 @@ const GROUND = {
   asphalt: { ground: 1, puddles: 1, stains: 1, macro: 0.2, sand: 0.8, warm: 0.3 }, concrete: { ground: 1, puddles: 0.8, stains: 0.8, macro: 0.2, sand: 0.75 },
   cobble: { ground: 1, puddles: 0.7, stains: 0.3, macro: 0.2, sand: 1, warm: 0.8 }, quay: { ground: 1, puddles: 0.9, stains: 0.6, macro: 0.2, sand: 0.6 },
   stone_trim: { macro: 0.16, ledge: 0.75 }, stone: { macro: 0.14, ledge: 0.5 }, plaster_peel: { macro: 0.18, breakup: 1 }, plaster_worn: { macro: 0.18, breakup: 1 }, plaster_red: { macro: 0.18, breakup: 1 },
+  cast: { macro: 0.2, ledge: 0.85 }, brick: { macro: 0.16 },
 };
 export function hdEnabled() {
   return !(typeof location !== 'undefined' && /[?&]hd=0\b/.test(location.search));
 }
 
-export function loadHDMap({ scene, renderer }) {
+// name -> Promise of the material of a map_<name> surface (the Citadelle's own, or another map's: maps/ruinslook.js)
+export function hdMaterials(renderer, { puddles = 1 } = {}) { // puddles: 0..1, how much of the rain is left on the ground
   const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy?.() || 1);
   const tl = new THREE.TextureLoader();
   const tex = (url, srgb) => new Promise(res => tl.load(url, t => {
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; res(t);
   }, undefined, () => res(null)));
-  const mats = {};
-  const material = async (name) => {
+  return async (name) => {
     const d = DEF[name] || { color: 0x888888, rough: 0.8 };
     const m = new THREE.MeshStandardMaterial({ color: d.color ?? 0xffffff, roughness: d.rough ?? 1, metalness: d.metal ?? 0, side: d.side ? THREE.DoubleSide : THREE.FrontSide });
     if (d.tex) {
-      const [col, nor, arm] = await Promise.all([tex(BASE + name + '_col.webp', true), tex(BASE + name + '_nor.webp'), tex(BASE + name + '_arm.webp')]);
+      const file = (d.dir || BASE) + (d.tex === 1 ? name : d.tex); // tex: 1 = its own scan, or the name of another one
+      const [col, nor, arm] = await Promise.all([tex(file + '_col.webp', true), tex(file + '_nor.webp'), tex(file + '_arm.webp')]);
       if (col) m.map = col; if (nor) m.normalMap = nor; // OpenGL normal maps; the exporter's V flip and flipY cancel out
       if (arm) { m.roughnessMap = arm; if (d.metal) m.metalnessMap = arm; }
     }
     if (d.grime) grime(m, { amount: d.grime, ground: 1.2, streak: 0.22 });
-    if (d.tex) surfaceFX(m, GROUND[name] || { macro: 0.14 });
+    if (d.tex) { const p = GROUND[name] || { macro: 0.14 }; surfaceFX(m, { ...p, puddles: (p.puddles || 0) * puddles }); }
     if (name === 'concrete' && m.map) { // after surfaceFX: its hooks keep their include tokens for this one
       const [c2, n2] = await Promise.all([tex(BASE + 'concrete2_col.webp', true), tex(BASE + 'concrete2_nor.webp')]);
       if (c2 && n2) concreteFX(m, c2, n2);
     }
+    if (d.dust) { const f = m.onBeforeCompile, k = m.customProgramCacheKey?.bind(m); m.onBeforeCompile = (sh, r) => { f?.call(m, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', THREE.ShaderChunk.fog_fragment.replaceAll('fogDensity', `(fogDensity * ${d.dust.toFixed(1)})`)); }; m.customProgramCacheKey = () => (k ? k() : '') + '|dust' + d.dust; } // skyline: deeper in the haze than the streets
     m.name = 'hd_' + name; return m;
   };
+}
+
+export function loadHDMap({ scene, renderer }) {
+  const mats = {}, material = hdMaterials(renderer);
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   return new Promise((resolve, reject) => {
     loader.load(BASE + 'citadelle.glb', async (gltf) => {

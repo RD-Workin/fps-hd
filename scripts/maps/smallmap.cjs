@@ -1,11 +1,11 @@
-// node scripts/maps/smallmap.cjs [port] : checks « Quartier Néon » in the game itself (npx vite build && npx vite preview --port 4173).
+// node scripts/maps/smallmap.cjs [port] : checks « Ville en ruine » in the game itself (npx vite build && npx vite preview --port 4173).
 // 1. every walkable cell of the bots' grid is reachable, spawns included · 2. route lengths between the bases, the centre and the
 // halls · 3. the player's own body walks 500 random routes to the end, jumping only where the bots do (sides of the Perchoir) · 4. sight lines at eye height, between bases too.
 const { chromium } = require('playwright');
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-proxy-server'] });
   const p = await b.newPage({ viewport: { width: 64, height: 36 } }), errs = []; p.on('pageerror', e => errs.push(e.message));
-  await p.goto(`http://localhost:${process.argv[2] || 4173}/?carte=neon`, { waitUntil: 'commit' });
+  await p.goto(`http://localhost:${process.argv[2] || 4173}/?carte=ruines`, { waitUntil: 'commit' });
   await p.waitForFunction(() => window.__ctx?.bots && window.__ctx.game, null, { timeout: 120000 });
   await p.evaluate(() => { const c = window.__ctx; c.world.render = () => {}; c.game.setMode('tdm'); c.game.setTeamSizes(5, 6); c.game.start(); c.paused = true; });
   await p.waitForFunction(() => window.__ctx.bots.nav, null, { timeout: 30000 });
