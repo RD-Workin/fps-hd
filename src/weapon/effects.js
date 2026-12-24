@@ -390,6 +390,8 @@ export function createEffects(ctx) {
       }
     },
   };
+  // killcam on screen (hud/killcam.js): the live fight goes on without effects, only the replayed shots have some
+  for (const k of ['impact', 'blood', 'tracer', 'muzzleFlash', 'explosion', 'frag', 'shell', 'flashbang', 'smoke', 'shake']) { const f = e[k]; e[k] = (...a) => { if (!ctx.replay?.mute) f.apply(e, a); }; }
   ctx.events?.on?.('round:start', () => e.clear());
   return e;
 }

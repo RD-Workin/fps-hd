@@ -48,7 +48,7 @@
   and M50; if arsenal.glb or sniper.glb is missing, those weapons show their procedural kit. The C-2 shares the NV-4's
   source rifle: kept apart by its sand furniture, short barrel without sight tower and red-dot sight (`dot`).
 - `def.feel` (index.js FEEL): per-weapon look lag, walk bob, strafe roll, recoil shove, draw time, aim speed. SR-8 only for now.
-- Killcam and spectator FPS views (hud/fpview.js) skin their own viewmodels the same way (skinViewmodel + aimFit): same HD
+- Spectator FPS view (hud/fpview.js) skin their own viewmodels the same way (skinViewmodel + aimFit): same HD
   weapon, hands and sight picture as the player's.
 - Arms and hands: `arms.js`, the `Arms` mesh of the player's side (soldiers/), IK to the points of hdskin.js, fingers by grip type (soldiers.md).
   `ANCHOR.straight` / `ANCHOR.pull` for straight stocks and side magazines. `handdata.js` gloves = fallback if the soldiers do not load.

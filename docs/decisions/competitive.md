@@ -25,7 +25,7 @@ Statut : FAIT (build vert). Fichiers : src/game/comp.js, src/hud/shop.js, src/we
   patch de profondeur, à l'échelle 0,88, fusionnés par matériau (version proche < 10 m) et en un seul maillage à couleurs de
   sommets au-delà et pour les passes ombre / AO. Le NV-4 suit la même règle. HDSoldier.setWeapon(id) ;
   pistolet tenu à deux mains bras tendus, main gauche sous le garde-main de chaque arme.
-- Killcam et vue spectateur FPS (hud/fpview.js) : modèle FPS de l'arme du tueur ou de l'allié suivi, lunette pour SR-3 / SR-8,
+- Vue spectateur FPS (hud/fpview.js) : modèle FPS de l'arme de l'allié suivi (killcam : killcam.md), lunette pour SR-3 / SR-8,
   fiche arme (silhouette, nom, type, caractéristiques ; icônes partagées dans hud/weaponicons.js), son de l'arme.
 - Boutique : pas de flou d'arrière-plan ni de transition (clignotait sur le canvas 3D), textes réécrits seulement s'ils
   changent, curseur déplacé directement par les événements souris (gain 2,2) et testé sur des rectangles mesurés à l'ouverture.
