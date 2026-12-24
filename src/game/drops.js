@@ -1,6 +1,7 @@
-// Compétitif: weapons on the ground. X drops the weapon in hand (thrown a couple of metres forward), the dead drop their
-// primary (or their pistol), walking over a weapon takes it when that slot is empty, E swaps the weapon in hand for the
-// one in the crosshair. Bots take a better weapon they walk over. Ammo stays with the weapon. Cleared at every round start.
+// Weapons on the ground, every mode except Zombies (unarmed enemies) and Course aux armes (imposed weapon). The dead drop
+// their primary (or their pistol), E swaps the player's weapon for the one in the crosshair. Ammo stays with the weapon.
+// Compétitif only: X drops the weapon in hand (thrown a couple of metres forward), walking over a weapon takes it when that
+// slot is empty, bots take a better weapon they walk over. Cleared at every round start.
 // Models: soldiers/weapons3p.js (same as the third-person weapons). See docs/decisions/competitive.md.
 import * as THREE from 'three';
 import { ARSENAL } from '../weapon/arsenal.js';
@@ -11,24 +12,31 @@ const SWAP_R = 2.6;      // m: E on a weapon in the crosshair (horizontal)
 const BOT_R = 1.6;       // m: bots
 const REST_Y = 0.035;    // m: a weapon lying on its side
 const MAX_DROPS = 24;
+const KEEP_R = 15;       // m: over MAX_DROPS, the oldest weapon further than this from the player goes first
+const NEAR_LOD = 12;     // m: detailed model up to there, one merged mesh beyond
 const _v = new THREE.Vector3(), _d = new THREE.Vector3(), DOWN = new THREE.Vector3(0, -1, 0);
 
-export function createDrops(ctx, game, kitOf) {
+// game = the createGame facade (active mode), compKitOf = the bought kits of Compétitif
+export function createDrops(ctx, game, compKitOf) {
+  const enabled = () => game.started && game.mode !== 'zombie' && !game.weaponFor && ['freeze', 'live', 'post'].includes(game.phase);
+  // outside Compétitif: the weapons the player carries (reset at every round / respawn), the single weapon of a bot
+  const kitOf = a => game.cmode ? compKitOf(a) : a.isPlayer ? ctx.weapon.carried : { primary: null, secondary: null, [slotOf(a.weaponId)]: a.weaponId };
   const list = [];
   const ev = (n, p) => ctx.events?.emit?.(n, p);
-  const prompt = makePrompt();
+  const prompt = makePrompt(() => ctx.input?.binds?.label('KeyE') ?? 'E');
 
   function spawn(id, pos, vel, ammo, yaw, from) {
     const t = weapon3p(id, true); if (!t || !ctx.scene) return null;
     const w = makeWeapon3p(t); w.showLod(true);
     const g = new THREE.Group(); g.add(w.group); ctx.scene.add(g);
     g.position.copy(pos); g.rotation.set(0, yaw, 0);
-    const d = { id, g, vel: vel.clone(), spin: new THREE.Vector3((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 6, 6 + Math.random() * 4),
+    const d = { id, g, w, vel: vel.clone(), spin: new THREE.Vector3((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 6, 6 + Math.random() * 4),
       rest: false, ammo: ammo ? { ...ammo } : null, from, fromUntil: ctx.time + 1.2, t0: ctx.time };
     list.push(d);
-    while (list.length > MAX_DROPS) remove(list[0]);
+    while (list.length > MAX_DROPS) remove(list.find(o => o !== d && dist2(o) > KEEP_R * KEEP_R) || list[0]);
     return d;
   }
+  const dist2 = d => ctx.player ? d.g.position.distanceToSquared(ctx.player.position) : 0;
   function remove(d) { const i = list.indexOf(d); if (i >= 0) list.splice(i, 1); d.g.removeFromParent(); }
   function clear() { while (list.length) remove(list[0]); prompt.show(null); }
 
@@ -51,6 +59,7 @@ export function createDrops(ctx, game, kitOf) {
 
   // ------------------------------------------------------------ actor side
   const slotOf = id => ARSENAL[id]?.slot || 'primary';
+  const nameOf = id => ctx.weapon?.defs?.[id]?.name || ARSENAL[id]?.name || id; // NV-4 and SR-8 are named in weapon/index.js
   function heldId(a) { return a.isPlayer ? ctx.weapon?.current : a.weaponId; }
   function ammoOf(a) {
     if (a.isPlayer) { const w = ctx.weapon; return { mag: w.mag, reserve: w.reserve }; }
@@ -116,30 +125,32 @@ export function createDrops(ctx, game, kitOf) {
   }
 
   addEventListener('keydown', e => {
-    if (e.repeat || ctx.paused || !game.cmode || !game.started) return;
-    if (e.code === 'KeyX' && ctx.player?.alive && (game.phase === 'live' || game.phase === 'freeze')) playerDrop();
+    if (e.repeat || ctx.paused || !enabled()) return;
+    if (e.code === 'KeyX' && game.cmode && ctx.player?.alive && (game.phase === 'live' || game.phase === 'freeze')) playerDrop();
     if (e.code === 'KeyE' && ctx.player?.alive && !/^Maintenir/.test(game.useLabel || '')) { const d = aimed(); if (d) playerSwap(d); }
   });
 
   // ------------------------------------------------------------ hooks
+  ctx.events?.on?.('round:start', clear);
   ctx.events?.on?.('actor:killed', ({ victim } = {}) => {
-    if (!game.cmode || !game.started || !victim) return;
+    if (!victim || !enabled()) return;
     const k = kitOf(victim), id = k.primary || k.secondary;
     if (id && dropFrom(victim, id, false)) victim.model?.hideWeapon?.();
   });
 
   let botT = 0;
   function update(dt) {
-    for (const d of list) step(d, dt);
-    const p = ctx.player, ph = game.phase;
-    if (!game.cmode || !(ph === 'live' || ph === 'post' || ph === 'freeze')) { prompt.show(null); return; }
+    for (const d of list) { step(d, dt); d.w.showLod(dist2(d) < NEAR_LOD * NEAR_LOD); }
+    const p = ctx.player;
+    if (!enabled()) { prompt.show(null); return; }
     // player: walk over a weapon whose slot is empty
     if (p?.alive) {
       const k = kitOf(p);
       for (const d of list) if (d.rest && !k[slotOf(d.id)] && canTake(p, d) && near(p, d, PICK_R)) { give(p, d); break; }
       const a = aimed();
-      prompt.show(a ? `Ramasser ${ARSENAL[a.id]?.name || a.id}${k[slotOf(a.id)] ? ` (lâcher ${ARSENAL[k[slotOf(a.id)]]?.name || ''})` : ''}` : null);
+      prompt.show(a ? `Ramasser ${nameOf(a.id)}${k[slotOf(a.id)] ? ` (lâcher ${nameOf(k[slotOf(a.id)])})` : ''}` : null);
     } else prompt.show(null);
+    if (!game.cmode) return; // elsewhere the bots keep the weapon they were dealt: the mix stays varied (bots/arms.js)
     // bots: take a weapon lying at their feet if the slot is empty or it is clearly better (price), outside a fight
     if ((botT += dt) < 0.4) return; botT = 0;
     for (const b of ctx.bots?.list || []) {
@@ -160,7 +171,7 @@ export function createDrops(ctx, game, kitOf) {
 }
 
 // "E  Ramasser …" prompt under the crosshair
-function makePrompt() {
+function makePrompt(key) {
   const el = document.createElement('div');
   el.className = 'nv-hud nv-pickup';
   el.innerHTML = '<style>.nv-pickup { position: fixed; left: 50%; top: calc(50% + 46px); transform: translateX(-50%); z-index: 6; pointer-events: none;'
@@ -168,6 +179,6 @@ function makePrompt() {
     + ' font-weight: 700; color: #fff; white-space: nowrap; } .nv-pickup.on { display: flex; } .nv-pickup kbd { font-family: var(--f-num);'
     + ' border: 1px solid rgba(255,255,255,.6); border-radius: 3px; padding: 0 6px; } </style><kbd>E</kbd><span></span>';
   document.body.appendChild(el);
-  const t = el.querySelector('span'); let last = null;
-  return { show(text) { if (text === last) return; last = text; el.classList.toggle('on', !!text); if (text) t.textContent = text.toUpperCase(); } };
+  const t = el.querySelector('span'), k = el.querySelector('kbd'); let last = null;
+  return { show(text) { if (text === last) return; last = text; el.classList.toggle('on', !!text); if (text) { t.textContent = text.toUpperCase(); k.textContent = key(); } } };
 }

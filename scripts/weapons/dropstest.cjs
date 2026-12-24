@@ -23,7 +23,7 @@ const { chromium } = require('playwright');
   }, [n, render]);
   const key = code => p.evaluate(code => { const c = window.__ctx; c.paused = false; dispatchEvent(new KeyboardEvent('keydown', { code })); dispatchEvent(new KeyboardEvent('keyup', { code })); c.paused = true; }, code);
   const st = () => p.evaluate(() => { const c = window.__ctx, g = c.game, k = c.player.kit || {}; return JSON.stringify({ ph: g.phase, cur: c.weapon.current, mag: c.weapon.mag, prim: k.primary, sec: k.secondary,
-    drops: g.comp.drops.list.map(d => `${d.id}${d.rest ? '' : '*'}@${d.g.position.x.toFixed(1)},${d.g.position.y.toFixed(2)},${d.g.position.z.toFixed(1)}`), bomb: g.bomb.state, carrier: g.bomb.carrier?.name || null }); });
+    drops: g.drops.list.map(d => `${d.id}${d.rest ? '' : '*'}@${d.g.position.x.toFixed(1)},${d.g.position.y.toFixed(2)},${d.g.position.z.toFixed(1)}`), bomb: g.bomb.state, carrier: g.bomb.carrier?.name || null }); });
   await p.evaluate(() => { window.__ctx.game.phaseTimeLeft = 0.05; }); await step(5);
   // teammates out of the way (they would take the weapons first)
   await p.evaluate(() => { const c = window.__ctx; for (const b of c.bots.list) if (b.team === c.player.team) { b.position.x += 40; b.frozen = true; } });
@@ -35,17 +35,17 @@ const { chromium } = require('playwright');
   await p.screenshot({ path: `${out}/drop1.png` });
   // 2. aim at it: prompt; walk onto it: picked up (slot empty) with its ammo
   const pr = await p.evaluate(() => document.querySelector('.nv-pickup')?.textContent); console.log('prompt', pr);
-  await p.evaluate(() => { const c = window.__ctx, d = c.game.comp.drops.list[0]; c.player.position.x = d.g.position.x; c.player.position.z = d.g.position.z; });
+  await p.evaluate(() => { const c = window.__ctx, d = c.game.drops.list[0]; c.player.position.x = d.g.position.x; c.player.position.z = d.g.position.z; });
   await step(3); console.log('walked', await st());
   // 3. an enemy with a Frelon dies: drops it; E swaps the KR-7 for it
   await p.evaluate(() => { const c = window.__ctx, pl = c.player, foe = c.bots.list.find(b => b.team !== pl.team), y = pl.yaw;
     pl.position.y = pl.position.y; const pos = pl.position.clone(); pos.x += -Math.sin(y) * 1.6; pos.z += -Math.cos(y) * 1.6;
     c.game.comp.kitOf(foe).primary = 'frelon'; foe.setWeapon('frelon'); foe.spawn(pos, y, foe.team); c.combat.applyDamage(foe, 500, pl, { part: 'torso' }); });
   await step(60, true); console.log('enemy died', await st());
-  await p.evaluate(() => { const c = window.__ctx, d = c.game.comp.drops.list.find(x => x.id === 'frelon'); if (d) { c.player.pitch = -1.0; c.player.yaw = Math.atan2(-(d.g.position.x - c.player.position.x), -(d.g.position.z - c.player.position.z)); } });
+  await p.evaluate(() => { const c = window.__ctx, d = c.game.drops.list.find(x => x.id === 'frelon'); if (d) { c.player.pitch = -1.0; c.player.yaw = Math.atan2(-(d.g.position.x - c.player.position.x), -(d.g.position.z - c.player.position.z)); } });
   await step(2, true); console.log('prompt', await p.evaluate(() => document.querySelector('.nv-pickup')?.textContent));
   await p.screenshot({ path: `${out}/drop2.png` });
-  console.log('aim dbg', await p.evaluate(() => { const c = window.__ctx, d = c.game.comp.drops.list.find(x => x.id === 'frelon'); if (!d) return 'none'; const T = c.THREE; const o = new T.Vector3(), dir = new T.Vector3(); c.camera.getWorldPosition(o); c.camera.getWorldDirection(dir); const to = d.g.position.clone().sub(o); const dist = to.length(); return JSON.stringify({ dot: to.normalize().dot(dir).toFixed(2), dist: dist.toFixed(2), cam: o.toArray().map(v => v.toFixed(1)), pl: c.player.position.toArray().map(v => v.toFixed(1)), pitch: c.player.pitch.toFixed(2), on: document.querySelector('.nv-pickup').className }); }));
+  console.log('aim dbg', await p.evaluate(() => { const c = window.__ctx, d = c.game.drops.list.find(x => x.id === 'frelon'); if (!d) return 'none'; const T = c.THREE; const o = new T.Vector3(), dir = new T.Vector3(); c.camera.getWorldPosition(o); c.camera.getWorldDirection(dir); const to = d.g.position.clone().sub(o); const dist = to.length(); return JSON.stringify({ dot: to.normalize().dot(dir).toFixed(2), dist: dist.toFixed(2), cam: o.toArray().map(v => v.toFixed(1)), pl: c.player.position.toArray().map(v => v.toFixed(1)), pitch: c.player.pitch.toFixed(2), on: document.querySelector('.nv-pickup').className }); }));
   await key('KeyE'); await step(30); console.log('swapped', await st());
   // 4. bomb: give it to the player, H drops it ahead; not picked up again at once; walking onto it picks it up
   await p.evaluate(() => { const c = window.__ctx, g = c.game; if (c.player.team !== 'ATK') return; g.bomb.state = 'carried'; g.bomb.carrier = c.player; c.player.hasBomb = true; g.bomb.position = c.player.position.clone(); });

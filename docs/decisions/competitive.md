@@ -29,7 +29,7 @@ Statut : FAIT (build vert). Fichiers : src/game/comp.js, src/hud/shop.js, src/we
   fiche arme (silhouette, nom, type, caractéristiques ; icônes partagées dans hud/weaponicons.js), son de l'arme.
 - Boutique : pas de flou d'arrière-plan ni de transition (clignotait sur le canvas 3D), textes réécrits seulement s'ils
   changent, curseur déplacé directement par les événements souris (gain 2,2) et testé sur des rectangles mesurés à l'ouverture.
-- Armes au sol (game/drops.js, Compétitif) : X lance l'arme en main (refusé si c'est la seule), les morts lâchent leur
+- Armes au sol (game/drops.js ; hors Compétitif : weapon.md, « Weapons on the ground ») : X lance l'arme en main (refusé si c'est la seule), les morts lâchent leur
   principale (sinon le pistolet, le corps ne la tient plus), passer dessus la prend si l'emplacement est vide, E échange
   l'arme visée (cône ~30°, 2,6 m ; pas quand « Maintenir E » pose ou désamorce). Les munitions suivent l'arme
   (weapon.take). Bots : prennent en passant (1,6 m, hors combat) une arme si l'emplacement est vide ou si elle vaut
