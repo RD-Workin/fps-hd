@@ -97,7 +97,7 @@ export function menuMarkup() {
       <aside class="nv-panel">
         <div class="nv-ph"><h2></h2><p></p></div>
         <div class="nv-rows">
-          ${row('tdm ffa', 'Carte', seg('map', MAPS.map(m => [m.id, m.name])) + '<div class="nv-mapnote"></div>')}
+          ${row('sd tdm dom ffa gun', 'Carte', seg('map', MAPS.map(m => [m.id, m.name])) + '<div class="nv-mapnote"></div>')}
           ${row(TEAMS, 'Taille des équipes', seg('preset', [5, 6, 8, 10, 20, 40].map(n => [n, `${n} c ${n}`])) + '<div class="nv-perfwarn"></div>')}
           ${row('comp', 'Durée du match', seg('cformat', [[4, 'Court · 4'], [7, 'Standard · 7'], [13, 'Long · 13']]))}
           ${row('tdm', 'Score à atteindre', seg('tscore', [[3000, '3 000'], [5000, '5 000'], [7500, '7 500'], [10000, '10 000']]))}

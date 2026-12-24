@@ -15,18 +15,19 @@ const { chromium } = require('playwright');
   await p.goto(process.env.GAME_URL || 'http://localhost:5199/'); await p.waitForFunction(() => window.__ctx && !window.__ctx.loading, null, { timeout: 240000 });
   await ev(() => { __ctx.world.render = () => {}; }); // the menus are DOM: no software rendering while testing them
 
-  if (part === 'map') { // the small map: offered for tdm and ffa only, loaded by a page reload, with its own team sizes
+  if (part === 'map') { // the small map: offered for the modes made for it, loaded by a page reload, with its own team sizes
     const play = () => p.textContent('.nv-play'), loaded = () => ev(() => __ctx.world.map), presets = () => ev(() => [...document.querySelectorAll('[data-set=preset] button')].filter(b => !b.hidden).map(b => b.dataset.v).join());
     const load = async () => { await Promise.all([p.waitForNavigation({ waitUntil: 'commit' }), p.click('.nv-play')]); await p.waitForFunction(() => window.__ctx && !window.__ctx.loading, null, { timeout: 240000 }); await ev(() => { __ctx.world.render = () => {}; }); };
-    ok('no choice in Recherche & Destruction', !(await p.isVisible('[data-set=map]')));
+    for (const m of ['comp', 'ctf', 'zombie']) { await p.click(`.nv-modes [data-v=${m}]`); ok('no choice in ' + m, !(await p.isVisible('[data-set=map]'))); }
     await p.click('.nv-modes [data-v=tdm]'); ok('Port-Cassis first', await loaded() === 'port' && await play() === 'Jouer' && await presets() === '5,10,20,40');
     await p.click('[data-set=map] [data-v=ruines]'); ok('other map: loads first', await play() === 'Charger la carte' && await presets() === '5,6,8,10'); await shot('carte');
     await load(); ok('small map loaded, 6 v 6', await loaded() === 'ruines' && await play() === 'Jouer' && await ev(() => __ctx.game.mode === 'tdm' && __ctx.game.allyCount === 5 && __ctx.game.enemyCount === 6));
+    for (const m of ['sd', 'dom', 'gun', 'tdm']) { await p.click(`.nv-modes [data-v=${m}]`); ok(m + ' on the same map', await p.isVisible('[data-set=map]') && await play() === 'Jouer' && await p.evaluate(m => __ctx.game.mode === m, m)); }
     await p.click('.nv-play'); await p.waitForFunction(() => __ctx.game.started && !__ctx.paused, null, { timeout: 20000 }); ok('game started', true);
     await ev(() => document.exitPointerLock()); await p.waitForSelector('.nv-acts [data-act=modes]', { state: 'visible' }); await p.click('.nv-pause [data-act=modes]');
     await p.click('.nv-modes [data-v=ffa]'); ok('ffa on the same map, 19 bots at most', await play() === 'Jouer' && await ev(() => document.querySelector('[data-set=fbots]').max === '19'));
-    await p.click('.nv-modes [data-v=sd]'); ok('sd asks for Port-Cassis', await play() === 'Charger la carte');
-    await load(); ok('back on Port-Cassis, 4 + 1 v 5 kept', await loaded() === 'port' && await ev(() => __ctx.game.mode === 'sd' && __ctx.game.allyCount === 4 && __ctx.game.enemyCount === 5));
+    await p.click('.nv-modes [data-v=comp]'); ok('comp asks for Port-Cassis', await play() === 'Charger la carte');
+    await load(); ok('back on Port-Cassis, 4 + 1 v 5 kept', await loaded() === 'port' && await ev(() => __ctx.game.mode === 'comp' && __ctx.game.allyCount === 4 && __ctx.game.enemyCount === 5));
   }
   if (part === 'mouse') {
     await p.waitForTimeout(1000); await shot('accueil');

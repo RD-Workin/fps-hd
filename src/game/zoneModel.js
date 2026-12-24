@@ -9,12 +9,13 @@ const SEG = 96, WIDTH = 0.28, FLAG_LOW = 0.95, FLAG_HIGH = 2.1;
 
 // flat ribbon that follows the floor (steps, kerbs)
 function makeRing(z, floorAt) {
-  const pos = new Float32Array((SEG + 1) * 6), idx = [];
+  const pos = new Float32Array((SEG + 1) * 6), idx = []; let last = 0;
   for (let i = 0; i <= SEG; i++) {
     const a = i / SEG * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), m = z.radius - WIDTH / 2;
     const f = floorAt?.(z.center.x + c * m, z.center.z + s * m), y = f != null && Math.abs(f - z.center.y) < 1.6 ? f - z.center.y : 0;
     [z.radius - WIDTH, z.radius].forEach((r, k) => pos.set([c * r, y + 0.04, s * r], i * 6 + k * 3));
-    if (i < SEG) { const o = i * 2; idx.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); }
+    if (i && Math.abs(y - last) < 0.6) { const o = i * 2 - 2; idx.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); } // no ribbon up the side of a platform
+    last = y;
   }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(idx);
   const mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide });

@@ -675,9 +675,9 @@ export class Brain {
     if (this.spotCache.has('mids')) return this.spotCache.get('mids');
     const ch = this.ctx.world?.nav?.chokes;
     if (ch?.length) { // map chokes between the spawns, ordered by distance to the defenders' spawn
-      const d = this.spawnCenter('DEF'), a = this.spawnCenter('ATK'), zmin = Math.min(a.z, d.z) + 12, zmax = Math.max(a.z, d.z) - 12, sites = this.sites();
+      const d = this.spawnCenter('DEF'), a = this.spawnCenter('ATK'), k = this.axis(a, d), min = Math.min(a[k], d[k]) + 12, max = Math.max(a[k], d[k]) - 12, sites = this.sites();
       const near = p => sites.some(s => hd(p, s.center) < 70) && sites.every(s => hd(p, s.center) > s.radius + 6);
-      const res = ch.filter(([x, z]) => z > zmin && z < zmax && near({ x, z })).map(([x, z]) => ({ x, z, look: { x: a.x, z: a.z } }))
+      const res = ch.filter(([x, z]) => { const v = k === 'x' ? x : z; return v > min && v < max && near({ x, z }); }).map(([x, z]) => ({ x, z, look: { x: a.x, z: a.z } }))
         .sort((p, q) => hd(p, d) - hd(q, d)).slice(0, 6);
       if (res.length) { this.spotCache.set('mids', res); return res; }
     }
@@ -696,11 +696,13 @@ export class Brain {
   }
 
   // ------------------------------------------------------------ spot finding
+  // the way the map runs from one base to the other: 'z' on Port-Cassis, 'x' in the Ville en ruine
+  axis(a, d) { return Math.abs(a.x - d.x) > Math.abs(a.z - d.z) ? 'x' : 'z'; }
   // Entry points into a site: along the path from the attackers' spawn, 9-16 m before the site center
   entries(site) {
-    const nav = this.mgr.nav, a = this.spawnCenter('ATK'), res = [];
+    const nav = this.mgr.nav, a = this.spawnCenter('ATK'), side = this.axis(a, this.spawnCenter('DEF')) === 'x', res = [];
     for (const off of [0, -14, 14]) {
-      const path = nav.findPath(a.x + off, a.z, site.center.x, site.center.z); if (!path) continue;
+      const path = nav.findPath(a.x + (side ? 0 : off), a.z + (side ? off : 0), site.center.x, site.center.z); if (!path) continue;
       let acc = 0; for (let i = path.length - 1; i > 0; i--) {
         const d = hd(path[i], path[i - 1]); acc += d;
         if (acc > site.radius + 5) { res.push({ x: path[i - 1].x, z: path[i - 1].z }); break; }
@@ -733,6 +735,7 @@ export class Brain {
     if (this.guardCache.has(key)) return this.guardCache.get(key);
     const nav = this.mgr.nav, phys = this.ctx.physics, V = this.ctx.THREE.Vector3, cands = [];
     const target = new V(pos.x, (pos.y ?? this.fy(pos.x, pos.z)) + 0.5, pos.z);
+    const solid = this.ctx.game?.mode === 'dom' && !nav.isWalkable(pos.x, pos.z); // a zone around a tower: the spot must see the ground at its foot, not its middle
     // 'post' (attackers after the plant): further out (7-18 m), in cover, preferably on the far side of the bomb from the
     // retake, so the defenders must cross the open site under fire to reach it
     const post = side === 'post', th = post ? this.retakeDir(pos) : null;
@@ -740,6 +743,7 @@ export class Brain {
     for (let k = 0; k < 70; k++) {
       const p = nav.randomPointNear(pos.x, pos.z, post ? 18 : 12, Math.random, 1); if (!p) continue;
       const d = hd(p, pos); if (d < (side === 'def' ? 2.5 : post ? 7 : 4)) continue;
+      if (solid) { const f = nav.snap(pos.x + (p.x - pos.x) * 4 / d, pos.z + (p.z - pos.z) * 4 / d) || p; target.set(f.x, this.fy(f.x, f.z) + 1.2, f.z); }
       if (!phys.lineOfSight(new V(p.x, this.fy(p.x, p.z) + 1.2, p.z), target)) continue;
       const behind = post ? -((p.x - pos.x) * tx + (p.z - pos.z) * tz) / (tl * d) : 0;
       cands.push({ x: p.x, z: p.z, score: (nav.clearance(p.x, p.z) <= 3 ? 1.5 : 0) + (post ? (d > 9 && d < 16 ? 1 : 0) + behind * 1.2 : (d > 6 && d < 11 ? 1 : 0)) + Math.random() * 0.5 });

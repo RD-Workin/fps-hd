@@ -2,9 +2,10 @@
 
 `game.mode === 'dom'`. Déroulement, départs et réapparitions communs avec le Match à mort par équipe : `src/game/teamScore.js`.
 ## Règles
-- Demande de Romain (23 déc. 2026) : trois zones A, B et C à capturer sur Port-Cassis, qui rapportent des points tant qu'on les tient.
+- Demande de Romain (23 déc. 2026) : trois zones A, B et C à capturer, qui rapportent des points tant qu'on les tient.
 - A = Place de l'Église, B = Chantier naval (les lettres des sites de bombe, déjà peintes sur la carte), C = Médina, en haut du Grand Escalier.
   Données : `DOMINATION` dans `src/world/layout.js`, lues par `ctx.world.domination`.
+- Sur la Ville en ruine : A = Atelier ouest, B = Tour de l'horloge, C = Atelier est ([carte2.md](carte2.md)).
 - Une zone tenue = 1 point par seconde. Une élimination ne rapporte rien à l'équipe. Score cible 500 par défaut (250 à 1000 au menu),
   soit 4 min 30 à 6 min par partie. Pas de manches ni de limite de temps.
 - Prise : 5 s seul depuis une zone neutre, 10 s sur une zone ennemie (elle redevient d'abord neutre et ne paie plus). +50 % de vitesse par
