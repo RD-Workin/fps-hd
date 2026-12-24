@@ -1,0 +1,48 @@
+// Player profiles kept in this browser: localStorage 'nova.profiles' = { v, last: id, list: [profile] }.
+// profile = { id, name, created, played, xp, modes: { <mode>: counters }, weapons: { <id>: { kills, hs } }, recent: [match] }
+const LS = 'nova.profiles';
+export const NAME_MIN = 2, NAME_MAX = 16, PROFILES_MAX = 8;
+export const COUNTERS = ['matches', 'wins', 'kills', 'deaths', 'assists', 'hs', 'shots', 'hits', 'damage', 'time', 'obj', 'streak', 'wave'];
+export const MAXED = new Set(['streak', 'wave']); // best values, the others add up
+export const blank = () => Object.fromEntries(COUNTERS.map(k => [k, 0]));
+
+const num = v => (Number.isFinite(v) && v > 0 ? v : 0);
+const obj = v => (v && typeof v === 'object' ? v : {});
+// what is read back is never trusted: a damaged entry must not stop the game from starting
+function clean(p) {
+  if (!p || typeof p.id !== 'string' || typeof p.name !== 'string') return null;
+  const modes = {}, weapons = {};
+  for (const [m, c] of Object.entries(obj(p.modes))) modes[m] = Object.fromEntries(COUNTERS.map(k => [k, num(c?.[k])]));
+  for (const [w, c] of Object.entries(obj(p.weapons))) weapons[w] = { kills: num(c?.kills), hs: num(c?.hs) };
+  return { id: p.id, name: p.name.slice(0, NAME_MAX), created: num(p.created), played: num(p.played), xp: num(p.xp), modes, weapons, recent: Array.isArray(p.recent) ? p.recent.filter(r => r && typeof r === 'object').slice(0, 10) : [] };
+}
+function read() {
+  try { const d = obj(JSON.parse(localStorage.getItem(LS))); return { last: d.last, list: (Array.isArray(d.list) ? d.list : []).map(clean).filter(Boolean) }; } catch { return null; }
+}
+function write(data) { try { localStorage.setItem(LS, JSON.stringify({ v: 1, ...data })); return true; } catch { return false; /* private mode or full: the profile lives until the page closes */ } }
+
+export function createStore() {
+  const data = read() || { last: null, list: [] };
+  // Another tab may have saved since: start from what is stored now and only change the profile concerned.
+  const commit = change => { const now = read(); if (now) { change(now); write(now); } };
+  const put = p => d => { const i = d.list.findIndex(x => x.id === p.id); if (i < 0) d.list.push(p); else d.list[i] = p; };
+  return {
+    get list() { return data.list; },
+    get last() { return data.list.find(p => p.id === data.last) || null; },
+    // -> { name } cleaned, or { error } to show to the player. `self`: profile being renamed
+    check(raw, self = null) {
+      const name = String(raw ?? '').replace(/\s+/g, ' ').trim();
+      if ([...name].length < NAME_MIN) return { error: `Il faut au moins ${NAME_MIN} caractères.` };
+      if (name.length > NAME_MAX) return { error: `Pas plus de ${NAME_MAX} caractères.` };
+      if (data.list.some(p => p !== self && p.name.toLowerCase() === name.toLowerCase())) return { error: 'Ce pseudo est déjà pris par un autre profil.' };
+      return { name };
+    },
+    add(name) {
+      const p = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, created: Date.now(), played: 0, xp: 0, modes: {}, weapons: {}, recent: [] };
+      data.list.push(p); commit(put(p)); return p;
+    },
+    use(p) { data.last = p.id; commit(d => { d.last = p.id; }); },
+    save(p) { commit(put(p)); },
+    remove(p) { data.list = data.list.filter(x => x !== p); commit(d => { d.list = d.list.filter(x => x.id !== p.id); }); },
+  };
+}

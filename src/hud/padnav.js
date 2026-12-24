@@ -3,15 +3,15 @@
 // On a slider ← → change the value. Reads ctx.gamepad.nav (edge-triggered, core/gamepad.js).
 export function createPadNav(ctx, root, h) {
   // where the focus starts on each page
-  const START = { home: '.nv-play, .nv-acts .go', arms: '.nv-wlist .on', keys: '.nv-mouse input', opts: '.nv-tabs .on' };
+  const START = { home: '.nv-play, .nv-acts .go', arms: '.nv-wlist .on', career: '.nv-career .acts button', keys: '.nv-mouse input', opts: '.nv-tabs .on' };
   let focus = null;
   const shown = el => el.offsetParent !== null && getComputedStyle(el).visibility !== 'hidden';
   function layer() {
-    return root.querySelector('.nv-sb-end.on') || root.querySelector('.nv-menu.on');
+    return root.querySelector('.nv-gate.on') || root.querySelector('.nv-sb-end.on') || root.querySelector('.nv-menu.on');
   }
   function items() {
     const L = layer(); if (!L) return [];
-    return [...L.querySelectorAll('button, input[type=range]')].filter(el => !el.disabled && shown(el));
+    return [...L.querySelectorAll('button, input[type=range], input[type=text]')].filter(el => !el.disabled && shown(el));
   }
   function setFocus(el) {
     focus?.classList.remove('nv-pf'); focus = el;
@@ -22,7 +22,7 @@ export function createPadNav(ctx, root, h) {
   }
   function move(dir) {
     const list = items(); if (!list.length) return;
-    if (!focus || !list.includes(focus)) { setFocus(list.find(e => e.matches(START[h.page()] || START.home)) || list[0]); return; }
+    if (!focus || !list.includes(focus)) { setFocus(list.find(e => e.matches('.nv-gate .ok, .nv-gate [data-id]')) || list.find(e => e.matches(START[h.page()] || START.home)) || list[0]); return; }
     const r0 = focus.getBoundingClientRect(), cx = r0.left + r0.width / 2, cy = r0.top + r0.height / 2;
     const vert = dir === 'up' || dir === 'down';
     let best = null, bs = Infinity;
@@ -59,9 +59,9 @@ export function createPadNav(ctx, root, h) {
       const range = focus?.type === 'range';
       for (const d of ['up', 'down', 'left', 'right']) if (n[d]) { if (range && (d === 'left' || d === 'right')) nudge(focus, d === 'left' ? -1 : 1); else move(d); }
       if (n.a) { if (!focus) move('down'); else if (!range) focus.click(); }
-      if (n.lb || n.rb) { h.tab(n.lb ? -1 : 1); if (focus && !items().includes(focus)) setFocus(null); if (!focus) move('down'); }
+      if ((n.lb || n.rb) && !h.modal()) { h.tab(n.lb ? -1 : 1); if (focus && !items().includes(focus)) setFocus(null); if (!focus) move('down'); }
       if (n.b) h.back();
-      if (n.menu) h.play();
+      if (n.menu && !h.modal()) h.play();
     },
   };
 }
