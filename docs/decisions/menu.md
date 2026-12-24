@@ -13,7 +13,7 @@ Demande de Romain (déc. 2026) : menu d'accueil incompréhensible, le refaire en
 - Une ligne de réglage : `row(modes, libellé, contrôle, { adv, live })`. `adv` = modes où elle est sous « Plus d'options » ;
   `live` = visible aussi en pause, car appliquée tout de suite.
 - Nouveau mode : une entrée dans `MODES`, ses lignes `row`, une image `public/assets/ui/modes/<id>.jpg`.
-- Ligne « Carte » (Match à mort par équipe, Mêlée générale) : voir [carte2.md](carte2.md). « Jouer » devient « Charger la carte » si besoin.
+- Ligne « Carte » (Recherche & Destruction, Match à mort par équipe, Domination, Mêlée générale, Course aux armes) : voir [carte2.md](carte2.md). « Jouer » devient « Charger la carte » si besoin.
 - États main / pause / end. « Changer de mode » en pause revient à l'accueil sans perdre la partie (« Reprendre la partie en cours »
   remet le mode de cette partie). « Recommencer » demande un second clic.
 - Actions des boutons : `data-act`, traitées par `menuAct` (index.js). Menu ouvert : `body.nv-menuopen` cache l'affichage de jeu.

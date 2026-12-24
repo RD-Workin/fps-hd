@@ -1,13 +1,14 @@
 # Ville en ruine (carte 2) : décisions
 
-Petite carte nerveuse pour Match à mort par équipe et Mêlée générale : 80 × 60 m, 8 à 16 joueurs, 20 au plus. Plan validé par le
+Petite carte nerveuse pour Recherche & Destruction, Match à mort par équipe, Domination, Mêlée générale et Course aux armes : 80 × 60 m, 8 à 16 joueurs, 20 au plus. Plan validé par le
 joueur, une étape à la fois : 1 version grise (faite), 2 thème (ville en ruine, une rue témoin : la Ruelle ouest), 3 modèles,
-4 objectifs, 5 bots. Rue témoin validée le 24/12/2026.
+4 objectifs, 5 bots. Étapes 1 à 3 validées ; la Recherche & Destruction a été
+ajoutée à l'étape 4 par le joueur (24/12/2026).
 Le thème a été choisi par le joueur parmi six maquettes (24/12/2026) ; il remplace le néon prévu au départ.
 
 ## Choix de la carte (`src/world/maps/index.js`)
 - Une seule source : le réglage du menu (`nova.hud` : `mode` + `map`). `mapFor(mode, choix)` donne la carte jouée ; les modes sans
-  version ici (bombe, drapeau, armes, zombies) restent sur Port-Cassis. `?carte=ruines` force la carte pour les tests.
+  version ici (Compétitif, drapeau, Zombies) restent sur Port-Cassis. `?carte=ruines` force la carte pour les tests.
 - Les données du monde sont lues une fois au chargement : changer de carte recharge la page. Le bouton « Jouer » devient « Charger la
   carte » quand la carte voulue n'est pas celle qui est chargée, donc parcourir les modes ne recharge rien.
 - Seule la carte choisie est téléchargée : `boot.js` précharge les gros fichiers de Port-Cassis seulement pour elle.
@@ -41,6 +42,21 @@ Le thème a été choisi par le joueur parmi six maquettes (24/12/2026) ; il rem
 - Repère central : la tour de l'horloge (14 m), visible de presque partout.
 - Charge par image, 24 vues au hasard, qualité haute (médianes) : 161 appels de dessin et 0,65 M de triangles, contre 421 et
   1,07 M pour Port-Cassis. Fluidité jamais mesurée sur une vraie carte graphique.
+
+## Objectifs (étape 4, données dans `maps/ruins.js`)
+- Domination : A et C dans les deux Ateliers, à égalité par symétrie. B entoure la tour de l'horloge, au centre exact (rayon 7 m) : la rue
+  et le Perchoir comptent. L'ancien point de la Place (0, 8) était plus près d'une des bases. Le centre de B est dans la tour :
+  `guardAround` vise donc le sol au pied de la tour, sinon les gardes vont tous au centre. Départs : ceux des bases.
+- Recherche & Destruction : A = Atelier est, B = Voie nord, sous les fenêtres de la Galerie. Défenseurs à 24 et 33 m de marche,
+  attaquants à 65 et 69 m. Avec les sites dans les deux Halls (distances égales, comme sur Port-Cassis), l'attaque ne gagnait que
+  15 manches sur 48. Rayon de B 4,5 m : il s'arrête au mur de la Galerie, on ne pose pas la bombe à l'étage.
+- Les lettres A et B (`maps/sitemarks.js`) ne sont visibles qu'en Recherche & Destruction : en Domination, l'Atelier est s'appelle C.
+- Routes d'attaque et postes de défense calculés par les bots (`autoRoutes`, `holdSpots`). Le brain suit l'axe d'une base à l'autre
+  (`axis`) : x ici, z sur Port-Cassis.
+- Bots seuls : Domination 15 victoires de l'attaque sur 26 en 6 c 6 et 6 sur 12 en 10 c 10, parties de 4 à 6 min ; bombe 25 manches
+  sur 54 en 6 c 6 et 34 sur 72 en 10 c 10, posée une manche sur deux.
+- Réapparitions en vue d'un ennemi (120 s) : 0 sur 114 en Domination, 2 sur 89 en Course aux armes.
+- Pour l'étape 5 : un bot peut rester 3 s contre le montant de la porte ouest de l'Atelier est quand son poste est juste derrière.
 
 ## Mesures (`scripts/maps/smallmap.cjs`, `scripts/bots/spread.cjs`, `stuck.cjs` avec `?carte=ruines`)
 - 0 zone isolée, 0 accrochage sur 500 trajets (20 km) avec le corps du joueur, 0 bot bloqué sur 150 s dans chaque mode.

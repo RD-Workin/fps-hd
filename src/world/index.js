@@ -27,6 +27,7 @@ import { buildShots, loadFit, applyFit } from './shots.js';
 import { releaseHidden, prewarm } from './gpuMemory.js';
 import { ALT, MAP } from './maps/index.js';
 import { buildRuins } from './maps/ruinslook.js';
+import { buildSiteMarks } from './maps/sitemarks.js';
 
 export function createWorld(ctx) {
   const { scene, physics, renderer } = ctx;
@@ -103,6 +104,7 @@ export function createWorld(ctx) {
   const GB = { minX: -82, maxX: 82, minZ: -66, maxZ: 66 };
   const groundMat = groundMaterial(Tx, groundMask(T, navColliders, GB), GB);
   if (other) { scene.add(...other.meshes); const b = other.bulbs.mesh(MAT.glow, { cast: false }); b.name = 'world_glow'; scene.add(b); K.lights.push(...other.lights); }
+  const siteMarks = other ? buildSiteMarks(ALL_SITES, MAT.decal) : null; if (siteMarks) { scene.add(siteMarks); noAO.push(siteMarks); }
   for (const k in G) {
     if (!G[k].p.length) continue;
     const m = G[k].mesh(k === 'groundTop' ? groundMat : MAT[k], { cast: k !== 'decal' && k !== 'glow' && k !== 'groundTop', receive: true });
@@ -319,6 +321,7 @@ export function createWorld(ctx) {
       return gMask && gMask.at(p.x, p.z) < 0.5 ? 'dirt' : 'concrete';
     },
     update(dt) {
+      if (siteMarks) siteMarks.visible = ctx.game?.mode === 'sd';
       night.update(dt);
       weather.update(dt);
       hdProps?.userData.update?.(ctx.camera.position, dt);

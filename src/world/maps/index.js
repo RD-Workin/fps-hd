@@ -8,7 +8,7 @@ import { RUINS } from './ruins.js';
 // modes: the game modes a map is made for (absent = all). teams: its own team sizes (players per side), ffa: opponents.
 export const MAPS = [
   { id: 'port', name: 'Port-Cassis' },
-  { id: 'ruines', name: 'Ville en ruine', modes: ['tdm', 'ffa'], teams: { presets: [5, 6, 8, 10], max: 10 }, ffaMax: 19, data: RUINS },
+  { id: 'ruines', name: 'Ville en ruine', modes: ['sd', 'tdm', 'dom', 'ffa', 'gun'], teams: { presets: [5, 6, 8, 10], max: 10 }, ffaMax: 19, data: RUINS },
 ];
 export const LS_HUD = 'nova.hud';
 const known = id => MAPS.some(m => m.id === id);

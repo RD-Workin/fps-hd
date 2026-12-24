@@ -1,4 +1,5 @@
-// « Ville en ruine », the small map for Match à mort par équipe and Mêlée générale: 80 x 60 m, 8 to 16 players (20 at most).
+// « Ville en ruine », the small map for Recherche & Destruction, Match à mort par équipe, Domination, Mêlée générale and
+// Course aux armes: 80 x 60 m, 8 to 16 players (20 at most).
 // Same cell codes as layout.js. Everything is described for the west half, then turned by 180 degrees around the centre:
 // both sides have exactly the same routes. Look: maps/ruinslook.js.
 // Plan, measures and rules: docs/decisions/carte2.md. The measures are checked by scripts/maps/smallmap.cjs.
@@ -59,10 +60,17 @@ export const RUINS = {
   LIGHT: { elev: 34, az: 238, fog: 0xcdb999, haze: 0.0075 }, // late afternoon; the dust is thick on the skyline, thin in the streets (a sand-coloured soldier must stand out at 30 m)
 
   GX0, GZ0, GW, GH, BOUNDS, CARVES, WALLS, COVERS, SPAWNS, LABELS,
-  // The modes with a bomb, flags or zones are not played here yet (maps/index.js `modes`). The game modules still expect
-  // them to exist, so they get plain walkable points of the map.
-  SITES: [{ name: 'A', x: -20, z: -11, radius: 5, zone: 'Atelier ouest' }, { name: 'B', x: 20, z: 11, radius: 5, zone: 'Atelier est' }],
-  DOMINATION: [{ name: 'A', x: -20, z: -11, radius: 5, zone: 'Atelier ouest' }, { name: 'B', x: 0, z: 8, radius: 5, zone: 'Place' }, { name: 'C', x: 20, z: 11, radius: 5, zone: 'Atelier est' }],
+  // B turns around the clock tower: the exact centre, so neither side is closer. Its middle is inside the tower (floor 0):
+  // the street and the Perchoir (+1.5 m) both count. A and C fit inside the walls of their Atelier.
+  DOMINATION: [{ name: 'A', x: -20, z: -14, radius: 5, zone: 'Atelier ouest' }, { name: 'B', x: 0, z: 0, radius: 7, zone: 'Tour de l’horloge' }, { name: 'C', x: 20, z: 14, radius: 5, zone: 'Atelier est' }],
+  // Recherche & Destruction: both sites on the defenders' side (24 and 33 m from their base, 65 and 69 m for the attackers).
+  // The radius of B stops at the wall of the Galerie, so the bomb cannot be planted upstairs. marks: painted letters,
+  // [x, height, z, size, facing] on the ground (up) or on a wall, shown in this mode only (maps/sitemarks.js).
+  SITES: [
+    { name: 'A', x: 20, z: 14, radius: 5, zone: 'Atelier est', marks: [[18.3, 0, 16.4, 2.6, 'up'], [25.6, 1.9, 8, 1.6, '+z'], [17.6, 1.9, 20, 1.6, '-z']] },
+    { name: 'B', x: 18, z: -20.4, radius: 4.5, zone: 'Voie nord', marks: [[20.4, 0, -20.4, 2.6, 'up'], [20.4, 2.1, -24, 1.8, '+z'], [16, 2.1, -16, 1.6, '-z']] },
+  ],
   NAV: { routes: { A: [], B: [] }, holds: { A: [], B: [] }, chokes: [[-24, 5], [24, -5], [-24, -21.5], [24, 21.5], [-3, -14], [3, 14], [-10, 3], [10, -3]] },
+  // not played here, but the game modules expect the bases to exist
   CTF: { bases: { ATK: [-35, 0], DEF: [35, 0] }, lanes: [] },
 };

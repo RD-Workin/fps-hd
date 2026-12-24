@@ -17,7 +17,7 @@ const { chromium } = require('playwright');
   await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await p.waitForFunction(() => window.__ctx?.bots && window.__ctx.game, null, { timeout: 120000 });
   await p.evaluate(() => { window.__ctx.world.render = () => {}; });
-  await p.waitForFunction(() => window.__ctx.world.hiddenRoots, null, { timeout: 180000 }); // HD map props and their colliders
+  await p.waitForFunction(() => window.__ctx.world.hiddenRoots || window.__ctx.world.map !== 'port', null, { timeout: 180000 }); // HD map props and their colliders
   if (process.env.TRACE) await p.evaluate(require('fs').readFileSync(process.env.TRACE, 'utf8'));
   const r = await p.evaluate(async ([mode, side, secs, level, seed]) => {
     let s = seed * 7919 + 13; Math.random = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
