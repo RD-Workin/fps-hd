@@ -323,7 +323,7 @@ export class Bot {
       dest = null; faceMove = false; // stand and throw
     } else if (!locked) {
       if (engaged) {
-        const tp = this.target.position, dist = tp.distanceTo(this.position);
+        const tp = this.target.position, dist = tp.distanceTo(this.position), reach = ctx.world?.nav?.reach ?? 1; // small map: the same moves, closer
         look = tp;
         const needCover = (this.health < S.coverHp || (S.coverOnReload && this.reloadT >= 0)) && !goal?.noCover;
         const pushing = goal?.push && Math.hypot(goal.x - this.position.x, goal.z - this.position.z) > (goal.tol ?? 1);
@@ -331,19 +331,19 @@ export class Bot {
         else if (!needCover) this.cover = null;
         else if (t > this.coverUntil) { this.cover = this.mgr.findCover(this, tp); this.coverUntil = t + (this.cover ? 4 : 1); this.recoverUntil = t + S.recover; }
         // long-range duel and the spot is already full of team-mates: keep going, weapon on the enemy, instead of joining the line
-        const full = !pushing && !needCover && goal && dist > (goal.spread ? 16 : 30) && this.weapon !== 'sniper' && this.crowdedSpot(t) && Math.hypot(goal.x - this.position.x, goal.z - this.position.z) > (goal.tol ?? 1) + 1;
+        const full = !pushing && !needCover && goal && dist > (goal.spread ? 16 : 30 * reach) && this.weapon !== 'sniper' && this.crowdedSpot(t) && Math.hypot(goal.x - this.position.x, goal.z - this.position.z) > (goal.tol ?? 1) + 1;
         if (full) { dest = goal; speed = D.tac; faceMove = false; }
         if (pushing || full) { /* keep moving */ } else if (needCover && this.cover) {
           dest = this.cover; speed = D.run; faceMove = false;
           if (Math.hypot(this.cover.x - this.position.x, this.cover.z - this.position.z) < 0.6) { dest = null; crouch = true; this.coverUntil = Math.min(this.coverUntil, t + 0.8); } // still seen there: another one
         } else {
           // strafe (A-D) with random switching, crouch-spray at range
-          if ((this.strafeT -= dt) <= 0) { const room = this.roomSide(tp); this.strafeT = room ? rand(0.8, 1.4) : rand(0.35, 1.0); this.strafeDir = goal?.stand || Math.random() < S.standStill ? 0 : room || (Math.random() < 0.5 ? -1 : 1); if (dist > 16 && Math.random() < S.crouchSpray) this.crouchUntil = t + rand(0.8, 2); }
+          if ((this.strafeT -= dt) <= 0) { const room = this.roomSide(tp); this.strafeT = room ? rand(0.8, 1.4) : rand(0.35, 1.0); this.strafeDir = goal?.stand || Math.random() < S.standStill ? 0 : room || (Math.random() < 0.5 ? -1 : 1); if (dist > 16 * reach && Math.random() < S.crouchSpray) this.crouchUntil = t + rand(0.8, 2); }
           crouch = t < this.crouchUntil;
           if (!crouch && this.strafeDir) {
             const dx = tp.x - this.position.x, dz = tp.z - this.position.z, n = Math.hypot(dx, dz) || 1;
             let sx = -dz / n * this.strafeDir, sz = dx / n * this.strafeDir;
-            if (dist > 28) { sx += dx / n * 0.6; sz += dz / n * 0.6; } // close distance a bit
+            if (dist > 28 * reach) { sx += dx / n * 0.6; sz += dz / n * 0.6; } // close distance a bit
             const nav = this.mgr.nav;
             if (nav && !nav.isWalkable(this.position.x + sx * 0.9, this.position.z + sz * 0.9, this.position.y)) { this.strafeDir *= -1; sx = -sx; sz = -sz; }
             dest = { x: this.position.x + sx * 2, z: this.position.z + sz * 2, direct: true }; speed = D.walk; faceMove = false;
@@ -403,6 +403,13 @@ export class Bot {
     this.onGround = ctx.physics.moveActor(this.position, this.velocity, dt, this.radius, this.height).onGround;
     this.moveSpeed = Math.hypot(this.velocity.x, this.velocity.z);
     this.crouching = crouch; this.height += ((crouch ? 1.3 : 1.8) - this.height) * (1 - Math.exp(-dt * 10));
+    // caught on the edge of a door: wants to walk and does not move. Back to the middle of its nav cell, always clear of the walls
+    if (dest && !locked && !dest.direct && want.lengthSq() > 1 && this.moveSpeed < 0.3 && this.onGround) {
+      if ((this.snagT = (this.snagT || 0) + dt) > 0.4) {
+        this.snagT = 0; const nav = this.mgr.nav, i = nav.index(this.position.x, this.position.z), x = nav.centerX(i), z = nav.centerZ(i);
+        if (Math.hypot(x - this.position.x, z - this.position.z) > 0.05) this.escape = { x, z, direct: true, until: t + 0.25 };
+      }
+    } else this.snagT = 0;
     // stuck detection
     if (dest && !locked) {
       this.stuckT += dt;

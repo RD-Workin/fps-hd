@@ -11,7 +11,7 @@ const PLAYER = 12;     // m outside the ring: the human player counts as one of 
 
 export class ZonePlay {
   constructor(brain) { this.brain = brain; this.reset(); }
-  reset() { this.aim = new Map(); this.job = new Map(); this.trips = new Map(); this.posts = new Map(); this.rings = new Map(); }
+  reset() { this.aim = new Map(); this.job = new Map(); this.trips = new Map(); this.posts = new Map(); this.rings = new Map(); this.guards = new Map(); }
 
   assign(bots, team) {
     const { ctx, lanes, mgr } = this.brain, zones = ctx.game.zones || []; lanes.build();
@@ -110,10 +110,18 @@ export class ZonePlay {
     this.posts.set(b, p); return p.s;
   }
 
+  // where to keep a zone from: cover around it, and the map's firing posts that watch it
+  guard(z) {
+    const B = this.brain, base = B.guardAround(z.center, 'def'), posts = B.ctx.world?.nav?.posts; if (!posts) return base;
+    let G = this.guards.get(z.name); if (G?.base === base) return G.list;
+    G = { base, list: [...base, ...posts.filter(p => hd(p, z.center) > z.radius && hd(p, z.center) < z.radius + 14 && hd(p.look, z.center) < z.radius + 3)] };
+    this.guards.set(z.name, G); return G.list;
+  }
+
   play(list, s) {
     if (!list.length) return;
     const { z } = s, c = z.center, take = !s.mine || s.attacked, threat = s.near.length ? s.near.reduce((a, b) => (hd(b, c) < hd(a, c) ? b : a)) : null;
-    const guard = this.brain.guardAround(c, 'def');
+    const guard = this.guard(z);
     const away = p => { const dx = p.x - c.x, dz = p.z - c.z, L = Math.hypot(dx, dz) || 1; return { x: p.x + dx / L * 12, z: p.z + dz / L * 12 }; }; // watch the streets, not the flag
     list.sort((a, b) => hd(a.position, c) - hd(b.position, c)).forEach((b, i) => {
       this.trips.delete(b);
