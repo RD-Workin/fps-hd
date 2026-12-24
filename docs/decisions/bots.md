@@ -208,11 +208,12 @@ model.js (procedural soldier), nav.js (grid A*, `node src/bots/navtest.mjs`), se
 - **Reprise du site** : les défenseurs se regroupent en 1 à 3 points sur des rues différentes, puis entrent ensemble (`squads.retake`).
 - **Venger** (`roles.onKill`) : les deux coéquipiers les plus proches foncent sur la place du tireur pendant 4 s (`skill.trade` : 30 / 80 / 100 %).
 - **Mesures** (`tactics.cjs`, avant / après, mêmes graines, bots seuls ; vengée = le tueur tombe en moins de 4 s) :
-  | | Port 20c20 (8 parties) | Port 10c10 (4) | Ruine 10c10 (8) | Ruine 6c6 (4) |
+  | | Port 20c20 (8 parties) | Port 10c10 (4) | Ruine 10c10 (12 avant, 20 après) | Ruine 6c6 (4) |
   |---|---|---|---|---|
-  | temps en tas (4 coéquipiers ou plus à < 8 m) | 6,1 → 2,7 % | 0,4 → 0,0 % | 5,3 → 3,9 % | 0,9 → 0,6 % |
-  | morts vengées | 11,9 → 15,2 % | 11,0 → 13,3 % | 16,6 → 19,1 % | 15,8 → 19,1 % |
-  | morts sans coéquipier à < 15 m | 24 → 26 % | 37 → 42 % | 25 → 27 % | 30 → 35 % |
-  | manches ATK | 9 / 27 → 14 / 27 | 9 / 18 → 12 / 20 | 20 / 41 → 15 / 36 | 12 / 23 → 13 / 25 |
-  Prix de l'étalement : un peu plus de morts isolées. Sur « Ville en ruine », les tas restants sont à la sortie de la base des attaquants. Calcul stable
+  | temps en tas (4 coéquipiers ou plus à < 8 m) | 6,1 → 2,7 % | 0,4 → 0,0 % | 5,1 → 3,3 % | 0,9 → 0,6 % |
+  | morts vengées | 11,9 → 15,2 % | 11,0 → 13,3 % | 17,7 → 18,1 % | 15,8 → 19,1 % |
+  | morts sans coéquipier à < 15 m | 24 → 26 % | 37 → 42 % | 24 → 26 % | 30 → 35 % |
+  | manches ATK | 9 / 27 → 14 / 27 | 9 / 18 → 12 / 20 | 31 / 62 → 37 / 92 | 12 / 23 → 13 / 25 |
+  Prix de l'étalement : un peu plus de morts isolées, et l'attaque passe de 50 à 40 % des manches sur « Ville en ruine » 10c10. Essayé : un
+  3e garde près de la bombe posée y donne 60 à 65 % à l'attaque et ramène des tas (4,2 à 4,4 %) ; on reste à deux. Sur « Ville en ruine », les tas restants sont à la sortie de la base des attaquants. Calcul stable
   (2,7 → 2,6 ms par image en 20c20).
