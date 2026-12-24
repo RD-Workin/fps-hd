@@ -9,6 +9,7 @@ import { createWeapon } from './weapon/index.js';
 import { createBots } from './bots/index.js';
 import { createGame } from './game/index.js';
 import { createStreaks } from './game/streaks.js';
+import { createCareer } from './career/index.js';
 import { createHud } from './hud/index.js';
 import { createAudio } from './audio/index.js';
 import { createGrenades } from './grenades/index.js';
@@ -61,6 +62,7 @@ ctx.game = createGame(ctx);       // Search & Destroy rules
 createStreaks(ctx);               // kill streak rewards: ctx.streaks, ctx.drone, ctx.supply, ctx.strike, ctx.nuke
 ctx.grenades = createGrenades(ctx); // smoke + flash grenades (player keys G / T, bots use them too)
 ctx.audio = createAudio(ctx);     // Web Audio: weapon, steps, bomb, UI (mute: M)
+ctx.career = createCareer(ctx);   // profiles, XP and levels, combat statistics (after the game: reads its results)
 ctx.hud = createHud(ctx);         // DOM HUD, minimap, hitmarkers, menus
 
 ctx.refreshActors = () => { ctx.actors = [ctx.player, ...ctx.bots.list]; };

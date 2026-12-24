@@ -17,6 +17,7 @@ import { createStreaksHud } from './streaks.js';
 import { createNukeHud } from './nuke.js';
 import { createFastForward } from './fastforward.js';
 import { foes } from '../core/teams.js';
+import { createCareerUi } from './career.js';
 import { createMenu, menuMarkup, modeName } from './menu.js';
 import { LS_HUD as LS_KEY, MAP, FORCED, mapFor, reloadMap } from '../world/maps/index.js';
 
@@ -164,7 +165,7 @@ export function createHud(ctx) {
   const extra = new Map(), hurtBy = new Map();
   const ex = a => { let e = extra.get(a); if (!e) extra.set(a, e = { assists: 0, hs: 0 }); return e; };
   const hurt = (att, vic) => { if (!att || !vic || att === vic) return; let s = hurtBy.get(vic); if (!s) hurtBy.set(vic, s = new Set()); s.add(att); };
-  ev.on('weapon:hit', ({ actor } = {}) => hurt(ctx.player, actor));
+  ev.on('weapon:hit', ({ actor, killed } = {}) => { if (!killed) hurt(ctx.player, actor); }); // emitted after 'actor:killed': a kill must not count as a wound for the victim's next life
   ev.on('bot:fire', ({ bot, hit, target } = {}) => { if (hit) hurt(bot, target); });
   ev.on('round:start', ({ round } = {}) => { hurtBy.clear(); if ((round ?? ctx.game?.round) === 1) extra.clear(); });
 
@@ -317,9 +318,12 @@ export function createHud(ctx) {
     E.padSt.classList.toggle('ok', !!g?.connected);
   }
   ev.on('gamepad:connected', reflectPad); ev.on('gamepad:disconnected', reflectPad);
-  const menu = createMenu(ctx, root, { act: menuAct, reflectPad });
+  let career = null;
+  const menu = createMenu(ctx, root, { act: menuAct, reflectPad, career: () => career?.render() });
+  career = createCareerUi(ctx, root, { modeName });
   const padNav = createPadNav(ctx, root, { page: () => menu.page, tab: d => menu.cycle(d),
-    back: () => { if (E.sbEnd.classList.contains('on')) pinEnd(false); else if (menu.page !== 'home') menu.goto('home'); else if (menuMode === 'pause') menuAct('resume'); },
+    modal: () => career.open,
+    back: () => { if (career.open) career.back(); else if (E.sbEnd.classList.contains('on')) pinEnd(false); else if (menu.page !== 'home') menu.goto('home'); else if (menuMode === 'pause') menuAct('resume'); },
     play: () => menuAct(menuMode === 'pause' ? 'resume' : menuMode === 'end' ? 'replay' : 'play') });
   E.side.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { settings.side = v; save(settings); applySettings(); if (ctx.game?.started) toast('Camp appliqué à la prochaine partie'); } });
   E.skill.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { settings.skill = b.dataset.v; save(settings); applySettings(); if (ctx.game?.started) toast(`Difficulté des ennemis : ${b.textContent}`); } });
@@ -395,6 +399,7 @@ export function createHud(ctx) {
         [me.shots ? Math.round(me.hits / me.shots * 100) + '%' : '—', 'Précision'], isGun() ? [Math.round(p?.stats?.damage || 0), 'Dégâts infligés'] : [p?.stats?.score ?? kills * 100, 'Score'],
       ];
       E.statgrid.innerHTML = cells.map(([v, l]) => `<div class="nv-stat"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
+      career.xpPanel();
     }
   }
   let endWon = false, endNuke = false;
@@ -436,7 +441,7 @@ export function createHud(ctx) {
     else if (zmode()) banner('lose', 'FIN DE PARTIE', 'SUBMERGÉS', `Vague <b>${ctx.game?.zombie?.wave ?? 0}</b> · <b>${ctx.game?.zombie?.kills ?? 0}</b> zombies éliminés`, 3.2, true);
     else banner(weWon ? 'win' : 'lose', 'FIN DU MATCH', weWon ? 'VICTOIRE' : 'DÉFAITE', `Score final <b>${ctx.game?.score?.us ?? 0} — ${ctx.game?.score?.them ?? 0}</b>${endNuke ? ' · <b>NUKE</b>' : ''}`, 3.2, true);
   }
-  showMenu('main');
+  showMenu('main'); career.start();
 
   // ---------------------------------------------------------------- feedback: hitmarkers, kills, points
   const anim = (el, frames, opts) => { try { return el.animate(frames, opts); } catch { return null; } };
@@ -551,6 +556,7 @@ export function createHud(ctx) {
     E.banner.querySelector('.s').innerHTML = b.s || '';
     void E.banner.offsetWidth; E.banner.classList.add('on'); bOn = true; bTimer = b.dur;
   }
+  ev.on('career:level', ({ level, rank }) => toast(`Niveau ${level} — ${rank}`, 'gold'));
   ev.on('hud:toast', ({ text: t } = {}) => t && toast(t));
   ev.on('round:start', ({ round, playerTeam, mode } = {}) => {
     const g = ctx.game, atk = (playerTeam || ctx.player?.team) === 'ATK';

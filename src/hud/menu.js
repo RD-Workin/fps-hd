@@ -2,11 +2,13 @@
 // saving, applying to the game) stay in hud/index.js, which finds its controls through [data-set]. See docs/decisions/menu.md.
 //   JOUER      modes on the left, the selected mode's picture behind, its settings and the big JOUER button on the right
 //   ARMES      primary weapon used in every mode except Compétitif and Course aux armes (ctx.weapon.loadout)
+//   CARRIÈRE   level and combat statistics of the profile (hud/career.js)
 //   COMMANDES  mouse settings + every key, click to rebind
 //   RÉGLAGES   image / crosshair / gamepad / sound
 import './menu.css';
 import { ICONS } from './icons.js';
 import { WEAPONS } from '../weapon/index.js';
+import { careerPage, careerChip, profileGate } from './career.js';
 import { MAPS, MAP, mapFor } from '../world/maps/index.js';
 
 const ASSET = f => `${import.meta.env?.BASE_URL ?? './'}assets/ui/${f}`;
@@ -56,10 +58,12 @@ export function menuMarkup() {
     <nav class="nv-nav">
       <button data-page="home" class="on"><span>Jouer</span></button>
       <button data-page="arms">Armes</button>
+      <button data-page="career">Carrière</button>
       <button data-page="keys">Commandes</button>
       <button data-page="opts">Réglages</button>
     </nav>
     <kbd class="nv-pk">RB</kbd>
+    ${careerChip}
     <button class="nv-mute nv-menu-mute" data-sfx title="Couper le son (M)" aria-label="Couper le son">${ICONS.speaker}</button>
   </header>
 
@@ -82,6 +86,7 @@ export function menuMarkup() {
         <div class="nv-end">
           <div class="nv-result"><h1 class="r"></h1><div class="fs nv-num"><span class="u">0</span><span class="sep">—</span><span class="t">0</span></div><div class="note"></div></div>
           <div class="nv-statgrid"></div>
+          <div class="nv-xpwon" hidden></div>
           <div class="nv-acts">
             <button class="go" data-act="replay">Rejouer</button>
             <button data-act="scores" data-sfx>Tableau des scores</button>
@@ -132,6 +137,8 @@ export function menuMarkup() {
         <div class="nv-wsec"></div>
       </div>
     </section>
+
+    ${careerPage}
 
     <section class="nv-page nv-keysp" data-page="keys">
       <div class="nv-mouse">
@@ -184,11 +191,12 @@ export function menuMarkup() {
 
   <footer class="nv-mfoot"><span class="kb"><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> naviguer</span><span class="kb"><kbd>Entrée</kbd> choisir</span><span class="kb bk"><kbd>Échap</kbd> retour</span>
     <span class="pd"><kbd>A</kbd> choisir</span><span class="pd bk"><kbd>B</kbd> retour</span><span class="pd"><kbd>Menu</kbd> jouer</span><div class="nv-note" role="status"></div></footer>
+  ${profileGate}
   <div class="nv-sb nv-sb-end"><div class="hd"><h2>TABLEAU FINAL</h2><div class="meta"></div><button class="nv-sb-x" data-sfx title="Fermer (Échap)">✕</button></div><div class="tb"></div><div class="nv-sb-leg">É éliminations · A assistances · M morts · TÊTE éliminations à la tête · DÉG dégâts infligés · <span class="obj">OBJ poses + désamorçages</span> · MVP manches MVP</div></div>
 </div>`;
 }
 
-// h: { act(name) } actions handled by the HUD (play, resume, replay, restart, modes, scores), { reflectPad() }
+// h: { act(name) } actions handled by the HUD (play, resume, replay, restart, modes, scores), { reflectPad(), career() } refreshed when their page opens
 export function createMenu(ctx, root, h) {
   const el = root.querySelector('.nv-menu'), $ = s => el.querySelector(s), $$ = s => [...el.querySelectorAll(s)];
   const nav = $$('.nv-nav button'), pages = $$('.nv-page'), rows = $$('.nv-row'), more = $('.nv-more');
@@ -202,14 +210,14 @@ export function createMenu(ctx, root, h) {
     for (const b of nav) { const on = b.dataset.page === p; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); }
     for (const s of pages) s.classList.toggle('on', s.dataset.page === p);
     el.classList.toggle('root', p === 'home' && state !== 'pause');
-    if (p === 'opts') h.reflectPad();
+    if (p === 'opts') h.reflectPad(); else if (p === 'career') h.career();
   }
   const cycle = d => { const list = nav.filter(b => !b.hidden), i = list.findIndex(b => b.dataset.page === page); goto(list[(i + d + list.length) % list.length].dataset.page); };
   let armed = null, armedT = 0; // « Recommencer » asks for a second click: it throws the current game away
   const disarm = () => { if (armed) { armed.textContent = armed.dataset.l; armed.classList.remove('sure'); armed = null; } };
   el.addEventListener('click', e => {
     const b = e.target.closest('button'); if (b !== armed) disarm(); if (!b) return;
-    if (b.parentElement.classList.contains('nv-nav') || b.dataset.act === 'goto') { goto(b.dataset.page); return; }
+    if (b.parentElement?.classList.contains('nv-nav') || b.dataset.act === 'goto') { goto(b.dataset.page); return; }
     const a = b.dataset.act; if (!a) return;
     if (a === 'more') { open = !open; layoutRows(); if (open) more.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
     if (a === 'restart' && armed !== b) { armed = b; b.dataset.l = b.textContent; b.textContent = 'Confirmer : recommencer à zéro ?'; b.classList.add('sure'); clearTimeout(armedT); armedT = setTimeout(disarm, 4000); return; }

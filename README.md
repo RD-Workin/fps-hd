@@ -18,11 +18,14 @@ Toutes les touches du clavier se changent sur la page Commandes du menu.
 
 Manette (Xbox, PlayStation, la plupart des manettes USB / Bluetooth) : stick gauche se déplacer (incliner peu = marcher) · stick droit viser · RT tirer ·
 LT viser · A sauter · B s'accroupir · X recharger · Y poser/désamorcer · LB fumigène · RB flash · R3 grenade (boutique pendant l'achat) · L3 en courant sprint · croix ←/→ arme, ↑ carte, ↓ récompense de série prête, sinon (ou appui long) lampe · Vue scores · Menu pause.
-Menus : quatre pages (Jouer, Armes, Commandes pour changer les touches, Réglages), à la souris, aux flèches + Entrée ou à la manette (A choisir, B retour). Voir [docs/decisions/menu.md](docs/decisions/menu.md). Aide à la visée et vibrations réglables.
+Menus : cinq pages (Jouer, Armes, Carrière, Commandes pour changer les touches, Réglages), à la souris, aux flèches + Entrée ou à la manette (A choisir, B retour). Voir [docs/decisions/menu.md](docs/decisions/menu.md). Aide à la visée et vibrations réglables.
 
 Menu RÉGLAGES : qualité graphique (basse, moyenne, haute), résolution de rendu, champ de vision, compteur d'i/s, réticule (couleur, taille, point), viser et s'accroupir en maintenant ou en basculant, sensibilité en visée, sensibilité souris
 et manette, axe vertical inversé, volume et musique. Météo au choix dans la partie : dégagé, pluie, orage, brouillard ou aléatoire
 (le brouillard et la pluie réduisent aussi la vue des bots). Jarres, pots et caisses le long des murs se brisent sous les balles.
+
+Carrière : un pseudo au premier lancement, puis un niveau (50), un grade et les statistiques de combat de ce profil, page Carrière du menu.
+Jusqu'à 8 profils par navigateur, choisis au lancement. Rien ne se débloque, les niveaux sont là pour le suivi. Voir [docs/decisions/career.md](docs/decisions/career.md).
 
 Équipement : hors Compétitif et Course aux armes, on choisit son arme principale parmi les 9 de l'arsenal (compte à rebours de début de manche ou attente de
 réapparition : molette ou ← →, à la manette croix ← →) ; le pistolet de base du camp est toujours en deuxième arme.
@@ -59,6 +62,7 @@ Contrat complet : [ARCHITECTURE.md](ARCHITECTURE.md). Chaque module expose `crea
 | Bots | `src/bots/` | IA, navigation, animations, hitboxes |
 | Mode de jeu | `src/game/` | manches, bombe, scores, changement de camp |
 | HUD | `src/hud/` | menus, réticule, hitmarkers, minimap, killfeed |
+| Carrière | `src/career/` | profils, niveaux, statistiques (`localStorage`) |
 | Son | `src/audio/` | synthèse Web Audio, mute (M) |
 
 ## Règles de collaboration (économie de tokens)
