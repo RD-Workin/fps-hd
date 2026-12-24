@@ -67,18 +67,23 @@ export class Brain {
     for (const b of bots) {
       let m = b._hunt;
       if (!m || m.at !== b.spawnedAt) m = b._hunt = { at: b.spawnedAt, until: 0, x: b.position.x, z: b.position.z, speed: 'run' };
-      if (t > m.until || hd(b.position, m) < 2.5) {
+      if (t > m.until || (!m.post && hd(b.position, m) < 2.5)) {
         let best = null, bd = Infinity;
         for (const a of all) { if (!foes(a, b)) continue; const d = hd(a.position, b.position); if (d < bd) { bd = d; best = a; } }
         let p = null;
         if (best && (few || Math.random() < 0.7)) {
           const j = few ? 3 : Math.min(10, 2 + bd * 0.2);
           p = nav.randomPointNear(best.position.x + rand(-j, j), best.position.z + rand(-j, j), 3, Math.random, 1);
-        } else p = nav.randomPointNear(b.position.x, b.position.z, 30, Math.random, 2);
+        } else if (Math.random() < 0.6) { // a firing post of the map that nobody is going to, not too far
+          const free = (this.ctx.world?.nav?.posts || []).filter(q => hd(q, b.position) < 30 && hd(q, m) > 6 && !bots.some(o => o !== b && o._hunt?.post === q));
+          p = free[Math.random() * free.length | 0] || null;
+        }
+        m.post = p?.look ? p : null;
+        p ||= nav.randomPointNear(b.position.x, b.position.z, 30, Math.random, 2);
         if (p) { m.x = p.x; m.z = p.z; }
         m.until = t + rand(6, 12); m.speed = bd < 25 ? 'tac' : 'run';
       }
-      b.goal = { x: m.x, z: m.z, tol: 2, speed: m.speed, huntRange: 60 };
+      b.goal = m.post ? { x: m.x, z: m.z, tol: 0.6, speed: m.speed, look: m.post.look, crouch: m.post.crouch, exact: true, huntRange: 60 } : { x: m.x, z: m.z, tol: 2, speed: m.speed, huntRange: 60 };
     }
   }
 

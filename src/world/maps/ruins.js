@@ -41,7 +41,7 @@ const COVERS_HALF = [
   [-30.6, -29.2, -1, 5, 2.6], [-34, -32, -6, -4.8, 1.1], [-33, -30.6, 8.4, 9.6, 1.1], [-30.6, -28, 12.8, 15.2, 2.6], [-32.6, -31.4, -11, -8, 2.6], // base
   [-29, -26.6, -25.6, -23, 2.6], [-19, -16, -28, -25.4, 2.6], [-14, -11.6, -22.6, -21.4, 1.1], [-38, -35.4, -16.4, -14, 2.6],                        // north lane
   [-27, -24, 18.6, 21, 2.6], [-17, -14.6, 21.6, 24, 2.6], [-20.5, -18, 17, 18.2, 1.1], [-12.4, -10.4, 17.4, 19.8, 2.6],                              // south lane
-  [-21, -18.6, 2.6, 3.8, 1.1], [-15, -12.4, 5.4, 8, 2.6],                                                                                            // Ruelle
+  [-21, -18.6, 4.4, 5.6, 1.1], [-15, -12.4, 5.4, 8, 2.6],                                                                                            // Ruelle
   [-24, -21, -15, -13.6, 1.1], [-16.2, -14.9, -13, -8, 2.6],                                                                                         // Atelier
   [-10.6, -8, -9.6, -7, 2.6], [-8.4, -6, 4.8, 7.2, 2.6], [-4, -1.6, 7.6, 8.8, 1.1], [-5.8, -4.4, -3.8, -1, 2.6],                                     // Place, Perchoir
   [-19, -17.4, 11.4, 12.6, 1.1], [-6, -4.6, -19, -17.6, 1.1],                                                                                        // Galerie, Hall
@@ -51,6 +51,21 @@ const COVERS = [...COVERS_HALF, ...COVERS_HALF.map(([a, b, p, q, h]) => [-b, -a,
 // 10 per row, two rows, against the back wall of each base. yaw 0 looks -z: the west side looks +x, the east side -x.
 const WEST = [-36.6, -34.6].flatMap(x => Array.from({ length: 10 }, (_, k) => ({ x, z: -9 + 2 * k, yaw: -Math.PI / 2 })));
 const SPAWNS = { ATK: WEST, DEF: WEST.map(s => ({ x: -s.x, z: -s.z, yaw: Math.PI / 2 })) };
+
+// Bots. ZONES: the places their routes go through (lanes.js), so that every street, Atelier, Galerie, Hall and the Perchoir
+// counts as a way of its own; cut at random the small rooms were swallowed by the streets. The same for both sides.
+// Third number: how much dearer the place is; the Ruelle is the short way for everybody, so the lanes and the Halls must be worth it.
+const ZONES_HALF = [[-35, 0], [-35, -16], [-25, -22, 0.8], [-13, -25, 0.8], [-20, -14], [-20, -3, 1.6], [-22, 5, 2], [-14, 3, 2], [-18, 10], [-35, 14], [-25, 19, 0.8], [-13, 21, 0.8],
+  [-3, -14], [-9, -9], [-9, 5], [-4, 1], [-5, -22, 0.7], [5, -18, 0.7]];
+const ZONES = [...ZONES_HALF, ...ZONES_HALF.map(([x, z, k]) => [-x, -z, k])];
+// POSTS: windows, doors and corners worth holding for a moment. [x, z, x and z of the place watched, crouched]
+const POSTS_HALF = [
+  [-19.7, 14.95, -22.8, 23, 0], [-16.1, 14.95, -12.6, 22.8, 0], [-19.7, 9.05, -23, 2.4, 0], [-16.1, 9.05, -12.8, 2.4, 0], [-13, 10.8, -3, 10.4, 0], // Galerie: Voie sud, Ruelle, Place
+  [-7, -22, -16, -24, 0], [-6.6, -25.4, -20, -24, 0], [-3, -17, -3, -8, 1],                                                // Hall: Voie nord, Place
+  [-20.8, -18.9, -20, -24, 0], [-13, -10.1, -6, -11.4, 1], [-20.1, -9, -20, 2, 1],                                              // Atelier: Voie nord, Place, Coupe
+  [-3.4, 1.4, -10, 4, 1], [-3.2, -3.3, -6, -11, 1],                                                                         // Perchoir
+];
+const POSTS = [...POSTS_HALF, ...POSTS_HALF.map(([x, z, a, b, c]) => [-x, -z, -a, -b, c])].map(([x, z, tx, tz, c]) => ({ x, z, look: { x: tx, z: tz }, crouch: !!c }));
 
 const LABELS_HALF = [['Atelier', -20, -14], ['Galerie', -18, 12], ['Voie nord', -20, -24], ['Voie sud', -20, 20], ['Ruelle', -20, 5]];
 const LABELS = [['Base Ouest', -34, 0], ['Base Est', 34, 0], ['Place', 0, 9], ['Perchoir', 0, -3], ['Hall nord', 0, -26], ['Hall sud', 0, 26],
@@ -70,7 +85,8 @@ export const RUINS = {
     { name: 'A', x: 20, z: 14, radius: 5, zone: 'Atelier est', marks: [[18.3, 0, 16.4, 2.6, 'up'], [25.6, 1.9, 8, 1.6, '+z'], [17.6, 1.9, 20, 1.6, '-z']] },
     { name: 'B', x: 18, z: -20.4, radius: 4.5, zone: 'Voie nord', marks: [[20.4, 0, -20.4, 2.6, 'up'], [20.4, 2.1, -24, 1.8, '+z'], [16, 2.1, -16, 1.6, '-z']] },
   ],
-  NAV: { routes: { A: [], B: [] }, holds: { A: [], B: [] }, chokes: [[-24, 5], [24, -5], [-24, -21.5], [24, 21.5], [-3, -14], [3, 14], [-10, 3], [10, -3]] },
+  NAV: { routes: { A: [], B: [] }, holds: { A: [], B: [] }, chokes: [[-24, 5], [24, -5], [-24, -21.5], [24, 21.5], [-3, -14], [3, 14], [-10, 3], [10, -3]],
+    zones: ZONES, posts: POSTS, reach: 0.6 }, // reach: fights are that much shorter than on Port-Cassis (95 % of the sight lines under 19 m)
   // not played here, but the game modules expect the bases to exist
   CTF: { bases: { ATK: [-35, 0], DEF: [35, 0] }, lanes: [] },
 };

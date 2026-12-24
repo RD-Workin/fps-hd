@@ -104,6 +104,7 @@ export function createWorld(ctx) {
   const GB = { minX: -82, maxX: 82, minZ: -66, maxZ: 66 };
   const groundMat = groundMaterial(Tx, groundMask(T, navColliders, GB), GB);
   if (other) { scene.add(...other.meshes); const b = other.bulbs.mesh(MAT.glow, { cast: false }); b.name = 'world_glow'; scene.add(b); K.lights.push(...other.lights); }
+  if (ALT) for (const p of ALT.NAV.posts) { const y = T.floorAt(p.x, p.z) ?? 0; if (y > 2.8) HOUSE_HOLDS.push({ x: p.x, z: p.z, y, high: true }); } // windows of the Galerie: a defender watches the site from there
   const siteMarks = other ? buildSiteMarks(ALL_SITES, MAT.decal) : null; if (siteMarks) { scene.add(siteMarks); noAO.push(siteMarks); }
   for (const k in G) {
     if (!G[k].p.length) continue;

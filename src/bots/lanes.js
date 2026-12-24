@@ -13,21 +13,26 @@ const LOAD = 0.8;        // extra cost of a zone per team-mate routed through it
 const DETOUR = 0.7;      // random extra cost of each zone, drawn per route: two bots with the same goal take different streets
 const HUNTERS = 30;      // m: an enemy already hunted by a team-mate counts as that much farther away
 const EXPLORE = 0.3;     // share of the routes that go to the zone the team has neglected the longest
+const FIRST = 0.7;       // the same for the first route of a life on a map that names its places: the side spreads over the streets as it comes out of its base
 const PATIENCE = 12;     // s without reaching the next zone: new route
+const POSTED = 0.35;     // share of the routes that end at a firing post (maps that have some), at most a third of the side at once
+const WATCH = [6, 12];   // s a post is held before moving on; nobody comes back to it for REST s
+const REST = 15;
 
 export class Lanes {
   constructor(brain) { this.brain = brain; this.nav = null; this.zones = []; this.reset(); }
-  reset() { this.routes = new Map(); this.seen = new Map(); }
+  reset() { this.routes = new Map(); this.seen = new Map(); this.rest = new Map(); }
 
   // zones + links, once per nav grid
   build() {
     const { ctx, mgr } = this.brain, nav = mgr.nav;
     if (this.nav === nav) return;
     this.nav = nav; this.reset();
-    const ground = openGround(ctx), Z = this.zones = []; if (!ground.length) return;
+    const ground = openGround(ctx), Z = this.zones = [], given = ctx.world?.nav?.zones; if (!ground.length) return;
     // farthest-point sampling: evenly spread centres, whatever the shape of the map
     const far = new Float32Array(ground.length).fill(Infinity);
-    for (let next = 0; ;) {
+    if (given) for (const [x, z, k] of given) { const p = nav.snap(x, z); if (p) Z.push({ x: p.x, z: p.z, links: [], k }); } // a small map names its own places
+    else for (let next = 0; ;) {
       const c = ground[next]; Z.push({ x: c.x, z: c.z, links: [] });
       let m = 0; for (let i = 0; i < ground.length; i++) { const d = hd(ground[i], c); if (d < far[i]) far[i] = d; if (far[i] > far[m]) m = i; }
       if (far[m] < SPACING) break;
@@ -54,7 +59,7 @@ export class Lanes {
   // cheapest way through the zones (a few dozen: plain Dijkstra)
   route(from, to, load) {
     const Z = this.zones, n = Z.length, cost = new Float32Array(n).fill(Infinity), prev = new Int16Array(n).fill(-1), done = new Uint8Array(n);
-    const w = Z.map((_, k) => 1 + Math.random() * DETOUR + Math.max(0, load[k] - 1) * LOAD);
+    const w = Z.map((z, k) => (1 + Math.random() * DETOUR + Math.max(0, load[k] - 1) * LOAD) * (z.k || 1));
     cost[from] = 0;
     for (;;) {
       let u = -1; for (let k = 0; k < n; k++) if (!done[k] && cost[k] < Infinity && (u < 0 || cost[k] < cost[u])) u = k;
@@ -69,7 +74,7 @@ export class Lanes {
 
   assign(bots) {
     this.build(); if (!this.zones.length) return;
-    const { ctx } = this.brain, t = ctx.time, all = (ctx.actors || []).filter(a => a.alive);
+    const { ctx } = this.brain, t = ctx.time, reach = ctx.world?.nav?.reach ?? 1, all = (ctx.actors || []).filter(a => a.alive);
     for (const b of bots) { // zones walked through, per side
       const k = b._zone = this.zoneAt(b.position); let s = this.seen.get(b.team); if (!s) this.seen.set(b.team, s = new Float32Array(this.zones.length));
       s[k] = t;
@@ -77,13 +82,14 @@ export class Lanes {
     const alive = new Set(bots); for (const b of this.routes.keys()) if (!alive.has(b)) this.routes.delete(b);
     for (const b of bots) {
       let r = this.routes.get(b);
+      if (r && r.at === b.spawnedAt && r.post && r.i >= r.way.length - 1 && this.watch(b, r, t)) continue;
       if (r && r.at === b.spawnedAt) {
         if (hd(b.position, r.p) < 3 || (r.i < r.way.length - 1 && b._zone === r.way[r.i + 1])) this.step(r, t);
         if (t > r.until && !(b.target && b.isVisible(b.target))) r.i = r.way.length; // held up: another way
       }
       if (!r || r.at !== b.spawnedAt || r.i >= r.way.length) this.routes.set(b, r = this.plan(b, all, bots, t));
       let near = Infinity; for (const a of all) if (foes(a, b)) near = Math.min(near, hd(a.position, b.position));
-      b.goal = { x: r.p.x, z: r.p.z, tol: 2, speed: near < 25 ? 'tac' : 'run', huntRange: 30 };
+      b.goal = { x: r.p.x, z: r.p.z, tol: 2, speed: near < 25 * reach ? 'tac' : 'run', huntRange: 30 * reach };
     }
   }
   // Capture du drapeau: every attacker of a side gets its own way to the flag, through the zones its team-mates use least
@@ -135,6 +141,24 @@ export class Lanes {
     }
     return load;
   }
+  // at the end of a route to a firing post: walk to it, hold it for a while, then leave. False once it is over.
+  watch(b, r, t) {
+    const p = r.post, d = hd(b.position, p); r.t0 ??= t;
+    if (d < 1 && r.leave == null) r.leave = t + rand(...WATCH);
+    if (r.leave != null ? t > r.leave : t > r.t0 + PATIENCE) { this.rest.set(b.team + this.posts.indexOf(p), t + REST); r.post = null; r.i = r.way.length; return false; }
+    b.goal = { x: p.x, z: p.z, tol: 0.6, speed: d < 8 ? 'tac' : 'run', look: p.look, crouch: p.crouch, anchor: p, huntRange: 8, exact: true };
+    return true;
+  }
+  // a free post for this bot: near its way, not the one of a team-mate; null = no post now
+  pickPost(b, bots, t) {
+    const posts = this.posts; if (!posts.length || Math.random() > POSTED) return null;
+    const taken = new Set(), mates = bots.filter(o => o !== b && o.team === b.team); for (const o of mates) { const q = this.routes.get(o)?.post; if (q) taken.add(q); }
+    if (taken.size >= Math.ceil((mates.length + 1) / 3)) return null;
+    let best = null, bs = Infinity; const seen = this.seen.get(b.team); // rather where the side has not been for a while
+    posts.forEach((p, k) => { if (taken.has(p) || (this.rest.get(b.team + k) || 0) > t) return; const v = hd(p, b.position) * 0.4 - Math.min(40, t - (seen?.[this.zoneAt(p)] || 0)) * 0.6 + rand(0, 25); if (v < bs) { bs = v; best = p; } });
+    return best;
+  }
+  get posts() { return this.brain.ctx.world?.nav?.posts || []; }
   step(r, t) { r.i++; if (r.i < r.way.length) this.aim(r, t); }
   aim(r, t) { // not the exact centre: two bots in the same street do not walk in each other's steps
     const last = r.i === r.way.length - 1 && r.end, c = last || this.zones[r.way[r.i]];
@@ -149,8 +173,9 @@ export class Lanes {
       if (r.prey) hunted.set(r.prey, (hunted.get(r.prey) || 0) + 1);
     }
     const enemies = all.filter(a => foes(a, b)), few = enemies.length <= 2;
-    let to = -1, end = null, prey = null;
-    if (enemies.length && (few || Math.random() > EXPLORE)) { // an enemy: near, and not already hunted by the others
+    let to = -1, end = null, prey = null; const first = this.brain.ctx.world?.nav?.zones && this.routes.get(b)?.at !== b.spawnedAt, post = few || first ? null : this.pickPost(b, bots, t);
+    if (post) { end = { x: post.x, z: post.z }; to = this.zoneAt(post); }
+    else if (enemies.length && (few || Math.random() > (first ? FIRST : EXPLORE))) { // an enemy: near, and not already hunted by the others
       let bs = Infinity; for (const a of enemies) { const s = hd(a.position, b.position) + (hunted.get(a) || 0) * HUNTERS; if (s < bs) { bs = s; prey = a; } }
       const j = few ? 3 : Math.min(10, 2 + hd(prey.position, b.position) * 0.2); // roughly known, not exactly
       end = { x: prey.position.x + rand(-j, j), z: prey.position.z + rand(-j, j) }; to = this.zoneAt(end);
@@ -158,7 +183,7 @@ export class Lanes {
       const s = this.seen.get(S); let bs = Infinity;
       this.zones.forEach((z, k) => { const v = hd(z, b.position) * 0.5 - Math.min(60, t - s[k]) + load[k] * 20 + Math.random() * 15; if (k !== b._zone && v < bs) { bs = v; to = k; } });
     }
-    const way = to < 0 ? null : this.route(b._zone, to, load), r = { at: b.spawnedAt, way: way?.length ? way : [b._zone], i: 0, end, prey };
+    const way = to < 0 ? null : this.route(b._zone, to, load), r = { at: b.spawnedAt, way: way?.length ? way : [b._zone], i: 0, end, prey, post };
     this.aim(r, t); return r;
   }
 }

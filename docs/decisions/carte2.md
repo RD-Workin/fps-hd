@@ -2,7 +2,7 @@
 
 Petite carte nerveuse pour Recherche & Destruction, Match à mort par équipe, Domination, Mêlée générale et Course aux armes : 80 × 60 m, 8 à 16 joueurs, 20 au plus. Plan validé par le
 joueur, une étape à la fois : 1 version grise (faite), 2 thème (ville en ruine, une rue témoin : la Ruelle ouest), 3 modèles,
-4 objectifs, 5 bots. Étapes 1 à 3 validées ; la Recherche & Destruction a été
+4 objectifs, 5 bots. Étapes 1 à 3 validées, 4 et 5 faites ; la Recherche & Destruction a été
 ajoutée à l'étape 4 par le joueur (24/12/2026).
 Le thème a été choisi par le joueur parmi six maquettes (24/12/2026) ; il remplace le néon prévu au départ.
 
@@ -56,7 +56,20 @@ Le thème a été choisi par le joueur parmi six maquettes (24/12/2026) ; il rem
 - Bots seuls : Domination 15 victoires de l'attaque sur 26 en 6 c 6 et 6 sur 12 en 10 c 10, parties de 4 à 6 min ; bombe 25 manches
   sur 54 en 6 c 6 et 34 sur 72 en 10 c 10, posée une manche sur deux.
 - Réapparitions en vue d'un ennemi (120 s) : 0 sur 114 en Domination, 2 sur 89 en Course aux armes.
-- Pour l'étape 5 : un bot peut rester 3 s contre le montant de la porte ouest de l'Atelier est quand son poste est juste derrière.
+
+## Bots (étape 5, données dans `RUINS.NAV`)
+- `zones` : les lieux par où passent les routes (`lanes.js`), donnés à la main et symétriques. Tirés au hasard tous les 16 m, la Galerie et
+  le Perchoir n'en avaient aucun. Troisième nombre = prix : la Ruelle est plus chère, les voies et les Halls moins.
+- `posts` : 26 postes de tir (fenêtres, portes, angles). Match à mort : un tiers du camp au plus, 6 à 12 s, puis 15 s sans y revenir.
+  Domination : ceux qui voient la zone servent à la garder. Recherche & Destruction : les fenêtres de la Galerie. Mêlée : au hasard des trajets.
+- `reach` 0,6 : les seuils de distance des combats (marcher l'arme levée, se rapprocher, tirer accroupi) sont plus courts que sur Port-Cassis.
+- La première route d'une vie part le plus souvent vers le lieu délaissé (`FIRST`) : le camp se déploie en sortant de sa base.
+- Un couvert de la Ruelle bouchait la sortie de la Coupe (Atelier vers Ruelle) depuis la version grise : décalé de 1,8 m, de chaque côté.
+- Sur les deux cartes : un bot qui pousse contre un montant de porte pendant 0,4 s revient au milieu de sa case (`snagT`, bot.js).
+- Avant / après (`spread.cjs`, 6 c 6, 500 à 700 s simulées, Normal puis Vétéran) : bots dans le plus gros groupe, Match à mort 32 / 30 % → 29 / 30 %,
+  Domination 34 / 37 % → 31 / 30 % ; surface occupée 58 / 60 → 61 / 61 et 47 / 43 → 50 / 49 ; en Domination, part au centre 59 / 63 % → 58 / 56 %.
+  La Mêlée générale était déjà bien répartie (23 % avant et après). Le gain est net en Domination, léger en Match à mort.
+- 0 bot bloqué sur 90 s dans chacun des 5 modes. Équilibre : bombe 31 manches sur 54 pour l'attaque, Domination 14 parties sur 29.
 
 ## Mesures (`scripts/maps/smallmap.cjs`, `scripts/bots/spread.cjs`, `stuck.cjs` avec `?carte=ruines`)
 - 0 zone isolée, 0 accrochage sur 500 trajets (20 km) avec le corps du joueur, 0 bot bloqué sur 150 s dans chaque mode.
