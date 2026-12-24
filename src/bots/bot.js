@@ -450,7 +450,7 @@ export class Bot {
     if (engaged && !locked && this.reloadT < 0 && !this.throwPlan) this.tryFire(Math.abs(dy), eye);
     else if (blind && !locked && this.reloadT < 0 && this.target?.alive && t - this.targetSeenAt < 1.2) this.tryFire(0, eye, true);
 
-    this.model.pose(this.poseState(dt));
+    if (!this.ctx.replay) this.model.pose(this.poseState(dt)); // killcam on screen: it poses the soldiers at their recorded place
     this.updateHitboxes();
   }
 
@@ -526,7 +526,7 @@ export class Bot {
         this.ctx.events.emit('weapon:impact', { collider: blocker.collider, point: blocker.point, dmg: D.damage, by: this }); // breakables
         fx?.tracer?.(muzzle.clone(), end.clone());
         fx?.muzzleFlash?.(muzzle.clone(), _c.subVectors(end, muzzle).normalize().clone());
-        this.ctx.events.emit('bot:fire', { bot: this, origin: muzzle.clone(), hit: false, target: tg });
+        this.ctx.events.emit('bot:fire', { bot: this, origin: muzzle.clone(), hit: false, target: tg, end: end.clone() });
         this.mag--; this.lastShotTime = t; this.fired = true; this.shotIdx++; this.burstLeft--;
         this.nextShot = t + D.shotInterval * rand(0.95, 1.15) + (this.burstLeft <= 0 ? rand(...D.pause) * S.pause * (dist < 10 ? 0.5 : 1) : 0);
         return;
@@ -546,7 +546,7 @@ export class Bot {
     }
     fx?.tracer?.(muzzle.clone(), end.clone ? end.clone() : end);
     fx?.muzzleFlash?.(muzzle.clone(), _c.subVectors(end, muzzle).normalize().clone());
-    this.ctx.events.emit('bot:fire', { bot: this, origin: muzzle.clone(), hit, target: tg });
+    this.ctx.events.emit('bot:fire', { bot: this, origin: muzzle.clone(), hit, target: tg, end: end.clone() });
     this.mag--; this.lastShotTime = t; this.fired = true; this.shotIdx++; this.burstLeft--;
     this.nextShot = t + D.shotInterval * rand(0.95, 1.15) + (this.burstLeft <= 0 ? rand(...D.pause) * S.pause * (dist < 10 ? 0.5 : 1) : 0);
   }

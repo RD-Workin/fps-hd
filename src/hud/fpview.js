@@ -1,6 +1,4 @@
-// First-person "through someone else's eyes" rig, shared by the killcam (replay through the killer's eyes) and the
-// spectator FPS view (live view through a living teammate's eyes). Each user creates its own rig (own viewmodel
-// instances on the camera + own scope overlay), so the two never fight over the same meshes on a transition frame.
+// First-person "through someone else's eyes" rig of the spectator FPS view (live view through a living teammate's eyes).
 // The rig drives the camera (position, aim, FOV, bob, recoil) and a viewmodel of the actor's weapon (NV-4 / SR-8,
 // same HD models and fit as the player's, weapon/hdskin.js) with ADS / sniper scope while it engages.
 import { buildViewmodel } from '../weapon/viewmodel.js';

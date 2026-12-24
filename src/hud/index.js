@@ -928,5 +928,5 @@ export function createHud(ctx) {
   }
   let matchExitScheduled = false;
 
-  return { update, toast, banner, showMenu, get coversScene() { return menu.covers; } };
+  return { update, toast, banner, showMenu, killcam, get coversScene() { return menu.covers; } };
 }

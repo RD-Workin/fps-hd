@@ -1,40 +1,66 @@
-// Killcam check: an enemy with a given weapon kills the player; the game is stepped by hand (fixed 1/30 s) so the replay
-// can be captured even with a software renderer. node scripts/weapons/killcamshot.cjs outdir [weaponId]  (vite on :5199)
+// Killcam check: a bot kills the player (weapon, distance or frag), the game is stepped by hand at 60 Hz and the replay is
+// verified: the fatal shot lands before the respawn, both soldiers are on screen, bullets are drawn for several frames.
+// node scripts/weapons/killcamshot.cjs outdir [mode=tdm] [weaponId|frag|strike] [distance]   (vite on :5199)
 const { chromium } = require('playwright');
 (async () => {
-  const [out, wid = 'kr7'] = process.argv.slice(2);
+  const [out, mode = 'tdm', wid = 'kr7', dist = '14'] = process.argv.slice(2), name = `${mode}_${wid}_${dist}`;
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-proxy-server'] });
   const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
   const errs = []; p.on('pageerror', e => errs.push(e.message + ' ' + (e.stack || '').split('\n').slice(0, 3).join(' | ')));
+  p.on('console', m => { if (/killcam/i.test(m.text())) errs.push(m.text()); });
   await p.addInitScript(() => { try { localStorage.clear(); } catch {} });
   await p.route(u => !u.href.startsWith('http://localhost'), r => r.abort());
-  await p.goto('http://localhost:5199/', { waitUntil: 'commit' });
-  await p.waitForFunction(() => window.__ctx && window.__ctx.bots && window.__ctx.hud, null, { timeout: 120000 });
-  await p.waitForFunction(() => !window.__ctx.loading, null, { timeout: 240000, polling: 500 }); // nothing is drawn behind the loading screen
-  await p.waitForTimeout(3000);
-  await p.evaluate(() => { const c = window.__ctx; c.game.setMode('comp'); c.game.setTeamSizes(1, 1); c.game.start(); document.querySelector('.nv-menu')?.classList.remove('on'); });
-  await p.waitForFunction(() => window.__ctx.bots.list.some(b => b.model.isHD), null, { timeout: 60000 }).catch(() => {});
-  const step = (n, render) => p.evaluate(async ([n, render]) => {
-    const c = window.__ctx, dt = 1 / 30; c.paused = true;
-    for (let i = 0; i < n; i++) {
-      c.time += dt; c.player.update(dt); c.bots.update(dt); c.weapon.update(dt); c.game.update(dt); c.grenades?.update?.(dt); c.effects?.update?.(dt); c.paused = false; c.hud.update(dt); c.paused = true; c.input.endFrame();
-      if (i % 60 === 0) await new Promise(r => setTimeout(r, 0));
+  await p.goto('http://localhost:5199/' + (process.env.QUERY || ''), { waitUntil: 'commit' });
+  await p.waitForFunction(() => window.__ctx?.hud && !window.__ctx.loading, null, { timeout: 280000, polling: 500 });
+  const setup = await p.evaluate(async ([mode, wid, dist]) => {
+    const c = window.__ctx, dt = 1 / 60, draw = c.world.render.bind(c.world); c.world.render = () => {}; window.__draw = () => draw(dt);
+    c.game.setMode(mode); c.game.setTeamSizes?.(3, 3); c.game.start(); c.hud.showMenu(null);
+    window.__step = () => { c.time += dt; c.paused = false; c.player.update(dt); c.bots.update(dt); c.weapon.update(dt); c.game.update(dt); c.streaks.update(dt); c.grenades.update(dt); c.effects.update(dt); c.hud.update(dt); c.paused = true; c.input.endFrame(); };
+    for (let i = 0; i < 1200 && c.game.phase !== 'live'; i++) { c.game.phaseTimeLeft = Math.min(c.game.phaseTimeLeft ?? 0, 0.05); window.__step(); }
+    const pl = c.player, foe = c.bots.list.find(b => c.game.mode === 'ffa' || c.game.mode === 'gun' || b.team !== pl.team), V = window.__THREE.Vector3;
+    // a clear lane of the asked length, sampled (fixed seed) around the spawns and the sites
+    let seed = 7, best = null; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, ph = c.physics;
+    const spots = [pl.position, ...c.bots.list.map(b => b.position), ...c.world.bombSites.map(s => s.center)].map(q => q.clone()), up = (q, h) => new V(q.x, q.y + h, q.z);
+    const free = q => Math.abs(ph.groundHeight(q.x, q.z, q.y + 0.4, 0.3, 0.01) - q.y) < 0.1 && ph._free(q.x, q.y + 0.45, q.z, 0.4, 1.3, null);
+    for (let i = 0; i < 6000 && !best; i++) {
+      const s = spots[i % spots.length], o = new V(s.x + (rnd() - 0.5) * 40, s.y, s.z + (rnd() - 0.5) * 40), y = rnd() * 6.283, q = new V(o.x - Math.sin(y) * dist, o.y, o.z - Math.cos(y) * dist);
+      if (free(o) && free(q) && ph.lineOfSight(up(o, 1.6), up(q, 1.6)) && ph.lineOfSight(up(o, 0.6), up(q, 0.6))) best = { o, q, y };
     }
-    if (render) c.world.render(dt);
-    return { ph: c.game.phase, alive: c.player.alive, kc: document.querySelector('.nv-kc')?.classList.contains('on') };
-  }, [n, render]);
-  await p.evaluate(() => { window.__ctx.game.phaseTimeLeft = 0.05; });
-  console.log(JSON.stringify(await step(10)));
-  console.log(await p.evaluate(id => { const c = window.__ctx, pl = c.player, yaw = pl.yaw, f = { x: -Math.sin(yaw), z: -Math.cos(yaw) };
-    const foe = c.bots.list.find(b => b.team !== pl.team); const pos = pl.position.clone(); pos.x += f.x * 8; pos.z += f.z * 8;
-    foe.setWeapon(id); foe.spawn(pos, yaw + Math.PI, foe.team); pl.health = 20; return foe.name + ':' + foe.weaponId; }, wid));
-  for (let k = 0; k < 40; k++) { const s = await step(15); if (!s.alive) { console.log('dead at', k); break; } }
-  // the HUD hides the game layer while ctx.paused (stepping by hand): force it visible for the captures
-  await p.addStyleTag({ content: '.nv-game { display: block !important; visibility: visible !important; opacity: 1 !important; } .nv-kc.on { opacity: 1 !important; }' });
-  let shot = 0;
-  for (let k = 0; k < 40 && shot < 3; k++) { const s = await step(12, true); if (s.kc) { const vis = await p.evaluate(() => { const e = document.querySelector('.nv-kc .info'); const cs = getComputedStyle(e); let n = e, h = []; while (n) { const c = getComputedStyle(n); if (c.display === 'none' || c.visibility === 'hidden' || +c.opacity === 0) h.push(n.className); n = n.parentElement; } return h.join(' / ') + ' | ' + e.textContent; }); console.log(vis); await p.screenshot({ path: `${out}/killcam_${wid}_${shot++}.png` }); } }
-  console.log('models', await p.evaluate(() => { const c = window.__ctx, vr = c.hud?.killcam?.rig?.vmRoot; const hd = []; c.camera.traverse(o => { if (o.name?.startsWith('hd-') && o.parent?.visible) hd.push(o.name); });
-    return JSON.stringify({ bots: c.bots.list.map(b => [b.name, b.model.isHD, b.weaponId]), viewmodelHD: hd }); }));
-  console.log('shots', shot, 'errors', JSON.stringify([...new Set(errs)].slice(0, 10)));
-  await b.close();
+    if (!best) return 'no lane';
+    for (const x of c.bots.list) if (x !== foe) x.frozen = true;
+    pl.position.copy(best.o); pl.yaw = best.y; pl.protectedUntil = c.time + 3; pl.health = 100; if (wid !== 'frag' && wid !== 'strike') foe.setWeapon(wid); foe.spawn(best.q, best.y + Math.PI, foe.team); foe.protectedUntil = c.time + 60;
+    let n = 0; if (wid !== 'frag' && wid !== 'strike') for (let i = 0; i < 175; i++) window.__step(); // history of a normal fight before the death
+    const blast = wid === 'frag' || wid === 'strike';
+    if (blast) {
+      pl.health = 60; foe.tryFire = () => {}; let s = null;
+      for (let i = 0; i < 30; i++) window.__step();
+      if (wid === 'frag') { for (let i = 0; i < 90 && !s; i++) { foe.position.copy(best.q); foe.position.lerp(pl.position, (i % 6) * 0.05); s = c.grenades.solveThrow(foe, 'frag', pl.position); window.__step(); } if (!s) { foe.position.copy(best.q).lerp(pl.position, 0.3); s = { vel: pl.position.clone().sub(foe.position).setY(0).normalize().multiplyScalar(8).setY(4.5) }; pl.health = 15; } // no throw found from there: a plain lob
+        c.grenades.inventory(foe).frag = 1; }
+      pl.protectedUntil = 0;
+      if (s) c.grenades.throwFrom(foe, 'frag', s.vel);
+      else { for (let i = 0; i < 120; i++) window.__step(); const P = pl.position.clone(); P.x += 1.5; c.events.emit('strike:impact', { pos: P }); c.combat.applyDamage(pl, 200, foe, { fromPos: P, weapon: 'strike' }); }
+    } else pl.health = 70;
+    while (pl.alive && n++ < 1500) { if (!blast) { foe.lastKnown = pl.position.clone(); if (foe.position.distanceTo(best.q) > 3) foe.position.copy(best.q); } window.__step(); if (n % 60 === 0) await new Promise(r => setTimeout(r)); }
+    window.__dead = c.time; return pl.alive ? `not killed (${foe.name} ${foe.alive} ${foe.position.distanceTo(pl.position).toFixed(1)} m, phase ${c.game.phase}, hp ${pl.health})` : 'ok';
+  }, [mode, wid, +dist]);
+  if (setup !== 'ok') { console.log(name, 'SETUP', setup); await b.close(); process.exit(2); }
+  await p.addStyleTag({ content: '.nv-game { display: block !important; visibility: visible !important; opacity: 1 !important; transition: none !important } .nv-kc, .nv-kc * { transition: none !important; } .nv-menu { display: none !important; }' });
+  const seen = { frames: 0, foe: 0, you: 0, bullets: 0, start: null, impact: null, end: null, respawn: null };
+  const want = ['lead', 'shot', 'flight', 'hold', 'late'], done = new Set();
+  for (let i = 0; i < 60 * 9; i++) {
+    const s = await p.evaluate(() => {
+      window.__step(); const c = window.__ctx, K = c.hud.killcam.state, t = c.time - window.__dead, op = q => +document.querySelector('.nv-kc .mk.' + q).style.opacity > 0;
+      return { t, alive: c.player.alive, kc: !!K, phase: K?.phase, pt: K?.pt, p: K?.fatal?.p, hit: !!K?.impact, left: K ? K.t1 - K.T : 0, foe: op('foe'), you: op('you'), n: c.scene.children.find(o => o.renderOrder === 7 && o.geometry.instanceCount !== undefined)?.geometry.instanceCount || 0, mute: c.replay?.mute };
+    });
+    if (s.kc) { seen.start ??= s.t; seen.end = s.t; seen.frames++; seen.foe += s.foe; seen.you += s.you; seen.bullets += s.n > 0; if (s.hit) seen.impact ??= s.t; }
+    if (s.alive) { seen.respawn = s.t; break; }
+    if (!s.kc && seen.start != null) { if (s.t - seen.end > 2) break; continue; }
+    const tag = !s.kc ? null : s.phase === 'lead' ? (s.left < 0.5 ? 'shot' : seen.frames > 12 ? 'lead' : null) : s.phase === 'flight' ? (s.p > 0.45 ? 'flight' : null) : s.pt > 0.75 ? 'late' : s.pt > 0.15 ? 'hold' : null;
+    if (out !== '-' && tag && want.includes(tag) && !done.has(tag)) { done.add(tag); await p.evaluate(() => window.__draw()); await p.screenshot({ path: `${out}/${name}_${done.size}_${tag}.png` }); }
+  }
+  const after = await p.evaluate(() => { const c = window.__ctx; return { replay: !!c.replay, hidden: c.bots.list.filter(b => b.alive && !b.model.root.visible).length, far: c.bots.list.filter(b => b.alive && b.model.muzzle.getWorldPosition(new window.__THREE.Vector3()).distanceTo(b.position) > 2.5).length }; });
+  const pc = k => Math.round(100 * seen[k] / Math.max(1, seen.frames)), r = x => (x == null ? null : +x.toFixed(2));
+  const ok = seen.impact != null && (seen.respawn == null || seen.impact < seen.respawn - 0.4) && pc('you') > 60 && seen.bullets > 15 && !errs.length && !after.replay && !after.hidden && !after.far; // everything is back in place
+  console.log(ok ? 'OK  ' : 'FAIL', name, JSON.stringify({ start: r(seen.start), impact: r(seen.impact), end: r(seen.end), respawn: r(seen.respawn), 'killer on screen %': pc('foe'), 'player on screen %': pc('you'), 'frames with bullets': seen.bullets, after, errors: [...new Set(errs)].slice(0, 5) }));
+  await b.close(); process.exit(ok ? 0 : 1);
 })();

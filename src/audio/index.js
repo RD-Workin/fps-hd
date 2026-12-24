@@ -251,10 +251,12 @@ export function createAudio(ctx) {
   function hookEffects() {
     const fx = ctx.effects; if (!fx || fx.__audioHooked) return; fx.__audioHooked = true;
     const imp = fx.impact; if (imp) fx.impact = function (point, normal, material) {
+      if (ctx.replay?.mute) return; // live fight behind the killcam
       try { if (point) play('impact:' + (bank['impact:' + material] ? material : 'concrete'), { pos: point, gain: 0.6, prio: 1, max: 4, send: 0.1 }); if (Math.random() < 0.08 && point) play('ricochet', { pos: point, gain: 0.35, prio: 0, max: 1 }); } catch { /* ignore */ }
       return imp.apply(this, arguments);
     };
     const tr = fx.tracer; if (tr) fx.tracer = function (from, to) {
+      if (ctx.replay?.mute) return;
       try { nearMiss(from, to); } catch { /* ignore */ }
       return tr.apply(this, arguments);
     };
@@ -376,7 +378,7 @@ export function createAudio(ctx) {
       for (const a of ctx.actors || []) {
         if (a.isPlayer) continue;
         let s = st.get(a); if (!s) { s = { pos: a.position.clone(), shot: a.lastShotTime, acc: 0 }; st.set(a, s); continue; }
-        if (a.alive) {
+        if (a.alive && !ctx.replay) { // killcam: only the replayed shots are heard
           const d = Math.hypot(a.position.x - s.pos.x, a.position.z - s.pos.z);
           if (d < 3) {
             const sp = d / Math.max(dt, 1e-3); s.acc += d;
