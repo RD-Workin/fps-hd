@@ -6,13 +6,16 @@
 // mortar shell) shows its arc from a place that sees the blast. Why not through the killer's eyes: see docs/decisions/killcam.md.
 // Self-contained recorder: ring buffer of actor transforms (30 Hz, preallocated) + every shot with its real end point.
 // While it plays, ctx.replay is set: live bots do not pose their model, live shots make no effect or sound.
+// Final killcam (playBest, after the end banner): the best action of the match, by anybody on anybody. Every kill is scored
+// with the ones the same killer made just before; the best one so far is kept as a clip, a copy of the recorder's last seconds.
 import { ARSENAL } from '../weapon/arsenal.js';
 import { iconFor } from './weaponicons.js';
 import { WEAPONS } from '../weapon/index.js';
 import { createBullets } from './bullets.js';
 import { SoldierModel } from '../soldiers/index.js';
+import { friends, foes } from '../core/teams.js';
 
-const HZ = 30, SPAN = 5.5, SLOTS = Math.ceil(HZ * SPAN) + 2, MAXA = 100, F = 8; // x y z yaw pitch height(0 = dead) reload ready
+const HZ = 30, SPAN = 9.5, SLOTS = Math.ceil(HZ * SPAN) + 2, MAXA = 100, F = 8; // x y z yaw pitch height(0 = dead) reload ready
 export const KC = {
   DELAY: 0.6,                // s between the death and the replay
   LEAD: 2.6, LEAD_FRAG: 3,   // s of history shown at most
@@ -20,8 +23,16 @@ export const KC = {
   HOLD: 1.6, HOLD_MIN: 0.8,  // s after the impact
   MARGIN: 0.2,               // s kept before the respawn
   SPEED: 110,                // m/s of the replayed bullets
-  FOLLOW: 16,                // m: the camera follows the fatal bullet beyond this distance
+  FOLLOW: 16,                // m: the camera follows the fatal bullet beyond this distance, or when a wall hides the victim
 };
+// the best action of the match: kills by the same actor at most GAP s apart, SPAN s in all
+export const BEST = { GAP: 3.5, SPAN: 6, LEAD: 2.2, KILL: 100, MULTI: 60, HEAD: 35, FAR: 1.2, FAR_FROM: 15, FAR_MAX: 50, LOW_HP: 25, STRIKE: -20, PLAYER: 15 };
+export function scoreAction(kills, hp, byPlayer) {
+  let s = (kills.length - 1) * BEST.MULTI * kills.length / 2 + (hp < 30 ? BEST.LOW_HP : 0) + (byPlayer ? BEST.PLAYER : 0);
+  for (const k of kills) s += BEST.KILL + (k.hs ? BEST.HEAD : 0) + (k.strike ? BEST.STRIKE : k.frag ? 0 : clamp(k.dist - BEST.FAR_FROM, 0, BEST.FAR_MAX) * BEST.FAR);
+  return s;
+}
+const TITLE = ['', 'ÉLIMINATION', 'DOUBLE ÉLIMINATION', 'TRIPLE ÉLIMINATION', 'QUADRUPLE ÉLIMINATION'];
 const COL = { killer: [1.5, 0.03, 0.01], player: [0.02, 0.5, 1.3], other: [0.75, 0.6, 0.35], frag: [1.8, 0.35, 0.02] };
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 
@@ -38,12 +49,12 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
   el.className = 'nv-kc';
   el.innerHTML = `<div class="bar t"></div><div class="bar b"></div>
     <div class="mk foe"><b></b><em></em><i></i></div><div class="mk you"><b>VOUS</b><i></i></div><div class="mk nade"><b>GRENADE</b><i></i></div>
-    <div class="tag"><i></i>KILLCAM</div>
+    <div class="tag"><i></i><span></span></div>
     <div class="info"><div class="k">ÉLIMINÉ PAR</div><div class="who"></div><div class="wpn"></div><div class="row"></div><div class="also"></div><div class="prog"><i></i></div></div>
     <div class="skip"><kbd>ESPACE</kbd> / <kbd>CLIC</kbd> PASSER</div>`;
   hudRoot.querySelector('.nv-game')?.appendChild(el);
   const $ = s => el.querySelector(s);
-  const whoEl = $('.who'), rowEl = $('.row'), wpnEl = $('.wpn'), alsoEl = $('.also'), progEl = $('.prog i'), foeEl = $('.mk.foe'), youEl = $('.mk.you'), nadeEl = $('.mk.nade');
+  const whoEl = $('.who'), rowEl = $('.row'), wpnEl = $('.wpn'), alsoEl = $('.also'), progEl = $('.prog i'), foeEl = $('.mk.foe'), youEl = $('.mk.you'), nadeEl = $('.mk.nade'), tagEl = $('.tag span'), kEl = $('.info .k');
 
   // ---------------------------------------------------------------- stand-ins and bullets
   // The killer and the player are played by two soldiers of our own: the real killer may be dead, respawned or rearmed by now.
@@ -75,12 +86,28 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
     }
     for (const n of nades) if (n.t1 == null) n.pts.push({ t: ctx.time, p: n.g.pos.clone() });
   }
+  // copy of the recorder from t0 on: a replay reads only its clip, the recorder goes on behind it
+  function clipFrom(t0) {
+    const frames = [], lists = new Map(), wids = new Map(), teams = new Map(), allies = new Set();
+    for (let k = SLOTS - 1; k >= 0; k--) {
+      const f = buf[(head - k + SLOTS) % SLOTS]; if (f.t < t0 || f.t < roundAt) continue;
+      if (!lists.has(f.acts)) lists.set(f.acts, f.acts.slice());
+      frames.push({ t: f.t, acts: lists.get(f.acts), n: f.n, d: f.d.slice(0, f.n * F) });
+    }
+    for (const a of ctx.actors || []) { wids.set(a, a.isPlayer ? ctx.weapon?.current : a.weaponId); teams.set(a, a.team); if (a.isPlayer || friends(a, ctx.player)) allies.add(a); }
+    return { frames, wids, teams, allies, shots: shots.filter(s => s.t >= t0), nades: nades.filter(n => n.t1 == null || n.t1 >= t0).map(n => ({ ...n, pts: n.pts.slice() })) };
+  }
   const pushShot = s => { shots.push(s); if (shots.length > 600) shots.splice(0, 200); };
   ctx.events.on('bot:fire', ({ bot, hit, target, origin, end } = {}) => { if (bot) pushShot({ t: ctx.time, shooter: bot, hit: !!hit, target, origin, end }); });
-  ctx.events.on('weapon:fire', ({ dir } = {}) => { if (dir) pushShot({ t: ctx.time, shooter: ctx.player, hit: false, dir: dir.clone() }); });
+  let mine = null; // the player's hits come just before his shot
+  ctx.events.on('weapon:hit', ({ actor, point, killed, weapon } = {}) => { if (WEAPONS[weapon] && point && (killed || mine?.t !== ctx.time || !mine.killed)) mine = { t: ctx.time, actor, point: point.clone(), killed }; });
+  ctx.events.on('weapon:fire', ({ origin, dir } = {}) => {
+    if (!dir) return; const h = mine?.t === ctx.time ? mine : null; mine = null;
+    pushShot({ t: ctx.time, shooter: ctx.player, hit: !!h, target: h?.actor, origin: origin?.clone(), end: h?.point, dir: dir.clone() });
+  });
   ctx.events.on('grenade:throw', ({ actor, kind, pos } = {}) => {
     const g = kind === 'frag' && ctx.grenades?.projectiles.at(-1); if (!g) return;
-    nades = nades.filter(n => ctx.time - n.t0 < 8); nades.push({ owner: actor, t0: ctx.time, t1: null, g, pts: [{ t: ctx.time, p: pos.clone() }] });
+    nades = nades.filter(n => ctx.time - n.t0 < SPAN + 2); nades.push({ owner: actor, t0: ctx.time, t1: null, g, pts: [{ t: ctx.time, p: pos.clone() }] });
   });
   ctx.events.on('grenade:frag', ({ pos } = {}) => { // popped: the one that is no longer flying
     const flying = ctx.grenades?.projectiles || [];
@@ -91,10 +118,11 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
   ctx.events.on('strike:impact', ({ pos } = {}) => {
     if (!pos) return; const t = ctx.time, N = 12, pts = [];
     for (let i = 0; i <= N; i++) { const k = 1 - i / N; pts.push({ t: t - k * 0.5, p: V().set(pos.x + 14 * k, pos.y + 45 * k, pos.z + 9 * k) }); }
-    nades = nades.filter(n => t - n.t0 < 8); nades.push({ strike: true, t0: t - 0.5, t1: t, pts });
+    nades = nades.filter(n => t - n.t0 < SPAN + 2); nades.push({ strike: true, t0: t - 0.5, t1: t, pts });
   });
 
   // ---------------------------------------------------------------- the death
+  let roundAt = -1;
   let kc = null, pending = null, jumpHeld = false, lastHit = {}, hp = 100;
   let hurt = new Map(); // attacker -> {n, dmg} during this life
   ctx.events.on('player:damaged', ({ amount = 0, attacker } = {}) => {
@@ -102,26 +130,44 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
     const h = hurt.get(attacker) || { n: 0, dmg: 0 }; h.n++; h.dmg += dmg; hurt.set(attacker, h);
   });
   // sent just before 'player:died'
-  ctx.events.on('actor:killed', ({ victim, headshot, weapon } = {}) => { if (victim?.isPlayer) lastHit = { /* frag: any blast */ hs: !!headshot, strike: weapon === 'strike', frag: weapon === 'frag' || weapon === 'strike', wid: weapon }; });
+  ctx.events.on('actor:killed', ({ killer, victim, headshot, weapon } = {}) => { 
+    const how = { hs: !!headshot, strike: weapon === 'strike', frag: weapon === 'frag' || weapon === 'strike', wid: weapon }; // frag: any blast
+    if (victim?.isPlayer) lastHit = how;
+    noteKill(killer, victim, how);
+  });
   ctx.events.on('player:died', ({ killer } = {}) => {
     if (!killer || killer.isPlayer || killer.isZombie || !killer.position || ctx.game?.phase === 'over') return;
-    pending = { killer, team: killer.team, at: ctx.time, wait: KC.DELAY, dist: Math.round(killer.position.distanceTo(ctx.player.position)), hp: Math.max(0, Math.round(killer.health ?? 100)), ...lastHit, hurt };
+    pending = { killer, victim: ctx.player, kills: [], team: killer.team, at: ctx.time, wait: KC.DELAY, dist: Math.round(killer.position.distanceTo(ctx.player.position)), hp: Math.max(0, Math.round(killer.health ?? 100)), ...lastHit, hurt };
     record(); // the exact moment of the shot
   });
+
+  // ---------------------------------------------------------------- the best action of the match
+  const runs = new Map(); // killer -> his last kills, close to each other
+  let best = null, cand = null; // cand: kept at the end of the frame, once its shot is recorded
+  function noteKill(killer, victim, how) {
+    runs.delete(victim);
+    if (ctx.game?.phase !== 'live' || !killer?.alive || !foes(killer, victim) || victim.isZombie || killer.isZombie) return;
+    const t = ctx.time; let run = runs.get(killer);
+    if (!run || t - run.at(-1).t > BEST.GAP) runs.set(killer, run = []);
+    run.push({ t, victim, dist: Math.round(killer.position.distanceTo(victim.position)), ...how, wid: WEAPONS[how.wid] ? how.wid : null });
+    while (t - run[0].t > BEST.SPAN) run.shift();
+    const hp = Math.max(0, Math.round(killer.health ?? 100)), score = scoreAction(run, hp, !!killer.isPlayer);
+    if (score > Math.max(best?.score ?? 0, cand?.score ?? 0)) cand = { killer, hp, score, kills: run.slice() };
+  }
+  function keepBest() {
+    record(); const c = cand, k = c.kills; cand = null;
+    const clip = clipFrom(k[0].t - (k[0].frag ? KC.LEAD_FRAG : BEST.LEAD) - 0.05), end = k.at(-1); // killed the moment he came back: nothing to show
+    if (clip.frames.length > 10 && lerpActor(sample(clip.frames, end.t - 1e-4), end.victim, {})) best = { ...c, clip };
+  }
+  ctx.events.on('round:start', ({ round } = {}) => { runs.clear(); cand = null; roundAt = ctx.time; if (round === 1) best = null; });
+
   const abort = () => { pending = null; stop(); };
   for (const e of ['round:start', 'player:respawn', 'match:end']) ctx.events.on(e, abort);
 
   // ---------------------------------------------------------------- reading the buffer
-  function sample(t) {
-    let a = -1, b = -1;
-    for (let k = 0; k < SLOTS; k++) {
-      const i = (head - k + SLOTS) % SLOTS, s = buf[i];
-      if (s.t < 0) break;
-      if (s.t <= t) { a = i; break; }
-      b = i;
-    }
-    if (a < 0) a = b; if (b < 0) b = a;
-    const A = buf[a], B = buf[b];
+  function sample(frames, t) {
+    let i = frames.length - 1; while (i > 0 && frames[i].t > t) i--;
+    const A = frames[i], B = frames[i + 1] || A;
     return { A, B, f: B.t > A.t ? clamp((t - A.t) / (B.t - A.t), 0, 1) : 0 };
   }
   // out = {x, y, z, yaw, pitch, h, spd, vx, vz, reload, ready}, or null if not in the frame / dead / just respawned elsewhere
@@ -161,9 +207,9 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
   }
   const sees = (a, b) => (ctx.physics?.lineOfSight?.(a, b) ?? true) ? 1 : 0;
   function pickShoulder(h, to, end) { // the one with room behind the killer and the point hit in sight (the chest may be behind cover)
-    let best = null, bs = -1; const p = V();
-    for (const back of [2.7, 1.9]) for (const up of [0.35, 0.95]) for (const side of [0.85, -0.85]) {
-      const c = { back, up, side }, free = shoulder(h, to, c, p), s = sees(p, end) * 2 + sees(p, to) * 0.5 + free + (back > 2 ? 0.3 : 0) + (up < 0.5 ? 0.15 : 0) + (side > 0 ? 0.05 : 0);
+    let best = null, bs = -9; const p = V();
+    for (const back of [2.7, 1.9, 1.2]) for (const up of [0.35, 0.95]) for (const side of [0.85, -0.85]) {
+      const c = { back, up, side }, free = shoulder(h, to, c, p), s = sees(p, end) * 2 + sees(p, to) * 0.5 + free + (back > 2 ? 0.3 : back > 1.5 ? 0 : -3) + (up < 0.5 ? 0.15 : 0) + (side > 0 ? 0.05 : 0);
       if (free > 0.45 && s > bs) { bs = s; best = c; }
     }
     return best; // null: no room at all, seen from the killer's eyes
@@ -181,44 +227,104 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
 
   // ---------------------------------------------------------------- start / stop
   function start(p) {
-    const killer = p.killer, pl = ctx.player, t1 = p.at, sm1 = sample(t1 - 1e-4);
-    const oldest = buf.reduce((m, s) => (s.t >= 0 && s.t < m ? s.t : m), Infinity);
+    const killer = p.killer, vic = p.victim, t1 = p.at, clip = p.clip || clipFrom(t1 - KC.LEAD_FRAG - 0.05), { shots, nades } = clip;
+    if (!clip.frames.length) return;
+    const sm1 = sample(clip.frames, t1 - 1e-4), oldest = clip.frames[0].t, pl = ctx.player, ally = a => clip.allies.has(a);
     const k1 = lerpActor(sm1, killer, {}) || { x: killer.position.x, y: killer.position.y, z: killer.position.z, yaw: killer.yaw ?? 0, pitch: 0, h: 1.8, spd: 0, vx: 0, vz: 0, reload: -1, ready: 1 };
-    const y1 = lerpActor(sm1, pl, {}); if (!y1) return;
+    const y1 = lerpActor(sm1, vic, {}); if (!y1) return;
     const nade = p.frag ? nades.findLast(n => (p.strike ? n.strike : n.owner === killer) && n.t1 != null && Math.abs(n.t1 - t1) < 0.1) : null;
-    const shot = p.frag ? null : shots.findLast(s => s.shooter === killer && s.target === pl && s.hit && Math.abs(s.t - t1) < 0.05);
+    const shot = p.frag ? null : shots.findLast(s => s.shooter === killer && s.target === vic && s.hit && Math.abs(s.t - t1) < 0.05);
     // time budget: everything fits before the respawn
-    const back = [pl.ffa, pl.ctf, pl[ctx.game?.mode]].map(s => s?.respawnAt).filter(t => t > ctx.time);
+    const back = p.final ? [] : [pl.ffa, pl.ctf, pl[ctx.game?.mode]].map(s => s?.respawnAt).filter(t => t > ctx.time);
     const budget = back.length ? Math.min(...back) - ctx.time - KC.MARGIN : Infinity;
     const eyeK = new THREE.Vector3(k1.x, k1.y + k1.h - 0.15, k1.z), chest = new THREE.Vector3(y1.x, y1.y + y1.h * 0.7, y1.z), dist = eyeK.distanceTo(chest);
     const flight = p.frag ? 0 : clamp(0.35 + dist * 0.013, 0.4, 1);
     const hold = clamp((budget - flight) * 0.36, KC.HOLD_MIN, KC.HOLD);
     const slow = p.frag ? 0 : KC.SLOW, room = budget - flight - hold - slow; // s of real time for the lead
     if (room < 0.2) return;
-    const want = Math.min(p.frag ? KC.LEAD_FRAG : KC.LEAD, t1 - oldest), rate = p.frag ? clamp(want / room, 1, 1.6) : 1, t0 = t1 - Math.min(want, room * rate);
-    const wid = WEAPONS[p.wid] ? p.wid : WEAPONS[killer.weaponId] ? killer.weaponId : 'rifle'; // the weapon of the kill: he may have changed since (Course aux armes)
+    const want = Math.min(p.final ? Infinity : p.frag ? KC.LEAD_FRAG : KC.LEAD, t1 - oldest), rate = p.frag ? clamp(want / room, 1, 1.6) : 1, t0 = t1 - Math.min(want, room * rate);
+    const wid = WEAPONS[p.wid] ? p.wid : WEAPONS[clip.wids.get(killer)] ? clip.wids.get(killer) : 'rifle'; // the weapon of the kill: he may have changed since (Course aux armes)
     const K = kc = {
       ...p, wid, t0, t1, T: t0, rate, flight, hold, slow, dist3: dist, eyeK, chest, phase: 'lead', clock: 0, total: (t1 - t0) / rate + slow + flight + hold,
       shotIdx: shots.findIndex(s => s.t >= t0), roots: new Map(), end: shot?.end?.clone() || chest.clone(), nade,
-      foe: stand('foe', p.team, p.frag ? (killer.weaponId || 'rifle') : wid), you: stand('you', pl.team, ctx.weapon?.current || 'rifle'),
+      foe: stand('foe', p.team, p.frag ? (clip.wids.get(killer) || 'rifle') : wid), you: stand('you', clip.teams.get(vic) || vic.team, clip.wids.get(vic) || 'rifle'),
+      clip, shots, col: { foe: COL.killer, you: COL.player },
       cam: p.frag ? null : pickShoulder(eyeK, chest, shot?.end || chest), blast: null, snap: true, k: k1, y: y1, foeFired: false, youFired: false, fatal: null,
     };
     if (p.frag) K.blast = pickBlast(nade ? nade.pts.at(-1).p : chest, chest, eyeK);
-    ctx.replay = { mute: true };
-    whoEl.textContent = killer.name || 'Ennemi'; foeEl.firstChild.textContent = killer.name || 'Ennemi'; foeEl.children[1].textContent = `à ${p.dist} m`;
+    ctx.replay = { mute: true, final: !!p.final };
+    if (p.final) startFinal(K, ally);
+    const nameOf = a => (a.isPlayer ? 'VOUS' : a.name || 'Ennemi');
+    tagEl.textContent = p.final ? 'ACTION DE LA PARTIE' : 'KILLCAM'; el.classList.toggle('final', !!p.final);
+    el.classList.toggle('ally', !!p.final && ally(killer)); // colours: whose side the killer is on
+    kEl.textContent = !p.final ? 'ÉLIMINÉ PAR' : p.kills.length === 1 && p.hs ? 'TIR À LA TÊTE' : TITLE[p.kills.length] || `${p.kills.length} ÉLIMINATIONS D'AFFILÉE`;
+    whoEl.textContent = foeEl.firstChild.textContent = nameOf(killer); youEl.firstChild.textContent = nameOf(vic); foeEl.children[1].textContent = `à ${p.dist} m`;
     const W = WEAPONS[wid] || {}, A = ARSENAL[wid] || {}, me = p.hurt.get(killer), also = [...p.hurt].filter(([a]) => a !== killer).sort((a, b) => b[1].dmg - a[1].dmg);
     nadeEl.firstChild.textContent = p.strike ? 'OBUS' : 'GRENADE';
     wpnEl.innerHTML = p.strike ? `${ICONS.bomb}<div><b>Frappe de mortier</b><small>tir indirect</small></div>` : p.frag ? `${ICONS.frag}<div><b>Grenade</b><small>à fragmentation</small></div>`
       : `${iconFor(wid)}<div><b>${esc(W.name || A.name || 'NV-4')}</b><small>${esc(A.label || W.label || '')}</small></div>`;
     rowEl.innerHTML = `<span><b>${p.dist}</b> m</span>` + (me ? `<span>${p.frag ? '' : `<b>${me.n}</b> balle${me.n > 1 ? 's' : ''} · `}<b>${Math.round(me.dmg)}</b> dégâts</span>` : '') +
       `<span>${ICONS.cross}<b>${p.hp}</b> PV restants</span>${p.hs ? `<span class="hs">${ICONS.skull}<b>TÊTE</b></span>` : ''}`;
-    alsoEl.innerHTML = also.length ? 'Aussi touché par ' + also.slice(0, 2).map(([a, h]) => `<b>${esc(a.name || 'Ennemi')}</b> (${Math.round(h.dmg)})`).join(', ') : '';
+    const hs = p.kills.filter(k => k.hs).length;
+    alsoEl.innerHTML = p.final ? (p.kills.length > 1 ? `${hs ? `<b>${hs}</b> tir${hs > 1 ? 's' : ''} à la tête · ` : ''}Victimes : ${p.kills.slice(-5).map(k => `<b>${esc(k.victim.isPlayer ? 'vous' : k.victim.name || 'Ennemi')}</b>`).join(', ')}` : `Victime : <b>${esc(vic.isPlayer ? 'vous' : vic.name || 'Ennemi')}</b>`)
+      : also.length ? 'Aussi touché par ' + also.slice(0, 2).map(([a, h]) => `<b>${esc(a.name || 'Ennemi')}</b> (${Math.round(h.dmg)})`).join(', ') : '';
     el.classList.add('on'); hudRoot.classList.add('is-killcam');
+  }
+  function playBest() { // false: no kill worth showing in this match
+    pending = null; stop(); const b = best; if (!b) return false;
+    const k = b.kills.at(-1); start({ ...b, ...k, at: k.t, team: b.clip.teams.get(b.killer), hurt: new Map(), final: true });
+    return !!kc;
+  }
+
+  // ---------------------------------------------------------------- final killcam: everybody plays his part again
+  // The fighters of that moment may be dead, rearmed or on the other side by now: their models get their weapon and uniform
+  // back, fall when they fell, and are put back as they were at the end.
+  function startFinal(K, ally) {
+    K.cast = new Map(); if (!ally(K.killer)) K.col = { foe: COL.killer, you: COL.player }; else K.col = { foe: COL.player, you: COL.killer };
+    const guns = K.kills.filter(k => !k.frag).at(-1); K.blastFrom = guns ? guns.t + 0.4 : -1;
+    if (guns && K.blast) K.cam = pickShoulder(K.eyeK, K.chest, K.chest);
+    K.booms = K.clip.nades.filter(n => n.t1 != null && n.t1 > K.t0 && n.t1 < K.t1 - 1e-3).sort((a, b) => a.t1 - b.t1);
+    K.hidden = new Map(); ctx.effects?.clear?.(); ctx.grenades?.reset?.(); // nothing of the end of the match over it (smoke, nuke cloud)
+    hudRoot.classList.add('is-finalcam'); document.body.classList.add('nv-finalcam');
+  }
+  function castOf(K, a) {
+    let c = K.cast.get(a); if (c) return c;
+    const { wids, teams } = K.clip, m = a.isPlayer ? stand('extra', teams.get(a), wids.get(a) || 'rifle') : a.model;
+    K.cast.set(a, c = { m, r: null, dead: false, own: a.isPlayer ? null : { team: a.team, wid: a.weaponId }, st: {} });
+    if (m && !a.isPlayer) { if (teams.get(a) && teams.get(a) !== m.team) m.setTeam(teams.get(a)); if (wids.get(a) && wids.get(a) !== m.weaponId) m.setWeapon?.(wids.get(a)); m.reset(); }
+    return c;
+  }
+  const fallFrom = (r, p) => { v1.set(r.x - p.x, 0, r.z - p.z); if (v1.lengthSq() < 1e-4) v1.set(0, 0, 1); v1.normalize().applyAxisAngle(UP, -r.yaw); return Math.atan2(v1.x, v1.z); };
+  function playCast(K, sm, rdt, dt, frozen) {
+    for (const a of ctx.actors || []) {
+      const live = a.model?.root; if (live && !K.roots.has(live)) K.roots.set(live, { a, v: live.visible });
+      if (a === K.killer || a === K.victim) { if (live) live.visible = false; continue; }
+      if (!live && !a.isPlayer) continue;
+      const c = castOf(K, a), root = c.m?.root; if (!root) continue;
+      const shot = K.impact && K.kills.some(k => k.victim === a && k.t > K.t1 - 1e-3), r = shot ? null : lerpActor(sm, a, tmp); // same blast as the last victim
+      if (r) { if (c.dead) { c.m.reset(); c.dead = false; } c.r = Object.assign(c.r || {}, r); }
+      else if (c.r && !c.dead) { c.dead = true; c.m.kill(fallFrom(c.r, shot && K.nade ? K.nade.pts.at(-1).p : K.k)); }
+      root.visible = !!c.r;
+      const step = c.dead && K.phase === 'hold' ? dt * 0.8 : rdt; // no pose while the world is frozen
+      if (c.r && (step > 0 || !c.posed)) { c.posed = true; if (c.dead) { c.r.spd = 0; } c.m.pose(poseOf(c.r, Math.max(step, 1e-3), !!c.fired, c.st)); c.fired = false; }
+    }
+    for (const o of ctx.camera.children) if (o.isGroup) { if (!K.hidden.has(o)) K.hidden.set(o, o.visible); o.visible = false; } // weapon in hand (not the lights)
+    while (K.booms.length && K.booms[0].t1 <= K.T) { const n = K.booms.shift(); boom(n.pts.at(-1).p.clone(), n.strike); }
+  }
+  function endFinal(K) {
+    for (const [a, c] of K.cast) {
+      if (!c.own || !c.m) continue;
+      if (!a.alive) { c.m.root.visible = false; continue; } // his corpse is not where he fell in the replay
+      if (c.m.team !== c.own.team) c.m.setTeam(c.own.team); if (c.m.weaponId !== c.own.wid) c.m.setWeapon?.(c.own.wid); if (c.dead) c.m.reset();
+    }
+    for (const [o, v] of K.hidden) o.visible = v;
+    hudRoot.classList.remove('is-finalcam'); document.body.classList.remove('nv-finalcam');
   }
   function stop() {
     if (!kc) return;
     const K = kc; kc = null; ctx.replay = null;
-    for (const [m, s] of K.roots) { m.visible = s.v; try { if (s.a.alive && s.a.poseState) s.a.model.pose(s.a.poseState(0)); } catch { /* bots module changed */ } }
+    if (K.final) endFinal(K);
+    for (const [m, s] of K.roots) { m.visible = K.final && !s.a.alive ? false : s.v; try { if (s.a.alive && s.a.poseState) s.a.model.pose(s.a.poseState(0)); } catch { /* bots module changed */ } }
     for (const s of Object.values(stands)) s.root.visible = false;
     bullets.clear();
     for (const m of [foeEl, youEl, nadeEl]) m.style.opacity = 0;
@@ -234,6 +340,9 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
     const snd = WEAPONS[K.wid]?.sound;
     try { ctx.audio?.play?.(snd?.name || (K.wid === 'sniper' ? 'sniper' : 'rifle'), { pos, occlude: false, gain: 0.9 * (snd?.gain ?? 1), prio: 4, max: 4, send: 0.3, pitchVar: 0.03, rate: (snd?.rate ?? 1) * (slow ? 0.75 : 1) }); } catch { /* audio not ready */ }
   }
+  function boom(p, strike) {
+    fx(e => (strike ? e.shell : e.frag)?.(p)); try { ctx.audio?.play?.('explosion', { pos: p, gain: 0.7, prio: 5 }); } catch { /* audio not ready */ }
+  }
   function splash(b, hit) { // where a bullet lands: blood on a hit, a puff on the wall behind a miss
     const dir = V().subVectors(b.to, b.from).normalize();
     if (hit) return fx(e => e.blood?.(b.to.clone(), dir));
@@ -241,13 +350,13 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
     if (w) fx(e => e.impact?.(w.point.clone(), w.normal.clone(), w.collider?.material || 'concrete'));
   }
   function fire(K, s) {
-    const mine = s.shooter === ctx.player, foe = s.shooter === K.killer, from = V();
+    const mine = s.shooter === K.victim, foe = s.shooter === K.killer, from = V();
     if (foe) { muzzleOf(K.foe, K.k, from); K.foeFired = true; sound(K, from.clone(), false); }
     else if (mine) { muzzleOf(K.you, K.y, from); K.youFired = true; }
-    else if (s.origin) from.copy(s.origin); else return;
+    else if (s.origin) { from.copy(s.origin); const c = K.cast?.get(s.shooter); if (c) { c.fired = true; if (s.shooter.isPlayer && c.r) muzzleOf(c.m, c.r, from); } } else return;
     const to = s.end ? s.end : (d => ctx.physics?.raycast?.(from, d, 120)?.point || V().copy(from).addScaledVector(d, 120))(s.dir);
     const L = from.distanceTo(to);
-    bullets.spawn({ from, to, dur: Math.max(0.05, L / KC.SPEED), color: foe ? COL.killer : mine ? COL.player : COL.other, width: foe ? 5 : mine ? 3.5 : 2.2, life: foe ? 0.9 : 0.35, onHit: b => splash(b, s.hit) });
+    bullets.spawn({ from, to, dur: Math.max(0.05, L / KC.SPEED), color: foe ? K.col.foe : mine ? K.col.you : COL.other, width: foe ? 5 : mine ? 3.5 : 2.2, life: foe ? 0.9 : 0.35, onHit: b => splash(b, s.hit) });
     if (foe || mine) fx(e => e.muzzleFlash?.(from.clone(), V().subVectors(to, from).normalize()));
   }
 
@@ -260,12 +369,13 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
       rdt = Math.min(K.t1 - K.T, dt * (K.t1 - K.T < K.slow + 1e-6 ? 0.5 : K.rate)); K.T += rdt;
       if (K.t1 - K.T < 1e-4) { K.phase = K.frag ? 'hold' : 'flight'; K.pt = 0; K.impact = false; }
     } else K.pt += dt;
-    const sm = sample(Math.min(K.T, K.t1 - 1e-4));
+    const sm = sample(K.clip.frames, Math.min(K.T, K.t1 - 1e-4));
     if (lerpActor(sm, K.killer, tmp)) Object.assign(K.k, tmp);
-    if (lerpActor(sm, ctx.player, tmp)) Object.assign(K.y, tmp);
+    if (lerpActor(sm, K.victim, tmp)) Object.assign(K.y, tmp);
     const frozen = K.phase !== 'lead';
     // --- the others, at their recorded place; hidden if they were not alive there at that time
-    if (!frozen || K.snap) for (const a of ctx.actors || []) {
+    if (K.final) playCast(K, sm, rdt, dt, frozen);
+    else if (!frozen || K.snap) for (const a of ctx.actors || []) {
       const m = a.model?.root; if (!m || a.isPlayer) continue;
       if (!K.roots.has(m)) K.roots.set(m, { a, v: m.visible });
       const r = a === K.killer ? null : lerpActor(sm, a, tmp);
@@ -274,8 +384,8 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
       if (r && a.poseState && a.model.pose) a.model.pose(poseOf(r, rdt, false, stBot));
     }
     // --- shots recorded since the last frame, the fatal one apart
-    while (K.shotIdx >= 0 && K.shotIdx < shots.length && shots[K.shotIdx].t <= K.T + 1e-4) {
-      const s = shots[K.shotIdx++]; if (s.t < K.t1 - 1e-3) fire(K, s);
+    while (K.shotIdx >= 0 && K.shotIdx < K.shots.length && K.shots[K.shotIdx].t <= K.T + 1e-4) {
+      const s = K.shots[K.shotIdx++]; if (s.t < K.t1 - 1e-3) fire(K, s);
     }
     // --- the two stand-ins
     const you = K.you, foe = K.foe;
@@ -284,18 +394,18 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
       K.still = frozen; foe.root.visible = !!(K.cam || K.blast); foe.pose(poseOf(K.k, Math.max(rdt, 1e-3), K.foeFired || (frozen && !K.frag), stFoe)); K.foeFired = false;
     }
     if (frozen && !K.frag && !K.fatal) {
+      v1.set(K.y.x, K.y.y + 1.1, K.y.z); K.follow = K.dist3 > KC.FOLLOW || (K.dist3 > 4 && !sees(ctx.camera.position, v1)); // or hidden by a corner
       const from = muzzleOf(foe, K.k, V());
-      K.fatal = bullets.spawn({ from, to: K.end, color: COL.killer, width: 7, keep: true, onHit: b => splash(b, true) });
+      K.fatal = bullets.spawn({ from, to: K.end, color: K.col.foe, width: 7, keep: true, onHit: b => splash(b, true) });
       fx(e => e.muzzleFlash?.(from.clone(), V().subVectors(K.end, from).normalize()));
       sound(K, from.clone(), true);
     }
     if (K.phase === 'flight') { K.fatal.p = Math.min(1, K.pt / K.flight); if (K.fatal.p >= 1) { K.phase = 'hold'; K.pt = 0; } }
     if (K.phase === 'hold' && !K.impact) {
       K.impact = true;
-      if (K.frag) { const p = (K.nade?.pts.at(-1).p || K.chest).clone(); fx(e => (K.strike ? e.shell : e.frag)?.(p)); try { ctx.audio?.play?.('explosion', { pos: p, gain: 0.7, prio: 5 }); } catch { /* audio not ready */ } }
+      if (K.frag) { const p = (K.nade?.pts.at(-1).p || K.chest).clone(); boom(p, K.strike); }
       const o = K.frag && K.nade ? K.nade.pts.at(-1).p : K.eyeK;
-      v1.set(K.y.x - o.x, 0, K.y.z - o.z); if (v1.lengthSq() < 1e-4) v1.set(0, 0, 1);
-      v1.normalize().applyAxisAngle(UP, -K.y.yaw); you?.kill(Math.atan2(v1.x, v1.z));
+      you?.kill(fallFrom(K.y, o));
     }
     if (you && K.phase !== 'flight') { you.root.visible = true; you.pose(poseOf(K.y, K.phase === 'hold' ? dt * 0.8 : rdt, K.youFired, stYou)); K.youFired = false; }
     camera(K, dt);
@@ -307,25 +417,48 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
     if (K.phase === 'hold' && K.pt >= K.hold) stop(); else K.snap = false;
   }
 
+  function pickRide(from, f, side, L, to) { // beside the bullet, higher when something hides the victim there (car, low wall)
+    const end = V().copy(from).addScaledVector(f, Math.max(0, L - 5)), feet = V().copy(to), p = V(); feet.y -= 0.6; let best = null, bs = -1;
+    for (const up of [0.3, 1, 1.8]) for (const x of [0.45, -0.45, 1.3, -1.3]) {
+      const free = arm(end, V().set(0, up, 0).addScaledVector(side, x), p), s = sees(p, to) * 2 + sees(p, feet) + free - up * 0.2 - Math.abs(x) * 0.1;
+      if (s > bs) { bs = s; best = [up, x]; }
+    }
+    return best;
+  }
+  // who the camera looks at: the last victim, or in a run of kills the next one to fall (a moment longer once he is down)
+  function aim(K) {
+    const k = K.kills.length > 1 && K.phase === 'lead' ? K.kills.find(q => q.t > K.T - 0.35) : null, r = !k || k.victim === K.victim ? K.y : K.cast?.get(k.victim)?.r || K.y;
+    if (r !== K.aimed) {
+      // shoulder chosen for the moment of that kill: the killer and his victim move until then
+      if (K.aimed || r !== K.y) {
+        const m = sample(K.clip.frames, (k || K.kills.at(-1)).t - 1e-4), a = lerpActor(m, K.killer, {}), b = lerpActor(m, k ? k.victim : K.victim, {});
+        if (a && b && (!K.frag || K.cam)) { const h = V().set(a.x, a.y + a.h - 0.15, a.z), c = V().set(b.x, b.y + b.h * 0.7, b.z); K.cam = pickShoulder(h, c, c) || K.cam; }
+      }
+      K.aimed = r;
+    }
+    return r;
+  }
   function camera(K, dt) {
-    const cam = ctx.camera, k = K.k, y = K.y, to = look.set(y.x, y.y + y.h * 0.7, y.z); let fov;
+    const cam = ctx.camera, k = K.k, y = aim(K), to = look.set(y.x, y.y + y.h * 0.7, y.z); let fov;
     hd.set(k.x, k.y + k.h - 0.05, k.z);
-    if (K.blast) { camP.copy(K.blast.pos); lookAt.copy(K.blast.look); fov = 62; }
+    const blast = K.blast && (!K.final || !K.cam || K.T >= K.blastFrom); if (blast !== K.wasBlast) { K.wasBlast = blast; K.camP = K.look = null; }
+    if (blast) { camP.copy(K.blast.pos); lookAt.copy(K.blast.look); fov = 62; }
     else {
       if (K.cam) shoulder(hd, to, K.cam, camP); else camP.copy(hd);
       lookAt.copy(to);
       const size = d => clamp(2 * THREE.MathUtils.radToDeg(Math.atan(1.8 / (2 * Math.max(d, 1) * 0.16))), 42, 58); // the player at ~16 % of the screen height
       fov = size(camP.distanceTo(to));
-      if (K.dist3 > KC.FOLLOW && K.fatal) { // ride behind the fatal bullet, stop short of the player
+      if (K.follow && K.fatal) { // ride behind the fatal bullet, stop short of the player
         const b = K.fatal, L = b.len, f = v1.subVectors(b.to, b.from).normalize(), s = clamp(b.p * L - 2.4, 0, L - 5), w = smooth(b.p / 0.3);
         bp.copy(b.from).addScaledVector(f, s); v2.crossVectors(f, UP).normalize();
-        arm(bp, v3.set(0, 0.3, 0).addScaledVector(v2, 0.45), bp);
+        const o = K.ride ||= pickRide(b.from, f, v2, L, to);
+        arm(bp, v3.set(0, o[0], 0).addScaledVector(v2, o[1]), bp);
         camP.lerp(bp, w); fov += (52 - fov) * smooth(b.p);
       }
     }
     if (K.snap || !K.camP) K.camP = camP.clone();
-    else K.camP.lerp(camP, K.fatal && K.dist3 > KC.FOLLOW ? 1 : Math.min(1, dt * 10)); // smooths the killer's steps and wall contacts
-    if (K.snap || !K.look) { K.look = lookAt.clone(); K.fov = fov; } else { K.look.lerp(lookAt, Math.min(1, dt * 10)); K.fov += (fov - K.fov) * Math.min(1, dt * 8); }
+    else K.camP.lerp(camP, K.fatal && K.follow ? 1 : Math.min(1, dt * (K.final ? 7 : 10))); // smooths the killer's steps and wall contacts
+    if (K.snap || !K.look) { K.look = lookAt.clone(); K.fov = fov; } else { K.look.lerp(lookAt, Math.min(1, dt * (K.final ? 7 : 10))); K.fov += (fov - K.fov) * Math.min(1, dt * 8); }
     cam.position.copy(K.camP); cam.up.set(0, 1, 0); cam.lookAt(K.look);
     if (Math.abs(cam.fov - K.fov) > 0.01) { cam.fov = K.fov; cam.updateProjectionMatrix(); }
     cam.updateMatrixWorld();
@@ -346,7 +479,9 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
   }
   function marks(K) {
     mark(foeEl, K.k.x, K.k.y + K.k.h + (K.cam ? -0.02 : 0.22), K.k.z, !!(K.cam || K.blast), true);
-    mark(youEl, K.y.x, K.y.y + K.y.h + 0.22 - (K.impact ? smooth(K.pt / 1.3) * 1.3 : 0), K.y.z, true);
+    const y = K.aimed || K.y, who = K.kills.find(k => k.victim !== K.victim && K.cast?.get(k.victim)?.r === y)?.victim || K.victim;
+    if (who !== K.named) { K.named = who; youEl.firstChild.textContent = who.isPlayer ? 'VOUS' : who.name || 'Ennemi'; }
+    mark(youEl, y.x, y.y + y.h + 0.22 - (K.impact ? smooth(K.pt / 1.3) * 1.3 : 0), y.z, true);
     const P = K.nade?.pts, g = P?.[Math.min(P.length - 1, (K.ni ?? 1) - 1)]?.p;
     mark(nadeEl, g?.x ?? 0, (g?.y ?? 0) + 0.25, g?.z ?? 0, !!g && K.T >= K.nade.t0 && !K.impact);
   }
@@ -354,15 +489,20 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
   return {
     get active() { return !!kc; },
     get state() { return kc; }, // tests
+    get best() { return best; },
+    playBest, abort,
     update(dt) {
       if (ctx.paused) return;
       const p = ctx.player, input = ctx.input;
-      if (p?.alive) { if (kc) stop(); pending = null; hp = p.health; if (hp >= 100 && hurt.size) hurt = new Map(); }
-      if ((recAcc += dt) >= 1 / HZ && !kc) { recAcc = 0; record(); }
+      if (kc && !kc.final && ctx.nuke?.viewing) stop();
+      if (p?.alive) { if (kc && !kc.final) stop(); pending = null; hp = p.health; if (hp >= 100 && hurt.size) hurt = new Map(); }
+      if ((recAcc += dt) >= 1 / HZ) { recAcc = 0; record(); }
+      if (cand) keepBest();
       const jump = !!input?.jump, pressed = input?.firePressed || (jump && !jumpHeld);
       jumpHeld = jump;
       if (pending && (pending.wait -= dt) <= 0) { const q = pending; pending = null; hurt = new Map(); start(q); }
-      if (kc) { if (pressed) stop(); else play(dt); }
+      if (kc) { if (pressed && (!kc.final || kc.clock > 0.5)) stop(); // final: not the last shots of the match
+        else play(dt); }
     },
   };
 }

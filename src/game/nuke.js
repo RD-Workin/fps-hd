@@ -17,7 +17,7 @@ export function createNuke(ctx) {
     get showLeft() { return Math.max(0, blastAt + NUKE.SHOW - ctx.time); }, // time left to the explosion before the result is announced
     // from the explosion to the end of the match: seen from above the town (hud/nuke.js)
     get since() { return ctx.time - blastAt; },
-    get viewing() { return blastAt > 0 && ['post', 'over'].includes(ctx.game?.phase); },
+    get viewing() { return blastAt > 0 && ['post', 'over'].includes(ctx.game?.phase) && !ctx.replay?.final; },
     pos,
     can(a) { return !owner && ctx.streaks.ready('nuke', a); },
     get canLaunch() { return this.can(ctx.player); },
