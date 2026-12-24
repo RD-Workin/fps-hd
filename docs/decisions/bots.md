@@ -192,3 +192,28 @@ model.js (procedural soldier), nav.js (grid A*, `node src/bots/navtest.mjs`), se
   | éliminations par minute | 33 → 33 | 18 → 18 | 47 → 48 | 20 → 20 |
   | drapeaux pris / marqués | 27 / 20 → 22 / 19 | 22 / 7 → 20 / 10 | | |
   R&D et MME ne changent que par les coins et `wayOut` : écarts dans la dispersion d'une partie à l'autre (2 à 10 % en R&D). Calcul stable.
+
+## R&D : un poste par bot, venger un coéquipier, partir par des rues différentes
+- **Sources** : MLMove (arXiv 2408.13934 : arriver de plusieurs côtés, défenseurs étalés mais capables de se regrouper, tirer d'un abri, venger ;
+  les bots livrés avec les jeux échouent surtout sur l'étalement et le contournement), les escouades hiérarchiques de Guerrilla, les guides de *trade*.
+- **Causes des tas** : défenseurs à 3 m les uns des autres sur le site, tous les gardes autour de la bombe posée, équipes d'attaque les unes derrière les
+  autres. Sur « Ville en ruine », une équipe sautait tout point de passage plus loin du site qu'elle : les rues latérales commencent par s'éloigner,
+  donc toutes les équipes sortaient par la même porte. `squads.passed` regarde maintenant si le point est derrière elle sur sa rue.
+- **Postes** (`roles.js`) : pour chaque site et chaque camp, jusqu'à 14 places notées une fois (abri, vue sur une arrivée, vue sur la bombe, distance), à
+  8,5 m les unes des autres (moins sur une petite carte, encore moins si le site est étroit), tirs croisés favorisés. Un bot garde sa place. Calculées
+  pendant l'attente du début de manche. Les défenseurs quittent leur base par trois rues au plus, sans long détour.
+- **Attaque** : départ par des rues qui ne s'ouvrent pas sur le même coin (`sameStart`), sinon 2,5 s d'écart ; une équipe laisse de l'avance à celle qui va au
+  même coin (`behind`) ; si une équipe se bat déjà à côté, la suivante prend une autre rue. Sur le site, chacun a son poste. Bombe posée : deux
+  bots près d'elle, les autres sur les arrivées.
+- **Reprise du site** : les défenseurs se regroupent en 1 à 3 points sur des rues différentes, puis entrent ensemble (`squads.retake`).
+- **Venger** (`roles.onKill`) : les deux coéquipiers les plus proches foncent sur la place du tireur pendant 4 s (`skill.trade` : 30 / 80 / 100 %).
+- **Mesures** (`tactics.cjs`, avant / après, mêmes graines, bots seuls ; vengée = le tueur tombe en moins de 4 s) :
+  | | Port 20c20 (8 avant, 14 après) | Port 10c10 (4 parties) | Ruine 10c10 (12 avant, 24 après) | Ruine 6c6 (4) |
+  |---|---|---|---|---|
+  | temps en tas (4 coéquipiers ou plus à < 8 m) | 6,1 → 2,7 % | 0,4 → 0,0 % | 5,1 → 3,5 % | 0,9 → 0,6 % |
+  | morts vengées | 11,9 → 14,9 % | 11,0 → 13,3 % | 17,7 → 17,4 % | 15,8 → 19,1 % |
+  | morts sans coéquipier à < 15 m | 24 → 26 % | 37 → 42 % | 24 → 26 % | 30 → 35 % |
+  | manches ATK | 9 / 27 → 23 / 46 | 9 / 18 → 12 / 20 | 31 / 62 → 38 / 104 | 12 / 23 → 13 / 25 |
+  Prix de l'étalement : un peu plus de morts isolées, et l'attaque passe de 50 à 37 % des manches sur « Ville en ruine » 10c10. Essayé : un
+  3e garde près de la bombe posée y donne 60 à 65 % à l'attaque et ramène des tas (4,2 à 4,4 %) ; on reste à deux. Sur « Ville en ruine », les tas restants sont à la sortie de la base des attaquants. Calcul stable
+  (2,7 → 2,6 ms par image en 20c20).

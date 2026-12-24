@@ -84,6 +84,7 @@ export function createBots(ctx) {
   }
 
   ctx.events?.on?.('round:start', () => { ensureNav(); assignWeapons(mgr.list, ctx); brain.roundStart(); mgr.intel.ATK.clear(); mgr.intel.DEF.clear(); });
+  ctx.events?.on?.('actor:killed', e => { if (['sd', 'comp'].includes(ctx.game?.mode) && ctx.game.phase === 'live') brain.roles.onKill(e?.killer, e?.victim); });
   ctx.events?.on?.('weapon:hit', e => e?.actor?.isBot && e.actor.onHit(ctx.player));
   ctx.events?.on?.('sides:swap', () => { brain.spotCache.clear(); });
   ctx.events?.on?.('world:objectives', () => { brain.spotCache.clear(); }); // grand map: active sites / spawns changed

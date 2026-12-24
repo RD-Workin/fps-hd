@@ -8,6 +8,8 @@
 // drop: seconds a bomb dropped by a dead carrier stays on the ground (mean, 90th percentile, longest, share over 15 s) ·
 // nearMean: same mean when an attacker was within 40 m of it · lost: rounds that end with the bomb on the ground · flank: share of the kills where the victim was not facing the killer (> 60 deg) ·
 // flag (ctf): flags taken, captured, returned ·
+// traded: share of the deaths avenged by a team-mate within 4 s (the killer killed) · alone: deaths with no team-mate within 15 m · plantWon: rounds won
+// by the attackers after a plant · len: live seconds per round ·
 // open: share of the time a hurt or reloading bot in a fight spends in sight of its enemy · atk: rounds won by the attackers · ms: CPU per frame for the bots (mean, 99.9th percentile, worst).
 const { chromium } = require('playwright');
 (async () => {
@@ -23,18 +25,21 @@ const { chromium } = require('playwright');
     let s = seed * 7919 + 13; Math.random = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
     const c = window.__ctx, g = c.game, DT = 1 / 30, hd = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), sd = mode === 'sd' || mode === 'comp';
     g.setMode(mode); c.bots.setSkill(level); g.setObjectiveMode?.('auto'); g.setTeamSizes(side - (sd ? 1 : 0), side); g.setFfaSettings?.({ bots: side * 2 }); g.start(); c.paused = true;
-    const S = { n: 0, crowd: 0, mates: 0, close: 0, heap: 0, ticks: 0, kills: 0, flank: 0, weak: 0, open: 0, rounds: 0, atk: 0, plants: 0, lost: 0, live: 0, ms: 0, frames: 0, kA: 0, kD: 0 }, drops = [], nears = [], costs = [], cells = new Map(), reasons = {};
-    let since = null, near = false; const born = new Map(); let wasLive = false;
+    const S = { n: 0, crowd: 0, mates: 0, close: 0, heap: 0, ticks: 0, kills: 0, flank: 0, weak: 0, open: 0, rounds: 0, atk: 0, plants: 0, lost: 0, live: 0, ms: 0, frames: 0, kA: 0, kD: 0, traded: 0, alone: 0, pWon: 0 }, last = [], drops = [], nears = [], costs = [], cells = new Map(), reasons = {};
+    let since = null, near = false, planted = false; const born = new Map(); let wasLive = false;
     c.events.on('actor:killed', e => {
       const v = e.victim || e.actor || e.target, k = e.killer || e.attacker; if (!v || v.isPlayer || !k || k.isPlayer) return;
       S.kills++; if (k.team === 'ATK') S.kA++; else S.kD++;
+      for (const q of last) if (!q.done && k.team === q.team && v === q.by && c.time - q.t < 4) { q.done = true; S.traded++; }
+      if (last.length > 60) last.splice(0, 30); last.push({ team: v.team, by: k, t: c.time });
+      if (mode !== 'ffa' && !c.bots.list.some(o => o !== v && o.alive && o.team === v.team && hd(o.position, v.position) < 15)) S.alone++;
       let a = Math.atan2(-(k.position.x - v.position.x), -(k.position.z - v.position.z)) - v.yaw; a = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); if (a > Math.PI / 3) S.flank++;
     });
-    c.events.on('round:end', e => { S.rounds++; if (e.winner === 'ATK') S.atk++; reasons[e.reason] = (reasons[e.reason] || 0) + 1; if (g.bomb.state === 'dropped') { S.lost++; if (since != null) { drops.push(c.time - since); if (near) nears.push(c.time - since); } } since = null; });
+    c.events.on('round:end', e => { S.rounds++; if (e.winner === 'ATK') S.atk++; if (planted && e.winner === 'ATK') S.pWon++; planted = false; reasons[e.reason] = (reasons[e.reason] || 0) + 1; if (g.bomb.state === 'dropped') { S.lost++; if (since != null) { drops.push(c.time - since); if (near) nears.push(c.time - since); } } since = null; });
     c.events.on('bomb:dropped', () => { since = c.time; const q = g.bomb.position; near = c.bots.list.some(a => a.alive && a.team === 'ATK' && hd(a.position, q) < 40); });
     c.events.on('bomb:pickup', () => { if (since != null) { const d = c.time - since; drops.push(d); if (near) nears.push(d); } since = null; });
     const flag = { taken: 0, captured: 0, returned: 0 }; for (const k in flag) c.events.on('flag:' + k, () => flag[k]++);
-    c.events.on('bomb:planted', () => S.plants++);
+    c.events.on('bomb:planted', () => { S.plants++; planted = true; });
     const V = c.THREE.Vector3, e1 = new V(), e2 = new V(), wall = performance.now();
     for (let f = 0; f < secs / DT && performance.now() - wall < 540000; f++) {
       c.time += DT; const t0 = performance.now(); c.bots.update(DT); const cost = performance.now() - t0; S.ms += cost; S.frames++; if (g.phase === 'live') costs.push(cost);
@@ -60,8 +65,8 @@ const { chromium } = require('playwright');
       S.heap += top;
     }
     const pc = (a, b, d = 1) => +(100 * a / Math.max(1, b)).toFixed(d); drops.sort((a, b) => a - b); costs.sort((a, b) => a - b);
-    return { crowded: pc(S.crowd, S.n), mates: pc(S.mates, S.n), heap: pc(S.heap, S.ticks, 0), stuck2: pc(S.close, S.n), kpm: +(S.kills / S.live * 60).toFixed(1), flank: pc(S.flank, S.kills), open: pc(S.open, S.weak), k: [S.kA, S.kD],
-      ...(sd ? { rounds: S.rounds, atk: S.atk, plants: S.plants, lost: S.lost, drops: drops.map(d => +d.toFixed(1)), nearMean: +(nears.reduce((a, b) => a + b, 0) / Math.max(1, nears.length)).toFixed(1), dropMean: +(drops.reduce((a, b) => a + b, 0) / Math.max(1, drops.length)).toFixed(1), drop90: +(drops[Math.floor(drops.length * 0.9)] || 0).toFixed(1), over15: pc(drops.filter(d => d > 15).length, drops.length), reasons } : {}),
+    return { crowded: pc(S.crowd, S.n), mates: pc(S.mates, S.n), heap: pc(S.heap, S.ticks, 0), stuck2: pc(S.close, S.n), kpm: +(S.kills / S.live * 60).toFixed(1), flank: pc(S.flank, S.kills), traded: pc(S.traded, S.kills), alone: pc(S.alone, S.kills), open: pc(S.open, S.weak), k: [S.kA, S.kD],
+      ...(sd ? { rounds: S.rounds, atk: S.atk, plants: S.plants, plantWon: S.pWon, len: Math.round(S.live / Math.max(1, S.rounds)), lost: S.lost, drops: drops.map(d => +d.toFixed(1)), nearMean: +(nears.reduce((a, b) => a + b, 0) / Math.max(1, nears.length)).toFixed(1), dropMean: +(drops.reduce((a, b) => a + b, 0) / Math.max(1, drops.length)).toFixed(1), drop90: +(drops[Math.floor(drops.length * 0.9)] || 0).toFixed(1), over15: pc(drops.filter(d => d > 15).length, drops.length), reasons } : {}),
       ...(mode === 'ctf' ? { flag, ctfRounds: S.rounds, atk: S.atk } : {}),
       ms: +(S.ms / S.frames).toFixed(2), ms999: +(costs[Math.floor(costs.length * 0.999)] || 0).toFixed(1), msMax: +(costs[costs.length - 1] || 0).toFixed(0), sim: Math.round(S.frames * DT), wall: Math.round((performance.now() - wall) / 1000), hot: [...cells].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => k + ':' + pc(v, S.crowd, 0) + '%') };
   }, [mode, +side, +secs, level, +seed]);
