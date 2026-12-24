@@ -279,7 +279,7 @@ export class Bot {
   update(dt) {
     const { ctx } = this, t = ctx.time, game = ctx.game, D = this.wstats, S = this.skill;
     this.fired = false;
-    if (!this.alive) { this.model.pose(this.poseState(dt)); this.updateHitboxes(); return; }
+    if (!this.alive) { if (!this.ctx.replay?.final) this.model.pose(this.poseState(dt)); this.updateHitboxes(); return; }
     const phase = game?.phase ?? 'live';
     const live = phase === 'live';
     if ((this.percT -= dt) <= 0) { this.percT = S.perceive; if (live || phase === 'post') this.perceive(); }

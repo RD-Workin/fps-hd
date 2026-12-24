@@ -429,14 +429,23 @@ export function createHud(ctx) {
     if (!E.menu.classList.contains('on')) return;
     E.note.textContent = 'Le navigateur bloque la souris un court instant — cliquez à nouveau.'; E.note.classList.add('err');
   });
-  ev.on('game:paused', () => showMenu(ctx.game?.phase === 'over' ? 'end' : (ctx.game?.started ? 'pause' : 'main')));
+  ev.on('game:paused', () => { if (ending) { ending = null; killcam?.abort?.(); } showMenu(ctx.game?.phase === 'over' ? 'end' : (ctx.game?.started ? 'pause' : 'main')); });
   ev.on('game:resumed', () => showMenu(null));
+  // end of the match: (explosion of the nuke), result banner, best action of the match (hud/killcam.js), end screen
+  let ending = null; // {banner, next} in game time
   ev.on('match:end', ({ weWon } = {}) => {
     endWon = !!weWon; endNuke = ctx.game?.lastResult?.reason === 'Nuke';
-    const wait = (ctx.nuke?.showLeft || 0) * 1000; // the explosion is watched first
-    if (wait) setTimeout(() => { if (ctx.game?.phase === 'over') endBanner(weWon); }, wait); else endBanner(weWon);
-    setTimeout(() => { if (ctx.game?.phase !== 'over') return; if (input?.locked) input.exitLock(); else showMenu('end'); }, wait + 3400);
+    const t = ctx.time + (ctx.nuke?.showLeft || 0); ending = { banner: t, next: t + (killcam?.best ? 2.9 : 3.4), replay: false };
   });
+  ev.on('round:start', () => { ending = null; });
+  function updateEnding() {
+    if (!ending || ctx.paused) return;
+    if (ctx.game?.phase !== 'over') { ending = null; return; }
+    if (ending.banner != null && ctx.time >= ending.banner) { ending.banner = null; endBanner(endWon); }
+    if (ctx.time < ending.next || killcam?.active) return;
+    if (!ending.replay) { ending.replay = true; if (killcam?.playBest?.()) return; }
+    ending = null; if (input?.locked) input.exitLock(); else showMenu('end');
+  }
   function endBanner(weWon) {
     if (isFfa()) { const g = ctx.game, pl = g.placeOf(ctx.player), w = g.winner; banner(weWon ? 'win' : 'lose', isGun() ? 'FIN DE LA COURSE' : 'FIN DE LA MÊLÉE', weWon ? 'VICTOIRE' : `${ord(pl).toUpperCase()} PLACE`, `Vainqueur : <b>${esc(w?.isPlayer ? 'vous' : w?.name || '?')}</b> · ${isGun() ? `<b>${g.scoreOf(ctx.player)}</b> armes finies sur <b>${g.scoreToWin}</b>` : `<b>${g.scoreOf(w)}</b> points`}`, 3.2, true); }
     else if (zmode()) banner('lose', 'FIN DE PARTIE', 'SUBMERGÉS', `Vague <b>${ctx.game?.zombie?.wave ?? 0}</b> · <b>${ctx.game?.zombie?.kills ?? 0}</b> zombies éliminés`, 3.2, true);
@@ -920,7 +929,7 @@ export function createHud(ctx) {
       cls(E.freeze, 'on', fz); cls(root, 'is-freeze', fz);
       if (fz) text(E.freezeN, String(Math.max(1, Math.ceil(g.freezeTimeLeft ?? g.phaseTimeLeft ?? 0))));
       updateTop();
-      if (g.phase === 'over' && input?.locked && tAcc > 0 && !matchExitScheduled) { matchExitScheduled = true; setTimeout(() => input.locked && input.exitLock(), 3600 + (ctx.nuke?.showLeft || 0) * 1000); }
+      if (g.phase === 'over' && !ending && input?.locked && tAcc > 0 && !matchExitScheduled) { matchExitScheduled = true; setTimeout(() => input.locked && input.exitLock(), 3600); } // mouse taken again on the end screen
       if (g.phase !== 'over') matchExitScheduled = false;
     }
 
@@ -932,10 +941,10 @@ export function createHud(ctx) {
 
     updateArcs(dt);
     updateTags(dt);
-    killcam?.update(dt);
+    nukeHud.update(); updateEnding(); killcam?.update(dt); // both views move the camera: the replay has the last word
     if (!ctx.paused || menuMode !== 'main') minimap?.update?.(dt);
     bigmap?.update?.(dt);
-    streaksHud.update(); nukeHud.update(); gunHud.update();
+    streaksHud.update(); gunHud.update();
     if (memo(root, 'bigmap', !!bigmap?.open)) root.classList.toggle('is-bigmap', !!bigmap?.open);
   }
   let matchExitScheduled = false;
