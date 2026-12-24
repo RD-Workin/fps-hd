@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 const req = createRequire(process.cwd() + '/'), load = n => import(pathToFileURL(req.resolve(n)));
 const { NodeIO } = await load('@gltf-transform/core'), { ALL_EXTENSIONS } = await load('@gltf-transform/extensions'), { prune } = await load('@gltf-transform/functions'), { MeshoptEncoder, MeshoptDecoder } = await load('meshoptimizer');
-const KEEP = ['old_tyre', 'metal_trash_can', 'power_box_01', 'security_light', 'exterior_aircon_unit', 'trashbag', 'cardboard_box_01', 'Barrel_01', 'wooden_crate_01', 'plastic_monobloc_chair_01'];
+const KEEP = ['old_tyre', 'metal_trash_can', 'power_box_01', 'security_light', 'exterior_aircon_unit', 'trashbag', 'cardboard_box_01', 'Barrel_01', 'Barrel_02', 'barrel_03', 'wooden_crate_01', 'wooden_crate_02', 'plastic_monobloc_chair_01', 'wooden_military_crate', 'cement_bag', 'concrete_road_barrier_02', 'metal_tool_chest', 'metal_jerrycan', 'utility_box_02', 'plastic_crate_02', 'hand_truck', 'portable_generator', 'rusted_wheel_rim_01', 'industrial_storage_cart'];
 const root = process.argv[2] || '.', W = root + '/public/assets/world/';
 await MeshoptDecoder.ready; await MeshoptEncoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });

@@ -2,8 +2,8 @@
 
 Petite carte nerveuse pour Match à mort par équipe et Mêlée générale : 80 × 60 m, 8 à 16 joueurs, 20 au plus. Plan validé par le
 joueur, une étape à la fois : 1 version grise (faite), 2 thème (ville en ruine, une rue témoin : la Ruelle ouest), 3 modèles,
-4 objectifs, 5 bots. Le reste du décor attend la validation
-de la rue témoin. Le thème a été choisi par le joueur parmi six maquettes (24/12/2026) ; il remplace le néon prévu au départ.
+4 objectifs, 5 bots. Rue témoin validée le 24/12/2026.
+Le thème a été choisi par le joueur parmi six maquettes (24/12/2026) ; il remplace le néon prévu au départ.
 
 ## Choix de la carte (`src/world/maps/index.js`)
 - Une seule source : le réglage du menu (`nova.hud` : `mode` + `map`). `mapFor(mode, choix)` donne la carte jouée ; les modes sans
@@ -29,9 +29,18 @@ de la rue témoin. Le thème a été choisi par le joueur parmi six maquettes (2
   du maillage d'origine.
 - Lumière propre à la carte (`RUINS.LIGHT`) : soleil à 34°, brume légère dans les rues, épaisse sur les tours lointaines. Des lampes
   murales tous les 8 m environ, sans elles la nuit est noire.
-- Lisibilité : écart de couleur soldat / fond (ΔE, 16 positions au hasard entre 10 et 34 m), médiane 16 pour les attaquants couleur sable
-  et 26 pour les défenseurs ; Port-Cassis : 18 et 29. Avec une brume de 0,019 on tombait à 14 et 19 : ne pas l'épaissir.
-- Décor final dans la Ruelle ouest seulement (`DRESSED`). Ailleurs les couverts sont des blocs de béton, remplacés à l'étape 3.
+- Lisibilité : écart de couleur soldat / fond (ΔE, 16 positions au hasard entre 10 et 34 m), médiane 14 pour les attaquants couleur sable
+  et 21 pour les défenseurs (Port-Cassis : 18 et 29 ; murs seuls à l'étape 2 : 16 et 26). Les bastions et les murs anti-souffle sont
+  volontairement pâles. Ne pas épaissir la brume (0,019 donnait 14 et 19 avec des murs nus).
+
+## Objets (`maps/ruinsdress.js`)
+- `KIND` dit quel objet remplit chaque couvert du plan, dans l'ordre de `COVERS_HALF` ; l'autre moitié reçoit les mêmes, à égalité.
+  L'objet remplit sa boîte (hauteur et emprise), donc trajets et collisions sont ceux de la version grise.
+- Le reste (fûts, générateurs, gravats, sacs) n'a pas de collision : collé au mur ou sous le genou.
+- La Ruelle est est dessinée au même endroit que la Ruelle ouest puis tournée de 180°, avec d'autres couleurs et d'autres objets.
+- Repère central : la tour de l'horloge (14 m), visible de presque partout.
+- Charge par image, 24 vues au hasard, qualité haute (médianes) : 161 appels de dessin et 0,65 M de triangles, contre 421 et
+  1,07 M pour Port-Cassis. Fluidité jamais mesurée sur une vraie carte graphique.
 
 ## Mesures (`scripts/maps/smallmap.cjs`, `scripts/bots/spread.cjs`, `stuck.cjs` avec `?carte=ruines`)
 - 0 zone isolée, 0 accrochage sur 500 trajets (20 km) avec le corps du joueur, 0 bot bloqué sur 150 s dans chaque mode.

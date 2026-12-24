@@ -4,17 +4,16 @@
 // the same as the grey version; bullets and eyes meet what is drawn (shots.js).
 // Rules: nothing without a collider stands more than knee-high or away from a wall · every hole at street level is shut
 // (planks, shutters, blocks), so nobody tries to enter a wall · the upper holes are dark and empty.
-// Dressed in full: the west Ruelle (DRESSED), the sample street. The other covers wait for step 3 of the plan.
+// The objects (covers, rubble, what people left behind) are in ruinsdress.js.
 import * as THREE from 'three';
 import { CELL, GX0, GZ0, COVERED, LEVEL } from '../layout.js';
 import { Geo, col } from '../build.js';
 import { buildTerrain, rects } from '../terrain.js';
 import { buildWalls, CEIL } from '../buildings.js';
+import { dressRuins } from './ruinsdress.js';
 
 const ROOF = 8, EAVES = 5.9; // top of the walls' colliders · height above which the walls are broken
-const TILE = { plaster_worn: 3, plaster_peel: 3, plaster_beige: 3, plaster_yellow: 3, concrete: 3, cast: 3, brick: 2, hesco: 1.2, burlap: 0.6, asphalt: 4, cobble: 2.6, stone_trim: 2, door: 1.4, rollshutter2: 2.4, far: 3, far_dark: 1, iron: 1, dark: 1 };
-const DRESSED = { x0: -28, x1: -12, z0: 2, z1: 8 }; // the west Ruelle
-const inside = (R, x, z, m = 0) => x > R.x0 - m && x < R.x1 + m && z > R.z0 - m && z < R.z1 + m;
+const TILE = { plaster_worn: 3, plaster_peel: 3, plaster_beige: 3, plaster_yellow: 3, concrete: 3, cast: 3, brick: 2, hesco: 1.2, burlap: 0.6, asphalt: 4, cobble: 2.6, stone_trim: 2, door: 1.4, rollshutter2: 2.4, corr: 2, shutter_green: 1.6, plaster_white: 3, stone: 2.4, far: 3, far_dark: 1, iron: 1, dark: 1 };
 const WHITE = [1, 1, 1], DUST = 0xcdbfa6;
 // building fronts: [scan, multiplier per channel]. The scans of Port-Cassis, all faded towards the same pale dusty beige (light enough for the soldiers to stand out)
 const FRONTS = [['plaster_peel', [1.14, 1.44, 1.55]], ['plaster_worn', [1.44, 1.49, 1.64]], ['cast', [1.46, 1.44, 1.64]], ['plaster_yellow', [1.26, 1.42, 2.42]], ['brick', [1.5, 2.1, 2.6]], ['plaster_beige', [0.89, 0.9, 0.97]], ['plaster_worn', [1.2, 1.34, 1.61]], ['plaster_peel', [0.96, 1.34, 1.61]]];
@@ -30,7 +29,7 @@ const norm = (f, s = 1) => (f.ax === 'x' ? [0, 0, f.d * s] : [f.d * s, 0, 0]);
 const reads = f => (f.ax === 'x') === (f.d > 0); // u grows from left to right for someone looking at it
 
 export function buildRuins(T, ALT, addSolid) {
-  const G = {}, R = rng(41), decals = [], craters = [], props = [], lines = [], smokes = [], lights = [], bulbs = new Geo(1);
+  const G = {}, R = rng(41), decals = [], craters = [], props = [], lines = [], smokes = [], lights = [], fronts = [], bulbs = new Geo(1);
   const g = n => (G[n] ||= new Geo(TILE[n])), B3 = (x0, y0, z0, x1, y1, z1) => new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1));
   const tint = (hex, k = 1) => col(hex, k), sh = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 
@@ -78,7 +77,7 @@ export function buildRuins(T, ALT, addSolid) {
       ring(0, -D, 'cast', J);
       if (kind === 'shutter') { wall('rollshutter2', f, u0, u1, v0, v1, -0.14, tint(0xc4b8a4)); continue; }
       if (kind === 'blocks') { wall('brick', f, u0, u1, v0, v1, -0.06, BRICK); continue; }
-      if (kind === 'door') { wall('door', f, u0, u1, v0, v1, -0.12, [0.6, 1.25, 1.9]); continue; }
+      if (kind === 'door') { wall('door', f, u0, u1, v0, v1, -0.12, [1.1, 2.0, 2.7]); continue; }
       // an empty room: burnt walls, a back 1.7 m away
       ring(-D, -D - 1.7, 'dark', tint(0x5d554b)); wall('dark', f, u0, u1, v0, v1, -D - 1.7, tint(0x4a433b));
       if (kind === 'boards') boards(f, u0, u1, v0, v1);
@@ -122,24 +121,30 @@ export function buildRuins(T, ALT, addSolid) {
   buildTerrain(T, unseen, (b, material, o = {}) => {
     addSolid(b, material, o); if (o.navOnly || o.invisible) return;
     const a = b.min, c = b.max;
-    if (o.floor) { g('cast').box(a.x, a.y, a.z, c.x, c.y, c.z, sh(conc, 0.94 + R() * 0.1), Math.abs(a.z - 8) < 0.01 && a.x >= -22.01 && c.x <= -13.99 ? 'ny nz' : 'ny'); return; } // nz: the shops of dressRuelle
+    const perch = Math.abs(a.x + c.x) / 2 < 10.1 && Math.abs(a.z + c.z) / 2 < 4.5; // the Perchoir is the stone terrace of the tower
+    if (o.floor) { g(perch ? 'stone' : 'cast').box(a.x, a.y, a.z, c.x, c.y, c.z, perch ? [1.05, 1.08, 1.15] : sh(c.y > 2.9 && c.x - a.x > 4 ? [1.4, 1.3, 1.25] : conc, 0.94 + R() * 0.1), Math.abs(a.z - 8) < 0.01 && a.x >= -22.01 && c.x <= -13.99 ? 'ny nz' : Math.abs(c.z + 8) < 0.01 && a.x >= 13.99 && c.x <= 22.01 ? 'ny pz' : 'ny'); return; } // nz: the shops of dressRuelle
     if (Math.abs(a.z - 8) < 0.01 && a.x < -22.1 && c.x > -13.9) { parapet(a, { ...c, x: -22 }); parapet({ ...a, x: -22, y: 3 }, { ...c, x: -14 }); parapet({ ...a, x: -14 }, c); } // the south wall of the west Ruelle: open in front of the shops
+    else if (Math.abs(c.z + 8) < 0.01 && a.x < 13.9 && c.x > 22.1) { parapet(a, { ...c, x: 14 }); parapet({ ...a, x: 14, y: 3 }, { ...c, x: 22 }); parapet({ ...a, x: 22 }, c); } // the same, turned: the east Ruelle
     else parapet(a, c);
   });
   // rough concrete, its coping broken off here and there
   function parapet(a, c) {
-    const ax = c.x - a.x > c.z - a.z, y = c.y - 0.1, m = 'cast', e = -0.003; g(m).box(a.x + (ax ? 0 : e), a.y, a.z + (ax ? e : 0), c.x - (ax ? 0 : e), y, c.z - (ax ? e : 0), concD, 'ny');
+    const conc = Math.abs(a.x + c.x) / 2 < 10.1 && Math.abs(a.z + c.z) / 2 < 4.5 ? [1.1, 1.1, 1.08] : CAST, concD = sh(conc, conc === CAST ? 0.82 : 0.95);
+    const ax = c.x - a.x > c.z - a.z, y = c.y - 0.1, m = conc === CAST ? 'cast' : 'stone', e = -0.003; g(m).box(a.x + (ax ? 0 : e), a.y, a.z + (ax ? e : 0), c.x - (ax ? 0 : e), y, c.z - (ax ? e : 0), concD, 'ny');
     const f = ax ? { ax: 'x', p: a.z, d: 1 } : { ax: 'z', p: a.x, d: 1 }, W = ax ? c.z - a.z : c.x - a.x; let u = ax ? a.x : a.z; const end = ax ? c.x : c.z;
-    while (u < end - 0.05) { const l = 0.7 + R() * 1.5, v = Math.min(end, u + l); if (R() < 0.82) box('cast', f, u, v - 0.012, y, y + 0.1, -0.04, W + 0.04, conc); else for (let i = 0; i < 3; i++) if (R() < 0.7) rods(at(f, u + (v - u) * R(), y - 0.03, W * (0.3 + R() * 0.4)), 0); u = v; }
+    while (u < end - 0.05) { const l = 0.7 + R() * 1.5, v = Math.min(end, u + l); if (R() < 0.82) box(conc === CAST ? 'cast' : 'stone_trim', f, u, v - 0.012, y, y + 0.1, -0.04, W + 0.04, conc); else for (let i = 0; i < 3; i++) if (R() < 0.7) rods(at(f, u + (v - u) * R(), y - 0.03, W * (0.3 + R() * 0.4)), 0); u = v; }
   }
-  buildWalls(unseen, (b, material, o) => { addSolid(b, material, o); if (o?.navOnly) return; const a = b.min, c = b.max; g('plaster_worn').box(a.x, a.y, a.z, c.x, c.y, c.z, [1.45, 1.5, 1.64]); });
+  // what the walls are made of indoors: raw concrete in the Ateliers, whitewash in the Halls, old plaster upstairs in the Galeries
+  const ROOMS = { atelier: ['cast', sh(CAST, 1.18)], hall: ['plaster_white', [1, 0.98, 0.94]], galerie: ['plaster_peel', [1.05, 1.42, 1.5]] };
+  const room = (x, z) => ROOMS[Math.abs(x) < 9 ? 'hall' : (x < 0) === (z < 0) ? 'atelier' : 'galerie'];
+  buildWalls(unseen, (b, material, o) => { addSolid(b, material, o); if (o?.navOnly) return; const a = b.min, c = b.max; const [m, k] = room((a.x + c.x) / 2, (a.z + c.z) / 2); g(m).box(a.x, a.y, a.z, c.x, c.y, c.z, k); });
 
   const world = r => [GX0 + r.i0 * CELL, GX0 + r.i1 * CELL, GZ0 + r.j0 * CELL, GZ0 + r.j1 * CELL], cellAt = (x, z) => T.at(...T.cellOf(x, z));
   const covered = c => c in COVERED, core = new Geo(1); // core: what stops the sun inside the buildings (drawn in the shadow map only)
   function mass(list, y0) {
     for (const r of list) {
       const [x0, x1, z0, z1] = world(r); addSolid(B3(x0, y0, z0, x1, ROOF, z1), 'concrete', { navH: y0 ? 0 : 12 });
-      const k = Math.floor(h1(x0 * 3.1 + z0, 2) * FRONTS.length), [m, c] = FRONTS[k], E = Math.max(EAVES, y0 + 0.4), H = Math.max(E, 6.7 + 1.5 * h1(x0 + z0 * 1.7, 9)), s = 0.45; // E: where the broken part starts
+      const k = Math.floor(h1(x0 * 3.1 + z0, 2) * FRONTS.length), tower = Math.abs(x0 + x1) < 1 && Math.abs(z0 + z1) < 1 && x1 - x0 < 5, [m, c] = tower ? ['stone', [1.05, 1.08, 1.15]] : FRONTS[k], E = tower ? 13.2 : Math.max(EAVES, y0 + 0.4), H = tower ? 14.6 : Math.max(E, 6.7 + 1.5 * h1(x0 + z0 * 1.7, 9)), s = 0.45; // E: where the broken part starts
       core.box(x0 + s, y0 ? y0 + 0.05 : 0, z0 + s, x1 - s, E - 0.2, z1 - s, WHITE, 'ny');
       g('cast').quad([x0, E - 0.1, z1], [x1, E - 0.1, z1], [x1, E - 0.1, z0], [x0, E - 0.1, z0], [0, 1, 0], [x0 / 3, -z1 / 3, x1 / 3, -z0 / 3], concD); // the broken floor behind the crest: grenades stop there
       if (y0) g('cast').quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0], [x0 / 3, z0 / 3, x1 / 3, z1 / 3], sh(concD, 0.8));
@@ -157,53 +162,30 @@ export function buildRuins(T, ALT, addSolid) {
       const a = at(f, u - 0.06, y - 0.1, 0.2), b = at(f, u + 0.06, y - 0.07, 0.32); bulbs.box(Math.min(a[0], b[0]), a[1], Math.min(a[2], b[2]), Math.max(a[0], b[0]), b[1], Math.max(a[2], b[2]), WHITE); } }
   function front(f, m, c, y0, H, where, E) {
     const L = f.b - f.a, holes = [];
-    if (where === 'in') { const q = at(f, (f.a + f.b) / 2, 0, 1), lv = T.floorAt(q[0], q[2]) ?? 0; lamp(f, lv + 2.75, lv); wall('plaster_worn', f, f.a, f.b, 0, lv + CEIL, 0, [1.4, 1.45, 1.6]); if (lv + CEIL < E) wall(m, f, f.a, f.b, lv + CEIL, E, 0, c); crest(f, m, c, E, H); return; } // inside a hall: a plain wall
+    if (where === 'in') { const q = at(f, (f.a + f.b) / 2, 0, 1), lv = T.floorAt(q[0], q[2]) ?? 0; lamp(f, lv + 2.75, lv); const [rm, rk] = room(q[0], q[2]); wall(rm, f, f.a, f.b, 0, lv + CEIL, 0, rk);
+      if (rm === 'plaster_white') wall('plaster_peel', f, f.a, f.b, lv, lv + 1.15, 0.006, [0.35, 0.72, 0.8]); // painted lower band of the Halls
+      if (lv === (T.levelCell(q[0], q[2]) ?? 0)) fronts.push({ ...f, holes: [], y: lv, indoor: rm }); if (lv + CEIL < E) wall(m, f, f.a, f.b, lv + CEIL, E, 0, c); crest(f, m, c, E, H); return; } // inside a hall: a plain wall
     const n = Math.max(1, Math.round(L / 2.05)), w = L / n, q = at(f, (f.a + f.b) / 2, 0, 1), floor = T.levelCell(q[0], q[2]) ?? 0;
     for (let i = 0; i < n; i++) {
       const u = f.a + i * w, k = R();
       if (!y0 && floor < 1) { if (k < 0.24) holes.push([u + 0.3, u + w - 0.3, 0.02, 2.35, R() < 0.7 ? 'shutter' : 'door']); else if (k < 0.7) holes.push([u + 0.45, u + w - 0.45, 1.0, 2.25, R() < 0.7 ? 'boards' : 'blocks']); }
       if (y0 < 4 && R() < 0.88) holes.push([u + 0.42, u + w - 0.42, Math.max(3.95, y0 + 0.35), 5.45, 'open']);
     }
+    if (E > 10) { // the bell tower of the Place: a door at the foot, a clock that stopped, dark belfry openings on top
+      const u = (f.a + f.b) / 2; holes.length = 0; if (f.ax === 'z') holes.push([u - 0.55, u + 0.55, floor + 0.02, floor + 2.3, 'door']); holes.push([u - 0.4, u + 0.4, 5.2, 6.7, 'boards'], [u - 1.35, u - 0.25, 10.3, 12.5, 'belfry'], [u + 0.25, u + 1.35, 10.3, 12.5, 'belfry']);
+      for (const [y, o, h] of [[4.6, 0.12, 0.28], [7.2, 0.12, 0.24], [9.7, 0.2, 0.34], [12.85, 0.16, 0.3]]) box('stone_trim', f, f.a - o, f.b + o, y, y + h, 0, o, [1.25, 1.25, 1.25]);
+      for (const e of [f.a, f.b - 0.42]) box('stone_trim', f, e, e + 0.42, floor, 12.85, 0, 0.05, [1.2, 1.2, 1.2]);
+      const face = (r0, o, m, k, n = 32) => { for (let i = 0; i < n; i++) { const a = i / n * 6.2832, b = (i + 1) / n * 6.2832, P = t => at(f, u + (reads(f) ? 1 : -1) * Math.cos(t) * r0, 8.55 + Math.sin(t) * r0, o), O = at(f, u, 8.55, o); quad(m, O, P(a), P(b), O, k); } };
+      face(1.0, 0.05, 'iron', [0.5, 0.45, 0.4]); face(0.88, 0.07, 'plaster_white', [0.95, 0.92, 0.84]);
+      const hand = (t, l, w) => bar(at(f, u, 8.55, 0.1), at(f, u + (reads(f) ? 1 : -1) * Math.sin(t) * l, 8.55 + Math.cos(t) * l, 0.1), w, [0.03, 0.03, 0.03]); hand(5.05, 0.5, 0.035); hand(1.35, 0.76, 0.022); for (let i = 0; i < 12; i++) { const t = i * Math.PI / 6, P = l => at(f, u + Math.sin(t) * l, 8.55 + Math.cos(t) * l, 0.085); bar(P(0.68), P(0.8), i % 3 ? 0.012 : 0.024, [0.03, 0.03, 0.03]); }
+    }
     if (!y0 && floor < 1) lamp(f, 2.85, floor); skin(f, m, c, y0, E, holes); crest(f, m, c, E, H);
-    if (!y0) { belt(f, 3.12, sh(conc, 0.95)); wall('cast', f, f.a, f.b, 0, 0.3, 0.012, concD); }
+    if (!y0 && E < 10) { belt(f, 3.12, sh(conc, 0.95)); wall('cast', f, f.a, f.b, 0, 0.3, 0.012, concD); }
     for (const h of holes) if (h[2] > 0.5) box('cast', f, h[0] - 0.08, h[1] + 0.08, h[2] - 0.09, h[2], -0.1, 0.07, conc); // sills
-    scars(f, holes, Math.max(0.3, y0), E, 1);
+    scars(f, holes, Math.max(0.3, y0), E, 1); if (!y0) fronts.push({ ...f, holes, y: floor, indoor: null });
   }
   mass(rects(T.g, c => c === '#'), 0);
   for (const ch in COVERED) mass(rects(T.g, c => c === ch), LEVEL[ch] + CEIL);
-
-  // ---------- covers ----------
-  // earth-filled bastion: panels pushed out between its posts, soil on top
-  function bastion(x0, y, z0, x1, z1, h) {
-    const nx = Math.max(1, Math.round((x1 - x0) / 1.25)), nz = Math.max(1, Math.round((z1 - z0) / 1.25)), tiers = h > 2 ? 2 : 1, H = (h - 0.12) / tiers, c = [0.8, 0.94, 1.16];
-    for (let k = 0; k < tiers; k++) for (const f of [{ ax: 'x', p: z1 - 0.06, d: 1, a: x0, b: x1, n: nx }, { ax: 'x', p: z0 + 0.06, d: -1, a: x0, b: x1, n: nx }, { ax: 'z', p: x1 - 0.06, d: 1, a: z0, b: z1, n: nz }, { ax: 'z', p: x0 + 0.06, d: -1, a: z0, b: z1, n: nz }]) for (let i = 0; i < f.n; i++) {
-      const e = 0.05, u0 = f.a + e + (f.b - f.a - 2 * e) * i / f.n, u1 = f.a + e + (f.b - f.a - 2 * e) * (i + 1) / f.n, a = y + k * H, N = 5, M = 3, r = reads(f), t = 0.85 + R() * 0.2;
-      const P = (s, v) => at(f, u0 + (u1 - u0) * s, a + H * v, 0.075 * Math.sin(Math.PI * s) * Math.sin(Math.PI * (0.12 + 0.76 * v)) * (0.8 + 0.4 * h1(s * 9 + v * 7, i + k)));
-      for (let p = 0; p < N; p++) for (let q = 0; q < M; q++) { const [l, m] = r ? [p / N, (p + 1) / N] : [(p + 1) / N, p / N], S = (u1 - u0), uv = [u0 * 3 + (r ? l : 1 - l) * S, a + H * q / M, u0 * 3 + (r ? m : 1 - m) * S, a + H * (q + 1) / M]; quad('hesco', P(l, q / M), P(m, q / M), P(m, (q + 1) / M), P(l, (q + 1) / M), sh(c, t), uv); }
-      for (const u of [u0, u1]) bar(at(f, u, a, 0.012), at(f, u, a + H + 0.03, 0.012), 0.011, tint(0x8d857a));
-    }
-    const X = 14, Z = 14, P = (i, j) => { const u = i / X, v = j / Z, e = Math.min(1, 6 * Math.min(u, 1 - u, v, 1 - v)); return [x0 + 0.06 + (x1 - x0 - 0.12) * u, y + h - 0.2 + e * (0.1 + 0.14 * n1(u * 5 + v * 3, 7) * n1(v * 6 - u * 2, 8)), z0 + 0.06 + (z1 - z0 - 0.12) * v]; };
-    for (let i = 0; i < X; i++) for (let j = 0; j < Z; j++) quad('dark', P(i, j + 1), P(i + 1, j + 1), P(i + 1, j), P(i, j), tint(0xa08a68, 0.85 + R() * 0.3));
-  }
-  // wall of sand bags, laid like bricks on its whole footprint
-  const BAG = new THREE.SphereGeometry(1, 14, 10); { const P = BAG.attributes.position, p = (v, e) => Math.sign(v) * Math.abs(v) ** e; for (let i = 0; i < P.count; i++) P.setXYZ(i, p(P.getX(i), 0.55), p(P.getY(i), 0.8), p(P.getZ(i), 0.55)); BAG.computeVertexNormals(); }
-  function sandbags(x0, y, z0, x1, z1, h) {
-    const n = Math.round(h / 0.137), H = h / n, M = new THREE.Matrix4(), q = new THREE.Quaternion(), E = new THREE.Euler(), W = x1 - x0, D = z1 - z0;
-    const bag = (x, k, z, a, b, turn) => { q.setFromEuler(E.set((R() - 0.5) * 0.06, turn + (R() - 0.5) * 0.09, (R() - 0.5) * 0.06)); const s = 0.66 + R() * 0.3; g('burlap').add(BAG, M.compose(new THREE.Vector3(x, y + (k + 0.5) * H, z), q, new THREE.Vector3(a / 2 + 0.012, H * 0.6, b / 2 + 0.012)), [s, s * 1.03, s * 1.1], 1.6); };
-    for (let k = 0; k < n; k++) { const odd = k % 2, d = 0.32, nx = Math.round(W / 0.6);
-      for (const z of [z0 + d / 2, z1 - d / 2]) for (let i = 0; i < nx + odd; i++) { const w = W / nx, a = Math.max(x0, x0 + (i - odd / 2) * w), b = Math.min(x1, x0 + (i + 1 - odd / 2) * w); bag((a + b) / 2, k, z, b - a, d, 0); }
-      const iz0 = z0 + d, iz1 = z1 - d, nz = Math.max(1, Math.round((iz1 - iz0) / 0.55)), top = k === n - 1;
-      for (let j = 0; j < nz; j++) { const w = (iz1 - iz0) / nz, z = iz0 + (j + 0.5) * w; if (top) for (let i = 0; i < Math.round(W / 0.33); i++) bag(x0 + (i + 0.5) * W / Math.round(W / 0.33), k, z, W / Math.round(W / 0.33), w, 0); else for (const x of [x0 + d / 2, x1 - d / 2]) bag(x, k, z, d, w, 0); }
-    }
-  }
-  for (const [x0, x1, z0, z1, h] of ALT.COVERS) {
-    const y = T.floorAt((x0 + x1) / 2, (z0 + z1) / 2), final = inside(DRESSED, (x0 + x1) / 2, (z0 + z1) / 2); addSolid(B3(x0, y, z0, x1, y + h, z1), final ? 'dirt' : 'concrete');
-    if (final && h > 2) bastion(x0, y, z0, x1, z1, h);
-    else if (final) sandbags(x0, y, z0, x1, z1, h);
-    else { // waiting for its real object: cast blocks
-      const e = 0.02, k = h > 2 ? 2 : 1; for (let i = 0; i < k; i++) g('cast').box(x0 + e * i, y + h * i / k, z0 + e * i, x1 - e * i, y + h * (i + 1) / k - 0.012, z1 - e * i, sh(conc, 0.95 + 0.08 * i), 'ny');
-    }
-  }
 
   // ---------- ground ----------
   for (let i = 0; i < T.g[0].length; i++) for (let j = 0; j < T.g.length; j++) {
@@ -226,35 +208,7 @@ export function buildRuins(T, ALT, addSolid) {
     vertexShader: 'varying vec3 v; void main(){ v = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `varying vec3 v; uniform vec3 c; void main(){ float h = max(normalize(v).y, 0.0); gl_FragColor = vec4(c, 0.92 * exp(-h * 2.6));\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` })); m.name = 'haze_sky'; m.renderOrder = -5; return m; };
 
-  dressRuelle();
-  // The sample street. North side z = 2 (two buildings and the Coupe between them), south side z = 8 (stair wall, Galerie, stair wall).
-  function dressRuelle() {
-    const N = { ax: 'x', p: 2, d: 1 }, S = { ax: 'x', p: 8, d: -1 }, S0 = { ...S, a: -28, b: -22 }, S1 = { ...S, a: -22, b: -14 }, S2 = { ...S, a: -14, b: -8 };
-    // Galerie: a row of shops under the arcade
-    const c = [1.14, 1.44, 1.55], holes = [[-21.6, -19.5, 0.02, 2.45, 'shutter'], [-19.0, -17.9, 0.02, 2.3, 'door'], [-17.4, -15.4, 0.75, 2.4, 'boards']];
-    skin(S1, 'plaster_peel', c, 0, 3, holes); for (const u of [-21.85, -19.25, -17.65, -15.1, -14.12]) box('stone_trim', S, u - 0.13, u + 0.13, 0, 2.72, 0, 0.06, tint(0xe2d5c0));
-    box('stone_trim', S, -22, -14, 2.72, 2.98, 0, 0.09, tint(0xe2d5c0)); belt(S1, 3.35, conc);
-    for (let u = -21.7; u < -15.2; u += 0.62) if (R() < 0.75) { const a = at(S, u, 2.72, 0.03), b = at(S, u + (R() - 0.5) * 0.1, 2.62 - R() * 0.1, 0.75 + R() * 0.1); bar(a, b, 0.012, tint(0x6b6257)); } // what is left of the awning
-    scars(S1, holes, 0.2, 2.7, 1.3);
-    // stair walls: bare concrete, marked by the fighting
-    for (const f of [S0, S2]) { scars(f, [], 0.1, 3.9, 2.6); wall('cast', f, f.a, f.b, 0, 0.35, 0.012, concD); }
-    decal(8, S, -23.1, 1.55, 0.62, 0.87, 0.03); decal(8, S, -22.45, 1.5, 0.62, 0.87, -0.04); decal(7, S, -13.3, 1.6, 0.6, 0.84, 0.05); decal(8, N, -25.98, 1.6, 0.6, 0.84, -0.05);
-    // rubble at the foot of the broken corners, knee-high
-    heap(-23.1, 2, 1.7, 1.15, 0.7, 260, N); heap(-17.2, 2, 1.0, 0.8, 0.45, 100, N); heap(-13.0, 2, 1.1, 0.9, 0.55, 110, N); heap(-26.9, 8, 1.2, 0.8, 0.5, 110, S); heap(-10.4, 8, 1.2, 0.8, 0.45, 90, S);
-    for (let i = 0; i < 130; i++) { // loose lumps all along the street, too low to trip over
-      const x = -28 + R() * 16, z = 2.3 + (R() < 0.5 ? R() ** 1.7 : 1 - R() ** 1.7) * 5.4, s = 0.07 + R() * R() * 0.2; if (z > 5.2 && x > -15.2) continue;
-      chunk(R() < 0.4 ? 'brick' : 'cast', x, s * 0.16, z, s, s * 0.45, s * 0.75, R() < 0.4 ? BRICK : CAST); }
-    const pole = new THREE.CylinderGeometry(0.085, 0.12, 6.4, 9, 6), pm = new THREE.Matrix4().compose(new THREE.Vector3(-22.55, 3.05, 2.42), new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.085, 0, -0.14)), new THREE.Vector3(1, 1, 1)); g('door').add(pole, pm, WOOD, 1.2); // utility pole, leaning on the corner
-    heap(-22, 0.6, 1.1, 0.7, 0.5, 80, { ax: 'z', p: -22, d: 1 }); heap(-18, -1.2, 1.2, 0.7, 0.5, 80, { ax: 'z', p: -18, d: -1 });
-    // things left behind, all against a wall
-    const P = (n, x, z, ry, o = {}) => props.push([n, x, 0, z, { ry, ...o }]);
-    P('old_tyre', -26.2, 2.42, 0.2, { rx: -1.2 }); P('old_tyre', -25.6, 2.5, 1.1); P('metal_trash_can', -24.75, 2.42, 0.1); P('trashbag', -16.1, 2.4, 0.5); P('trashbag', -15.6, 2.45, 2.1); P('cardboard_box_01', -15.0, 2.4, 0.3); P('trashbag', -21.72, 7.6, 1.6);
-    P('plastic_monobloc_chair_01', -18.6, 7.55, 2.6, { rx: 0 }); P('wooden_crate_01', -17.0, 7.68, 0.05); P('Barrel_01', -27.4, 2.42, 0.4);
-    props.push(['power_box_01', -24.05, 1.45, 2.2, { ry: 0 }], ['exterior_aircon_unit', -26.0, 3.55, 2.22, { ry: 0, fit: [0.72, 0.7, 0.34] }], ['exterior_aircon_unit', -14.0, 3.55, 2.22, { ry: 0, fit: [0.72, 0.7, 0.34] }]);
-    for (const [x0, y0, x1, y1] of [[-27, 6.0, -25.6, 6.6], [-22.1, 6.0, -21.4, 7.0], [-22.1, 5.9, -16.2, 6.6], [-22.1, 5.8, -26.9, 4.1], [-16.8, 5.7, -17.8, 6.9], [-13.4, 5.7, -13.2, 4.6]]) lines.push(['~cable', x0, y0, 2.05, x1, y1, 7.9]);
-    bar(at(N, -24.05, 0.1, 0.05), at(N, -24.05, 5.7, 0.05), 0.03, tint(0x8f8a80)); bar(at(S, -14.35, 0.05, 0.05), at(S, -14.35, 6.4, 0.05), 0.035, tint(0x8f8a80));
-    smokes.push([-34, 6, 26, 1.6], [24, 6, -26, 1.5], [30, 6, 22, 1.1]);
-  }
+  dressRuins({ T, ALT, G, g, R, addSolid, at, norm, reads, quad, wall, box, bar, chunk, heap, decal, skin, belt, scars, sh, tint, n1, h1, B3, fronts, props, lines, decals, craters, smokes, CAST, BRICK, WOOD, conc, concD, covered });
 
   const meshes = [], bare = {}; // bare: one plain material per surface until the scans are in (core/chunks.js splits the meshes, but keeps the material)
   for (const n in G) { bare[n] = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }); const m = G[n].mesh(bare[n]); m.name = 'map_' + n; m.userData.static = true; if (n.startsWith('far')) m.castShadow = m.receiveShadow = false; meshes.push(m); }
