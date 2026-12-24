@@ -8,6 +8,7 @@ import { createGunGame } from './gungame.js';
 import { createTdm } from './tdm.js';
 import { createDomination } from './domination.js';
 import { createCompetitive } from './comp.js';
+import { createDrops } from './drops.js';
 import { createRespawnRules } from './respawn.js';
 import { foes } from '../core/teams.js';
 
@@ -59,8 +60,11 @@ export function createGame(ctx, options = {}) {
       if (this.pendingMode) { const m = this.pendingMode; this.pendingMode = null; active.started = false; switchTo(m); }
       active.restart();
     },
+    update(dt) { active.update(dt); drops.update(dt); },
+    get drops() { return drops; }, // weapons on the ground (drops.js)
   };
   function switchTo(m) {
+    drops.clear();
     const next = modes[m];
     if (next === sd && active === sd) { // R&D <-> Zombies <-> Compétitif: same object
       if (m === 'zombie') { sd.setComp(false); sd.setZombie(true); } else { sd.setZombie(false); sd.setComp(m === 'comp'); }
@@ -81,11 +85,13 @@ export function createGame(ctx, options = {}) {
   facade.setTdmSettings = ({ score } = {}) => tdm.setTarget(score);
   facade.setDomSettings = ({ score } = {}) => dom.setTarget(score); // reachable from any mode: the menu tests that it exists
   facade.setFfaSettings = s => { ffa.setFfaSettings(s); gun.setFfaSettings(s); };
-  return new Proxy(facade, {
+  const game = new Proxy(facade, {
     get(t, k) { return k in t ? t[k] : active[k]; },
     set(t, k, v) { if (k in t) t[k] = v; else active[k] = v; return true; },
     has(t, k) { return k in t || k in active; },
   });
+  const drops = createDrops(ctx, game, a => sd.comp.kitOf(a));
+  return game;
 }
 
 function createSearchDestroy(ctx, options = {}) {
@@ -270,7 +276,6 @@ function createSearchDestroy(ctx, options = {}) {
     update(dt) {
       if (this.zmode) { zombie.update(dt); frame++; return; }
       for (const a of actors()) ensureStats(a);
-      if (this.cmode) comp.update(dt); // weapons on the ground
       switch (this.phase) {
         case 'freeze':
           this.phaseTimeLeft -= dt;

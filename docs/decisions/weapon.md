@@ -18,6 +18,9 @@
 - In-game picker: freeze (applied at once) and waiting for a respawn (not in S&D). Wheel, ← →, left click (freeze), D-pad (synthetic 1 / 2).
   Keyboard 1 / 2 and the wheel out of the picker switch slots, ammo kept in `weapon.ammo`. A choice made while alive waits for the next life / round.
 - Menus: `weapon.loadout` {items, primary, setPrimary(id), icon(id), pistolFor(team)}, event 'loadout:change' {primary}. Saved in 'nova.weapon'.
+- Weapons on the ground (game/drops.js, `ctx.game.drops`, asked by Romain on 24 Dec 2026): in every mode except Zombies and Course aux
+  armes the dead drop their weapon and E swaps yours for the one in the crosshair, as in Compétitif. Kept until the next round / death
+  (resetForRound). X, walk-over pickup and bots picking up stay Compétitif only. Test: `scripts/weapons/pickuptest.cjs`.
 - The chosen kit and both pistols are built at load so that the loading screen prepares them. Weapon speeds (moveMul) stay Compétitif only.
 - Test: `node scripts/weapons/loadouttest.cjs [outdir]` (dev server on :5199), all modes.
 - Bots (bots/index.js assignWeapons on setup + round:start): per team 1 sniper (85 %), sometimes a 2nd (20 %). Bot.setWeapon(id),
