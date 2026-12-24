@@ -28,6 +28,9 @@ export const WEAPONS = {
 };
 // competitive arsenal (arsenal.js): weapons with a model are added here, NV-4 / SR-8 only take their shop data
 for (const [id, d] of Object.entries(ARSENAL)) if (d.model) WEAPONS[id] = d; else if (WEAPONS[id]) Object.assign(WEAPONS[id], { cat: d.cat, slot: d.slot, price: d.price, reward: d.reward, pen: d.pen, speed: d.speed });
+// every weapon can carry at least LOOTS corpses' worth of ammo on top of what it starts with (the arsenal starts full)
+const LOOTS = 3;
+for (const d of Object.values(WEAPONS)) if (d.maxReserve <= d.reserve) d.maxReserve = d.reserve + LOOTS * d.loot;
 // viewmodel liveliness: look lag, walk bob, strafe roll and recoil shove (x default), draw time (s), aim speed (1/s)
 const FEEL = { sway: 1, bob: 1, tilt: 1, kick: 1, draw: DRAW_T, ads: 0 };
 const LEGACY_SPREAD = { base: 0.004, move: 0.02, air: 0.04, bloom: 0.006, maxBloom: 0.045, recover: 0.08, ads: 0.6 };
@@ -228,6 +231,7 @@ export function createWeapon(ctx) {
 
   const looted = new Set();
   events.on('round:start', () => looted.clear());
+  events.on('actor:killed', ({ victim } = {}) => looted.delete(victim)); // modes with respawns: every death is a new corpse
   const effects = createEffects(ctx);
   ctx.effects = effects;
   const scope = createScope();
