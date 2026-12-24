@@ -73,6 +73,7 @@ function markup() {
   <div class="nv-flags nv-shadow"><div class="f us"></div><div class="f them"></div></div>
   <div class="nv-kf nv-shadow"></div>
   <div class="nv-toasts"></div>
+  <div class="nv-earn" role="status"></div>
   <div class="nv-banner"><div class="band"><div class="k"></div><div class="t"></div><div class="s"></div></div></div>
   <div class="nv-freeze nv-shadow"><div class="l">DÉBUT DE LA MANCHE DANS</div><div class="n nv-num">4</div></div>
   <div class="nv-mm"><div class="nv-mm-wrap"><canvas></canvas><div class="nv-mm-n"><span>N</span></div></div><div class="nv-mm-zone nv-shadow"></div></div>
@@ -556,7 +557,6 @@ export function createHud(ctx) {
     E.banner.querySelector('.s').innerHTML = b.s || '';
     void E.banner.offsetWidth; E.banner.classList.add('on'); bOn = true; bTimer = b.dur;
   }
-  ev.on('career:level', ({ level, rank }) => toast(`Niveau ${level} — ${rank}`, 'gold'));
   ev.on('hud:toast', ({ text: t } = {}) => t && toast(t));
   ev.on('round:start', ({ round, playerTeam, mode } = {}) => {
     const g = ctx.game, atk = (playerTeam || ctx.player?.team) === 'ATK';
