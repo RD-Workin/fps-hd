@@ -1,24 +1,38 @@
 /* Career: page of the menu, profile window, top bar chip, XP on the end screen (hud/career.js). Shares the menu's variables. */
-.nv-lvl { flex: none; display: inline-grid; place-items: center; width: 44px; height: 48px; background: #eef5fb; color: #0b0f14; clip-path: polygon(0 0, 100% 0, 100% 72%, 50% 100%, 0 72%); padding-bottom: 7px; }
-.nv-lvl b { font-family: var(--f-num); font-size: 25px; font-weight: 700; line-height: 1; }
+.nv-ins text { font-family: var(--f-num); font-weight: 700; } .nv-ins, .nv-medal { display: block; width: 100%; height: auto; overflow: visible; }
+.nv-ins .sh { transform: translateX(-20px); animation: nv-sheen 5s ease-in-out infinite; } @keyframes nv-sheen { 0%, 55% { transform: translateX(-20px); } 80%, 100% { transform: translateX(110px); } }
+.nv-lvl { flex: none; width: 40px; }
 .nv-menu .nv-chip { margin-left: auto; display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 12px 0 8px; font-size: 19px; font-weight: 700; min-width: 0; }
 .nv-chip:hover { background: rgba(255, 255, 255, .12); }
-.nv-chip span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nv-chip .nv-lvl { width: 29px; height: 32px; padding-bottom: 4px; } .nv-chip .nv-lvl b { font-size: 17px; }
+.nv-chip .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nv-chip .nv-lvl { width: 27px; } .nv-chip .days { display: flex; gap: 4px; margin-left: 2px; } .nv-chip .days i { width: 8px; height: 8px; transform: rotate(45deg); background: rgba(224, 234, 244, .28); } .nv-chip .days .on { background: var(--gold); }
 .nv-chip:not([hidden]) + .nv-mute { margin-left: 0; }
 
-.nv-career { grid-template-columns: minmax(230px, 300px) minmax(0, 1fr) minmax(280px, 360px); gap: 24px clamp(24px, 3.2vw, 60px); align-content: start; }
+.nv-career { grid-template-columns: minmax(250px, 310px) minmax(0, 1fr); gap: 24px clamp(24px, 3.2vw, 60px); align-content: start; }
+.nv-career .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(270px, 340px); gap: 24px clamp(24px, 3.2vw, 60px); }
 .nv-career .soft, .nv-gate .soft { color: var(--soft); font-size: 16px; }
 .nv-career .id { display: flex; align-items: center; gap: 16px; }
 .nv-career .id > div { min-width: 0; } .nv-career .id span:not(.nv-lvl) { font-size: 19px; color: var(--soft); }
 .nv-career h2 { overflow-wrap: anywhere; font-size: 32px; }
-.nv-career .id .nv-lvl { width: 72px; height: 80px; padding-bottom: 12px; } .nv-career .id .nv-lvl b { font-size: 42px; }
+.nv-career .id .ins { flex: none; width: 128px; margin: -8px 0 -6px -8px; }
+.nv-career .views { display: flex; gap: 4px; margin-bottom: 18px; border-bottom: 1px solid var(--rule); }
+.nv-menu .nv-career .views button { padding: 5px 16px 9px; font-size: 20px; font-weight: 700; color: var(--soft); border-bottom: 3px solid transparent; margin-bottom: -1px; } .nv-menu .nv-career .views button:hover { color: #fff; }
+.nv-menu .nv-career .views .on { color: #fff; border-bottom-color: var(--sel); } .nv-career .views small { font-family: var(--f-num); font-size: 16px; color: var(--soft); margin-left: 4px; }
+.nv-career .dh { display: flex; justify-content: space-between; align-items: baseline; margin-top: 18px !important; } .nv-career .dh small { font-size: 15px; font-weight: 500; }
+.nv-menu .nv-career .daily { margin: 4px 0 6px; } .nv-career .daily li { display: grid; grid-template-columns: 38px 1fr auto; align-items: center; gap: 4px 10px; padding: 6px 0 7px; line-height: 1.15; }
+.nv-career .daily b { font-family: var(--f-num); white-space: nowrap; } .nv-career .daily .ok b { color: var(--gold); } .nv-career .daily i, .nv-career .medals i { grid-column: 1 / -1; display: block; height: 3px; background: linear-gradient(90deg, var(--sel) var(--k), rgba(224, 234, 244, .18) 0); } .nv-career .daily .ok i { --sel: var(--gold); }
+.nv-career .medals { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 4px; margin: 6px 0 20px; }
+.nv-career .medals > div { display: grid; grid-template-columns: 74px minmax(0, 1fr); align-items: center; gap: 12px; padding: 8px 12px 9px 8px; background: rgba(224, 234, 244, .08); } .nv-career .medals > .off { background: rgba(224, 234, 244, .04); }
+.nv-career .medals b { display: block; font-size: 20px; line-height: 1.1; } .nv-career .medals .off b { color: var(--soft); } .nv-career .medals small { display: block; font-size: 15px; line-height: 1.2; color: var(--soft); } .nv-career .medals i { margin: 6px 0 4px; }
+.nv-career .ranks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px 10px; text-align: center; }
+.nv-career .ranks > div { padding: 8px 8px 12px; } .nv-career .ranks svg { width: min(100%, 148px); margin: 0 auto 4px; } .nv-career .ranks b { display: block; font-size: 20px; } .nv-career .ranks small { font-size: 16px; color: var(--soft); }
+.nv-career .ranks .here { background: rgba(224, 234, 244, .1); box-shadow: inset 0 -3px 0 var(--sel); } .nv-career .ranks .off svg { opacity: .42; }
 .nv-career .bar, .nv-xpwon .bar { height: 6px; background: rgba(224, 234, 244, .2); margin-top: 18px; }
 .nv-career .bar i, .nv-xpwon .bar i { display: block; height: 100%; width: var(--k); background: var(--sel); transition: width .9s ease-out; }
 .nv-career .xp { margin-top: 6px; font-family: var(--f-num); font-weight: 700; font-size: 19px; }
-.nv-career .who .soft { margin-top: 4px; }
-.nv-career .acts { display: flex; flex-direction: column; gap: 4px; margin: 22px 0 18px; }
-.nv-menu .nv-career .acts button { padding: 9px 14px 10px; font-size: 19px; font-weight: 600; background: rgba(224, 234, 244, .1); } .nv-menu .nv-career .acts button:hover { background: rgba(224, 234, 244, .22); }
+.nv-career .who .soft { margin-top: 4px; font-size: 15px; }
+.nv-career .acts { display: flex; flex-direction: column; gap: 4px; margin: 16px 0 12px; }
+.nv-menu .nv-career .acts button { padding: 7px 14px 8px; font-size: 18px; font-weight: 600; background: rgba(224, 234, 244, .1); } .nv-menu .nv-career .acts button:hover { background: rgba(224, 234, 244, .22); }
 .nv-career .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 8px 0 24px; }
 .nv-career .tiles .nv-stat { background: rgba(224, 234, 244, .1); }
 .nv-career table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 18px; }
@@ -35,6 +49,18 @@
 .nv-xpwon { background: var(--card); padding: 12px 14px 13px; margin: -18px 0 22px; }
 .nv-xpwon .hd { display: flex; align-items: center; gap: 14px; } .nv-xpwon .hd div { flex: 1; } .nv-xpwon .hd div b { display: block; font-size: 22px; line-height: 1.1; } .nv-xpwon .hd div span { color: var(--soft); }
 .nv-xpwon strong { font-family: var(--f-num); font-size: 30px; } .nv-xpwon .bar { margin-top: 10px; } .nv-xpwon p { margin-top: 8px; font-size: 16px; color: var(--soft); } .nv-xpwon p b { color: #fff; }
+
+.nv-xpwon .hd .ins { width: 84px; margin: -12px -4px -4px -8px; } .nv-xpwon ul { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 12px; margin: 10px 0 0; padding: 0; }
+.nv-xpwon li { display: grid; grid-template-columns: 46px 1fr; column-gap: 8px; align-content: center; line-height: 1.12; } .nv-xpwon li svg { grid-row: 1 / 3; align-self: center; width: 46px; }
+.nv-xpwon li b { align-self: end; font-size: 16px; } .nv-xpwon li small { font-size: 15px; color: var(--soft); }
+@media (max-height: 940px) { .nv-result { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 28px; } .nv-result .r { font-size: 72px; } .nv-result.ffa .r { font-size: 56px; } .nv-result .fs { font-size: 46px; margin: 0; } .nv-result .note { width: 100%; } .nv-end .nv-statgrid { margin: 10px 0 20px; } }
+@media (max-height: 860px) { .nv-result .r { font-size: 60px; } .nv-xpwon ul { margin-top: 4px; } .nv-xpwon { margin-bottom: 12px; padding-block: 8px; } .nv-end .nv-stat .v { font-size: 27px; } .nv-end .nv-stat { padding-block: 5px; } }
+@media (max-height: 760px) { .nv-xpwon li:nth-child(n + 4) { display: none; } }
+
+/* medal, challenge or level won during the game */
+.nv-earn { position: absolute; right: 20px; top: 250px; display: flex; align-items: center; gap: 12px; max-width: 400px; padding: 6px 18px 6px 8px; background: var(--panel-2); opacity: 0; transform: translateX(24px); transition: opacity .3s, transform .3s; }
+.nv-earn.on { opacity: 1; transform: none; } .nv-earn svg { flex: none; width: 76px; } .nv-earn b { display: block; font-size: 22px; line-height: 1.1; } .nv-earn span { font-size: 16px; color: rgba(224, 234, 244, .8); }
+.nv-hud.is-killcam .nv-earn { opacity: 0; }
 
 .nv-end .nv-acts { display: grid; grid-template-columns: 1fr 1fr; max-width: none; } .nv-end .nv-acts .go { grid-column: 1 / -1; margin-bottom: 0; }
 
@@ -54,6 +80,7 @@
 .nv-menu .nv-gate .ok { flex: none; padding: 0 24px; background: var(--sel); color: var(--ink); font-size: 24px; font-weight: 800; } .nv-menu .nv-gate .ok:hover { background: #fff; }
 .nv-gate .err { min-height: 26px; margin-top: 8px; color: var(--gold); font-size: 18px; } .nv-menu .nv-gate .back { padding: 6px 0; font-size: 19px; font-weight: 600; color: var(--soft); } .nv-gate .back:hover { color: #fff; }
 
-@media (max-width: 1240px) { .nv-career { grid-template-columns: 240px minmax(0, 1fr); } .nv-career .side { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; grid-auto-flow: column; gap: 0 40px; } }
-@media (max-height: 800px) { .nv-career .tiles { margin-bottom: 14px; } .nv-career .tiles .nv-stat { padding: 7px 12px; } .nv-career .tiles .v { font-size: 27px; } .nv-career .arms li { min-height: 36px; } .nv-career ul { margin-bottom: 14px; } .nv-end .nv-stat { padding: 7px 14px; } }
-@media (max-width: 860px) { .nv-chip span:last-child { display: none; } .nv-career .side { display: block; } .nv-career .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .nv-gate form { flex-direction: column; } .nv-menu .nv-gate .ok { padding: 12px; text-align: center; } }
+@media (max-width: 1240px) { .nv-career { grid-template-columns: 250px minmax(0, 1fr); } .nv-career .id .ins { width: 104px; } .nv-career .cols { grid-template-columns: minmax(0, 1fr); } .nv-career .side { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; grid-auto-flow: column; gap: 0 40px; } }
+@media (max-height: 800px) { .nv-career .tiles { margin-bottom: 14px; } .nv-career .tiles .nv-stat { padding: 7px 12px; } .nv-career .tiles .v { font-size: 27px; } .nv-career .arms li { min-height: 36px; } .nv-career ul { margin-bottom: 14px; } }
+@media (max-width: 860px) { .nv-chip .n { display: none; } .nv-career .side { display: block; } .nv-career .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .nv-gate form { flex-direction: column; } .nv-menu .nv-gate .ok { padding: 12px; text-align: center; } }
+@media (prefers-reduced-motion: reduce) { .nv-ins .sh { animation: none; } .nv-earn { transition: opacity .2s; transform: none; } }

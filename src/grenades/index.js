@@ -517,6 +517,7 @@ export function createGrenades(ctx) {
 
   const api = {
     defs: GRENADES,
+    reset, // also before the final killcam: no smoke or live grenade over the replay
     get busy() { return P.state !== 'idle'; },
     get holding() { return P.state === 'idle' ? null : P.kind; },
     get clouds() { return smokeR.clouds; },

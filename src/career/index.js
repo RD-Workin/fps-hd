@@ -1,10 +1,11 @@
 // Career: who is playing (profiles, src/career/store.js), what he does in each match, his XP and level (levels.js).
-// ctx.career = { profile, list, needsChoice, create, select, rename, remove, check, totals(), match }. Only listens to the
+// ctx.career = { profile, list, needsChoice, create, select, rename, remove, check, totals(), match, daily(), medals() }. Only listens to the
 // bus: the game modes do not know it exists. UI: src/hud/career.js. See docs/decisions/career.md.
 import { foes } from '../core/teams.js';
 import { WEAPONS } from '../weapon/index.js';
 import { MAP } from '../world/maps/index.js';
 import { XP, levelOf } from './levels.js';
+import { MEDALS, TIER_XP, tierOf, DAILY_XP, DAILY_BONUS, dailyFor, dayKey } from './challenges.js';
 import { createStore, blank, COUNTERS, MAXED } from './store.js';
 
 const SESSION = 'nova.profileChosen'; // changing map reloads the page: do not ask again who is playing
@@ -27,6 +28,32 @@ export function createCareer(ctx) {
     if (match) { match.xp += n; match.gains[kind] = (match.gains[kind] || 0) + n; }
     const now = levelOf(profile.xp); if (now.level > before) ev.emit('career:level', now);
   }
+  // ---------------------------------------------------------------- challenges (challenges.js)
+  const earned = (what, xp, kind) => { gain(kind, xp); what.xp = xp; match?.earned.push(what); ev.emit('career:earned', what); };
+  function today() { // a new day replaces the three challenges
+    const d = profile.daily, key = dayKey();
+    if (d.day !== key) { d.day = key; d.done = [0, 0, 0]; d.paid = false; }
+    return dailyFor(key).map((c, i) => ({ ...c, i, done: Math.min(c.need, d.done[i]) }));
+  }
+  function progress(e) {
+    if (!profile) return;
+    const list = today(), d = profile.daily; let news = false;
+    for (const c of list) {
+      const n = c.done >= c.need ? 0 : c.on(e); if (!n) continue;
+      d.done[c.i] = c.best ? Math.max(d.done[c.i], n) : d.done[c.i] + n;
+      if (d.done[c.i] >= c.need) { news = true; earned({ daily: true, glyph: c.glyph, title: 'Défi du jour réussi', text: c.text }, DAILY_XP, 'Défis du jour'); }
+    }
+    if (news && !d.paid && list.every(c => d.done[c.i] >= c.need)) { d.paid = true; earned({ daily: true, glyph: 'wins', title: 'Les trois défis du jour', text: 'Tous réussis, bonus' }, DAILY_BONUS, 'Défis du jour'); }
+    medalsWon();
+  }
+  function medalsWon(quiet = false) {
+    const t = career.totals();
+    for (const m of MEDALS) for (let k = profile.medals[m.id] || 0, to = tierOf(m, m.value(profile, t)); k < to;) {
+      profile.medals[m.id] = ++k;
+      if (quiet) gain('Médailles', TIER_XP[k]); else earned({ medal: m, tier: k, glyph: m.glyph || m.id, title: m.name, text: m.text }, TIER_XP[k], 'Médailles');
+    }
+  }
+
   // damage and zones taken are only kept in player.stats, which every mode replaces at the start of a match
   function syncStats() { if (me.stats !== seen) { seen = me.stats; seenDamage = seenCaptures = 0; } return seen; }
   function flush() {
@@ -40,31 +67,35 @@ export function createCareer(ctx) {
 
   ev.on('round:start', ({ round } = {}) => {
     hurt.clear(); if (round !== 1) return;
-    match = { mode: mode(), xp: 0, gains: {}, from: profile?.xp || 0, over: false }; streak = 0; timeAt = ctx.time; seen = null; syncStats();
+    match = { mode: mode(), xp: 0, gains: {}, from: profile?.xp || 0, earned: [], deaths: 0, kills: 0, over: false }; streak = 0; timeAt = ctx.time; seen = null; syncStats();
   });
   ev.on('weapon:fire', () => count('shots'));
   ev.on('weapon:hit', ({ actor, killed, weapon } = {}) => { if (WEAPONS[weapon]) count('hits'); if (!killed) hurt.add(actor); });
   ev.on('actor:killed', ({ killer, victim, headshot, weapon } = {}) => {
     if (!victim || !match || match.over) return;
-    if (victim === me) { count('deaths'); streak = 0; } else if (foes(me, victim)) {
+    if (victim === me) { count('deaths'); match.deaths++; streak = 0; } else if (foes(me, victim)) {
       if (killer === me) {
         const w = victim.isZombie ? null : (profile && (profile.weapons[weapon || 'autre'] ||= { kills: 0, hs: 0 }));
         count('kills'); count('streak', ++streak); if (w) w.kills++;
         if (headshot) { count('hs'); if (w) w.hs++; }
         gain('Éliminations', victim.isZombie ? XP.ZOMBIE : XP.KILL + (headshot ? XP.HEADSHOT : 0));
-      } else if (hurt.has(victim) && !victim.isZombie) { count('assists'); gain('Assistances', XP.ASSIST); }
+        match.kills++; if (!victim.isZombie) { progress({ type: 'kill', weapon, hs: headshot }); progress({ type: 'streak', n: streak }); }
+      } else if (hurt.has(victim) && !victim.isZombie) { count('assists'); gain('Assistances', XP.ASSIST); progress({ type: 'assist' }); }
     }
     hurt.delete(victim);
   });
-  const objective = xp => { count('obj'); gain('Objectifs', xp); };
+  const objective = xp => { count('obj'); gain('Objectifs', xp); progress({ type: 'obj' }); };
   for (const [name, xp] of [['bomb:planted', XP.BOMB], ['bomb:defused', XP.BOMB], ['flag:captured', XP.FLAG], ['flag:returned', XP.FLAG_BACK]]) ev.on(name, ({ actor } = {}) => { if (actor === me) objective(xp); });
   ev.on('zone:captured', () => { const n = syncStats()?.captures || 0; if (n > seenCaptures) objective(XP.ZONE); seenCaptures = n; });
   ev.on('zombie:cleared', () => gain('Vagues', XP.WAVE));
+  ev.on('zombie:wave', ({ wave } = {}) => { if (wave) { count('wave', wave); progress({ type: 'wave', n: wave }); } });
   ev.on('match:end', ({ weWon, place, wave, score } = {}) => {
     if (!match || match.over || !profile) return;
     const c = counters(), z = mode() === 'zombie', p = me.stats || {};
     count('matches'); gain('Partie terminée', XP.MATCH);
     if (z) count('wave', wave || 0); else if (weWon) { c.wins++; gain('Victoire', XP.WIN); }
+    const clean = !z && !!weWon && !match.deaths && match.kills >= 3; if (clean) c.clean++;
+    progress({ type: 'match', mode: mode(), won: !!weWon, clean });
     match.over = true;
     profile.recent.unshift({ at: Date.now(), mode: mode(), map: MAP.id, won: !!weWon, place: place || 0, wave: wave || 0, us: score?.us ?? 0, them: score?.them ?? 0, kills: p.kills || 0, deaths: p.deaths || 0, xp: match.xp });
     profile.recent.length = Math.min(10, profile.recent.length);
@@ -78,14 +109,15 @@ export function createCareer(ctx) {
   function enter(p) {
     if (profile && !match?.over) flush();
     profile = p; streak = 0; hurt.clear(); me.name = p.name; store.use(p);
-    if (match) { match.xp = 0; match.gains = {}; match.from = p.xp; timeAt = ctx.time; seenDamage = syncStats()?.damage || 0; }
+    if (match) { match.xp = 0; match.gains = {}; match.earned = []; match.from = p.xp; timeAt = ctx.time; seenDamage = syncStats()?.damage || 0; }
+    today(); medalsWon(true); if (match) match.gains = {}, match.xp = 0, match.from = p.xp; // medals already deserved when they were added to the game
     try { sessionStorage.setItem(SESSION, '1'); } catch { /* private mode */ }
     ev.emit('career:profile', { profile: p });
   }
   const career = {
     get profile() { return profile; },
     get list() { return store.list; },
-    get match() { return match; }, // current or last match: { mode, xp, gains: { label: xp }, from: xp before it, over }
+    get match() { return match; }, // current or last match: { mode, xp, gains: { label: xp }, earned: [challenge or medal], from: xp before it, over }
     // the menu asks who is playing: first launch, or several profiles on this browser
     get needsChoice() { return !profile; },
     check: (name, self) => store.check(name, self),
@@ -93,6 +125,9 @@ export function createCareer(ctx) {
     select(id) { const p = store.list.find(x => x.id === id); if (p) enter(p); },
     rename(raw) { const r = store.check(raw, profile); if (r.name) { profile.name = me.name = r.name; store.save(profile); ev.emit('career:profile', { profile }); } return r; },
     remove(p) { store.remove(p); if (p === profile) { profile = null; me.name = 'Vous'; ev.emit('career:profile', { profile: null }); } },
+    // three challenges of the day: { glyph, text, need, done }, and every medal: { ...MEDALS entry, n, tier }
+    daily: () => (profile ? today() : []),
+    medals() { const t = career.totals(); return MEDALS.map(m => { const n = m.value(profile, t); return { ...m, n, tier: Math.max(tierOf(m, n), profile.medals[m.id] || 0) }; }); },
     // every mode against soldiers added up: zombies die by the hundred and would drown the ratio
     totals(p = profile) {
       const t = blank();

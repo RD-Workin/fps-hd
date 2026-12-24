@@ -366,6 +366,14 @@
 .nv-kc .skip kbd { font-family: var(--f-num); font-size: 12px; padding: 1px 7px; border: 1px solid rgba(255, 255, 255, .4); border-radius: 3px; color: #fff; letter-spacing: .05em; }
 .nv-hud.is-killcam .nv-death, .nv-hud.is-killcam .nv-dead-tint, .nv-hud.is-killcam .nv-tags, .nv-hud.is-killcam .nv-top, .nv-hud.is-killcam .nv-mm,
 .nv-hud.is-killcam .nv-freeze, .nv-hud.is-killcam .nv-banner, .nv-hud.is-killcam .nv-toasts, .nv-hud.is-killcam .nv-sound { opacity: 0 !important; transition: opacity .3s; }
+/* final killcam: gold tag, killer in the colours of his side; nothing else on screen */
+.nv-kc.final .tag { background: var(--gold); color: #14100a; } .nv-kc.final .tag i { background: #14100a; } .nv-kc.final.slow .tag::after { color: #14100a; }
+.nv-kc.final .info .k { color: var(--gold); letter-spacing: .3em; font-size: 15px; }
+.nv-kc.ally .info { border-color: var(--ally, #40d9ff); background: linear-gradient(90deg, transparent, rgba(4, 22, 40, .88) 18%); }
+.nv-kc.ally .info .who { color: var(--ally, #40d9ff); text-shadow: 0 0 20px rgba(64, 217, 255, .5); } .nv-kc.ally .prog i { background: var(--ally, #40d9ff); } .nv-kc.ally .info .wpn small { color: var(--ally, #40d9ff); }
+.nv-kc.ally .mk.foe { --c: var(--ally, #40d9ff); } .nv-kc.ally .mk.you { --c: var(--enemy); }
+.nv-hud.is-finalcam .nv-game > :not(.nv-kc) { opacity: 0 !important; }
+body.nv-finalcam > div:not(#app, #hud, #loading, [style]), body.nv-finalcam > .nv-scope { visibility: hidden !important; }
 @media (max-width: 700px) { .nv-kc .info { min-width: 0; left: 3vw; right: 3vw; } .nv-kc .info .row { flex-wrap: wrap; gap: 8px 16px; } .nv-kc .skip { display: none; } }
 
 /* freeze declutter (Challenge 2): countdown lives in the clock, centre stays clear for the banner; picker sits at the bottom */
