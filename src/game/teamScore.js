@@ -83,6 +83,7 @@ export function createTeamScore(ctx, sd, spec) {
       this.start();
     },
     actorUse() { return 0; },
+    forceWin(actor, reason) { if (this.phase !== 'live' || winner) return false; winner = actor.team; finish(reason); return true; }, // nuke: see index.js
 
     update(dt) {
       for (const a of actors()) ensureStats(a);
@@ -148,12 +149,12 @@ export function createTeamScore(ctx, sd, spec) {
     if (!winner && Math.max(ATK, DEF) >= game.scoreToWin && ATK !== DEF) winner = ATK > DEF ? 'ATK' : 'DEF';
   }
 
-  function finish() {
+  function finish(reason = 'Score atteint') {
     game.phase = 'over'; game.phaseTimeLeft = 0;
     for (const a of actors()) { a.frozen = true; if (a[MODE]) a[MODE].respawnAt = null; }
     const mvp = actors().filter(a => a.team === winner).sort((a, b) => b.stats.score - a.stats.score || b.stats.kills - a.stats.kills)[0] || null;
     if (mvp) mvp.stats.mvps = (mvp.stats.mvps || 0) + 1;
-    const weWon = winner === ctx.player.team, reason = 'Score atteint', score = { ...game.score };
+    const weWon = winner === ctx.player.team, score = { ...game.score };
     game.lastResult = { round: 1, winner, weWon, reason, mvp, score, matchOver: true, mode: MODE };
     game.history.push({ round: 1, winner, weWon, reason, mvp: mvp?.name || null });
     ev('match:end', { weWon, mode: MODE, reason, score });

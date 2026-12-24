@@ -1,5 +1,5 @@
-// Supply crate (kill streak reward, game/streaks.js): put down in front of the player. Whoever of his side comes close
-// gets it once: full ammo and grenades for the player. Around it wounds heal, for the player and his teammates.
+// Supply crate (kill streak reward, game/streaks.js): put down in front of its owner, the player or a bot. Whoever of his side
+// comes close gets it once: full ammo and grenades for the player. Around it wounds heal, for the player and his teammates.
 // Compétitif has no healing and grenades are bought there: ammo, vest and helmet instead.
 import * as THREE from 'three';
 import { friends } from '../core/teams.js';
@@ -22,56 +22,69 @@ function buildCrate() {
   for (const x of [-0.31, 0.31]) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.045, SIZE[1] + 0.02, SIZE[2] + 0.02), steel); s.position.set(x, SIZE[1] / 2, 0); root.add(s); }
   const ring = new THREE.Mesh(new THREE.RingGeometry(SUPPLY.RADIUS - 0.07, SUPPLY.RADIUS, 48), new THREE.MeshBasicMaterial({ color: 0x59e08a, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; ring.renderOrder = 3; root.add(ring);
-  root.userData.ring = ring; root.visible = false; root.name = 'supply_crate';
+  root.visible = false; root.name = 'supply_crate';
   return root;
 }
 
 export function createSupply(ctx) {
-  const crate = buildCrate(); ctx.scene.add(crate); // one crate, built once: no hitch when it is put down
-  let until = 0; const served = new Set();
+  // built once: no hitch when one is put down. The player's, one of a teammate, one of the enemies (game/botStreaks.js)
+  const first = buildCrate(), crates = [first, first.clone(), first.clone()].map((root, i) => {
+    const ring = root.children[root.children.length - 1]; if (i) ring.material = ring.material.clone();
+    ctx.scene.add(root); return { root, ring, position: root.position, owner: null, until: 0, served: new Set() };
+  });
   const eye = new THREE.Vector3(), dir = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0);
   const comp = () => ctx.game?.mode === 'comp';
+  const serves = (c, a) => a === c.owner || friends(a, c.owner);
+  const of = a => crates.find(c => c.owner === a) || null;
 
-  // in front of the player on whatever he stands on, closer when a wall is in the way
-  function place() {
-    const p = ctx.player, pos = crate.position;
+  // in front of the owner on whatever he stands on, closer when a wall is in the way
+  function place(c, p) {
+    const pos = c.position;
     dir.set(-Math.sin(p.yaw), 0, -Math.cos(p.yaw)); eye.copy(p.position); eye.y += 0.6;
     const wall = ctx.physics.raycast(eye, dir, 1.9), d = wall ? Math.max(0, wall.distance - 0.55) : 1.35;
     pos.copy(eye).addScaledVector(dir, d);
     const g = ctx.physics.raycast(pos, down, 3);
     if (g && Math.abs(g.point.y - p.position.y) < 1) pos.copy(g.point); else pos.copy(p.position); // ledge: at his feet
-    crate.rotation.y = p.yaw;
+    c.root.rotation.y = p.yaw;
+    c.ring.material.color.setHex(p.isPlayer || friends(p, ctx.player) ? 0x59e08a : 0xff5a46);
   }
-  function serve(a) {
-    served.add(a);
+  function serve(c, a) {
+    c.served.add(a);
     if (comp()) { a.armor = 100; a.helmet = true; }
     if (!a.isPlayer) return;
     ctx.weapon?.resupply?.();
     if (!comp()) ctx.grenades?.restock?.(a);
     ctx.events.emit('supply:taken', { comp: comp() });
   }
+  function remove(c) { c.owner = null; c.until = 0; c.root.visible = false; }
   return {
-    get active() { return until > 0; },
-    get timeLeft() { return until ? Math.max(0, until - ctx.time) : 0; },
-    duration: SUPPLY.DURATION, position: crate.position,
-    get canLaunch() { return !until && ctx.streaks.ready('supply'); },
-    launch() {
-      if (!this.canLaunch) return false;
-      ctx.streaks.spend('supply'); place(); served.clear();
-      until = ctx.time + SUPPLY.DURATION; crate.visible = true;
-      ctx.events.emit('supply:drop', { pos: crate.position.clone() });
+    // the player's own crate
+    get active() { return !!of(ctx.player); },
+    get timeLeft() { const c = of(ctx.player); return c ? Math.max(0, c.until - ctx.time) : 0; },
+    duration: SUPPLY.DURATION,
+    get usable() { return crates.filter(c => c.owner && serves(c, ctx.player)); }, // shown on the maps
+    can(a) { return !of(a) && crates.some(c => !c.owner) && ctx.streaks.ready('supply', a); },
+    get canLaunch() { return this.can(ctx.player); },
+    launch(a = ctx.player) {
+      if (!this.can(a)) return false;
+      const c = crates.find(x => !x.owner);
+      ctx.streaks.spend('supply', a); c.owner = a; place(c, a); c.served.clear();
+      c.until = ctx.time + SUPPLY.DURATION; c.root.visible = true;
+      ctx.events.emit('supply:drop', { actor: a, pos: c.position.clone() });
       return true;
     },
-    cancel() { until = 0; crate.visible = false; },
+    cancel() { crates.forEach(remove); },
     update(dt) {
-      if (!until) return;
-      if (ctx.time >= until) { this.cancel(); return; }
-      crate.userData.ring.material.opacity = this.timeLeft < 4 ? 0.3 + 0.3 * Math.sin(ctx.time * 12) : 0.55;
-      for (const a of ctx.actors) {
-        if (!a.alive || (!a.isPlayer && !friends(a, ctx.player))) continue;
-        if (Math.hypot(a.position.x - crate.position.x, a.position.z - crate.position.z) > SUPPLY.RADIUS || Math.abs(a.position.y - crate.position.y) > 1.5) continue;
-        if (!served.has(a)) serve(a);
-        if (!comp() && a.health < 100) a.health = Math.min(100, a.health + SUPPLY.HEAL * dt);
+      for (const c of crates) {
+        if (!c.owner) continue;
+        const left = c.until - ctx.time; if (left <= 0) { remove(c); continue; }
+        c.ring.material.opacity = left < 4 ? 0.3 + 0.3 * Math.sin(ctx.time * 12) : 0.55;
+        for (const a of ctx.actors) {
+          if (!a.alive || !serves(c, a)) continue;
+          if (Math.hypot(a.position.x - c.position.x, a.position.z - c.position.z) > SUPPLY.RADIUS || Math.abs(a.position.y - c.position.y) > 1.5) continue;
+          if (!c.served.has(a)) serve(c, a);
+          if (!comp() && a.health < 100) a.health = Math.min(100, a.health + SUPPLY.HEAL * dt);
+        }
       }
     },
   };

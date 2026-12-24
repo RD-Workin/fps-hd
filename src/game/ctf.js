@@ -236,6 +236,13 @@ export function createCtf(ctx, sd, options = {}) {
     game.history.push({ round: game.round, winner, weWon, reason, mvp: mvp?.name || null, caps: { ...game.caps } });
     ev('round:end', result);
   }
+  game.forceWin = (actor, reason) => { // nuke: see game/index.js
+    if (!game.started || matchWinner || !['live', 'post', 'freeze'].includes(game.phase)) return false;
+    matchWinner = actor.team === ctx.player.team ? 'us' : 'them';
+    if (game.phase === 'live') endRound(actor.team, reason);
+    else { game.phase = 'post'; game.phaseTimeLeft = R.POST; for (const a of actors()) a.frozen = false; game.lastResult = { ...game.lastResult, reason, winner: actor.team, weWon: matchWinner === 'us', matchOver: true }; }
+    return true;
+  };
   function endMatch() {
     game.phase = 'over'; game.phaseTimeLeft = 0;
     for (const a of actors()) a.frozen = true;

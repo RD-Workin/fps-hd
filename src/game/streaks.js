@@ -1,5 +1,6 @@
-// Kill streaks: enemies killed by the player in a row without dying earn rewards, each one every `kills` kills:
-// recon drone (3, game/drone.js), supply crate (5, game/supply.js), mortar strike (7, game/strike.js).
+// Kill streaks: enemies killed in a row without dying earn rewards, each one every `kills` kills: recon drone (3,
+// game/drone.js), supply crate (5, game/supply.js), mortar strike (7, game/strike.js), nuke (25, game/nuke.js: wins the match).
+// Same rules for the player and for the bots, who use theirs through game/botStreaks.js.
 // A reward is kept until used, even after a death; only the count restarts. This file owns the count, the stock and the
 // keys; each reward owns its rules (canLaunch, launch, update, cancel). Not in Zombies nor in Course aux armes (game.noStreaks). HUD: hud/streaks.js.
 // See docs/decisions/streaks.md.
@@ -7,44 +8,54 @@ import { foes } from '../core/teams.js';
 import { createDrone } from './drone.js';
 import { createSupply } from './supply.js';
 import { createStrike } from './strike.js';
+import { createNuke } from './nuke.js';
+import { createBotStreaks } from './botStreaks.js';
 
 export const REWARDS = [
   { id: 'drone', kills: 3, code: 'KeyQ' },  // A on AZERTY
   { id: 'supply', kills: 5, code: 'KeyY' },
   { id: 'strike', kills: 7, code: 'KeyU' },
+  { id: 'nuke', kills: 25, code: 'KeyI' },
 ];
 
 export function createStreaks(ctx) {
-  let count = 0;
-  const stock = Object.fromEntries(REWARDS.map(r => [r.id, 0]));
+  let all = new Map(); // actor -> {count, stock}, for this match
+  const of = a => { let s = all.get(a); if (!s) all.set(a, s = { count: 0, stock: Object.fromEntries(REWARDS.map(r => [r.id, 0])), at: 0 }); return s; }; // at: time of the last reward
   const streaks = {
     list: REWARDS,
     get enabled() { return ctx.game?.mode !== 'zombie' && !ctx.game?.noStreaks; },
-    get count() { return count; },
-    stock,
-    // common conditions of every reward: one in stock, round running, player alive
-    ready(id) { return this.enabled && stock[id] > 0 && ctx.game?.phase === 'live' && !!ctx.player?.alive; },
-    spend(id) { stock[id]--; },
-    // gamepad: first reward that can be used now (core/gamepad.js)
-    get next() { return REWARDS.find(r => ctx[r.id].canLaunch) || null; },
-    update(dt) { for (const r of REWARDS) ctx[r.id].update(dt); },
+    of,
+    get count() { return of(ctx.player).count; }, // the player's
+    get stock() { return of(ctx.player).stock; },
+    // common conditions of every reward: one in stock, round running, owner alive
+    ready(id, a = ctx.player) { return this.enabled && of(a).stock[id] > 0 && ctx.game?.phase === 'live' && !!a?.alive; },
+    spend(id, a = ctx.player) { of(a).stock[id]--; },
+    // a nuke that the target score leaves no time to earn (20 kills win a default Mêlée générale) is not shown
+    possible(r) { const g = ctx.game; return !(g?.rules?.KILL && g.scoreToWin / g.rules.KILL <= r.kills); },
+    // gamepad: reward used now by the D-pad (core/gamepad.js), the nuke before the others
+    get next() { return ctx.nuke.canLaunch ? REWARDS.find(r => r.id === 'nuke') : REWARDS.find(r => ctx[r.id].canLaunch) || null; },
+    update(dt) { for (const r of REWARDS) ctx[r.id].update(dt); if (streaks.enabled) bots.update(); },
   };
   ctx.streaks = streaks;
-  ctx.drone = createDrone(ctx); ctx.supply = createSupply(ctx); ctx.strike = createStrike(ctx);
+  ctx.drone = createDrone(ctx); ctx.supply = createSupply(ctx); ctx.strike = createStrike(ctx); ctx.nuke = createNuke(ctx);
+  const bots = createBotStreaks(ctx);
 
   ctx.events.on('actor:killed', ({ killer, victim, weapon } = {}) => {
-    if (victim?.isPlayer) { count = 0; return; }
-    if (!streaks.enabled || !killer?.isPlayer || !killer.alive || !foes(killer, victim)) return; // e.g. own grenade going off after death
+    if (victim) of(victim).count = 0;
+    if (!streaks.enabled || !killer?.alive || !foes(killer, victim)) return; // e.g. own grenade going off after death
     if (weapon === 'strike') return; // a strike does not pay for the next one
-    count++;
-    for (const r of REWARDS) if (count % r.kills === 0) { stock[r.id]++; ctx.events.emit('streak:ready', { id: r.id, streak: count, stock: stock[r.id] }); }
+    const s = of(killer); s.count++;
+    for (const r of REWARDS) if (s.count % r.kills === 0) {
+      s.stock[r.id]++; s.at = ctx.time;
+      if (killer.isPlayer) ctx.events.emit('streak:ready', { id: r.id, streak: s.count, stock: s.stock[r.id] });
+    }
   });
-  const cancel = () => { for (const r of REWARDS) ctx[r.id].cancel(); };
+  const cancel = () => { for (const r of REWARDS) if (r.id !== 'nuke') ctx[r.id].cancel(); };
   ctx.events.on('round:start', ({ round } = {}) => {
-    cancel();
-    if (round === 1) { count = 0; for (const r of REWARDS) stock[r.id] = 0; } // new match
+    cancel(); // not the nuke: its countdown goes on from one round to the next
+    if (round === 1) { all = new Map(); ctx.nuke.reset(); bots.reset(); } // new match
   });
-  ctx.events.on('match:end', cancel);
+  ctx.events.on('match:end', () => { cancel(); ctx.nuke.cancel(); });
   addEventListener('keydown', e => {
     if (e.repeat || ctx.paused || !ctx.input.locked) return;
     const r = REWARDS.find(x => x.code === e.code); if (r) ctx[r.id].launch();

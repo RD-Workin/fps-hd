@@ -6,7 +6,7 @@ export const ACTIONS = [
   { code: 'ShiftLeft', label: 'Sprinter' }, { code: 'KeyZ', label: 'Marcher sans bruit' }, { code: 'KeyC', label: 'S\'accroupir' }, { code: 'Space', label: 'Sauter' },
   { code: 'KeyR', label: 'Recharger' }, { code: 'KeyE', label: 'Poser / désamorcer / ramasser' },
   { code: 'KeyV', label: 'Grenade · mort : vue FPS' }, { code: 'KeyG', label: 'Fumigène' }, { code: 'KeyT', label: 'Flash' }, { code: 'KeyQ', label: 'Drone (3 éliminations d\'affilée)' },
-  { code: 'KeyY', label: 'Caisse de ravitaillement (5 éliminations)' }, { code: 'KeyU', label: 'Frappe de mortier (7 éliminations)' },
+  { code: 'KeyY', label: 'Caisse de ravitaillement (5 éliminations)' }, { code: 'KeyU', label: 'Frappe de mortier (7 éliminations)' }, { code: 'KeyI', label: 'Nuke (25 éliminations)' },
   { code: 'KeyF', label: 'Lampe (nuit)' }, { code: 'KeyN', label: 'Dézoomer la carte' }, { code: 'KeyB', label: 'Boutique (compétitif)' },
   { code: 'KeyX', label: 'Lâcher l\'arme · mort : avance rapide' }, { code: 'KeyH', label: 'Lâcher la bombe' }, { code: 'Tab', label: 'Scores' },
 ];

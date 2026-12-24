@@ -65,6 +65,7 @@ export function createGamepad(ctx) {
   ctx.events.on('weapon:fire', e => { if (pad.active && input.locked) pad.rumble(e?.weapon === 'sniper' ? 0.6 : 0.18, e?.weapon === 'sniper' ? 0.4 : 0.35, e?.weapon === 'sniper' ? 140 : 60); });
   ctx.events.on('player:damaged', e => { if (pad.active && input.locked) pad.rumble(Math.min(1, 0.3 + (e?.amount || 20) / 60), 0.5, 180); });
   ctx.events.on('bomb:exploded', () => { if (pad.active) pad.rumble(1, 1, 700); });
+  ctx.events.on('nuke:blast', () => { if (pad.active) pad.rumble(1, 1, 1500); });
 
   function update(dt) {
     for (const k in pad.nav) pad.nav[k] = 0;

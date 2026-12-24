@@ -301,6 +301,30 @@ export function createEffects(ctx) {
       }
       camera.getWorldPosition(V); e.shake(Math.max(0, 1 - V.distanceTo(p) / 35), 0.5);
     },
+    // nuke (game/nuke.js): mushroom cloud over the middle of the town, watched from 100 m away (hud/nuke.js). Few but huge quads.
+    // Colours above 1 fight the haze, thick at that distance.
+    nuke(pos) {
+      const p = V2.copy(pos).clone(), tint = (r, g, b, k) => [r * k, g * k, b * k];
+      lights[2].color.setHex(0xffc890); flashLight(2, V.copy(p).setY(60), 60000, 3);
+      add.spawn({ pos: V.copy(p).setY(40), life: 1.2, size: 90, size1: 170, color: [5, 4, 2.8], alpha: 1, tile: 0 });
+      // long lives: a particle fades from its birth, the cloud has to stay thick for the few seconds it is watched
+      for (let k = 0; k < 34; k++) { // stem, rising
+        alpha.spawn({ pos: V.set(p.x + rnd(-3, 3), k * 1.5, p.z + rnd(-3, 3)), vel: vel.set(rnd(-0.4, 0.4), rnd(3, 5), rnd(-0.4, 0.4)), life: rnd(36, 46), size: rnd(15, 21), size1: rnd(50, 64), color: tint(0.42, 0.22, 0.13, rnd(0.55, 1.2)), alpha: 1, drag: 0.25, tile: 1 + (k & 1), rotVel: rnd(-0.2, 0.2), fadeIn: 0.01 });
+      }
+      for (let k = 0; k < 70; k++) { // cap: rings that swell and roll, wider and lower on the outside
+        const a = k * 2.4, r = 30 * Math.sqrt(k / 70); vel.set(Math.cos(a) * r * 0.26, rnd(3.5, 5), Math.sin(a) * r * 0.26);
+        alpha.spawn({ pos: V.set(p.x + Math.cos(a) * r, 62 - r * 0.42 + rnd(-3, 3), p.z + Math.sin(a) * r), vel, life: rnd(36, 46), size: rnd(20, 28), size1: rnd(70, 90), color: tint(0.5, 0.26, 0.15, rnd(0.45, 1.25)), alpha: 1, drag: 0.22, tile: 1 + (k & 1), rotVel: rnd(-0.3, 0.3), fadeIn: 0.01 });
+      }
+      for (let k = 0; k < 20; k++) { // fire inside the cap and the stem
+        const up = k < 13; vel.set(rnd(-4, 4), rnd(3, 5), rnd(-4, 4));
+        add.spawn({ pos: V.set(p.x + rnd(-12, 12), up ? 50 + rnd(-6, 6) : rnd(3, 38), p.z + rnd(-12, 12)), vel, life: rnd(4, 9), size: rnd(9, 15), size1: rnd(16, 26), color: [2.2, rnd(0.5, 0.9), 0.12], alpha: 0.7, drag: 0.4, tile: 1 + (k & 1), rotVel: rnd(-0.4, 0.4) });
+      }
+      for (let k = 0; k < 22; k++) { // dust wave on the ground, all around
+        const a = k / 22 * 6.283; vel.set(Math.cos(a), 0.05, Math.sin(a)).multiplyScalar(rnd(26, 36));
+        alpha.spawn({ pos: V.copy(p).setY(4), vel, life: rnd(3, 4.5), size: 9, size1: 22, color: [0.62, 0.48, 0.34], alpha: 0.7, drag: 0.35, tile: 2, fadeIn: 0.05 });
+      }
+      e.shake(1.6, 3.5);
+    },
     // flash grenade: white light burst (shares the explosion light, recoloured), glare, sparks, a puff of smoke
     flashbang(pos) {
       const p = tmp.copy(pos);
@@ -352,7 +376,7 @@ export function createEffects(ctx) {
       const g = physics.raycast(m.o.position, V.set(0, -1, 0), 4); m.floor = g ? g.point.y : 0;
     },
     shake(amount, dur = 0.3) { if (amount > shake * (shakeT > 0 ? 1 : 0)) { shake = amount; shakeT = dur; } },
-    clear() { decals.clear(); for (const m of mags) m.o.visible = false; casings.count = 0; cs.length = 0; csI = 0; },
+    clear() { decals.clear(); add.n = alpha.n = 0; for (const m of mags) m.o.visible = false; casings.count = 0; cs.length = 0; csI = 0; },
     update(dt) {
       if (ctx.paused) dt = 0;
       add.update(dt); alpha.update(dt);

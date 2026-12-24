@@ -58,7 +58,7 @@ ctx.worldChunks = chunkStatics(scene, { bounds: ctx.world.bounds }); // perf: ma
 ctx.weapon = createWeapon(ctx);   // viewmodel, shooting, recoil, reload, effects
 ctx.bots = createBots(ctx);       // AI actors
 ctx.game = createGame(ctx);       // Search & Destroy rules
-createStreaks(ctx);               // kill streak rewards: ctx.streaks, ctx.drone, ctx.supply, ctx.strike
+createStreaks(ctx);               // kill streak rewards: ctx.streaks, ctx.drone, ctx.supply, ctx.strike, ctx.nuke
 ctx.grenades = createGrenades(ctx); // smoke + flash grenades (player keys G / T, bots use them too)
 ctx.audio = createAudio(ctx);     // Web Audio: weapon, steps, bomb, UI (mute: M)
 ctx.hud = createHud(ctx);         // DOM HUD, minimap, hitmarkers, menus
