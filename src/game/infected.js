@@ -164,7 +164,7 @@ export function createInfected(ctx, sd, options = {}) {
   });
 
   function finish(winner, reason, hero = null) {
-    const p = ctx.player, weWon = winner === 'ATK' ? !game.isInfected(p) || hero === p : p !== lastFallen; // the last one to fall has lost
+    const p = ctx.player, weWon = winner === 'ATK' ? !game.isInfected(p) || hero === p : true; // everybody is infected by then, the last survivor included: they all win
     game.phase = 'over'; game.phaseTimeLeft = 0; game.winner = winner; const score = { ...game.score };
     for (const a of actors()) { a.frozen = true; if (a.inf) a.inf.respawnAt = null; }
     const mvp = actors().filter(a => (winner === 'ATK') !== game.isInfected(a)).sort((a, b) => b.stats.kills - a.stats.kills || a.stats.deaths - b.stats.deaths)[0] || null;

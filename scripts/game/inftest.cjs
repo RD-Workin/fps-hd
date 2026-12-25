@@ -85,6 +85,12 @@ const { chromium } = require('playwright'), fs = require('fs');
       ok(`${name}: final killcam on the last survivor`, seen.length > 3 && seen[2].includes('DERNIER SURVIVANT') && seen[2].toLowerCase().includes(r.name.toLowerCase()), { seen: seen.slice(0, 3), r });
     }
     await ev(() => { step(240); __ctx.hud.showMenu('end'); }); await shot('10_ecran_fin');
+    r = await ev(() => { const c = __ctx; begin(c.bots.list[0]); const k = c.bots.list[0]; for (const v of c.actors.filter(a => a.team === 'ATK' && !a.isPlayer)) kill(v, k); step(3); kill(c.player, k, 'knife'); step(3); const R = c.game.lastResult; return { w: R?.winner, we: R?.weWon, me: R?.lastSurvivor === c.player }; });
+    ok('the player falls last: he wins with the infected', r.w === 'DEF' && r.we && r.me, r);
+    // --- the bots stand in two or three packs (the infected bot kept away)
+    r = await ev(() => { const c = __ctx, f = c.bots.list[0]; begin(f); __lock = false; for (let i = 0; i < 900 && c.game.survivorCount === 8; i++) { f.health = 0; f.position.y = -50; step(1, { bots: true, hud: false }); } __lock = true;
+      const S = c.bots.list.filter(x => x.team === 'ATK' && x.alive), packs = []; for (const x of S) { const near = packs.filter(q => q.some(y => Math.hypot(y.position.x - x.position.x, y.position.z - x.position.z) < 9)); const q = [x, ...near.flat()]; for (const n of near) packs.splice(packs.indexOf(n), 1); packs.push(q); } return { n: S.length, packs: packs.map(q => q.length) }; });
+    ok('survivors in packs ' + r.packs, r.packs.length >= 2 && r.packs.length <= 3 && r.n === 7, r);
     // --- time out: the survivors win
     r = await ev(() => { const c = __ctx; begin(c.bots.list[0]); c.game.roundTimeLeft = 0.5; step(30); const R = c.game.lastResult; return { w: R?.winner, we: R?.weWon, n: R?.survivors, t: document.querySelector('.nv-banner .t').textContent }; });
     ok('time out: the survivors win', r.w === 'ATK' && r.we && r.n === 8, r);
