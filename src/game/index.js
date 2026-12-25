@@ -1,4 +1,5 @@
 // Search & Destroy game mode ("Recherche et Destruction"). See ARCHITECTURE.md → Game mode contract.
+import { preloadHorde } from '../zombies/index.js';
 import * as THREE from 'three';
 import { createBombVisuals } from './bombModel.js';
 import { createCtf } from './ctf.js';
@@ -55,6 +56,7 @@ export function createGame(ctx, options = {}) {
     pendingMode: null,
     setMode(m) {
       m = Object.hasOwn(modes, m) ? m : 'sd';
+      if (m === 'zombie' || m === 'inf') ctx.zombiesReady = preloadHorde(ctx); // their models are only fetched for these modes
       if (active.started) { this.pendingMode = m === this.mode ? null : m; return; }
       switchTo(m);
     },

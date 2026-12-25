@@ -11,7 +11,7 @@ const SCENES = [
   {id: 'ffa', fov: 36, cam: [-46.5, 1.35, -6], look: [-56.2, 1.7, -13], bots: [{team: 'DEF', x: -49.6, z: -8.25, at: [-46.3, -5.7]}, {team: 'ATK', x: -55, z: -17, at: [-60, -8]}, {team: 'DEF', x: -59, z: -10.5, at: [-55, -17], run: 4}]},
   {id: 'gun', fov: 36, cam: [-28.5, 1.15, 48.2], look: [-20, 1.35, 46.6], bots: [{team: 'DEF', w: 'p9', x: -24.6, z: 48.9, at: [-28, 49.6]}, {team: 'ATK', w: 'brisant', x: -24.2, z: 47.3, at: [-28.5, 47.6]}, {team: 'DEF', w: 'kr7', x: -23.4, z: 45.9, at: [-28, 45.6]}, {team: 'ATK', w: 'enclume', x: -21.4, z: 48.4, at: [-28, 50]}, {team: 'DEF', w: 'sniper', x: -20.6, z: 46.2, at: [-28, 46.4]}]},
   {id: 'inf', fov: 40, cam: [-28.5, 1.2, 48.2], look: [-18, 1.45, 46.2], bots: [{team: 'ATK', w: 'kr7', x: -25.2, z: 48.6, at: [-14, 46]}, {team: 'DEF', w: 'knife', x: -21.6, z: 46.6, at: [-28, 47.6], run: 6, ph: 4}, {team: 'DEF', w: 'knife', x: -19.6, z: 45.1, at: [-28, 47], run: 6, ph: 9}, {team: 'DEF', w: 'knife', x: -18.2, z: 47.5, at: [-28, 48], run: 6, ph: 13}, {team: 'DEF', w: 'knife', x: -15.6, z: 46, at: [-28, 47.6], run: 6, ph: 1}, {team: 'DEF', w: 'knife', x: -13.4, z: 47.6, at: [-28, 48], run: 6, ph: 6}]},
-  {id: 'zombie', fov: 42, cam: [-28.5, 1.35, 47], look: [20, 1.9, 43], bots: [{team: 'ATK', x: -24.6, z: 46.9, at: [-10, 46]}, {team: 'ATK', x: -23.6, z: 48.6, at: [-10, 46], crouch: 1}, {team: 'ATK', x: -22.4, z: 45.2, at: [-10, 45]}], weather: 'fog', dusk: 1, zombies: [[-14.5, 44.9], [-13.6, 47.4], [-12.5, 46], [-11.5, 48.8], [-11, 43.6], [-10, 45.2], [-9.4, 47.4], [-8, 44], [-7.2, 46.4], [-6, 48.6], [-5.4, 45], [-4, 47], [-3, 43.6], [-2, 45.8], [0, 47.6], [2, 45]]},
+  {id: 'zombie', fov: 42, cam: [-28.5, 1.35, 47], look: [20, 1.9, 43], bots: [{team: 'ATK', x: -24.6, z: 46.9, at: [-10, 46]}, {team: 'ATK', x: -23.6, z: 48.6, at: [-10, 46], crouch: 1}, {team: 'ATK', x: -22.4, z: 45.2, at: [-10, 45]}], weather: 'fog', dusk: 1, zombies: [[-20.4, 47.6], [-19.2, 44.6], [-18.2, 46.6], [-16.6, 48.7], [-16.2, 45.6], [-14.5, 44.9], [-13.6, 47.4], [-12.5, 46], [-11.5, 48.8], [-11, 43.6], [-10, 45.2], [-9.4, 47.4], [-8, 44], [-7.2, 46.4], [-6, 48.6], [-5.4, 45], [-4, 47], [-3, 43.6], [-2, 45.8], [0, 47.6], [2, 45]]},
 ];
 (async () => {
   const out = path.join(__dirname, '../../public/assets/ui/modes'), only = process.argv.slice(2); fs.mkdirSync(out, { recursive: true });
@@ -22,11 +22,11 @@ const SCENES = [
   await p.evaluate(async () => {
     const c = __ctx; c.game.setTeamSizes(9, 10); c.game.start(); c.loading = true; // stops the game loop: frames are drawn by hand
     window.__pool = { ATK: c.bots.list.filter(x => x.team === 'ATK'), DEF: c.bots.list.filter(x => x.team === 'DEF') };
-    window.__horde = (await import('/src/zombies/index.js')).createHorde(c); window.__flags = (await import('/src/game/flagModel.js')).createFlagVisuals(c); window.__zones = (await import('/src/game/zoneModel.js')).createZoneVisuals(c);
+    window.__horde = (await import('/src/zombies/index.js')).createHorde(c); await __horde.ready; Object.defineProperty(c.game, 'mode', { configurable: true, get: () => window.__mode }); window.__flags = (await import('/src/game/flagModel.js')).createFlagVisuals(c); window.__zones = (await import('/src/game/zoneModel.js')).createZoneVisuals(c);
   });
   for (const s of SCENES.filter(x => !only.length || only.includes(x.id))) {
     const url = await p.evaluate(s => {
-      const c = __ctx, T = c.THREE, W = 1920, H = 1080, fl = (x, z) => c.world.nav?.floorAt?.(x, z) ?? 0, V = (x, z) => new T.Vector3(x, fl(x, z), z);
+      const c = __ctx, T = c.THREE; window.__mode = s.id; const W = 1920, H = 1080, fl = (x, z) => c.world.nav?.floorAt?.(x, z) ?? 0, V = (x, z) => new T.Vector3(x, fl(x, z), z);
       c.renderer.setPixelRatio(1); c.renderer.setSize(W, H); c.camera.aspect = W / H; c.camera.fov = s.fov; c.camera.updateProjectionMatrix(); c.world.resize?.(W, H);
       if (c.world.weather?.kind !== (s.weather || 'clear')) c.world.setWeather(s.weather || 'clear');
       for (const o of c.camera.children) o.visible = false;
@@ -42,7 +42,8 @@ const SCENES = [
       if (s.zone) for (let i = 0; i < 20; i++) __zones.update(0.05, c.world.domination.filter(z => z.name === s.zone).map(z => ({ ...z, owner: 'ATK', control: 1, contested: false, pull: null })));
       if (s.flags) { const F = (team, q) => ({ team, state: 'base', carrier: null, base: V(...q), position: V(...q), returnLeft: 0 }); for (let i = 0; i < 20; i++) __flags.update(0.05, { flags: { ATK: F('ATK', s.flags[0]), DEF: F('DEF', s.flags[1]) } }); }
       if (s.zombies) {
-        s.zombies.forEach((q, i) => { const z = __horde.spawn(0, { speed: 6 }); z.state = 'walk'; z.t = 1; z.position.set(q[0], 0, q[1]); z.yaw = Math.PI / 2 + Math.sin(i * 7) * 0.25; z.phase = i * 1.7; });
+        s.zombies.forEach((q, i) => { const z = __horde.spawn(0, { speed: 6 }); z.state = 'walk'; z.t = 1; z.position.set(q[0], 0, q[1]); z.yaw = Math.PI / 2 + Math.sin(i * 7) * 0.25; z.moveSpeed = 6; z.td = 4 + i; z.cyc = i * 0.37 % 1; });
+        for (const z of __horde.pool) if (z.active) for (let i = 0; i < 25; i++) __horde.look().pose(z, 1 / 30, true, 10); // into their stride
         c.scene.updateMatrixWorld(); for (let i = 0; i < 6; i++) __horde.update(1 / 60, [{ alive: true, position: new T.Vector3(-28, 0, 47), height: 1.8 }]);
       }
       for (let i = 0; i < 3; i++) c.world.update(1 / 30); for (let i = 0; i < 2; i++) c.world.render(1 / 60);

@@ -5,7 +5,7 @@
 // and the grenades. The procedural kits' own hands (viewmodel.js) only show if the soldiers could not be loaded.
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { soldierAssets } from '../soldiers/index.js';
+import { soldierAssets, infectedBody } from '../soldiers/index.js';
 import { setTop, wquat, setWorldQuat, solveIK } from '../soldiers/ik.js';
 import { hold, copyHold, blendHold, handWorld, poseFingers, forearmTwist } from '../soldiers/hands.js';
 import { getMaterials, VM_PROJ, VM_POS } from './viewmodel.js';
@@ -95,7 +95,7 @@ export function createArms(ctx, parent, { world = false } = {}) {
     /** picks the side's arms; false while the soldiers are not loaded (the caller keeps the kit's own hands) */
     ready(team = ctx.player?.team) {
       const A = soldierAssets(); if (!A) return false;
-      const t = A[team] ? team : 'ATK'; if (cur !== teams[t] || !cur) { cur = teams[t] ||= build(A[t]); for (const k in teams) teams[k].pivot.visible = k === t; }
+      const z = infectedBody(team, ctx), t = z ? 'ZOM' : A[team] ? team : 'ATK'; if (cur !== teams[t] || !cur) { cur = teams[t] ||= build(z || A[t]); for (const k in teams) teams[k].pivot.visible = k === t; }
       return true;
     },
     /** kit: armHolds(); gun: the weapon's group (child of `root`, itself a child of the camera).

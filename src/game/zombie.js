@@ -8,6 +8,7 @@ import { createHorde } from '../zombies/index.js';
 
 export const ZRULES = {
   FREEZE: 4,          // weapon choice at the start
+  LOAD_WAIT: 20,      // at most this long for the zombies' models before wave 1
   FIRST_BREAK: 10,    // time to take a position before wave 1
   BREAK: 12,          // between waves
   MAX_ACTIVE: 80,     // zombies on the map at once (the rest trickle in)
@@ -184,7 +185,7 @@ export function createZombieMode(ctx, game, { names }) {
         const hs = humans();
         if (Z.state === 'break') {
           Z.timer -= dt; game.roundTimeLeft = Math.max(0, Z.timer);
-          if (Z.timer <= 0) startWave();
+          if (Z.timer <= 0 && (H.loaded || Z.timer < -ZRULES.LOAD_WAIT)) startWave(); // slow connection: the first wave waits for the models
         } else if (Z.state === 'wave') {
           if (Z.toSpawn > 0 && (Z.spawnT -= dt) <= 0) { Z.spawnT = Z.spec.every * rand(0.7, 1.3); spawnBurst(); }
           if (Z.toSpawn <= 0 && H.aliveCount <= 0) waveCleared();

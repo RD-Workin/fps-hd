@@ -26,3 +26,4 @@
 - Remplace la meilleure action, même pour un tir, une grenade ou une mort sans tueur (« TOMBÉ SEUL »). Au couteau : pas de vol de balle.
 ## Test
 - `node scripts/game/inftest.cjs [dossier|-] [rules|matches|all] [carte]` (serveur vite sur :5199).
+- Apparence des infectés : corps de zombies (voir `zombies.md`, « Apparence »), choisis par `infectedBody` d'après le camp DEF et le mode ; aucun appel à faire ailleurs.

@@ -60,10 +60,11 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
   // ---------------------------------------------------------------- stand-ins and bullets
   // The killer and the player are played by two soldiers of our own: the real killer may be dead, respawned or rearmed by now.
   const stands = {};
-  const stand = (key, team, weapon) => {
+  const stand = (key, team, weapon, who) => {
     try {
       const s = stands[key] ||= Object.assign(new SoldierModel(team, ctx), {});
       if (!s.root.parent) ctx.scene.add(s.root);
+      s.variant = who?.model?.variant ?? 0; // same zombie as the actor he plays (mode Infecté); the player is the first one, like his arms
       s.setTeam(team); s.reset(); s.setWeapon?.(weapon); s.root.visible = false;
       return s;
     } catch (e) { console.warn('[killcam] soldier', e); return null; }
@@ -257,7 +258,7 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
     const K = kc = {
       ...p, wid, t0, t1, T: t0, rate, flight, hold, slow, dist3: dist, eyeK, chest, phase: 'lead', clock: 0, total: (t1 - t0) / rate + slow + flight + hold,
       shotIdx: shots.findIndex(s => s.t >= t0), roots: new Map(), end: shot?.end?.clone() || chest.clone(), nade,
-      foe: stand('foe', p.team, p.frag ? (clip.wids.get(killer) || 'rifle') : wid), you: stand('you', clip.teams.get(vic) || vic.team, clip.wids.get(vic) || 'rifle'),
+      foe: stand('foe', p.team, p.frag ? (clip.wids.get(killer) || 'rifle') : wid, killer), you: stand('you', clip.teams.get(vic) || vic.team, clip.wids.get(vic) || 'rifle', vic),
       clip, shots, col: { foe: COL.killer, you: COL.player },
       cam: p.frag ? null : pickShoulder(eyeK, chest, shot?.end || chest), blast: null, snap: true, k: k1, y: y1, foeFired: false, youFired: false, fatal: null,
     };
@@ -300,7 +301,7 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
   }
   function castOf(K, a) {
     let c = K.cast.get(a); if (c) return c;
-    const { wids, teams } = K.clip, m = a.isPlayer ? stand('extra', teams.get(a), wids.get(a) || 'rifle') : a.model;
+    const { wids, teams } = K.clip, m = a.isPlayer ? stand('extra', teams.get(a), wids.get(a) || 'rifle', a) : a.model;
     K.cast.set(a, c = { m, r: null, dead: false, own: a.isPlayer ? null : { team: a.team, wid: a.weaponId }, st: {} });
     if (m && !a.isPlayer) { if (teams.get(a) && teams.get(a) !== m.team) m.setTeam(teams.get(a)); if (wids.get(a) && wids.get(a) !== m.weaponId) m.setWeapon?.(wids.get(a)); m.reset(); }
     return c;

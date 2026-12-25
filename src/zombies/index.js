@@ -1,8 +1,10 @@
 // Zombie horde for the Zombie mode: pooled light actors (no weapon, melee only), ONE shared flow field toward the
-// humans instead of an A* per zombie, movement on the bots' nav grid (no physics query), instanced rendering
-// (6 InstancedMesh for the whole horde, one slot per pooled zombie) and a cheap head + body hit test.
+// humans instead of an A* per zombie, movement on the bots' nav grid (no physics query), instanced rendering (look.js, one
+// slot per pooled zombie) and a cheap head + body hit test.
 // See docs/decisions/zombies.md.
 import * as THREE from 'three';
+import { createSimpleLook } from './simple.js';
+import { createLook, loadZombies } from './look.js';
 
 export const ZCFG = {
   MAX: 96,             // pooled zombies (= instance slots)
@@ -17,9 +19,6 @@ export const ZCFG = {
 };
 const INF = 0x3fffffff;
 const NB = 64; // Dial buckets (> largest edge cost)
-const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3();
-const _base = new THREE.Matrix4(), _torso = new THREE.Matrix4(), _head = new THREE.Matrix4(), _loc = new THREE.Matrix4(), _out = new THREE.Matrix4();
-const _zero = new THREE.Matrix4().makeScale(0, 0, 0);
 const _sph = new THREE.Sphere(), _frus = new THREE.Frustum(), _pv = new THREE.Matrix4();
 const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -39,24 +38,10 @@ class Zombie {
   onHit() { this.flinch = 0.18; }
 }
 
-// Procedural grime texture (cloth + skin stains), tinted per instance with instanceColor.
-function grimeTexture() {
-  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
-  g.fillStyle = '#d8d8d8'; g.fillRect(0, 0, 128, 128);
-  for (let i = 0; i < 260; i++) {
-    const v = 120 + Math.random() * 130 | 0, a = Math.random() * 0.35;
-    g.fillStyle = `rgba(${v},${v * 0.92 | 0},${v * 0.85 | 0},${a})`;
-    g.beginPath(); g.ellipse(Math.random() * 128, Math.random() * 128, rand(2, 14), rand(2, 9), Math.random() * 3, 0, 6.3); g.fill();
-  }
-  for (let i = 0; i < 14; i++) { // dark blood / mud streaks
-    g.strokeStyle = `rgba(${40 + Math.random() * 40 | 0},10,8,${rand(0.25, 0.6)})`; g.lineWidth = rand(1, 4);
-    g.beginPath(); const x = Math.random() * 128; g.moveTo(x, Math.random() * 60); g.lineTo(x + rand(-8, 8), 60 + Math.random() * 68); g.stroke();
-  }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
-}
+/** starts the download of the models (called when the Zombies mode is chosen); resolves once they are usable, null if missing */
+export const preloadHorde = ctx => (ctx.renderer ? loadZombies(ctx.renderer) : Promise.resolve(null));
 
 export function createHorde(ctx) {
-  const scene = ctx.scene;
   const pool = [];
   const horde = {
     pool, aliveCount: 0, activeCount: 0, kills: 0,
@@ -65,81 +50,17 @@ export function createHorde(ctx) {
   };
   for (let i = 0; i < ZCFG.MAX; i++) pool.push(new Zombie(i, horde));
 
-  // ------------------------------------------------------------------ rendering (instanced parts)
-  const map = typeof document !== 'undefined' ? grimeTexture() : null;
-  const mat = new THREE.MeshStandardMaterial({ map, roughness: 0.92, metalness: 0 });
-  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x1a1200, emissive: 0xffc23a, emissiveIntensity: 2.6 });
-  const torsoG = new THREE.BoxGeometry(0.4, 0.62, 0.24, 2, 3, 1);
-  { const p = torsoG.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); const k = 0.82 + (y + 0.31) * 0.42; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * (0.9 + (y + 0.31) * 0.2)); } torsoG.translate(0, 0.31, 0); torsoG.computeVertexNormals(); }
-  const headG = new THREE.SphereGeometry(0.125, 12, 9); headG.scale(1, 1.18, 1.08);
-  { const p = headG.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) < -0.04 && p.getZ(i) < 0) p.setZ(i, p.getZ(i) * 1.12); } // jaw
-  headG.computeVertexNormals();
-  const armG = new THREE.CylinderGeometry(0.058, 0.04, 0.66, 7, 2); armG.translate(0, -0.33, 0);
-  const legG = new THREE.CylinderGeometry(0.085, 0.06, 0.95, 7, 2); legG.translate(0, -0.475, 0);
-  const eyeG = new THREE.SphereGeometry(0.018, 6, 4);
-  const mk = (geo, m, n) => {
-    const im = new THREE.InstancedMesh(geo, m, n); im.frustumCulled = false; im.castShadow = false; im.receiveShadow = false;
-    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < n; i++) im.setMatrixAt(i, _zero);
-    if (m !== eyeMat) { im.setColorAt(0, new THREE.Color(1, 1, 1)); }
-    im.count = 0; im.name = 'zombies'; scene.add(im); return im;
-  };
-  const M = { torso: mk(torsoG, mat, ZCFG.MAX), head: mk(headG, mat, ZCFG.MAX), arm: mk(armG, mat, ZCFG.MAX * 2), leg: mk(legG, mat, ZCFG.MAX * 2), eye: mk(eyeG, eyeMat, ZCFG.MAX * 2) };
-  const meshes = Object.values(M);
-  const SKIN = [[0.42, 0.48, 0.36], [0.5, 0.52, 0.42], [0.36, 0.42, 0.34], [0.55, 0.5, 0.44], [0.4, 0.4, 0.38]];
-  const CLOTH = [[0.24, 0.28, 0.36], [0.36, 0.3, 0.24], [0.5, 0.48, 0.44], [0.42, 0.18, 0.16], [0.2, 0.24, 0.2], [0.62, 0.6, 0.55], [0.3, 0.3, 0.32]];
-  const TROUSER = [[0.16, 0.18, 0.24], [0.3, 0.26, 0.2], [0.22, 0.22, 0.22], [0.34, 0.32, 0.26]];
-  const col = new THREE.Color();
-  function paint(z) {
-    const s = SKIN[Math.random() * SKIN.length | 0], c = CLOTH[Math.random() * CLOTH.length | 0], tr = TROUSER[Math.random() * TROUSER.length | 0];
-    const j = rand(0.85, 1.1);
-    M.head.setColorAt(z.slot, col.setRGB(s[0] * j, s[1] * j, s[2] * j));
-    M.torso.setColorAt(z.slot, col.setRGB(c[0] * j, c[1] * j, c[2] * j));
-    for (let k = 0; k < 2; k++) {
-      M.arm.setColorAt(z.slot * 2 + k, col.setRGB(s[0] * j * 0.95, s[1] * j * 0.95, s[2] * j * 0.95));
-      M.leg.setColorAt(z.slot * 2 + k, col.setRGB(tr[0] * j, tr[1] * j, tr[2] * j));
-    }
-    for (const m of [M.head, M.torso, M.arm, M.leg]) m.instanceColor.needsUpdate = true;
-  }
-  function hide(z) {
-    M.torso.setMatrixAt(z.slot, _zero); M.head.setMatrixAt(z.slot, _zero);
-    for (let k = 0; k < 2; k++) { M.arm.setMatrixAt(z.slot * 2 + k, _zero); M.leg.setMatrixAt(z.slot * 2 + k, _zero); M.eye.setMatrixAt(z.slot * 2 + k, _zero); }
-  }
-  const part = (mesh, idx, parent, x, y, z, rx, ry, rz) => {
-    _loc.makeRotationFromEuler(_e.set(rx, ry, rz, 'XYZ')); _loc.setPosition(x, y, z);
-    _out.multiplyMatrices(parent, _loc); mesh.setMatrixAt(idx, _out); return _out;
-  };
-  // Pose one zombie: body hunched forward, arms reaching out, shambling run. fall (rad) tips it backward around the feet.
-  function pose(z) {
-    const sc = z.scale, ph = z.phase, run = Math.min(1, z.moveSpeed / 5);
-    let fall = 0, lift = 0;
-    if (z.state === 'dead') { const k = Math.min(1, z.t / 0.55); fall = 1.5 * k * k; lift = z.t > ZCFG.CORPSE ? -(z.t - ZCFG.CORPSE) * 0.9 : 0; }
-    const bob = z.state === 'dead' ? 0 : Math.abs(Math.sin(ph)) * 0.06 * run;
-    _q.setFromEuler(_e.set(fall * z.fallDir, z.yaw, fall * z.fallSide * 0.3, 'YXZ'));
-    _base.compose(_v.set(z.position.x, z.position.y + lift + bob, z.position.z), _q, _s.set(sc, sc, sc));
-    const hunch = z.state === 'dead' ? -0.1 : -0.32 - run * 0.18 + (z.flinch > 0 ? 0.35 : 0);
-    const sway = Math.sin(ph * 0.5) * 0.12;
-    _torso.multiplyMatrices(_base, _loc.makeRotationFromEuler(_e.set(hunch, sway * 0.5, sway, 'XYZ')).setPosition(0, 0.95, 0));
-    M.torso.setMatrixAt(z.slot, _torso);
-    const hd = part(M.head, z.slot, _torso, 0, 0.78, -0.02, 0.25 + Math.sin(ph * 0.7) * 0.1, Math.sin(ph * 0.31 + z.seed) * 0.35, z.tilt);
-    _head.copy(hd); z.head.setFromMatrixPosition(_head);
-    z.neck.setFromMatrixPosition(_loc.copy(_torso).multiply(_out.makeTranslation(0, 0.62, 0)));
-    for (let k = 0; k < 2; k++) part(M.eye, z.slot * 2 + k, _head, k ? 0.045 : -0.045, 0.02, -0.112, 0, 0, 0);
-    // arms: reaching forward, swinging when attacking
-    let reach = 1.35, swing = 0;
-    if (z.state === 'attack') { const k = z.swingT; swing = k < ZCFG.WINDUP ? -(k / ZCFG.WINDUP) * 0.9 : Math.max(0, 1 - (k - ZCFG.WINDUP) / 0.25) * 0.9 - 0.9 + 1.5 * Math.max(0, 1 - (k - ZCFG.WINDUP) / 0.3); }
-    if (z.state === 'dead') reach = 0.4 + 0.6 * Math.min(1, z.t * 2);
-    if (z.state === 'emerge') reach = 2.1;
-    for (let k = 0; k < 2; k++) {
-      const s = k ? 1 : -1, w = Math.sin(ph + k * Math.PI) * 0.22 * run + Math.sin(z.t * 3 + k * 2 + z.seed) * 0.08;
-      part(M.arm, z.slot * 2 + k, _torso, s * 0.24, 0.56, 0, reach + w + swing * (k ? 1 : 0.85) - hunch * 0.5, 0, s * (0.12 + (k ? z.armOff : -z.armOff)));
-    }
-    // legs: pivot at the hips (base frame), stride from the run phase
-    const stride = z.state === 'dead' ? 0.25 : z.state === 'attack' || z.state === 'emerge' ? 0.15 : 0.75 * run + 0.08;
-    for (let k = 0; k < 2; k++) {
-      const s = k ? 1 : -1, a = Math.sin(ph + k * Math.PI) * stride;
-      part(M.leg, z.slot * 2 + k, _base, s * 0.11, 0.95, 0, a + (z.state === 'dead' ? 0.2 * s : 0), 0, s * 0.05);
-    }
-  }
+  // ------------------------------------------------------------------ rendering: real models (look.js) as soon as their
+  // files are there (asked for when the mode is chosen, see preloadHorde), simple shapes (simple.js) until then
+  let look = createSimpleLook(ctx, ZCFG);
+  horde.look = () => look;
+  horde.ready = preloadHorde(ctx).then(A => {
+    horde.loaded = true; if (!A || horde.gone) return false;
+    const old = look; look = createLook(ctx, A);
+    for (const z of pool) if (z.active) { look.paint(z); if (z.state === 'dead') look.hide(z); }
+    old.dispose(); return true;
+  });
+  const hide = z => look.hide(z), paint = z => look.paint(z);
 
   // ------------------------------------------------------------------ nav: flow field toward the humans
   let F = null; // {nav, w, h, dist (to humans), port (to the quay edge), linksTo, buckets}
@@ -325,7 +246,7 @@ export function createHorde(ctx) {
   horde.clear = () => {
     for (const z of pool) { z.active = false; z.alive = false; z.state = 'off'; hide(z); }
     horde.aliveCount = 0; horde.activeCount = 0; horde.kills = 0;
-    for (const m of meshes) { m.count = 0; m.instanceMatrix.needsUpdate = true; }
+    look.clear();
   };
   horde.free = () => pool.filter(z => !z.active).length;
   // spawn one zombie climbing out of the sea near quay x. opts {speed, health, damage, delay}
@@ -338,7 +259,7 @@ export function createHorde(ctx) {
       active: true, alive: true, state: 'emerge', t: -(opts.delay || 0), health: opts.health ?? 100, maxHealth: opts.health ?? 100,
       speed: (opts.speed ?? 6.4) * rand(0.92, 1.08), damage: opts.damage ?? 12, scale: rand(0.92, 1.08), phase: Math.random() * 6.28,
       seed: Math.random() * 6.28, tilt: rand(-0.3, 0.3), armOff: rand(-0.15, 0.15), fallDir: 1, fallSide: rand(-1, 1),
-      sx: p.x, sz: p.z, target: null, targetT: 0, dirT: 0, dx: 0, dz: -1, swingT: 0, cd: 0, flinch: 0, leap: null, stuckT: 0, moveSpeed: 0, stats: null, L: null, climb: null,
+      sx: p.x, sz: p.z, target: null, targetT: 0, dirT: 0, dx: 0, dz: -1, swingT: 0, cd: 0, flinch: 0, fallYaw: null, td: Infinity, poseDt: 0, leap: null, stuckT: 0, moveSpeed: 0, stats: null, L: null, climb: null,
     });
     z.position.set(p.x, -1.8, p.z + 3.2); z.velocity.set(0, 0, 0); z.yaw = 0;
     paint(z); horde.aliveCount++; horde.activeCount++;
@@ -348,7 +269,7 @@ export function createHorde(ctx) {
     if (z.state === 'dead') return;
     z.state = 'dead'; z.t = 0; z.alive = false; z.velocity.set(0, 0, 0); z.moveSpeed = 0; horde.aliveCount--; horde.kills++;
     // fall away from the killer
-    if (killer?.position) { const dx = z.position.x - killer.position.x, dz = z.position.z - killer.position.z; const f = -Math.sin(z.yaw) * dx - Math.cos(z.yaw) * dz; z.fallDir = f > 0 ? -1 : 1; }
+    if (killer?.position) { const dx = z.position.x - killer.position.x, dz = z.position.z - killer.position.z; const f = -Math.sin(z.yaw) * dx - Math.cos(z.yaw) * dz; z.fallDir = f > 0 ? -1 : 1; z.fallYaw = Math.atan2(dx, dz); }
     if (z.leap) { z.position.set(z.leap.bx, z.leap.fb, z.leap.bz); z.leap = null; }
   };
 
@@ -419,7 +340,6 @@ export function createHorde(ctx) {
     const cam = ctx.camera; cam.updateMatrixWorld();
     _frus.setFromProjectionMatrix(_pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     const D = F.dist;
-    let hi = -1;
     for (const z of pool) {
       if (!z.active) continue;
       z.t += dt; if (z.flinch > 0) z.flinch -= dt;
@@ -444,11 +364,10 @@ export function createHorde(ctx) {
       const vis = _frus.intersectsSphere(_sph);
       const d2 = cam.position.distanceToSquared(_sph.center);
       const every = !vis ? 6 : d2 < 45 * 45 ? 1 : 3;
-      if (every === 1 || (frame + z.slot) % every === 0 || z.state === 'dead') pose(z);
-      if (z.slot > hi) hi = z.slot;
+      z.poseDt += dt;
+      if (every === 1 || (frame + z.slot) % every === 0 || z.state === 'dead') { look.pose(z, z.poseDt, vis, Math.sqrt(d2)); z.poseDt = 0; }
     }
-    const n = hi + 1;
-    for (const m of meshes) { const c = m === M.arm || m === M.leg || m === M.eye ? n * 2 : n; m.count = c; m.instanceMatrix.needsUpdate = true; }
+    look.commit();
     horde.updMs = performance.now() - t0;
   };
 
@@ -462,6 +381,7 @@ export function createHorde(ctx) {
     const tg = z.target;
     let tdx = 0, tdz = 0, td = Infinity;
     if (tg) { tdx = tg.position.x - p.x; tdz = tg.position.z - p.z; td = Math.hypot(tdx, tdz); }
+    z.td = td;
     const sameLevel = tg && Math.abs(tg.position.y - p.y) < 1.3;
     if (z.climb) { stepClimb(z, dt); return; }
     const L = z.L, g = L ? L.grid : nav, tgL = tg ? humL.get(tg) ?? null : null;
@@ -579,7 +499,7 @@ export function createHorde(ctx) {
   // floor object (storey / roof, see setLayers) an actor at (x, y, z) stands on, null = the main grid
   horde.layerOf = (x, z, y) => (ensureNav() ? layerOf(x, z, y) : null);
   horde.dots = () => pool.filter(z => z.alive && z.state !== 'emerge');
-  horde.dispose = () => { horde.clear(); for (const m of meshes) scene.remove(m); };
+  horde.dispose = () => { horde.clear(); horde.gone = true; look.dispose(); };
   horde.clear();
   return horde;
 }
