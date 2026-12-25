@@ -35,18 +35,18 @@ const WALLS_HALF = [ // Halle
 ];
 const WALLS = [...WALLS_HALF, ...WALLS_HALF.map(w => ({ ...w, p: -w.p, a: -w.b, b: -w.a, open: w.open.map(([s, t, k]) => [-t, -s, k]) }))];
 
-// Covers: [x0, x1, z0, z1, height, height of the floor under it]. 1.1 = crouched, 2.6 = standing.
+// Covers: [x0, x1, z0, z1, height, height of the floor under it, what it is drawn as (polarprops.js; the box is the same)]. 1.1 = crouched, 2.6 = standing.
 const COVERS_HALF = [
-  [-47.5, -46, -5, 2, 2.6, 3], [-51, -49, 8, 9.2, 1.1, 3], [-50, -47.6, -14, -11.6, 2.6, 3], [-51, -48.6, 13, 15.4, 2.6, 3],                                       // base
-  [-46, -43, -30, -27.4, 2.6, 3], [-38, -35.4, -36, -33, 2.6, 3], [-21, -18.6, -36, -33.4, 2.6, 3], [-24, -22, -28, -26.8, 1.1, 3], [-10, -8.8, -30, -27.4, 1.1, 3], [-14, -11.4, -28.6, -26, 2.6, 3], // north lane
-  [-44, -41.4, 24, 27, 2.6, 3], [-35, -32.4, 22.6, 25, 2.6, 3], [-33, -30, 27.6, 30, 2.6, 3], [-26, -23.6, 23.6, 24.8, 1.1, 3], [-15, -12.4, 30, 33, 2.6, 3],     // south lane
-  [-40, -37.6, 9.4, 12, 2.6, 3], [-31, -28.6, 5, 6.2, 1.1, 3], [-23, -20.6, 4, 6.6, 2.6, 3],                                                                      // Grand-rue
-  [-17, -14.4, -4, -1.4, 2.6, 3], [-15, -12.4, 7.4, 9.8, 2.6, 3], [-10, -8.8, -10, -7.4, 1.1, 3], [-9.6, -8.4, -1.6, 1.6, 1.1, 3],                                 // Quai
-  [-38, -36, -9, -6.6, 1.1, 3], [-28, -26, -16, -13.4, 2.6, 3], [-28.5, -26, -7, -5.6, 1.1, 3],                                                                    // Halle
-  [-14.6, -12, 17, 18.2, 1.1, 6], [-1.15, 1.15, -32.15, -29.85, 2.6, 3],                                                                                               // Belvédère, north bridge
-  [-6, -4, -18, -15.4, 1.1, 0], [-1.6, 1, 17.5, 20, 2.6, 0], [2.4, 5, 7, 8.2, 1.1, 0], [-1.4, 1.4, 31, 34, 2.6, 0],                                                // crevasse (the last one is under the south bridge)
+  [-47.5, -46, -5, 2, 2.6, 3, 'stack'], [-51, -49, 8, 9.2, 1.1, 3, 'snowmobile'], [-50, -47.6, -14, -11.6, 2.6, 3, 'generator'], [-51, -48.6, 13, 15.4, 2.6, 3, 'container'],                                       // base
+  [-46, -43, -30, -27.4, 2.6, 3, 'snowcat'], [-38, -35.4, -36, -33, 2.6, 3, 'tank'], [-21, -18.6, -36, -33.4, 2.6, 3, 'container'], [-24, -22, -28, -26.8, 1.1, 3, 'sledge'], [-10, -8.8, -30, -27.4, 1.1, 3, 'drums'], [-14, -11.4, -28.6, -26, 2.6, 3, 'drums'], // north lane
+  [-44, -41.4, 24, 27, 2.6, 3, 'tank'], [-35, -32.4, 22.6, 25, 2.6, 3, 'generator'], [-33, -30, 27.6, 30, 2.6, 3, 'snowcat'], [-26, -23.6, 23.6, 24.8, 1.1, 3, 'cases'], [-15, -12.4, 30, 33, 2.6, 3, 'container'],     // south lane
+  [-40, -37.6, 9.4, 12, 2.6, 3, 'container'], [-31, -28.6, 5, 6.2, 1.1, 3, 'snowmobile'], [-23, -20.6, 4, 6.6, 2.6, 3, 'drums'],                                                                      // Grand-rue
+  [-17, -14.4, -4, -1.4, 2.6, 3, 'generator'], [-15, -12.4, 7.4, 9.8, 2.6, 3, 'container'], [-10, -8.8, -10, -7.4, 1.1, 3, 'drums'], [-9.6, -8.4, -1.6, 1.6, 1.1, 3, 'cases'],                                 // Quai
+  [-38, -36, -9, -6.6, 1.1, 3, 'bench'], [-28, -26, -16, -13.4, 2.6, 3, 'rack'], [-28.5, -26, -7, -5.6, 1.1, 3, 'drums'],                                                                    // Halle
+  [-14.6, -12, 17, 18.2, 1.1, 6, 'cases'], [-1.15, 1.15, -32.15, -29.85, 2.6, 3, 'container'],                                                                                               // Belvédère, north bridge
+  [-6, -4, -18, -15.4, 1.1, 0, 'sledge'], [-1.6, 1, 17.5, 20, 2.6, 0, 'container'], [2.4, 5, 7, 8.2, 1.1, 0, 'snowmobile'], [-1.4, 1.4, 31, 34, 2.6, 0, 'container'],                                                // crevasse (the last one is under the south bridge)
 ];
-const COVERS = [...COVERS_HALF, ...COVERS_HALF.map(([a, b, p, q, h, y]) => [-b, -a, -q, -p, h, y])];
+const COVERS = [...COVERS_HALF, ...COVERS_HALF.map(([a, b, p, q, h, y, k]) => [-b, -a, -q, -p, h, y, k])];
 
 // 10 per row, two rows, against the back wall of each base. yaw 0 looks -z: the west side looks +x, the east side -x.
 const WEST = [-56.6, -54.4].flatMap(x => Array.from({ length: 10 }, (_, k) => ({ x, z: -10.8 + 2.4 * k, yaw: -Math.PI / 2 })));

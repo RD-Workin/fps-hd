@@ -9,9 +9,10 @@ import { CELL, GX0, GZ0, GW, GH, COVERED, LEVEL } from '../layout.js';
 import { Geo, col } from '../build.js';
 import { buildTerrain, rects, DECK } from '../terrain.js';
 import { buildWalls, CEIL } from '../buildings.js';
+import { createKit } from './polarprops.js';
 
 const ROOF = 10.6; // top of the buildings and cliffs (nobody looks over them from a Belvédère)
-const TILE = { snow: 4, ice: 4, tole: 2, panel: 2, grate: 2, steel: 2, rail: 2, ceiling: 2, lit: 1, glass: 1, far: 40, icicles: 1 };
+const TILE = { snow: 4, ice: 4, tole: 2, panel: 2, grate: 2, steel: 2, rail: 2, rubber: 2, ceiling: 2, lit: 1, glass: 1, far: 40, icicles: 1 };
 const SCANS = ['snow', 'ice', 'tole', 'panel', 'grate']; // the others are plain materials
 const W = [1, 1, 1], SNOW = [0.93, 0.95, 0.98], BLUE = [0.70, 0.84, 0.94], ORANGE = col(0xe0561d), WHITE = col(0xe4e6e4), SLATE = col(0x6f8294), YELLOW = col(0xe0a51f), DARK = col(0x333c45), NAVY = col(0x2a4560), RED = col(0xb03222);
 const MODULES = [WHITE, ORANGE, SLATE, WHITE, SLATE, ORANGE], BOXES = [ORANGE, NAVY, YELLOW, WHITE, RED], CASES = [ORANGE, YELLOW, DARK, SLATE];
@@ -83,7 +84,7 @@ export function buildPolar(T, ALT, addSolid) {
   const low = (i, j) => { const c = T.at(i, j); return c in LEVEL ? LEVEL[c] : inside(i, j) && T.stairId[j][i] >= 0 ? T.stairs[T.stairId[j][i]].low : null; };
 
   // ---------- every wall one can see: faces between a floor and what is higher next to it, merged along their line ----------
-  const runs = new Map(), face = (i, j, di, dj, y0, y1, b, under) => {
+  const runs = new Map(), signs = [], face = (i, j, di, dj, y0, y1, b, under) => {
     const ax = di ? 'z' : 'x', p = di ? GX0 + (i + (di > 0 ? 1 : 0)) * CELL : GZ0 + (j + (dj > 0 ? 1 : 0)) * CELL, d = -(di || dj), u = di ? GZ0 + j * CELL : GX0 + i * CELL, hall = T.at(i, j) in COVERED;
     const k = [ax, p, d, y0, y1, b ? blocks.indexOf(b) : -1, under, hall].join(); if (!runs.has(k)) runs.set(k, { ax, p, d, y0, y1, b, under, hall, l: [] }); runs.get(k).l.push(u);
   };
@@ -142,6 +143,12 @@ export function buildPolar(T, ALT, addSolid) {
         if (k < (s ? 0.72 : 0.6)) { const v0 = y + 1.25, v1 = y + 2.15, hw = Math.min(0.85, w / 2 - 0.35), lit = R() < 0.4; fbox('panel', f, m - hw - 0.09, m + hw + 0.09, v0 - 0.09, v1 + 0.09, 0, 0.08, s ? DARK : sh(WHITE, 0.9)); fbox(lit ? 'lit' : 'glass', f, m - hw, m + hw, v0, v1, 0.08, 0.09, W); fbox('panel', f, m - 0.03, m + 0.03, v0, v1, 0.09, 0.11, DARK); fbox('snow', f, m - hw - 0.09, m + hw + 0.09, v0 - 0.09, v0 - 0.04, 0.08, 0.15, SNOW, 'ny'); if (R() < 0.6) icicles(f, m - hw, m + hw, v0 - 0.09, 0.12, 0.7, 0.22); }
         else if (k < 0.8) for (let q = 0; q < 6; q++) fbox('panel', f, m - 0.55, m + 0.55, y + 1.3 + q * 0.12, y + 1.36 + q * 0.12, 0, 0.09, sh(DARK, 0.8)); // louvres
       } }
+    const mid = at(f, (f.u0 + f.u1) / 2, y0, 3), near = L >= 4 && y0 > 1 && ALT.LABELS.filter(l => /Voie|rue|Base|Quai|Pont/.test(l[0])).map(l => [Math.hypot(l[1] - mid[0], l[2] - mid[2]), l[0]]).sort((a, b) => a[0] - b[0])[0];
+    if (near && near[0] < 17 && !signs.some(s => s.t === near[1].toUpperCase() && Math.hypot(s.x - mid[0], s.z - mid[2]) < 9)) signs.push({ t: near[1].toUpperCase(), f, u: f.u0 + (Math.floor(nb / 2) + 0.5) * w, y: y0 + 3.68, x: mid[0], z: mid[2] });
+    if (nb > 1 && L > 5) { let i = (R() * nb) | 0; if (i === Math.floor(nb / 2)) i--; const u = f.u0 + i * w + 0.16; // the middle bay has the sign
+      // ladder to the roof, from above head height · heat pump
+      for (const s of [0, 0.42]) fbox('rail', f, u + s - 0.02, u + s + 0.02, y0 + 2.5, ROOF + 0.5, 0.13, 0.17, YELLOW); for (let y = y0 + 2.65; y < ROOF + 0.4; y += 0.3) fbox('rail', f, u, u + 0.42, y - 0.014, y + 0.014, 0.135, 0.165, YELLOW); for (let y = y0 + 3; y < ROOF; y += 2.4) for (const s of [0, 0.42]) fbox('steel', f, u + s - 0.02, u + s + 0.02, y, y + 0.05, 0, 0.14, DARK);
+      const v = f.u0 + ((i + 1) % nb) * w + 0.5; fbox('panel', f, v - 0.36, v + 0.36, y0 + 5.72, y0 + 6.3, 0.05, 0.42, WHITE); fbox('panel', f, v - 0.24, v + 0.24, y0 + 5.8, y0 + 6.22, 0.42, 0.435, DARK); fbox('snow', f, v - 0.36, v + 0.36, y0 + 6.3, y0 + 6.37, 0.05, 0.42, SNOW, 'ny'); }
     if (nb > 1) lamp(f, f.u0 + w, y0 + 2.75, y0); icicles(f, f.u0, f.u1, ROOF - 0.14, 0.1, 0.6, 0.6); drift(f);
   }
   function roofSnow(x0, x1, z0, z1, y) { // rounded blanket with a rim that hangs a little
@@ -223,12 +230,41 @@ export function buildPolar(T, ALT, addSolid) {
       q(0.05, y + 0.04, y + H, 'panel', c); for (const v of [0.12, H * 0.62]) q(0, y + v, y + v + 0.09, 'panel', sh(c, 0.6)); q(0.02, y, y + 0.06, 'steel', DARK); q(0.03, y + H - 0.06, y + H, 'panel', sh(c, 0.8)); q(0.02, y + 0.05, y + H + 0.01, 'steel', DARK, (a + b) / 2 - 0.05, (a + b) / 2 + 0.05); }
     cap(x0 + 0.02, x1 - 0.02, z0 + 0.02, z1 - 0.02, y + H, snow);
   }
-  ALT.COVERS.forEach(([x0, x1, z0, z1, h, y], i) => {
-    const tall = h > 2, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, deck = T.deckAt(mx, mz), below = deck && y === 0, snow = !below && !hallAt(mx, mz); // below a deck: the bots' ground grid is the deck (bots/index.js looks at the boxes themselves there)
+  const kit = createKit(g, TILE, { ORANGE, WHITE, SLATE, YELLOW, DARK, NAVY, RED, SNOW }), half = ALT.COVERS.length / 2;
+  ALT.COVERS.forEach(([x0, x1, z0, z1, h, y, kind], i) => {
+    const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, deck = T.deckAt(mx, mz), below = deck && y === 0, snow = !below && !hallAt(mx, mz); // below a deck: the bots' ground grid is the deck (bots/index.js looks at the boxes themselves there)
     addSolid(B3(x0, y, z0, x1, y + h, z1), 'metal', { noNav: below });
-    if (tall) container(x0, y, z0, x1, z1, h, BOXES[i % BOXES.length], snow); else cases(x0, y, z0, x1, z1, h, snow);
+    if (kit.has(kind)) kit.cover(kind, x0, x1, z0, z1, y, h, snow, i >= half);
+    else if (kind === 'container') container(x0, y, z0, x1, z1, h, BOXES[(i % half) % BOXES.length], snow);
+    else if (kind === 'stack') { const m = h / 2; cases(x0, y, z0, x1, z1, m, false); cases(x0, y + m, z0, x1, z1, m, snow); } else cases(x0, y, z0, x1, z1, h, snow);
     if (snow && !deck) for (const f of [{ ax: 'x', p: z0, d: -1, u0: x0, u1: x1 }, { ax: 'x', p: z1, d: 1, u0: x0, u1: x1 }, { ax: 'z', p: x0, d: -1, u0: z0, u1: z1 }, { ax: 'z', p: x1, d: 1, u0: z0, u1: z1 }]) drift({ ...f, y0: y }, 0.7);
   });
+
+  // ---------- roofs: chimneys, dishes, cables from one building to the next ----------
+  const dish = (t, r) => { const p = []; for (let i = 0; i <= 5; i++) p.push(new THREE.Vector2(r * i / 5 + 1e-4, 0.3 * r * (i / 5) ** 2)); for (let i = 5; i >= 0; i--) p.push(new THREE.Vector2(r * i / 5 + 1e-4, 0.3 * r * (i / 5) ** 2 - 0.05)); t.g('panel').add(new THREE.LatheGeometry(p.reverse(), 20), new THREE.Matrix4(), WHITE); t.tube('rail', [0, 0, 0], [0, 0.62 * r, 0], 0.02, DARK, 6); t.box('panel', -0.07, 0.58 * r, -0.07, 0.07, 0.58 * r + 0.14, 0.07, ORANGE); };
+  const modules = blocks.filter(b => b.kind === 'module');
+  modules.forEach((b, i) => { const w = b.x1 - b.x0, d = b.z1 - b.z0; if (w < 3 || d < 3) return;
+    const X = b.x0 + 0.9 + R() * (w - 1.8), Z = R() < 0.5 ? b.z0 + 0.9 : b.z1 - 0.9; box('steel', X - 0.22, ROOF, Z - 0.22, X + 0.22, ROOF + 0.5, Z + 0.22, SLATE); const t = kit.parts(); t.tube('rail', [X, ROOF + 0.4, Z], [X, ROOF + 1.7, Z], 0.13, SLATE, 10); t.tube('panel', [X, ROOF + 1.75, Z], [X, ROOF + 1.9, Z], 0.24, DARK, 10, 0.06);
+    if (i % 2) { const x = clamp(b.x0 + w * R(), b.x0 + 1.3, b.x1 - 1.3), z = Z > (b.z0 + b.z1) / 2 ? b.z0 + 1.2 : b.z1 - 1.2, q = kit.parts(); dish(q, 1.05); t.tube('rail', [x, ROOF, z], [x, ROOF + 1.5, z], 0.07, SLATE, 8); kit.put(q.G, new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0.95, i * 1.3, 0, 'YXZ')).setPosition(x, ROOF + 1.55, z)); }
+    kit.put(t.G, new THREE.Matrix4()); });
+  { const seen = new Set(); let n = 0; for (const a of modules) for (const b of modules) { if (a === b || n >= 16) continue; for (const ax of ['x', 'z']) { const o = ax === 'x' ? 'z' : 'x', gap = b[ax + '0'] - a[ax + '1'], lo = Math.max(a[o + '0'], b[o + '0']) + 0.6, hi = Math.min(a[o + '1'], b[o + '1']) - 0.6; if (gap < 5 || gap > 17 || hi < lo || seen.has(ax + a[ax + '1'] + '|' + Math.round(lo / 6))) continue; seen.add(ax + a[ax + '1'] + '|' + Math.round(lo / 6)); n++;
+      for (const [u, sag] of [[lo, 0.9], [Math.min(hi, lo + 0.35), 1.15]]) { let q = null; for (let k = 0; k <= 10; k++) { const f = k / 10, v = a[ax + '1'] + gap * f, y = ROOF - 0.45 - sag * 4 * f * (1 - f), p = ax === 'x' ? [v, y, u] : [u, y, v]; if (q) bar('cables', q, p, 0.014, W); q = p; } } } } }
+
+  // ---------- Halles: equipment on the walls (22 cm deep at most), ducts under the ceiling ----------
+  for (const w of ALT.WALLS) { const hall = [[-32, -11], [32, 11]].find(([x, z]) => Math.abs(x - (w.ax === 'x' ? (w.a + w.b) / 2 : w.p)) < 9 && Math.abs(z - (w.ax === 'x' ? w.p : (w.a + w.b) / 2)) < 9); if (!hall) continue; const c = w.ax === 'x' ? hall[1] : hall[0], d = Math.sign(c - w.p), f = { ax: w.ax, p: w.p + d * 0.15, d }, gaps = [...w.open].sort((a, b) => a[0] - b[0]); let u = w.a + 0.5; let k = 0;
+    for (const [s, e] of [...gaps, [w.b - 0.3, 0]]) { for (; u + 1.15 < s - 0.25; u += 1.45, k++) hallItem(f, u, w.y, k); u = e + 0.35; } }
+  function hallItem(f, u, y, k) { const kind = (k + Math.abs(Math.round(f.p))) % 4;
+    if (kind === 0) { for (const s of [0, 0.56]) { fbox('panel', f, u + s, u + s + 0.54, y + 0.06, y + 1.95, 0, 0.2, k % 2 ? SLATE : sh(ORANGE, 0.9)); for (let q = 0; q < 3; q++) fbox('steel', f, u + s + 0.14, u + s + 0.4, y + 1.6 + q * 0.07, y + 1.62 + q * 0.07, 0.2, 0.21, DARK); fbox('rail', f, u + s + 0.44, u + s + 0.47, y + 0.95, y + 1.15, 0.2, 0.225, DARK); } } // lockers
+    else if (kind === 1) { fbox('panel', f, u, u + 1.05, y + 1.05, y + 1.8, 0, 0.12, DARK); fbox('lit', f, u + 0.06, u + 0.62, y + 1.12, y + 1.73, 0.12, 0.125, [0.55, 0.8, 1]); for (let q = 0; q < 6; q++) fbox('panel', f, u + 0.7 + (q % 3) * 0.1, u + 0.76 + (q % 3) * 0.1, y + 1.3 + (q >> 1) * 0.12, y + 1.35 + (q >> 1) * 0.12, 0.12, 0.14, [ORANGE, YELLOW, WHITE][q % 3]); fbox('rail', f, u + 0.5, u + 0.54, y + 1.8, y + 3.4, 0, 0.05, DARK); } // control panel
+    else if (kind === 2) { fbox('panel', f, u + 0.1, u + 1.0, y + 0.8, y + 1.7, 0, 0.02, sh(WHITE, 0.95)); const t = kit.parts(), a = at(f, u + 0.35, y + 0.92, 0.12), b = at(f, u + 0.35, y + 1.42, 0.12); t.tube('panel', a, b, 0.085, RED, 12); t.tube('rail', b, [b[0], b[1] + 0.1, b[2]], 0.03, DARK, 8); kit.put(t.G, new THREE.Matrix4()); fbox('panel', f, u + 0.55, u + 0.92, y + 1.1, y + 1.45, 0.02, 0.14, WHITE); fbox('panel', f, u + 0.7, u + 0.77, y + 1.17, y + 1.38, 0.14, 0.145, RED); fbox('panel', f, u + 0.63, u + 0.84, y + 1.24, y + 1.31, 0.14, 0.145, RED); } // extinguisher, first aid
+    else { for (const h of [1.15, 1.75]) { fbox('steel', f, u, u + 1.05, y + h, y + h + 0.03, 0, 0.2, DARK); for (let q = 0; q < 4; q++) { const s = u + 0.04 + q * 0.26; fbox('panel', f, s, s + 0.2, y + h + 0.03, y + h + 0.2 + 0.1 * ((q * 3 + k) % 3), 0.02, 0.18, CASES[(q + k + (h > 1.5 ? 1 : 0)) % 4]); } } } } // shelves
+  for (const [x0, x1, z] of [[-40, -24, -7.2], [24, 40, 7.2]]) { const t = kit.parts(), y = 3 + CEIL - 0.52; t.tube('tole', [x0 + 0.2, y, z], [x1 - 0.2, y, z], 0.24, [0.8, 0.84, 0.88], 14); for (let x = x0 + 1; x < x1; x += 2.5) { t.tube('panel', [x, y, z], [x + 0.08, y, z], 0.265, SLATE, 14); t.box('steel', x + 0.02, y + 0.2, z - 0.02, x + 0.06, y + 0.52, z + 0.02, DARK); } kit.put(t.G, new THREE.Matrix4()); box('steel', x0 + 0.2, y + 0.1, z + 0.7, x1 - 0.2, y + 0.16, z + 1.05, DARK); }
+
+  // ---------- signs: names of the places on the buildings, one sheet of text ----------
+  const names = ['STATION POLAIRE', 'HALLE OUEST', 'HALLE EST', ...new Set(signs.map(s => s.t))], sign = (t, f, u, y, w, h) => { const i = names.indexOf(t), a = at(f, u - w / 2 * (f.ax === 'x' ? f.d : -f.d), y, 0.125), b = at(f, u + w / 2 * (f.ax === 'x' ? f.d : -f.d), y, 0.125), n = at({ ...f, p: 0 }, 0, 0, 1), v = 1 - (i + 1) / 16; fbox('panel', f, u - w / 2 - 0.05, u + w / 2 + 0.05, y - 0.05, y + h + 0.05, 0, 0.12, DARK); g('signs').quad(a, b, [b[0], y + h, b[2]], [a[0], y + h, a[2]], n, [0, v, 1, v + 1 / 16], W); };
+  for (const s of signs) sign(s.t, s.f, s.u, s.y, 2.6, 0.46);
+  for (const w of ALT.WALLS) for (const [a, b, k] of w.open) if (k === 'gate') { const s = Math.sign(w.p - (w.a < 0 ? -11 : 11)); sign(w.a < 0 ? 'HALLE OUEST' : 'HALLE EST', { ax: w.ax, p: w.p + s * 0.17, d: s }, (a + b) / 2, w.y + CEIL + 0.45, 3.2, 0.56); }
+  for (const f of [{ ax: 'x', p: 2.16, d: 1 }, { ax: 'x', p: -2.16, d: -1 }, { ax: 'z', p: 2.16, d: 1 }, { ax: 'z', p: -2.16, d: -1 }]) sign('STATION POLAIRE', f, 0, 9.62, 3.4, 0.56);
 
   // ---------- mountains ----------
   { const NA = 220, NR = 14, P = [], C = [], base = 105; for (let j = 0; j <= NR; j++) { const r = [], q = []; for (let i = 0; i <= NA; i++) { const a = (i % NA) / NA * Math.PI * 2, d = base + j * 15, x = Math.cos(a) * d * 1.15, z = Math.sin(a) * d, rg = 1 - Math.abs(f3(x * 0.022, 1, z * 0.022) * 2 - 1), h = j === 0 ? -6 : Math.pow(rg, 2.2) * (16 + j * 7) + 12 * f3(x * 0.07, 3, z * 0.07); r.push([x, h - 5, z]); const rock = clamp((f3(x * 0.05, h * 0.09, z * 0.05) - 0.55) * 6); q.push(mix([0.80, 0.87, 0.95], [0.36, 0.46, 0.58], rock)); } P.push(r); C.push(q); }
@@ -238,11 +274,16 @@ export function buildPolar(T, ALT, addSolid) {
   for (const [x0, , z0, z1] of ALT.BRIDGES) for (const s of [1, -1]) { const f = { ax: 'z', p: x0 * s, d: Math.sign(-x0 * s) }; fbox('steel', f, (z0 + z1) / 2 - 0.4, (z0 + z1) / 2 + 0.4, 2.2, 2.45, -0.1, 0.2, DARK); lamp({ ...f, p: f.p + f.d * 0.2 }, (z0 + z1) / 2, 2.2, 0); } // under the decks
 
   // plain stand-ins until the scans are in
-  const PLAIN = { steel: { roughness: 0.5, metalness: 0.5 }, rail: { roughness: 0.42, metalness: 0.15 }, ceiling: { color: 0xb4bec8, roughness: 0.8, emissive: 0x8fa0b4, emissiveIntensity: 0.16 }, glass: { color: 0x1c2a36, roughness: 0.08, metalness: 0.5 }, lit: { color: 0x3b3428, emissive: 0xffd9a0, emissiveIntensity: 0.75, roughness: 0.3 }, far: { roughness: 1 }, icicles: { roughness: 0.12, transparent: true, opacity: 0.72 }, beacon: { color: 0x400000, emissive: 0xff2010, emissiveIntensity: 4 } };
+  const PLAIN = { rubber: { color: 0x191b1e, roughness: 0.9 }, steel: { roughness: 0.5, metalness: 0.5 }, rail: { roughness: 0.42, metalness: 0.15 }, signs: { map: signSheet(names), roughness: 0.6 }, cables: { color: 0x14181d, roughness: 0.7 }, ceiling: { color: 0xb4bec8, roughness: 0.8, emissive: 0x8fa0b4, emissiveIntensity: 0.16 }, glass: { color: 0x1c2a36, roughness: 0.08, metalness: 0.5 }, lit: { color: 0x3b3428, emissive: 0xffd9a0, emissiveIntensity: 0.75, roughness: 0.3 }, far: { roughness: 1 }, icicles: { roughness: 0.12, transparent: true, opacity: 0.72 }, beacon: { color: 0x400000, emissive: 0xff2010, emissiveIntensity: 4 } };
   const meshes = [], bare = {};
-  for (const k in G) { const m0 = new THREE.MeshStandardMaterial({ vertexColors: k !== 'beacon', roughness: 0.85, ...(PLAIN[k] || {}) }); m0.name = 'polar_' + k; if (SCANS.includes(k)) bare[k] = m0; const m = G[k].mesh(m0, { cast: !['far', 'icicles', 'lit', 'glass', 'beacon'].includes(k), receive: k !== 'far' }); m.name = 'map_' + k; m.userData.static = true; meshes.push(m); }
+  for (const k in G) { const m0 = new THREE.MeshStandardMaterial({ vertexColors: k !== 'beacon', roughness: 0.85, ...(PLAIN[k] || {}) }); m0.name = 'polar_' + k; if (SCANS.includes(k)) bare[k] = m0; const m = G[k].mesh(m0, { cast: !['far', 'signs', 'cables', 'icicles', 'lit', 'glass', 'beacon'].includes(k), receive: k !== 'far' }); m.name = 'map_' + k; m.userData.static = true; meshes.push(m); }
   return { meshes, bare, bulbs, lights, hazeSky: haze, snowfall: true };
 }
+
+// one line of text per sign, 16 lines
+function signSheet(names) { const c = document.createElement('canvas'); c.width = 1024; c.height = 2560; const x = c.getContext('2d'); x.fillStyle = '#e8e9e6'; x.fillRect(0, 0, 1024, 2560); x.textAlign = 'center'; x.textBaseline = 'middle';
+  names.forEach((t, i) => { const y = i * 160; x.fillStyle = '#c84a18'; x.fillRect(0, y, 1024, 160); x.fillStyle = '#f0f1ee'; x.fillRect(10, y + 10, 1004, 140); x.fillStyle = '#c84a18'; x.fillRect(10, y + 10, 70, 140); x.fillRect(944, y + 10, 70, 140); x.fillStyle = '#1d2731'; x.font = 'bold 104px "Arial Narrow", Arial, sans-serif'; x.fillText(t, 512, y + 86, 820); });
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
 
 // pale band over the horizon, the colour of the fog: night and weather take it along
 const haze = fog => { const m = new THREE.Mesh(new THREE.SphereGeometry(420, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, uniforms: { c: { value: fog.color } },

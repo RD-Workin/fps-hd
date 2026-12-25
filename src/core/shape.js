@@ -145,7 +145,7 @@ export class ShapeSet {
 
 // What a shot meets, by mesh / material name; null: drawn, but bullets and eyes go through (sheets of leaves, washing,
 // cables, decals, see-through glass, sky). Walls and streets default to 'concrete'.
-const THROUGH = /^(shadow_core|hd_debris|hd_decals|hd_contacts|hd_laundry|hd_cables|hd_birds|map_icicles|world_decal|world_glow|ship_markings|shadow_restore|debris_|soldier_|Soldier|supply_)|cables$/;
+const THROUGH = /^(shadow_core|hd_debris|hd_decals|hd_contacts|hd_laundry|hd_cables|hd_birds|map_icicles|map_cables|world_decal|world_glow|ship_markings|shadow_restore|debris_|soldier_|Soldier|supply_)|cables$/;
 export function shapeMaterial(o) {
   const m = [].concat(o.material)[0], n = o.name || '', s = n + ' ' + (m.name || '');
   if (!n || THROUGH.test(n) || o.isSkinnedMesh || o.isBatchedMesh || m.isShaderMaterial || m.alphaTest > 0 || (m.transparent && m.opacity < 0.9) || /Palmtree-leaf|Tree_1Mat|glow|SkyShader/.test(s)) return null;

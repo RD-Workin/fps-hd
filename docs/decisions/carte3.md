@@ -2,7 +2,7 @@
 
 Carte moyenne, 120 × 80 m, 20 à 32 joueurs (40 au plus), pour les cinq modes de Ville en ruine. Plan « Les deux rives » et thème
 validés par le joueur (25/12/2026) parmi six maquettes. Une étape à la fois : 1 version simple (faite), 2 thème et un lieu témoin (faite),
-3 modèles partout, 4 objectifs (Domination et Recherche & Destruction jouables dès l'étape 1, à régler), 5 bots.
+3 modèles partout (faite), 4 objectifs (Domination et Recherche & Destruction jouables dès l'étape 1, à régler), 5 bots.
 
 ## Plan (`src/world/maps/polaire.js`)
 - Même format que les autres cartes, moitié ouest écrite, l'autre tournée de 180°. Fond de la crevasse 0, rives +3, Belvédères +6.
@@ -39,3 +39,12 @@ validés par le joueur (25/12/2026) parmi six maquettes. Une étape à la fois :
 - Neige qui tombe (`world/snowfall.js`) : un seul appel de dessin, rien sous les ponts ni dans les Halles.
 - Charge par image (16 vues) : 116 appels et 494 000 triangles en médiane, contre 166 et 745 000 sur Ville en ruine.
 - La pluie et l'orage du menu tombent encore en pluie sur cette carte.
+
+## Objets de l'étape 3 (`maps/polarprops.js`)
+- Chaque abri du plan garde sa boîte pour les pieds et porte un nom d'objet (7e valeur de `COVERS`) : motoneige, traîneau, fûts, citerne,
+  groupe électrogène, chenillette, étagère, paillasse, conteneur, caisses. Son jumeau de l'autre rive a le même objet, tourné de 180°.
+- Les balles et les regards suivent l'objet dessiné : on tire au-dessus du siège d'une motoneige ou sous une citerne.
+- Tout est construit au chargement, aucun modèle à télécharger. Changer un objet : changer son nom dans `polaire.js`.
+- Murs : rien de plus de 25 cm d'épaisseur à hauteur d'homme ; échelles et chauffages commencent au-dessus des têtes. Les câbles laissent passer les balles.
+- Panneaux avec le nom des lieux sur les façades, pour s'orienter.
+- Charge par image (16 vues) : 134 appels et 642 000 triangles en médiane, toujours moins que Ville en ruine (166 et 745 000).
