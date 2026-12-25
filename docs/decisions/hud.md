@@ -25,7 +25,7 @@
   gold ◆ if carrying the bomb, LOS check 5 Hz (dimmed/dashed when behind walls), scale by distance, fade 60–80 m.
 - Scoreboard (Tab + end screen « TABLEAU DES SCORES » button / Tab held / Échap closes): both teams side by side, cols É A M TÊTE OBJ MVP SCORE.
   Assists & HS tracked in HUD (weapon:hit + bot:fire hit -> damagers per victim; assist = damaged enemy, not killer). Match MVP = top score, gold row.
-- Killcam (killcam.js + bullets.js): seen from behind the killer's shoulder, see killcam.md. The FPS rig fpview.js is only used by the spectator view.
+- Killcam (killcam.js + bullets.js): seen through the killer's eyes, see killcam.md. The FPS rig fpview.js is shared with the spectator view.
 - Spectator FPS view (specview.js): while dead, V or right click toggles core shoulder cam <-> teammate's eyes (choice in localStorage
   'nv-spec-view'). Live: bot yaw/aimPitch/height, ADS/scope when it has a visible target or shot < 0.45 s ago, gun lowered while reloadT >= 0,
   recoil + flash on its 'bot:fire'; its body is hidden, its name tag skipped. Card: name, HP bar, weapon, mag/size, bomb. Runs before updateTags.
