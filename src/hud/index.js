@@ -118,7 +118,7 @@ export function createHud(ctx) {
     sbEnd: $('.nv-sb-end'), sbEndMeta: $('.nv-sb-end .meta'), sbEndTb: $('.nv-sb-end .tb'),
     result: $('.nv-result'), statgrid: $('.nv-statgrid'),
     mutes: $$('.nv-mute'), sens: $('[data-set="sens"]'), vol: $('[data-set="vol"]'), quality: $('[data-set="quality"]'), fps: $('[data-set="fps"]'), side: $('[data-set="side"]'), skill: $('[data-set="skill"]'), night: $('[data-set="night"]'), lamp: $('.nv-lamp'), allies: $('[data-set="allies"]'), enemies: $('[data-set="enemies"]'), perfwarn: $('.nv-perfwarn'), preset: $('[data-set="preset"]'), rtime: $('[data-set="rtime"]'), btime: $('[data-set="btime"]'),
-    mode: $('[data-set="mode"]'), map: $('[data-set="map"]'), tscore: $('[data-set="tscore"]'), dscore: $('[data-set="dscore"]'), cformat: $('[data-set="cformat"]'), zprog: $('[data-set="zprog"]'), ccaps: $('[data-set="ccaps"]'), cmin: $('[data-set="cmin"]'), cstep: $('[data-set="cstep"]'), clives: $('[data-set="clives"]'), fbots: $('[data-set="fbots"]'), fscore: $('[data-set="fscore"]'),
+    mode: $('[data-set="mode"]'), map: $('[data-set="map"]'), tscore: $('[data-set="tscore"]'), dscore: $('[data-set="dscore"]'), cformat: $('[data-set="cformat"]'), zprog: $('[data-set="zprog"]'), ccaps: $('[data-set="ccaps"]'), cmin: $('[data-set="cmin"]'), cstep: $('[data-set="cstep"]'), clives: $('[data-set="clives"]'), fbots: $('[data-set="fbots"]'), infN: $('[data-set="infN"]'), infMin: $('[data-set="infMin"]'), fscore: $('[data-set="fscore"]'),
     flags: $('.nv-flags'), flagUs: $('.nv-flags .us'), flagThem: $('.nv-flags .them'), deathK: $('.nv-death .k'), deathR: $('.nv-death .r'),
     weather: $('[data-set="weather"]'), rscale: $('[data-set="rscale"]'), fov: $('[data-set="fov"]'), invY: $('[data-set="invY"]'), padSens: $('[data-set="padSens"]'),
     assist: $('[data-set="assist"]'), vib: $('[data-set="vib"]'), music: $('[data-set="music"]'), opts: $('.nv-opts'), padSt: $('.nv-padst'),
@@ -137,11 +137,12 @@ export function createHud(ctx) {
   const op = (el, v) => { v = Math.round(v * 100) / 100; if (memo(el, 'op', v)) el.style.opacity = v; };
 
   // ---------------------------------------------------------------- state
-  const settings = { obj: 'auto', night: 'day', skill: 'normal', mode: 'sd', map: 'port', small: { allies: 5, enemies: 6, fbots: 11 }, polar: { allies: 9, enemies: 10, fbots: 15 }, zallies: 3, zprog: 'both', ccaps: 3, cmin: 10, cstep: 0, clives: 0, fbots: 11, fscore: 2000, cformat: 7, tscore: 5000, dscore: 500, rtime: 0, btime: 0, allies: 9, enemies: 10, side: 'ATK', quality: 'high', weather: 'clear', rscale: 100, fov: 75, invY: 0, padSens: 3.2, assist: 1, vib: 1, adsSens: 100, aimT: 0, crouchT: 0, xhColor: 'white', xhLen: 9, xhThick: 2, xhDot: 1, xhDyn: 1, sens: +((input?.sensitivity ?? 0.0022) * 1000).toFixed(1), ...load() };
+  const settings = { obj: 'auto', night: 'day', skill: 'normal', mode: 'sd', map: 'port', small: { allies: 5, enemies: 6, fbots: 11 }, polar: { allies: 9, enemies: 10, fbots: 15 }, zallies: 3, zprog: 'both', ccaps: 3, cmin: 10, cstep: 0, clives: 0, fbots: 11, fscore: 2000, infMin: 5, cformat: 7, tscore: 5000, dscore: 500, rtime: 0, btime: 0, allies: 9, enemies: 10, side: 'ATK', quality: 'high', weather: 'clear', rscale: 100, fov: 75, invY: 0, padSens: 3.2, assist: 1, vib: 1, adsSens: 100, aimT: 0, crouchT: 0, xhColor: 'white', xhLen: 9, xhThick: 2, xhDot: 1, xhDyn: 1, sens: +((input?.sensitivity ?? 0.0022) * 1000).toFixed(1), ...load() };
   // Map: sd, tdm, dom, ffa and gun can be played on the other maps, which keep their own team sizes (settings.small, settings.polar)
   settings.map = FORCED ? MAP.id : currentId(settings.map); // ?carte= (tests)
   const mapNow = () => mapFor(settings.mode, settings.map), size = () => (settings[mapNow().teams?.key] || settings);
   const MAXT = () => mapNow().teams?.max ?? 40, MAXF = () => mapNow().ffaMax ?? 39;
+  const infN = () => Math.min(MAXF(), size().infN ?? 11); // Infecté: survivors, kept per map like the team sizes
   let lastSpec = '';
   const tally = new Map(); // actor -> {kills, deaths}  (fallback when actor.stats missing)
   const me = { shots: 0, hits: 0, hs: 0, kills: 0, deaths: 0, roundKills: 0 };
@@ -260,6 +261,7 @@ export function createHud(ctx) {
   const isCtf = () => ctx.game?.mode === 'ctf';
   const isGun = () => ctx.game?.mode === 'gun'; // Course aux armes: a Mêlée générale where the score counts weapons
   const isFfa = () => ctx.game?.mode === 'ffa' || isGun();
+  const isInf = () => ctx.game?.mode === 'inf';
   const isDom = () => ctx.game?.mode === 'dom';
   const isTdm = () => ctx.game?.mode === 'tdm' || isDom(); // won at a team score, no rounds
   const ord = n => (n === 1 ? '1er' : `${n}e`);
@@ -283,6 +285,11 @@ export function createHud(ctx) {
     try { ctx.game?.setFfaSettings?.({ bots: size().fbots, score: settings.fscore }); } catch (e) { console.warn('[hud] ffa', e); }
     E.fbots.max = MAXF(); E.fbots.value = E.fbots.nextElementSibling.value = size().fbots; E.fbots.style.setProperty('--p', ((size().fbots - 1) / (MAXF() - 1) * 100) + '%');
     for (const b of E.fscore.children) b.classList.toggle('on', +b.dataset.v === settings.fscore);
+    // Infecté
+    settings.infN = infN(); // for the menu text
+    try { ctx.game?.setInfSettings?.({ survivors: infN(), minutes: settings.infMin }); } catch (e) { console.warn('[hud] inf', e); }
+    E.infN.max = MAXF();
+    for (const [el, v, mn, mx, f] of [[E.infN, infN(), 1, MAXF(), v => v], [E.infMin, settings.infMin, 1, 20, v => v + ' min']]) { el.value = v; el.nextElementSibling.value = f(v); el.style.setProperty('--p', ((v - mn) / (mx - mn) * 100) + '%'); }
     // Compétitif: format · Match à mort: target score
     try { ctx.game?.setCompFormat?.(settings.cformat); } catch (e) { console.warn('[hud] comp', e); }
     for (const b of E.cformat.children) b.classList.toggle('on', +b.dataset.v === settings.cformat);
@@ -346,6 +353,9 @@ export function createHud(ctx) {
     E[k].addEventListener('change', () => { if (ctx.game?.started) toast('Réglage appliqué à la prochaine manche'); });
   }
   E.fbots.addEventListener('input', () => { size().fbots = +E.fbots.value; save(settings); E.fbots.nextElementSibling.value = E.fbots.value; });
+  E.infN.addEventListener('input', () => { size().infN = settings.infN = +E.infN.value; save(settings); E.infN.nextElementSibling.value = E.infN.value; });
+  E.infMin.addEventListener('input', () => { settings.infMin = +E.infMin.value; save(settings); applyMode(); });
+  for (const k of ['infN', 'infMin']) E[k].addEventListener('change', () => { applyMode(); if (ctx.game?.started) toast('Réglage appliqué à la prochaine partie'); });
   E.fbots.addEventListener('change', applyMode); // rebuilds the roster: once, when the slider is released
   for (const b of E.mutes) b.addEventListener('click', () => { ctx.audio?.toggleMute?.(); reflectAudio(); });
   ev.on('audio:muted', ({ muted } = {}) => { reflectAudio(); if (!ctx.paused) toast(muted ? 'Son coupé' : 'Son activé', muted ? 'warn' : ''); });
@@ -366,6 +376,7 @@ export function createHud(ctx) {
       const info = isGun() ? [['Armes finies', b(`${g.scoreOf(p)} / ${g.scoreToWin}`)], ['Arme', b(esc(gunName(g.weaponFor(p))))], ['Place', b(g.placeOf(p) ? ord(g.placeOf(p)) : '—')]]
         : isFfa() ? [['Vos points', b(g.scoreOf(p))], ['Objectif', b(g.scoreToWin)], ['Place', b(g.placeOf(p) ? ord(g.placeOf(p)) : '—')], ['Éliminations', b(p?.stats?.kills ?? 0)]]
         : zmode() ? [['Vague', b(g?.zombie?.wave ?? 0)], ['Zombies éliminés', b(g?.zombie?.kills ?? 0)]]
+        : isInf() ? [['Survivants', b(g.survivorCount)], ['Infectés', b(g.infectedCount)], ['Camp', b(g.isInfected(p) ? 'Infecté' : 'Survivant')], ['Éliminations', b(p?.stats?.kills ?? 0)]]
         : isTdm() ? [['Score', sc], ['Objectif', b(g.scoreToWin)], ['Éliminations', b(p?.stats?.kills ?? 0)]]
         : [['Manche', b(g?.round ?? 1)], ['Score', sc], ...(isCtf() ? [['Captures', `<b class="u">${g?.caps?.us ?? 0}</b> — <b class="t">${g?.caps?.them ?? 0}</b>`]] : []),
           ['Camp', b(isCtf() ? (p?.team === 'DEF' ? 'Citadelle' : 'Port') : p?.team === 'DEF' ? 'Défense' : 'Attaque')]];
@@ -392,6 +403,11 @@ export function createHud(ctx) {
         E.result.querySelector('.r').textContent = pl === 1 ? 'VICTOIRE' : `${ord(pl).toUpperCase()} PLACE`;
         E.result.querySelector('.u').textContent = sc.us; E.result.querySelector('.t').textContent = sc.them;
         E.result.querySelector('.note').textContent = isGun() ? (pl === 1 ? 'Vos armes finies et celles du deuxième' : `Vos armes finies et celles du vainqueur, ${g.lastResult?.winner || '?'}`) : pl === 1 ? 'Vos points et ceux du deuxième' : `Vos points et ceux du vainqueur, ${g.lastResult?.winner || '?'}`;
+      }
+      if (isInf()) {
+        const R = g.lastResult, n = R?.survivors ?? 0;
+        E.result.querySelector('.u').textContent = n; E.result.querySelector('.t').textContent = g.infectedCount;
+        E.result.querySelector('.note').textContent = 'Survivants et infectés à la fin. ' + (R?.winner === 'ATK' ? (n > 1 ? `${n} survivants ont tenu jusqu'au bout` : 'Un seul survivant a tenu jusqu\'au bout') : R?.lastSurvivor?.isPlayer ? 'Vous étiez le dernier survivant' : `Dernier survivant : ${R?.lastSurvivor?.name || '?'}`);
       }
       const p = ctx.player, s = p ? stat(p) : me, kills = s.kills ?? me.kills, deaths = s.deaths ?? me.deaths;
       const cells = [
@@ -449,6 +465,7 @@ export function createHud(ctx) {
   function endBanner(weWon) {
     if (isFfa()) { const g = ctx.game, pl = g.placeOf(ctx.player), w = g.winner; banner(weWon ? 'win' : 'lose', isGun() ? 'FIN DE LA COURSE' : 'FIN DE LA MÊLÉE', weWon ? 'VICTOIRE' : `${ord(pl).toUpperCase()} PLACE`, `Vainqueur : <b>${esc(w?.isPlayer ? 'vous' : w?.name || '?')}</b> · ${isGun() ? `<b>${g.scoreOf(ctx.player)}</b> armes finies sur <b>${g.scoreToWin}</b>` : `<b>${g.scoreOf(w)}</b> points`}`, 3.2, true); }
     else if (zmode()) banner('lose', 'FIN DE PARTIE', 'SUBMERGÉS', `Vague <b>${ctx.game?.zombie?.wave ?? 0}</b> · <b>${ctx.game?.zombie?.kills ?? 0}</b> zombies éliminés`, 3.2, true);
+    else if (isInf()) { const R = ctx.game.lastResult || {}; banner(weWon ? 'win' : 'lose', R.winner === 'ATK' ? 'TEMPS ÉCOULÉ' : 'PLUS AUCUN SURVIVANT', R.winner === 'ATK' ? 'LES SURVIVANTS GAGNENT' : 'LES INFECTÉS GAGNENT', R.winner === 'ATK' ? `<b>${R.survivors}</b> encore debout` : `Dernier survivant : <b>${esc(R.lastSurvivor?.isPlayer ? 'vous' : R.lastSurvivor?.name || '?')}</b>`, 3.2, true); }
     else banner(weWon ? 'win' : 'lose', 'FIN DU MATCH', weWon ? 'VICTOIRE' : 'DÉFAITE', `Score final <b>${ctx.game?.score?.us ?? 0} — ${ctx.game?.score?.them ?? 0}</b>${endNuke ? ' · <b>NUKE</b>' : ''}`, 3.2, true);
   }
   showMenu('main'); career.start();
@@ -472,13 +489,13 @@ export function createHud(ctx) {
     while (E.kills.children.length > 3) E.kills.lastChild.remove();
     anim(row, [{ opacity: 0, transform: 'translateY(6px) scale(1.15)' }, { opacity: 1, transform: 'none', offset: 0.12 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: 2200 })
       ?.finished.then(() => row.remove(), () => {});
-    const st = (isFfa() || isTdm()) && me.roundKills >= 5 ? `SÉRIE DE ${me.roundKills}` : ROUND_STREAK[Math.min(me.roundKills, 5)];
+    const st = (isFfa() || isTdm() || isInf()) && me.roundKills >= 5 ? `SÉRIE DE ${me.roundKills}` : ROUND_STREAK[Math.min(me.roundKills, 5)];
     if (st) {
       const s = document.createElement('div'); s.className = 'nv-kill-streak'; s.textContent = st; E.kills.appendChild(s);
       anim(s, [{ opacity: 0, letterSpacing: '.6em' }, { opacity: 1, letterSpacing: '.3em', offset: 0.15 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: 2400 })
         ?.finished.then(() => s.remove(), () => {});
     }
-    showPoints(headshot && !isTdm() && !isFfa() ? 150 : 100, headshot ? 'TÊTE' : '');
+    showPoints(headshot && !isTdm() && !isFfa() && !isInf() ? 150 : 100, headshot ? 'TÊTE' : '');
   });
   function showPoints(n, label = '') {
     const pt = document.createElement('div');
@@ -535,8 +552,8 @@ export function createHud(ctx) {
   ev.on('player:died', ({ killer } = {}) => {
     html(E.deathT, killer && !killer.isPlayer ? `Éliminé par <b>${esc(killer.name)}</b>` : killer?.isPlayer ? 'Tué par vous-même' : 'Tué par l\'explosion');
     if (killer?.isZombie) { html(E.deathH, 'Vous revenez quand la vague est repoussée — observez vos coéquipiers'); return; }
-    html(E.deathH, killer?.alive ? `Santé restante de l'adversaire : <b>${Math.max(0, Math.round(killer.health))}</b>` : isCtf() || isFfa() || isTdm() ? '' : 'Observez vos coéquipiers jusqu\'à la fin de la manche');
-    if (isFfa() || isTdm()) me.roundKills = 0; // kill streaks count per life
+    html(E.deathH, killer?.alive ? `Santé restante de l'adversaire : <b>${Math.max(0, Math.round(killer.health))}</b>` : isCtf() || isFfa() || isTdm() || isInf() ? '' : 'Observez vos coéquipiers jusqu\'à la fin de la manche');
+    if (isFfa() || isTdm() || isInf()) me.roundKills = 0; // kill streaks count per life
   });
 
   // ---------------------------------------------------------------- toasts & banners
@@ -574,6 +591,12 @@ export function createHud(ctx) {
     if (mode === 'ffa') { banner('gold', 'MÊLÉE GÉNÉRALE', `PREMIER À ${g.scoreToWin}`, `<b>${(ctx.actors || []).length}</b> joueurs, chacun pour soi · <b>${g.rules.KILL}</b> points par élimination`, 3); return; }
     if (mode === 'dom') { banner('gold', 'DOMINATION', `PREMIER À ${g.scoreToWin}`, 'Restez dans les zones <b>A</b>, <b>B</b> et <b>C</b> pour les prendre · <b>1</b> point par seconde et par zone', 3.4); return; }
     if (mode === 'gun') { banner('gold', 'COURSE AUX ARMES', `${g.scoreToWin} ARMES À FINIR`, `<b>${(ctx.actors || []).length}</b> joueurs, chacun pour soi · une élimination = l'arme suivante`, 3); return; }
+    if (mode === 'inf') {
+      const gun = esc(ARSENAL[g.gun]?.name || ''), min = settings.infMin;
+      if (atk) banner('gold', 'INFECTÉ', 'SURVIVEZ', `Tenez <b>${min} min</b> · tous les survivants ont l'arme <b>${gun}</b> · un infecté parmi vous`, 3.4);
+      else banner('alert', 'INFECTÉ', 'VOUS ÊTES LE PREMIER INFECTÉ', `Vous gardez l'arme <b>${gun}</b> jusqu'à votre première victime, ensuite le couteau`, 3.8);
+      return;
+    }
     if (mode === 'tdm') { const n = t => (ctx.actors || []).filter(a => isAlly(a) === t).length; banner('gold', 'MATCH À MORT PAR ÉQUIPE', `PREMIER À ${g.scoreToWin}`, `<b>${n(true)}</b> contre <b>${n(false)}</b> · <b>${g.rules.KILL}</b> points par élimination`, 3); return; }
     if (mode === 'zombie') { banner('alert', 'MODE ZOMBIES', 'TENEZ LA VILLE', 'Ils sortent de la mer, au <b>port</b> — trouvez une position', 2.8); return; }
     const mp = g?.isMatchPoint ? ' · <b>BALLE DE MATCH</b>' : '';
@@ -585,6 +608,13 @@ export function createHud(ctx) {
     banner(atk ? 'atk' : 'def', `MANCHE ${round ?? g?.round ?? ''}`, atk ? 'ATTAQUE' : 'DÉFENSE',
       (() => { const n = (ctx.world?.bombSites || []).map(s => `<b>${s.name}</b>`), last = n.pop() || '<b>A</b>', l = n.length ? n.join(', ') : '';
         return atk ? `Posez la charge sur le site ${l ? l + ' ou ' : ''}${last}` : `Protégez ${l ? 'les sites ' + l + ' et ' : 'le site '}${last}`; })() + mp, 2.8);
+  });
+  // ---------------------------------------------------------------- infecté
+  ev.on('inf:turned', ({ actor } = {}) => { if (actor?.isPlayer) banner('alert', 'INFECTÉ', 'VOUS ÊTES INFECTÉ', `Clic : couteau · <b>${esc(keyL('KeyV'))}</b> : lancer un couteau · <b>${esc(keyL('KeyT'))}</b> : balise de retour`, 3.4, true); });
+  ev.on('inf:knife', ({ actor } = {}) => { if (actor?.isPlayer) banner('alert', 'PREMIÈRE VICTIME', 'COUTEAU SEULEMENT', `Clic : couteau · <b>${esc(keyL('KeyV'))}</b> : lancer un couteau · <b>${esc(keyL('KeyT'))}</b> : balise de retour`, 3.4, true); });
+  ev.on('inf:last', ({ actor } = {}) => {
+    if (actor?.isPlayer) banner('alert', 'DERNIER SURVIVANT', 'VOUS ÊTES SEUL', 'Les infectés vous voient sur leur carte. Bougez !', 3.2, true);
+    else banner('gold', 'DERNIER SURVIVANT', esc(actor?.name || '').toUpperCase(), 'Sa position est affichée sur votre carte', 3.2, true);
   });
   ev.on('round:end', ({ weWon, reason, mvp, matchOver, caps } = {}) => {
     if (matchOver) return; // match:end shows its own banner
@@ -644,10 +674,10 @@ export function createHud(ctx) {
     html(tbEl, `<div class="cols ffa"><table class="us"><tr><th class="team">CLASSEMENT${gun ? '' : ' · CHACUN POUR SOI'}</th><th>É</th><th>A</th><th>M</th><th>TÊTE</th><th>DÉG</th><th>${isGun() ? 'ARMES' : 'SCORE'}</th>${gun ? '<th class="gw">EN MAIN</th>' : ''}</tr>${list.map(row).join('')}</table></div>`);
   }
   function buildScoreboard(metaEl = E.sbMeta, tbEl = E.sbTb, final = false) {
-    const g = ctx.game, p = ctx.player, actors = ctx.actors || [], mvp = final ? matchMvp() : null, tdm = isTdm(), noObj = tdm && !isDom();
+    const g = ctx.game, p = ctx.player, actors = ctx.actors || [], mvp = final ? matchMvp() : null, inf = isInf(), tdm = isTdm() || inf, noObj = tdm && !isDom();
     if (isFfa()) return buildFfaScoreboard(metaEl, tbEl, final);
     const sorted = list => list.sort((a, b) => scoreOf(b) - scoreOf(a) || stat(b).kills - stat(a).kills);
-    const ours = sorted(actors.filter(isAlly)), theirs = sorted(actors.filter(a => !isAlly(a)));
+    const mine = a => (inf ? g.isInfected(a) === g.isInfected(p) : isAlly(a)), ours = sorted(actors.filter(mine)), theirs = sorted(actors.filter(a => !mine(a)));
     const row = (a, i) => {
       const s = stat(a), x = extra.get(a) || { assists: 0, hs: 0 }, isMvp = a === mvp;
       return `<tr class="${a.alive || final ? '' : 'dead'} ${a.isPlayer ? 'me' : ''} ${isMvp ? 'mvp' : ''}"><td class="n"><div class="nm"><span class="rk">${i + 1}</span><span class="st"></span><span class="nmt">${esc(a.name)}</span>` +
@@ -673,8 +703,8 @@ export function createHud(ctx) {
     };
     const tbl = (k, name, list) => `<table class="${k}"><tr><th class="team">${name}</th><th>É</th><th>A</th><th>M</th><th>TÊTE</th><th>DÉG</th>${noObj ? '' : '<th>OBJ</th>'}<th>MVP</th><th>SCORE</th></tr>${rows(list)}</table>`;
     const side = t => (isCtf() ? (t === 'DEF' ? 'CITADELLE' : 'PORT') : t === 'DEF' ? 'DÉFENSE' : 'ATTAQUE');
-    const lbl = final || tdm ? ['ALLIÉS', 'ENNEMIS'] : [`ALLIÉS · ${side(p?.team)}`, `ENNEMIS · ${side(p?.team === 'ATK' ? 'DEF' : 'ATK')}`];
-    html(metaEl, (final ? (mvp ? `MVP DU MATCH <b class="g">${esc(mvp.name)}</b> &nbsp; ` : '') : tdm ? `PREMIER À <b>${g.scoreToWin}</b> &nbsp; ` : `MANCHE <b>${g?.round ?? 1}</b> &nbsp; `) +
+    const lbl = inf ? (g.isInfected(p) ? ['INFECTÉS', 'SURVIVANTS'] : ['SURVIVANTS', 'INFECTÉS']) : final || tdm ? ['ALLIÉS', 'ENNEMIS'] : [`ALLIÉS · ${side(p?.team)}`, `ENNEMIS · ${side(p?.team === 'ATK' ? 'DEF' : 'ATK')}`];
+    html(metaEl, (final ? (mvp ? `MVP DU MATCH <b class="g">${esc(mvp.name)}</b> &nbsp; ` : '') : inf ? `TEMPS RESTANT <b>${fmtTime(g.roundTimeLeft)}</b> &nbsp; ` : tdm ? `PREMIER À <b>${g.scoreToWin}</b> &nbsp; ` : `MANCHE <b>${g?.round ?? 1}</b> &nbsp; `) +
       `<b class="u">${g?.score?.us ?? 0}</b> — <b class="t">${g?.score?.them ?? 0}</b>` + (isCtf() && !final ? ` &nbsp; CAPTURES <b class="u">${g.caps.us}</b> — <b class="t">${g.caps.them}</b>` : ''));
     html(tbEl, `<div class="cols">${tbl('us', lbl[0], ours)}${tbl('them', lbl[1], theirs)}</div>`);
   }
@@ -703,11 +733,12 @@ export function createHud(ctx) {
   function buildPips(n) { pipsN = n; E.pips.innerHTML = '<i></i>'.repeat(Math.min(n, 40)); }
   function updateTop() {
     const g = ctx.game, p = ctx.player; if (!g || !p) return;
-    cls(root, 'is-zombie', g.mode === 'zombie'); cls(root, 'is-ffa', isFfa()); cls(root, 'is-gun', isGun()); cls(root, 'is-tdm', isTdm());
+    cls(root, 'is-zombie', g.mode === 'zombie'); cls(root, 'is-ffa', isFfa()); cls(root, 'is-gun', isGun()); cls(root, 'is-tdm', isTdm()); cls(root, 'is-inf', isInf()); cls(root, 'is-melee', !!ctx.weapon?.def?.melee);
     zonesHud.update(); // in every mode: it also hides the zones when Domination is left
     if (g.mode === 'zombie') return updateTopZombie(g, p);
     if (isFfa()) return updateTopFfa(g, p);
     if (isTdm()) return updateTopTdm(g);
+    if (isInf()) return updateTopInf(g, p);
     const ctf = isCtf();
     const rtw = g.roundsToWin ?? 4;
     if (winsN !== rtw) { winsN = rtw; for (const t of [E.us, E.them]) t.querySelector('.nv-wins').innerHTML = '<i></i>'.repeat(rtw); }
@@ -796,6 +827,15 @@ export function createHud(ctx) {
     scoreClock(g, isDom() ? 'DOMINATION' : 'MATCH À MORT', `PREMIER À ${g.scoreToWin}`);
   }
 
+  // Infecté: how many are left on each side (yours on the left), time the survivors still have to hold
+  function updateTopInf(g, p) {
+    const sick = g.isInfected(p), n = (ctx.actors || []).length || 1, S = g.score;
+    scoreBar(E.us, sick ? 'INFECTÉS' : 'SURVIVANTS', S.us, n); scoreBar(E.them, sick ? 'SURVIVANTS' : 'INFECTÉS', S.them, n);
+    if (aliveSig !== 'i') { aliveSig = 'i'; for (const el of [E.us, E.them]) el.querySelector('.nv-alive').innerHTML = ''; }
+    scoreClock(g, 'INFECTÉ', g.last ? 'DERNIER SURVIVANT' : sick ? 'ÉLIMINEZ-LES TOUS' : 'TENEZ BON');
+    if (g.phase !== 'freeze') { text(E.tm, fmtTime(g.roundTimeLeft)); cls(E.tm, 'low', g.phase === 'live' && g.roundTimeLeft < 30); }
+  }
+
   // CTF: state of both flags + lives left per team, under the score
   function flagState(F, ours) {
     if (!F) return '';
@@ -813,11 +853,11 @@ export function createHud(ctx) {
   }
   // death screen: respawn countdown / out of lives
   function updateRespawn(g, p) {
-    const s = !g?.started ? null : isFfa() ? p?.ffa : isCtf() ? p?.ctf : isTdm() ? p?.[g.mode] : null;
+    const s = !g?.started ? null : isFfa() ? p?.ffa : isCtf() ? p?.ctf : isTdm() || isInf() ? p?.[g.mode] : null;
     if (!s || p.alive) { html(E.deathR, ''); text(E.deathK, 'VOUS ÊTES MORT'); return; }
     if (s.out) { text(E.deathK, 'ÉLIMINÉ POUR LA MANCHE'); html(E.deathR, 'Plus de vie — attendez la manche suivante'); return; }
     text(E.deathK, 'VOUS ÊTES MORT');
-    if (s.respawnAt != null) html(E.deathR, `Réapparition dans <b>${Math.max(0, ctx.time < s.respawnAt ? (s.respawnAt - ctx.time) : 0).toFixed(1)} s</b>` + (s.lives != null ? ` · ${s.lives} vie${s.lives > 1 ? 's' : ''} restante${s.lives > 1 ? 's' : ''}` : ''));
+    if (s.respawnAt != null) html(E.deathR, `${isInf() && p.team === 'ATK' ? 'Vous rejoignez les infectés' : 'Réapparition'} dans <b>${Math.max(0, ctx.time < s.respawnAt ? (s.respawnAt - ctx.time) : 0).toFixed(1)} s</b>` + (s.lives != null ? ` · ${s.lives} vie${s.lives > 1 ? 's' : ''} restante${s.lives > 1 ? 's' : ''}` : ''));
     else html(E.deathR, '');
   }
 
@@ -884,7 +924,7 @@ export function createHud(ctx) {
     cls(E.reload, 'on', !!w?.reloading);
     if (w?.reloading) E.reloadFg.style.strokeDashoffset = (RC * (1 - (w.reloadProgress || 0))).toFixed(1);
     let pr = '', warn = false;
-    if (w && alive) {
+    if (w && alive && !w.def?.melee) {
       if (w.mag === 0 && w.reserve === 0) { pr = 'PLUS DE MUNITIONS'; warn = true; }
       else if (w.mag === 0 && !w.reloading) pr = `<kbd>${esc(keyL('KeyR'))}</kbd>RECHARGER`;
       else if (!w.reloading && w.mag <= (w.magSize || 30) * 0.2) { pr = 'MUNITIONS FAIBLES'; warn = true; }

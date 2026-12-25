@@ -25,7 +25,7 @@ export function createMinimap(ctx, canvas, zoneEl) {
   let zoom = 1; // N: 1 = close (≈ 33 m), 0.36 = wide (≈ 90 m); the whole map is the tactical panel (bigmap.js)
 
   const zones = () => (ctx.game?.mode === 'dom' ? ctx.game.zones || [] : []); // Domination
-  const sites = () => (['tdm', 'ffa', 'gun', 'dom'].includes(ctx.game?.mode) ? [] : ctx.world?.bombSites || []); // modes without objective: nothing to plant
+  const sites = () => (['tdm', 'ffa', 'gun', 'dom', 'inf'].includes(ctx.game?.mode) ? [] : ctx.world?.bombSites || []); // modes without objective: nothing to plant
   function signature() {
     const cols = ctx.world?.minimap?.colliders || ctx.physics?.colliders || [];
     return cols.length + ':' + sites().map(s => s.name).join('');
@@ -169,7 +169,7 @@ export function createMinimap(ctx, canvas, zoneEl) {
       toMini(z.x, z.z, pt);
       g.fillStyle = z.foe ? 'rgba(255, 60, 60, .28)' : 'rgba(255, 150, 40, .22)'; g.strokeStyle = z.foe ? '#ff4646' : '#ffa028'; g.lineWidth = 2; g.beginPath(); g.arc(pt.x, pt.y, ctx.strike.radius * PPM, 0, Math.PI * 2); g.fill(); g.stroke();
     }
-    const now = ctx.time || 0;
+    const now = ctx.time || 0, last = ctx.game?.revealed?.(ctx.game.last) ? ctx.game.last : null; // Infecté: the last survivor, seen by the infected
     const actors = ctx.actors || [];
     // enemies: while recently firing, or all of them while the recon drone flies (out of range = small dot on the rim)
     const scan = !!ctx.drone?.active;
@@ -177,20 +177,24 @@ export function createMinimap(ctx, canvas, zoneEl) {
       if (a === v || a === p || a.team === p.team || !a.alive) continue;
       const since = now - (a.lastShotTime ?? -1e9);
       const heard = since >= 0 && since <= 2;
-      if (!heard && !scan) continue;
+      if (!heard && !scan && a !== last) continue;
       toMini(a.position.x, a.position.z, pt);
       const dx = pt.x - C, dy = pt.y - C, d = Math.hypot(dx, dy);
       if (d > R - 4) {
-        if (!scan) continue;
+        if (!scan && a !== last) continue;
         g.fillStyle = '#ff4a3a'; g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 1; g.beginPath(); g.arc(C + dx / d * (R - 7), C + dy / d * (R - 7), 3.6, 0, Math.PI * 2); g.fill(); g.stroke();
         continue;
       }
-      const k = scan ? 1 : 1 - since / 2;
+      const k = scan || a === last ? 1 : 1 - since / 2;
       g.globalAlpha = 0.35 + 0.65 * k;
       g.fillStyle = 'rgba(255, 60, 60, .35)'; g.beginPath(); g.arc(pt.x, pt.y, 4 + 5 * (1 - k), 0, Math.PI * 2); g.fill();
       g.fillStyle = '#ff4a3a'; g.beginPath(); g.arc(pt.x, pt.y, 3.6, 0, Math.PI * 2); g.fill();
       g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 1; g.stroke();
       g.globalAlpha = 1;
+    }
+    if (last && last !== v) { // sweep around him, also when he is on the rim
+      toMini(last.position.x, last.position.z, pt); const dx = pt.x - C, dy = pt.y - C, d = Math.hypot(dx, dy), s = d > R - 7 ? (R - 7) / d : 1, q = (now * 0.9) % 1;
+      g.strokeStyle = `rgba(255, 74, 58, ${(0.95 * (1 - q)).toFixed(2)})`; g.lineWidth = 2; g.beginPath(); g.arc(C + dx * s, C + dy * s, 4 + 15 * q, 0, Math.PI * 2); g.stroke();
     }
     // zombies (zombie mode): always visible, small dots
     const zs = ctx.game?.mode === 'zombie' ? ctx.game.zombie?.horde?.dots?.() : null;

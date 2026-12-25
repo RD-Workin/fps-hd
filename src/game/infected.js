@@ -1,0 +1,185 @@
+// Infecté: X survivors against 1 infected. Whoever dies joins the infected, who come back for ever with a knife, a throwing
+// knife and a tactical beacon. The infected win when nobody is left, the survivors when somebody holds out for Y minutes.
+// - The survivors all carry the same weapon, drawn at the start of the match. The first infected has it too, until his first kill.
+// - Teams: survivors 'ATK', infected 'DEF'. A survivor changes side when he comes back, not when he falls (corpse, killcam).
+// - Last survivor: the infected see him on their maps (`revealed`, hud/minimap.js, hud/bigmap.js).
+// Same contract as the S&D object so the HUD, bots, weapon and audio keep working. See docs/decisions/infected.md.
+import * as THREE from 'three';
+import { PRIMARIES } from '../weapon/loadout.js';
+import { createRespawnRules } from './respawn.js';
+import { createQuietSpawns } from './quietSpawns.js';
+
+export const INF_RULES = { FREEZE: 5, RESPAWN: 4, SURVIVORS: 11, MAX_SURVIVORS: 39, MINUTES: 5, MIN_MINUTES: 1, MAX_MINUTES: 20, COME_BACK: 38, DRAW: 0.5 };
+const KNIFE = 'knife';
+const shuffle = arr => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const hd = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+
+export function createInfected(ctx, sd, options = {}) {
+  const R = { ...INF_RULES, ...(options.rules || {}) };
+  const ev = (n, p) => ctx.events?.emit?.(n, p), actors = () => ctx.actors || [], world = () => ctx.world || {};
+  const ensureStats = a => { if (a && !a.stats) a.stats = { kills: 0, deaths: 0, score: 0, plants: 0, defuses: 0 }; return a?.stats; };
+  // comes back within reach of a survivor (one who is a long way off waits for nobody), out of sight
+  const spots = createQuietSpawns(ctx, { nearMates: true, bias: (a, c) => { let d = Infinity; for (const s of survivors()) d = Math.min(d, hd(s.position, c)); return d === Infinity ? 0 : -Math.min(d, 45) - Math.abs(d - R.COME_BACK) * 1.2; } });
+  const survivors = () => actors().filter(a => a.team === 'ATK' && a.alive);
+  let lastFallen = null; // the last survivor to have been killed
+
+  const game = {
+    mode: 'inf', phase: 'menu', round: 1, roundTimeLeft: R.MINUTES * 60, phaseTimeLeft: 0, elapsed: 0,
+    roundsToWin: 1, started: false, rules: R, winner: null, first: null, gun: 'rifle', last: null,
+    bomb: { state: 'none', carrier: null, position: null, site: null, timeLeft: 0, planter: null, defuser: null },
+    useProgress: 0, useLabel: '', useAction: null, lastResult: null, history: [], siteAt: () => null, isMatchPoint: false,
+    infiniteAmmo: true, // one weapon, nothing on the ground: a survivor out of ammunition could only wait for the knife
+    noStreaks: true, beaconStays: true, // the beacon keeps working until it is moved or destroyed
+    settings: { survivors: R.SURVIVORS, minutes: R.MINUTES }, // during a match both apply to the next one
+    setInfSettings(s = {}) {
+      const S = this.settings, was = S.survivors;
+      if (s.survivors != null) S.survivors = Math.max(1, Math.min(R.MAX_SURVIVORS, s.survivors | 0));
+      if (+s.minutes > 0) S.minutes = Math.max(R.MIN_MINUTES, Math.min(R.MAX_MINUTES, +s.minutes));
+      if (!this.started) this.roundTimeLeft = S.minutes * 60;
+      if (S.survivors !== was && !this.started && ctx.game?.mode === 'inf') this.init();
+    },
+    // shared menu settings stay on the S&D object, never rebuild its roster from here
+    setTeamSizes(a, e) { sd.allyCount = Math.max(0, a | 0); sd.enemyCount = Math.max(1, e | 0); sd.applyTimings?.(); },
+    setTimings(r, b) { sd.setTimings(r, b); }, autoTimings() { return sd.autoTimings(); }, setObjectiveMode(m) { sd.setObjectiveMode(m); },
+    setPreferredSide(side) { sd.preferredSide = side === 'DEF' || side === 'RND' ? side : 'ATK'; },
+    get playerTeam() { return ctx.player?.team || 'ATK'; },
+    get freezeTimeLeft() { return this.phase === 'freeze' ? this.phaseTimeLeft : 0; },
+    isAlly(a) { return !!a && a.team === ctx.player?.team; },
+    aliveCount(team) { return actors().filter(a => a.alive && (!team || a.team === team)).length; },
+    // a survivor who has just fallen already counts as infected
+    isInfected(a) { return !!a && (a.team === 'DEF' || !!a.inf?.fallen); },
+    get survivorCount() { return actors().filter(a => !this.isInfected(a)).length; },
+    get infectedCount() { return actors().length - this.survivorCount; },
+    get score() { const s = this.survivorCount, i = this.infectedCount; return this.isInfected(ctx.player) ? { us: i, them: s } : { us: s, them: i }; },
+    /** the infected know where this survivor is (the last one), for `viewer` */
+    revealed(a, viewer = ctx.player) { return !!a && a === this.last && a.alive && this.phase === 'live' && viewer?.team === 'DEF'; },
+
+    // read by weapon/index.js and grenades/index.js
+    weaponFor(a) { return a?.team === 'DEF' && !a.inf?.armed ? KNIFE : this.gun; },
+    grenadeKit(a) { return a?.team === 'DEF' ? { knife: 1, beacon: 1 } : { frag: 1, flash: 1 }; },
+
+    enter() { world().setObjectives?.('AB'); sd.phase = 'menu'; this.init(); },
+    leave() {
+      for (const a of actors()) { a.inf = null; a.frozen = false; }
+      ctx.beacons?.clear(); ctx.player.team = 'ATK'; ctx.player.melee = false;
+      sd.phase = 'off'; // the S&D object rebuilds its own roster when it becomes active again
+      this.started = false; this.phase = 'menu'; this.last = null;
+    },
+    init() {
+      ctx.player.team = 'ATK';
+      ctx.bots?.setup?.(shuffle(NAMES).slice(0, this.settings.survivors).map(name => ({ name, team: 'ATK', ally: true })));
+      ctx.refreshActors?.();
+      for (const a of actors()) { a.stats = null; ensureStats(a); a.inf = null; }
+      this.phase = 'menu'; this.last = this.winner = null; spots.reset();
+      placeSurvivors(); for (const a of actors()) a.frozen = true;
+    },
+    start() {
+      if (this.started) return;
+      this.started = true; sd.phase = 'off'; // stops the S&D menu camera orbit
+      if ((ctx.bots?.list?.length ?? 0) !== this.settings.survivors) this.init();
+      this.lastResult = null; this.history = []; this.winner = this.last = lastFallen = null; this.elapsed = 0; this.roundTimeLeft = this.settings.minutes * 60;
+      this.gun = options.infGun || PRIMARIES[Math.random() * PRIMARIES.length | 0];
+      this.first = this.forceFirst || actors()[Math.random() * actors().length | 0]; // forceFirst: tests
+      for (const a of actors()) { a.stats = null; ensureStats(a); a.team = a === this.first ? 'DEF' : 'ATK'; a.inf = { respawnAt: null, fallen: false, armed: a === this.first }; }
+      this.phase = 'freeze'; this.phaseTimeLeft = R.FREEZE;
+      spots.reset(); placeSurvivors(); placeFirst(); for (const a of actors()) a.frozen = true;
+      ev('round:start', { round: 1, playerTeam: ctx.player.team, mode: 'inf' });
+      for (const b of ctx.bots?.list || []) b.setWeapon?.(this.gun); // after the mix handed out by the bots module on round:start
+      try { ctx.weapon?.resetForRound?.(); } catch (e) { console.warn(e); }
+      placeCameraOnPlayer();
+    },
+    restart() { this.started = false; this.start(); },
+    actorUse() { return 0; },
+    forceWin() { return false; }, // no streaks here
+
+    update(dt) {
+      for (const a of actors()) ensureStats(a);
+      if (this.phase === 'freeze') {
+        this.phaseTimeLeft -= dt; if (!built) { built = true; ctx.weapon?.prepare?.(KNIFE); } // the viewmodel is built now, not at the first death
+        for (const a of actors()) a.frozen = true;
+        if (this.phaseTimeLeft <= 0) { this.phase = 'live'; this.phaseTimeLeft = 0; for (const a of actors()) a.frozen = false; ev('round:live', { round: 1 }); }
+      } else if (this.phase === 'live') {
+        this.elapsed += dt; this.roundTimeLeft = Math.max(0, this.roundTimeLeft - dt);
+        respawns(); hands(); rules.update(dt);
+        const left = actors().filter(a => !this.isInfected(a));
+        if (!left.length) return finish('DEF', 'Plus aucun survivant');
+        if (this.roundTimeLeft <= 0) return finish('ATK', 'Temps écoulé');
+        if (left.length === 1 && this.last !== left[0]) { this.last = left[0]; ev('inf:last', { actor: this.last }); }
+      }
+    },
+  };
+  let built = false;
+
+  // ---------------------------------------------------------------- spawns
+  function place(a, pos, yaw) { a.spawn?.(pos, yaw ?? 0, a.team); a.hasBomb = false; a.hasFlag = false; a.spawnedAt = ctx.time; }
+  // the survivors start together, around the attackers' spawns
+  function placeSurvivors() {
+    const list = shuffle(world().spawns?.ATK || []);
+    actors().filter(a => a.team === 'ATK').forEach((a, i) => {
+      const s = list.length ? list[i % list.length] : { pos: new THREE.Vector3(), yaw: 0 }, pos = s.pos.clone(), ring = list.length ? Math.floor(i / list.length) : 0;
+      for (let k = 0; ring && k < 8; k++) {
+        const ang = k * Math.PI / 4 + ring, x = s.pos.x + Math.cos(ang) * 1.3 * ring, z = s.pos.z + Math.sin(ang) * 1.3 * ring;
+        if (!ctx.physics?._free || ctx.physics._free(x, s.pos.y + 0.05, z, 0.4, 1.7, null)) { pos.x = x; pos.z = z; break; }
+      }
+      place(a, pos, s.yaw);
+    });
+  }
+  // the first infected starts at the defenders' spawn that is the farthest from them
+  function placeFirst() {
+    const all = actors().filter(a => a.team === 'ATK'), far = s => Math.min(...all.map(a => hd(a.position, s.pos)));
+    const s = [...(world().spawns?.DEF || [])].sort((a, b) => far(b) - far(a))[0]; if (s && game.first) place(game.first, s.pos.clone(), s.yaw);
+  }
+  const rules = createRespawnRules(ctx, () => ctx.game?.mode === 'inf');
+  function respawns() {
+    const taken = [];
+    for (const a of actors()) {
+      const s = a.inf; if (a.alive || !s || s.respawnAt == null || ctx.time < s.respawnAt) continue;
+      s.respawnAt = null; const turned = s.fallen; s.fallen = false;
+      if (turned) a.team = 'DEF';
+      const spot = spots.pick(a, taken); taken.push(spot.pos); // his beacon if he has one (quietSpawns.js)
+      place(a, spot.pos.clone(), spot.yaw); a.frozen = false;
+      if (a.isPlayer) { try { ctx.weapon?.resetForRound?.(); } catch (e) { console.warn(e); } }
+      rules.protect(a);
+      ev(a.isPlayer ? 'player:respawn' : 'actor:respawn', { actor: a });
+      if (turned) ev('inf:turned', { actor: a });
+    }
+  }
+  // the weapon each one must have. Changed here and not in the kill event, which fires in the middle of the shot.
+  function hands() {
+    for (const a of actors()) {
+      const s = a.inf; if (!s || !a.alive) continue;
+      if (s.armed && a.stats.kills > 0) { s.armed = false; ctx.grenades?.restock?.(a); ev('inf:knife', { actor: a }); }
+      const id = game.weaponFor(a);
+      if (a.isPlayer) { a.melee = id === KNIFE; if (ctx.weapon?.current !== id && !ctx.grenades?.busy) ctx.weapon?.arm?.(id); }
+      else if (a.weaponId !== id) { a.setWeapon?.(id); a.burstLeft = 0; a.nextShot = Math.max(a.nextShot || 0, ctx.time + R.DRAW); }
+    }
+  }
+
+  // ---------------------------------------------------------------- deaths (individual stats are counted by S&D's listener)
+  ctx.events?.on?.('actor:killed', ({ victim } = {}) => {
+    if (ctx.game?.mode !== 'inf' || !game.started || game.phase !== 'live' || !victim?.inf) return;
+    victim.inf.respawnAt = ctx.time + R.RESPAWN;
+    if (victim.team === 'ATK') { victim.inf.fallen = true; victim.inf.held = game.elapsed; lastFallen = victim; } // whatever killed him
+  });
+
+  function finish(winner, reason) {
+    const p = ctx.player, weWon = winner === 'ATK' ? !game.isInfected(p) : p !== lastFallen; // the last one to fall has lost
+    game.phase = 'over'; game.phaseTimeLeft = 0; game.winner = winner; const score = { ...game.score };
+    for (const a of actors()) { a.frozen = true; if (a.inf) a.inf.respawnAt = null; }
+    const mvp = actors().filter(a => (winner === 'ATK') !== game.isInfected(a)).sort((a, b) => b.stats.kills - a.stats.kills || a.stats.deaths - b.stats.deaths)[0] || null;
+    if (mvp) mvp.stats.mvps = (mvp.stats.mvps || 0) + 1;
+    game.lastResult = { round: 1, winner, weWon, reason, mvp, score, matchOver: true, mode: 'inf', lastSurvivor: winner === 'DEF' ? lastFallen : null, survivors: game.survivorCount };
+    game.history.push({ round: 1, winner, weWon, reason, mvp: mvp?.name || null });
+    ev('match:end', { weWon, mode: 'inf', reason, score });
+  }
+
+  function placeCameraOnPlayer() {
+    const cam = ctx.camera, p = ctx.player; if (!cam || !p?.getEyePosition) return;
+    p.getEyePosition(cam.position); cam.rotation?.set?.(p.pitch || 0, p.yaw || 0, 0, 'YXZ');
+  }
+  return game;
+}
+
+const NAMES = ['Faucon', 'Vipère', 'Loup', 'Corbeau', 'Aigle', 'Renard', 'Panthère', 'Bison', 'Héron', 'Cerf', 'Spectre', 'Cobra', 'Orage', 'Lynx',
+  'Mistral', 'Scorpion', 'Chacal', 'Tonnerre', 'Fantôme', 'Vautour', 'Mamba', 'Typhon', 'Hyène', 'Furie', 'Brasier', 'Crotale', 'Sirocco', 'Goule',
+  'Cyclone', 'Kraken', 'Milan', 'Ours', 'Puma', 'Jaguar', 'Tigre', 'Orque', 'Foudre', 'Rafale', 'Silex', 'Venin'];

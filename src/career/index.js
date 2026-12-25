@@ -70,7 +70,7 @@ export function createCareer(ctx) {
     match = { mode: mode(), xp: 0, gains: {}, from: profile?.xp || 0, earned: [], deaths: 0, kills: 0, over: false }; streak = 0; timeAt = ctx.time; seen = null; syncStats();
   });
   ev.on('weapon:fire', () => count('shots'));
-  ev.on('weapon:hit', ({ actor, killed, weapon } = {}) => { if (WEAPONS[weapon]) count('hits'); if (!killed) hurt.add(actor); });
+  ev.on('weapon:hit', ({ actor, killed, weapon } = {}) => { if (WEAPONS[weapon] && !WEAPONS[weapon].melee) count('hits'); if (!killed) hurt.add(actor); });
   ev.on('actor:killed', ({ killer, victim, headshot, weapon } = {}) => {
     if (!victim || !match || match.over) return;
     if (victim === me) { count('deaths'); match.deaths++; streak = 0; } else if (foes(me, victim)) {

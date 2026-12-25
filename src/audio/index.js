@@ -219,6 +219,7 @@ export function createAudio(ctx) {
   E.on('grenade:throw', p => play('grenadeThrow', me(p?.actor) ? { prio: 4, max: 2, send: 0.05 } : { pos: p.pos, gain: 0.8, prio: 2, max: 3 }));
   E.on('grenade:bounce', p => p?.pos && play(p.kind !== 'smoke' ? 'grenadeBounce' : 'smokeBounce', { pos: p.pos, gain: Math.min(1, 0.25 + p.speed / 9), prio: 2, max: 4, send: 0.12 }));
   // knives (thrown: grenades/index.js, in hand: weapon/index.js) and tactical beacon (gear/beacon.js)
+  E.on('weapon:melee', p => play('slash', me(p?.actor) ? { prio: 4, gain: 0.8, max: 2, send: 0.05 } : { pos: p?.actor?.position, gain: 0.7, prio: 2, max: 3 }));
   E.on('knife:hit', p => play('stab', { pos: p?.pos || null, gain: 0.9, prio: 4, max: 3 }));
   E.on('knife:stick', p => play('knifeStick', { pos: p?.pos || null, gain: 0.7, prio: 2, max: 3, send: 0.15 }));
   E.on('knife:pickup', p => { if (me(p?.actor)) play('knifeStick', { prio: 4, gain: 0.35, rate: 1.5 }); });

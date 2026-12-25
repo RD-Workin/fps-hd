@@ -48,7 +48,7 @@ export function createFpView(ctx, hudRoot) {
   // competitive arsenal viewmodels (weapon/models), built the first time a bot carrying one is watched
   function kitFor(id) {
     const K = getKits();
-    if (K[id] !== undefined || !ARSENAL[id]?.model) return K[id] || null;
+    if (K[id] !== undefined || !WEAPONS[id]?.model) return K[id] || null;
     K[id] = null;
     try {
       const vm = buildModel(id); vm.rifle.visible = false; vmRoot.add(vm.rifle);
@@ -59,7 +59,7 @@ export function createFpView(ctx, hudRoot) {
     return K[id];
   }
   // actor -> weapon id shown in first person (competitive: the bought weapon)
-  const widOf = a => (a?.weaponId && (a.weaponId === 'rifle' || a.weaponId === 'sniper' || ARSENAL[a.weaponId]?.model) ? a.weaponId : a?.weapon === 'sniper' ? 'sniper' : 'rifle');
+  const widOf = a => (a?.weaponId && (a.weaponId === 'rifle' || a.weaponId === 'sniper' || WEAPONS[a.weaponId]?.model) ? a.weaponId : a?.weapon === 'sniper' ? 'sniper' : 'rifle');
   const isScoped = S => S.wid === 'sniper' || !!S.kit?.def?.scope;
 
   // viewmodel point -> where it appears in the world (the viewmodel has its own projection, see weapon/index.js)

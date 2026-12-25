@@ -6,14 +6,15 @@ import { foes } from '../core/teams.js';
 import { Lanes } from './lanes.js';
 import { ZonePlay } from './domination.js';
 import { Roles } from './roles.js';
+import { Infection } from './infect.js';
 const rand = (a, b) => a + Math.random() * (b - a);
 const hd = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export class Brain {
-  constructor(ctx, mgr) { this.ctx = ctx; this.mgr = mgr; this.t = 0; this.squads = new Squads(this); this.lanes = new Lanes(this); this.zonePlay = new ZonePlay(this); this.roles = new Roles(this); this.spotCache = new Map(); this.roundStart(); }
+  constructor(ctx, mgr) { this.ctx = ctx; this.mgr = mgr; this.t = 0; this.squads = new Squads(this); this.lanes = new Lanes(this); this.zonePlay = new ZonePlay(this); this.roles = new Roles(this); this.infection = new Infection(this); this.spotCache = new Map(); this.roundStart(); }
 
   roundStart() {
-    this.lanes.reset(); this.zonePlay.reset(); this.roles.reset();
+    this.lanes.reset(); this.zonePlay.reset(); this.roles.reset(); this.infection.reset();
     const sites = this.sites();
     this.plan = { liveAt: null, squads: null, member: new Map(), site: sites.length ? sites[Math.random() * sites.length | 0].name : null, via: new Map(), viaDone: new Set(), plantPt: null, roles: null, crouch: new Map() };
     this.threat = {}; for (const s of sites) this.threat[s.name] = -100; this.guardCache = new Map();
@@ -38,6 +39,7 @@ export class Brain {
       else if (live) this.assignHunt(bots);
       return;
     }
+    if (game?.mode === 'inf') { if (nav && game.phase === 'live') this.infection.assign(this.mgr.list.filter(b => b.alive)); return; }
     if (game?.mode === 'dom') { // Domination
       if (!nav) return;
       if (game.phase !== 'live') { this.lanes.build(); return; }
