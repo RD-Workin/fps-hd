@@ -326,6 +326,8 @@ export function createWeapon(ctx) {
       if (!this.reloading) this.mag = Math.max(this.mag, K.def.magSize);
       this.reserve = K.def.maxReserve;
     },
+    // spare magazines for the weapon in hand (Infecté: one per kill)
+    addMags(n) { this.reserve = Math.min(K.def.maxReserve, this.reserve + n * K.def.magSize); },
     // bring the weapon back up after a grenade throw (draw animation + sound)
     redraw() { drawT = 0; pos.reset(); rot.reset(); events.emit('weapon:equip', { id: this.current, name: this.name, switched: true }); },
     startReload() {

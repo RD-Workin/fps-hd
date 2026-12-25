@@ -15,7 +15,7 @@ const { chromium } = require('playwright'), fs = require('fs');
   await p.evaluate(() => {
     const c = __ctx; window.requestAnimationFrame = () => 0; window.__lock = false; Object.defineProperty(c.input, 'locked', { get: () => window.__lock, configurable: true });
     window.V3 = (x, y, z) => new c.THREE.Vector3(x, y, z);
-    window.step = (n, { bots = false, hud = true } = {}) => { const dt = 1 / 30; for (let i = 0; i < n; i++) { c.paused = false; c.time += dt; c.player.update(dt); if (bots) c.bots.update(dt); c.weapon.update(dt); c.game.update(dt); c.grenades.update(dt); c.beacons.update(dt); if (hud) { c.effects?.update?.(dt); c.hud.update(dt); } c.input.endFrame?.(); } };
+    window.step = (n, { bots = false, hud = true } = {}) => { const dt = 1 / 30; for (let i = 0; i < n; i++) { c.paused = false; c.time += dt; c.player.update(dt); if (bots) c.bots.update(dt); c.weapon.update(dt); c.game.update(dt); c.grenades.update(dt); c.beacons.update(dt); c.streaks.update(dt); if (hud) { c.effects?.update?.(dt); c.hud.update(dt); } c.input.endFrame?.(); } };
     window.key = (code, down = true) => dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code }));
     window.click = down => dispatchEvent(new MouseEvent(down ? 'mousedown' : 'mouseup', { button: 0 }));
     window.kill = (v, by, weapon = 'rifle') => { v.protectedUntil = 0; c.combat.applyDamage(v, 999, by, { weapon, fromPos: by?.getEyePosition?.(V3()) }); };
@@ -40,9 +40,11 @@ const { chromium } = require('playwright'), fs = require('fs');
     ok('menu: survivors and minutes', r.n === 9 && r.s.survivors === 8 && r.s.minutes === 3 && r.vis && r.left === 180, r); await shot('1_menu');
 
     // --- the player starts as a survivor
-    r = await ev(() => { const c = __ctx; begin(c.bots.list[0]); const g = c.game, S = c.actors.filter(a => a.team === 'ATK'); step(2); return { surv: S.length, inf: c.actors.filter(a => a.team === 'DEF').length, guns: [...new Set(c.bots.list.map(x => x.weaponId))], mine: c.weapon.current, gun: g.gun, kit: c.grenades.inventory(c.player), score: g.score, streaks: !!c.streaks?.enabled }; });
+    r = await ev(() => { const c = __ctx; begin(c.bots.list[0]); const g = c.game, S = c.actors.filter(a => a.team === 'ATK'); step(2); return { surv: S.length, inf: c.actors.filter(a => a.team === 'DEF').length, guns: [...new Set(c.bots.list.map(x => x.weaponId))], mine: c.weapon.current, gun: g.gun, kit: c.grenades.inventory(c.player), score: g.score}; });
     ok('8 survivors, 1 infected, everybody the same weapon', r.surv === 8 && r.inf === 1 && r.guns.length === 1 && r.guns[0] === r.gun && r.mine === r.gun && r.score.us === 8 && r.score.them === 1, r);
-    ok('survivors: grenades, no knife; no streaks', r.kit.frag === 1 && !r.kit.knife && !r.streaks, r); await shot('2_survivant');
+    ok('survivors: grenades, no knife', r.kit.frag === 1 && !r.kit.knife, r);
+    r = await ev(() => { const c = __ctx, f = c.bots.list[0], w = c.weapon; w.reserve = 0; f.stats.kills = 0; kill(f, c.player, c.game.gun); const got = w.reserve, mag = w.magSize; for (let i = 0; i < 7; i++) { step(130); kill(f, c.player, c.game.gun); } step(3); const S = c.streaks; return { got, mag, n: S.count, stock: { ...S.stock }, tiles: [...document.querySelectorAll('.nv-streaks .t')].filter(e => e.style.display !== 'none').map(e => e.dataset.id) }; });
+    ok('a kill gives a magazine back; the nuke is the only reward', r.got === r.mag && r.n === 8 && !r.stock.drone && !r.stock.supply && !r.stock.strike && r.tiles.join() === 'nuke', r); await ev(() => begin(__ctx.bots.list[0])); await shot('2_survivant');
     r = await ev(() => { const c = __ctx, f = c.bots.list[0], v = c.bots.list[1]; kill(v, f, c.game.gun); step(3); const a = { side: v.team, score: { ...c.game.score }, armed: f.weaponId, kit: { ...c.grenades.inventory(f) } }; step(130, { bots: false }); return { ...a, back: v.alive, team: v.team, w: v.weaponId, vk: c.grenades.inventory(v) }; });
     ok('first infected: knife only after his first kill', r.armed === 'knife' && r.kit.knife === 1 && r.kit.beacon === 1, r);
     ok('the dead man counts at once, comes back infected with a knife', r.score.us === 7 && r.score.them === 2 && r.back && r.team === 'DEF' && r.w === 'knife' && r.vk.knife === 1 && r.vk.beacon === 1, r);
@@ -86,6 +88,9 @@ const { chromium } = require('playwright'), fs = require('fs');
     // --- time out: the survivors win
     r = await ev(() => { const c = __ctx; begin(c.bots.list[0]); c.game.roundTimeLeft = 0.5; step(30); const R = c.game.lastResult; return { w: R?.winner, we: R?.weWon, n: R?.survivors, t: document.querySelector('.nv-banner .t').textContent }; });
     ok('time out: the survivors win', r.w === 'ATK' && r.we && r.n === 8, r);
+    // --- nuke: the owner is turned before it goes off, his side still wins and only the infected fall
+    r = await ev(() => { const c = __ctx; begin(c.bots.list[0]); const f = c.bots.list[0]; for (let i = 0; i < 25; i++) { step(125); kill(f, c.player, c.game.gun); } step(2); const n = c.streaks.stock.nuke; key('KeyI'); step(2); const on = c.nuke.active; step(130); kill(c.player, f, 'knife'); step(130); const turned = c.player.team, S = c.bots.list.filter(b => b.team === 'ATK' && b.alive).length; let i = 0; while (c.game.phase === 'live' && i++ < 400) step(1); step(40); const R = c.game.lastResult; return { n, on, turned, S, w: R?.winner, why: R?.reason, we: R?.weWon, left: c.bots.list.filter(b => b.team === 'ATK' && b.alive).length, inf: c.bots.list.filter(b => b.team === 'DEF' && b.alive).length, again: c.streaks.allowed('nuke', c.player) }; });
+    ok('nuke after 25 kills: the survivors win', r.n === 1 && r.on && r.turned === 'DEF' && r.w === 'ATK' && r.why === 'Nuke' && r.we && r.left === r.S && r.inf === 0 && !r.again, r); await shot('12_nuke');
     r = await ev(() => { const c = __ctx; begin(c.player); step(5); return { team: c.player.team, w: c.weapon.current, gun: c.game.gun }; }); ok('the player can be the first infected, armed', r.team === 'DEF' && r.w === r.gun, r); await shot('11_premier_infecte');
     r = await ev(() => { const c = __ctx; c.game.setMode('tdm'); c.game.restart(); step(5); return { mode: c.game.mode, team: c.player.team, w: c.weapon.current, melee: c.bots.list.some(x => x.melee) || c.player.melee, k: c.beacons.list.length }; });
     ok('back to another mode: nothing left behind', r.mode === 'tdm' && r.w !== 'knife' && !r.melee && !r.k, r);

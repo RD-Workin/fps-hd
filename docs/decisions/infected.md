@@ -5,7 +5,9 @@
 - Demandé par Romain (25 déc. 2026) : X survivants et Y minutes au menu, 1 infecté au départ, armé jusqu'à sa première victime, puis couteau seulement
   (un coup = un mort), couteau à lancer ramassable, balise. Tout mort passe chez les infectés. Arme des survivants au hasard, la même pour tous. Dernier
   survivant visible sur la carte des infectés. Si les infectés gagnent, la killcam de fin est toujours celle du dernier survivant tué.
-- Choisi par Claude : 11 survivants et 5 min par défaut, retour en 4 s, munitions illimitées, une grenade et une flash par survivant, pas de séries.
+- Romain ensuite : pas de séries de kills sauf la nuke (25 de suite, survivants seulement, elle leur donne la victoire) ; chaque élimination rend des munitions.
+- Choisi par Claude : 11 survivants et 5 min par défaut, retour en 4 s, un chargeur rendu par élimination (les bots n'en manquent jamais),
+  une grenade et une flash par survivant. Une nuke lancée explose même si son auteur est tué, sauf si tous les survivants tombent avant.
   La balise reste en place après usage (`beaconStays`) jusqu'à être déplacée ou détruite. Le joueur peut être tiré comme premier infecté.
 - Le dernier survivant tué perd ; ceux qui étaient déjà infectés gagnent.
 ## Technique

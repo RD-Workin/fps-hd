@@ -28,8 +28,8 @@ export function createInfected(ctx, sd, options = {}) {
     roundsToWin: 1, started: false, rules: R, winner: null, first: null, gun: 'rifle', last: null,
     bomb: { state: 'none', carrier: null, position: null, site: null, timeLeft: 0, planter: null, defuser: null },
     useProgress: 0, useLabel: '', useAction: null, lastResult: null, history: [], siteAt: () => null, isMatchPoint: false,
-    infiniteAmmo: true, // one weapon, nothing on the ground: a survivor out of ammunition could only wait for the knife
-    noStreaks: true, beaconStays: true, // the beacon keeps working until it is moved or destroyed
+    rewardFor: (id, a) => id === 'nuke' && a?.team === 'ATK', // no kill streaks but the nuke, a way for the survivors to win
+    beaconStays: true, // the beacon keeps working until it is moved or destroyed
     settings: { survivors: R.SURVIVORS, minutes: R.MINUTES }, // during a match both apply to the next one
     setInfSettings(s = {}) {
       const S = this.settings, was = S.survivors;
@@ -90,7 +90,7 @@ export function createInfected(ctx, sd, options = {}) {
     },
     restart() { this.started = false; this.start(); },
     actorUse() { return 0; },
-    forceWin() { return false; }, // no streaks here
+    forceWin(actor, reason) { if (this.phase !== 'live') return false; finish('ATK', reason, actor); return true; }, // nuke: the survivors', even if its owner has fallen since
 
     update(dt) {
       for (const a of actors()) ensureStats(a);
@@ -156,14 +156,15 @@ export function createInfected(ctx, sd, options = {}) {
   }
 
   // ---------------------------------------------------------------- deaths (individual stats are counted by S&D's listener)
-  ctx.events?.on?.('actor:killed', ({ victim } = {}) => {
+  ctx.events?.on?.('actor:killed', ({ killer, victim } = {}) => {
     if (ctx.game?.mode !== 'inf' || !game.started || game.phase !== 'live' || !victim?.inf) return;
+    if (killer?.isPlayer && killer.team === 'ATK' && victim.team === 'DEF') ctx.weapon?.addMags?.(1); // the bots never run out
     victim.inf.respawnAt = ctx.time + R.RESPAWN;
     if (victim.team === 'ATK') { victim.inf.fallen = true; victim.inf.held = game.elapsed; lastFallen = victim; } // whatever killed him
   });
 
-  function finish(winner, reason) {
-    const p = ctx.player, weWon = winner === 'ATK' ? !game.isInfected(p) : p !== lastFallen; // the last one to fall has lost
+  function finish(winner, reason, hero = null) {
+    const p = ctx.player, weWon = winner === 'ATK' ? !game.isInfected(p) || hero === p : p !== lastFallen; // the last one to fall has lost
     game.phase = 'over'; game.phaseTimeLeft = 0; game.winner = winner; const score = { ...game.score };
     for (const a of actors()) { a.frozen = true; if (a.inf) a.inf.respawnAt = null; }
     const mvp = actors().filter(a => (winner === 'ATK') !== game.isInfected(a)).sort((a, b) => b.stats.kills - a.stats.kills || a.stats.deaths - b.stats.deaths)[0] || null;

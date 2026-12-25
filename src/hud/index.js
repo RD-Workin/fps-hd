@@ -408,7 +408,7 @@ export function createHud(ctx) {
       if (isInf()) {
         const R = g.lastResult, n = R?.survivors ?? 0;
         E.result.querySelector('.u').textContent = n; E.result.querySelector('.t').textContent = g.infectedCount;
-        E.result.querySelector('.note').textContent = 'Survivants et infectés à la fin. ' + (R?.winner === 'ATK' ? (n > 1 ? `${n} survivants ont tenu jusqu'au bout` : 'Un seul survivant a tenu jusqu\'au bout') : R?.lastSurvivor?.isPlayer ? 'Vous étiez le dernier survivant' : `Dernier survivant : ${R?.lastSurvivor?.name || '?'}`);
+        E.result.querySelector('.note').textContent = 'Survivants et infectés à la fin. ' + (endNuke ? 'La nuke a sauvé les survivants' : R?.winner === 'ATK' ? (n > 1 ? `${n} survivants ont tenu jusqu'au bout` : 'Un seul survivant a tenu jusqu\'au bout') : R?.lastSurvivor?.isPlayer ? 'Vous étiez le dernier survivant' : `Dernier survivant : ${R?.lastSurvivor?.name || '?'}`);
       }
       const p = ctx.player, s = p ? stat(p) : me, kills = s.kills ?? me.kills, deaths = s.deaths ?? me.deaths;
       const cells = [
@@ -466,7 +466,7 @@ export function createHud(ctx) {
   function endBanner(weWon) {
     if (isFfa()) { const g = ctx.game, pl = g.placeOf(ctx.player), w = g.winner; banner(weWon ? 'win' : 'lose', isGun() ? 'FIN DE LA COURSE' : 'FIN DE LA MÊLÉE', weWon ? 'VICTOIRE' : `${ord(pl).toUpperCase()} PLACE`, `Vainqueur : <b>${esc(w?.isPlayer ? 'vous' : w?.name || '?')}</b> · ${isGun() ? `<b>${g.scoreOf(ctx.player)}</b> armes finies sur <b>${g.scoreToWin}</b>` : `<b>${g.scoreOf(w)}</b> points`}`, 3.2, true); }
     else if (zmode()) banner('lose', 'FIN DE PARTIE', 'SUBMERGÉS', `Vague <b>${ctx.game?.zombie?.wave ?? 0}</b> · <b>${ctx.game?.zombie?.kills ?? 0}</b> zombies éliminés`, 3.2, true);
-    else if (isInf()) { const R = ctx.game.lastResult || {}; banner(weWon ? 'win' : 'lose', R.winner === 'ATK' ? 'TEMPS ÉCOULÉ' : 'PLUS AUCUN SURVIVANT', R.winner === 'ATK' ? 'LES SURVIVANTS GAGNENT' : 'LES INFECTÉS GAGNENT', R.winner === 'ATK' ? `<b>${R.survivors}</b> encore debout` : `Dernier survivant : <b>${esc(R.lastSurvivor?.isPlayer ? 'vous' : R.lastSurvivor?.name || '?')}</b>`, 3.2, true); }
+    else if (isInf()) { const R = ctx.game.lastResult || {}; banner(weWon ? 'win' : 'lose', endNuke ? 'NUKE' : R.winner === 'ATK' ? 'TEMPS ÉCOULÉ' : 'PLUS AUCUN SURVIVANT', R.winner === 'ATK' ? 'LES SURVIVANTS GAGNENT' : 'LES INFECTÉS GAGNENT', R.winner === 'ATK' ? `<b>${R.survivors}</b> encore debout` : `Dernier survivant : <b>${esc(R.lastSurvivor?.isPlayer ? 'vous' : R.lastSurvivor?.name || '?')}</b>`, 3.2, true); }
     else banner(weWon ? 'win' : 'lose', 'FIN DU MATCH', weWon ? 'VICTOIRE' : 'DÉFAITE', `Score final <b>${ctx.game?.score?.us ?? 0} — ${ctx.game?.score?.them ?? 0}</b>${endNuke ? ' · <b>NUKE</b>' : ''}`, 3.2, true);
   }
   showMenu('main'); career.start();
@@ -496,7 +496,7 @@ export function createHud(ctx) {
       anim(s, [{ opacity: 0, letterSpacing: '.6em' }, { opacity: 1, letterSpacing: '.3em', offset: 0.15 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: 2400 })
         ?.finished.then(() => s.remove(), () => {});
     }
-    showPoints(headshot && !isTdm() && !isFfa() && !isInf() ? 150 : 100, headshot ? 'TÊTE' : '');
+    showPoints(headshot && !isTdm() && !isFfa() && !isInf() ? 150 : 100, isInf() && ctx.player.team === 'ATK' ? 'MUNITIONS' : headshot ? 'TÊTE' : '');
   });
   function showPoints(n, label = '') {
     const pt = document.createElement('div');

@@ -31,7 +31,7 @@ Classes : hors Compétitif, Course aux armes et Infecté, on joue avec l'une de 
 un équipement létal (grenade, grenade collante, Claymore, couteau de lancer) et un tactique (fumigène, flash, détecteur, seringue, balise tactique). Elle se choisit avant la partie, pendant le compte à rebours
 ou en attendant de réapparaître (molette ou ← →). Voir [docs/decisions/classes.md](docs/decisions/classes.md). L'arme d'un mort reste au sol : la viser et appuyer sur E l'échange contre la sienne, jusqu'à la fin de la manche ou de la vie.
 
-Séries de kills (sans mourir, tous les modes sauf Zombies, Course aux armes et Infecté) : 3 donnent un drone (A, ennemis sur la carte pendant 15 s), 5 une caisse de ravitaillement
+Séries de kills (sans mourir, tous les modes sauf Zombies, Course aux armes ; en Infecté, seulement la nuke, pour les survivants) : 3 donnent un drone (A, ennemis sur la carte pendant 15 s), 5 une caisse de ravitaillement
 (Y, munitions, grenades et soin), 7 une frappe de mortier (U, cible à choisir sur la carte), 25 une nuke (I, gagne la partie). Les bots ont les mêmes. Voir [docs/decisions/streaks.md](docs/decisions/streaks.md).
 
 Modes (au choix dans le menu). La santé remonte après 6 s sans dégât, sauf en Compétitif :
