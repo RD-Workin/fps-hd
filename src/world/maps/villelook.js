@@ -312,7 +312,8 @@ export function buildCity(T, ALT, addSolid) {
   for (const k in G) { const m0 = CURTAINS[k] ? curtain(CURTAINS[k]) : new THREE.MeshStandardMaterial({ vertexColors: !PLAIN[k]?.map || k === 'feuilles', roughness: 0.85, ...(PLAIN[k] || {}) }); m0.name = 'ville_' + k;
     if (k === 'feuilles') m0.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')); }; // both sides of a leaf are lit as the crown is
     if (SCANS.includes(k)) bare[k] = m0;
-    const m = G[k].mesh(m0, { cast: !['loin', 'glass', 'led', 'rouge', 'ecrans', 'enseignes', 'paint', 'cadran', 'vitrine', 'vert', 'lampions', 'cables'].includes(k), receive: k !== 'loin' }); m.name = 'map_' + k; m.userData.static = true; meshes.push(m); if (k === 'glass') clear.push(m); }
+    const m = G[k].mesh(m0, { cast: !['loin', 'glass', 'led', 'rouge', 'ecrans', 'enseignes', 'paint', 'cadran', 'vitrine', 'vert', 'lampions', 'cables'].includes(k), receive: k !== 'loin' }); m.name = 'map_' + k; m.userData.static = true; meshes.push(m); if (k === 'glass' || k === 'feuilles') clear.push(m); // the ambient occlusion pass would take a card of leaves for a full square
+    }
   return { meshes, bare, bulbs, lights, clear, puddles: 0.55, hazeSky: haze };
 }
 
