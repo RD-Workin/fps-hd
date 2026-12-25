@@ -19,7 +19,7 @@ import { createFastForward } from './fastforward.js';
 import { foes } from '../core/teams.js';
 import { createCareerUi } from './career.js';
 import { createMenu, menuMarkup, modeName } from './menu.js';
-import { LS_HUD as LS_KEY, MAP, FORCED, mapFor, reloadMap } from '../world/maps/index.js';
+import { LS_HUD as LS_KEY, MAP, FORCED, mapFor, reloadMap, currentId } from '../world/maps/index.js';
 
 const WX_LABEL = { rain: 'PLUIE', storm: 'ORAGE', fog: 'BROUILLARD' };
 const WX_RANDOM = ['clear', 'clear', 'rain', 'storm', 'fog'];
@@ -139,7 +139,7 @@ export function createHud(ctx) {
   // ---------------------------------------------------------------- state
   const settings = { obj: 'auto', night: 'day', skill: 'normal', mode: 'sd', map: 'port', small: { allies: 5, enemies: 6, fbots: 11 }, polar: { allies: 9, enemies: 10, fbots: 15 }, zallies: 3, zprog: 'both', ccaps: 3, cmin: 10, cstep: 0, clives: 0, fbots: 11, fscore: 2000, cformat: 7, tscore: 5000, dscore: 500, rtime: 0, btime: 0, allies: 9, enemies: 10, side: 'ATK', quality: 'high', weather: 'clear', rscale: 100, fov: 75, invY: 0, padSens: 3.2, assist: 1, vib: 1, adsSens: 100, aimT: 0, crouchT: 0, xhColor: 'white', xhLen: 9, xhThick: 2, xhDot: 1, xhDyn: 1, sens: +((input?.sensitivity ?? 0.0022) * 1000).toFixed(1), ...load() };
   // Map: sd, tdm, dom, ffa and gun can be played on the other maps, which keep their own team sizes (settings.small, settings.polar)
-  if (FORCED) settings.map = MAP.id; // ?carte= (tests)
+  settings.map = FORCED ? MAP.id : currentId(settings.map); // ?carte= (tests)
   const mapNow = () => mapFor(settings.mode, settings.map), size = () => (settings[mapNow().teams?.key] || settings);
   const MAXT = () => mapNow().teams?.max ?? 40, MAXF = () => mapNow().ffaMax ?? 39;
   let lastSpec = '';

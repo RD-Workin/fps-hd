@@ -1,6 +1,6 @@
 # Opération Nova — FPS Recherche & Destruction (navigateur)
 
-FPS original jouable dans le navigateur : trois cartes (Port-Cassis, et deux autres pour la Recherche & Destruction, le Match à mort par équipe, la Domination, la Mêlée générale et la Course aux armes : Ville en ruine, petite, et Station polaire, moyenne, en version simple pour l'instant), huit modes (Recherche & Destruction, Compétitif, Capture du drapeau, Match à mort par équipe, Domination, Zombies, Mêlée générale et Course aux armes, jusqu'à 40c40 contre des bots).
+FPS original jouable dans le navigateur : trois cartes (Port-Cassis, et deux autres pour la Recherche & Destruction, le Match à mort par équipe, la Domination, la Mêlée générale et la Course aux armes : Ville en ruine, petite, et Centre-ville, moyenne), huit modes (Recherche & Destruction, Compétitif, Capture du drapeau, Match à mort par équipe, Domination, Zombies, Mêlée générale et Course aux armes, jusqu'à 40c40 contre des bots).
 Three.js 0.170 + Vite 5, 100 % gratuit (code open source, assets procéduraux ou CC0/MIT).
 
 ```bash

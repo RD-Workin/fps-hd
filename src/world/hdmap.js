@@ -22,8 +22,8 @@ const DEF = {
   glass: { color: 0x0d0f11, rough: 0.05, metal: 0.2 }, frame: { color: 0xc8c2b4, rough: 0.55 }, frame_dark: { color: 0x221c16, rough: 0.6 },
   zinc: { color: 0x8c8f90, rough: 0.4, metal: 0.85 }, cable: { color: 0x050505, rough: 0.6 },
   cast: { tex: 'quay', grime: 0.35 }, brick: { tex: 1, dir: './assets/world/ruins/' }, hesco: { tex: 1, dir: './assets/world/ruins/' }, burlap: { tex: 1, dir: './assets/world/ruins/' }, dark: { rough: 1, color: 0xffffff }, far: { tex: 'quay', dust: 2.2 }, far_dark: { rough: 1, color: 0xffffff, dust: 2.2 }, // « Ville en ruine »
-  snow: { tex: 1, dir: './assets/world/polaire/' }, ice: { tex: 1, dir: './assets/world/polaire/', glow: 0.6 }, tole: { tex: 1, dir: './assets/world/polaire/' }, panel: { tex: 1, dir: './assets/world/polaire/' }, grate: { tex: 1, dir: './assets/world/polaire/', metal: 0.5 }, // « Station polaire »
-  dalle: { tex: 1, dir: './assets/world/ville/' }, beton: { tex: 1, dir: './assets/world/ville/', grime: 0.2 }, haie: { tex: 1, dir: './assets/world/ville/' }, road: { tex: 'asphalt' }, // « Centre-ville »
+  panel: { tex: 1, dir: './assets/world/ville/' }, tole: { tex: 1, dir: './assets/world/ville/' },
+  dalle: { tex: 1, dir: './assets/world/ville/' }, beton: { tex: 1, dir: './assets/world/ville/', grime: 0.2 }, haie: { tex: 1, dir: './assets/world/ville/' }, road: { tex: 'bitume', dir: './assets/world/ville/' }, sol: { tex: 'dalle', dir: './assets/world/ville/', rough: 0.5 }, // « Centre-ville »
   zellige_band: { tex: 1 }, zellige_green: { tex: 1 }, pool: { color: 0x1b4044, rough: 0.03, metal: 0.25 }, // Moorish fountains
   awning_red: { color: 0x9a2a20, rough: 0.85, side: 2 }, awning_green: { color: 0x255a3a, rough: 0.85, side: 2 }, awning_blue: { color: 0x22406e, rough: 0.85, side: 2 },
 };
@@ -140,7 +140,7 @@ const GROUND = {
   cobble: { ground: 1, puddles: 0.7, stains: 0.3, macro: 0.2, sand: 1, warm: 0.8 }, quay: { ground: 1, puddles: 0.9, stains: 0.6, macro: 0.2, sand: 0.6 },
   stone_trim: { macro: 0.16, ledge: 0.75 }, stone: { macro: 0.14, ledge: 0.5 }, plaster_peel: { macro: 0.18, breakup: 1 }, plaster_worn: { macro: 0.18, breakup: 1 }, plaster_red: { macro: 0.18, breakup: 1 },
   dalle: { ground: 1, puddles: 0.8, stains: 0.35, macro: 0.16 }, road: { ground: 1, puddles: 1, stains: 0.9, macro: 0.2 }, beton: { macro: 0.14 }, haie: { macro: 0.1 },
-  snow: { macro: 0.05 }, ice: { macro: 0.14 }, tole: { macro: 0.12 }, panel: { macro: 0.1 }, grate: { macro: 0.1 },
+  sol: { macro: 0.08 }, tole: { macro: 0.12 }, panel: { macro: 0.1 },
   cast: { macro: 0.2, ledge: 0.85 }, brick: { macro: 0.16 },
 };
 export function hdEnabled() {
@@ -170,7 +170,6 @@ export function hdMaterials(renderer, { puddles = 1 } = {}) { // puddles: 0..1, 
       if (c2 && n2) concreteFX(m, c2, n2);
     }
     if (d.dust) { const f = m.onBeforeCompile, k = m.customProgramCacheKey?.bind(m); m.onBeforeCompile = (sh, r) => { f?.call(m, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', THREE.ShaderChunk.fog_fragment.replaceAll('fogDensity', `(fogDensity * ${d.dust.toFixed(1)})`)); }; m.customProgramCacheKey = () => (k ? k() : '') + '|dust' + d.dust; } // skyline: deeper in the haze than the streets
-    if (d.glow) { const f = m.onBeforeCompile, k = m.customProgramCacheKey?.bind(m); m.onBeforeCompile = (sh, r) => { f?.call(m, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n reflectedLight.indirectDiffuse *= ${(1 + d.glow).toFixed(2)}; // light that travels through the ice: its shade stays bright, whatever the hour`); }; m.customProgramCacheKey = () => (k ? k() : '') + '|glow' + d.glow; }
     m.name = 'hd_' + name; return m;
   };
 }

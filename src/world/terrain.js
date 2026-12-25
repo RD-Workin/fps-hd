@@ -7,7 +7,7 @@ import { col } from './build.js';
 
 const STAIR = { '^': [0, -1], 'v': [0, 1], '>': [1, 0], '<': [-1, 0] };
 const RISE = 0.3;
-const BRIDGES = ALT?.BRIDGES || []; // decks one can walk under: [x0, x1, z0, z1] (maps/polaire.js)
+const BRIDGES = ALT?.BRIDGES || []; // decks one can walk under: [x0, x1, z0, z1] (maps/ville.js)
 export const DECK = 0.35; // thickness of a deck
 const LEDGE = 1.6; // max floor drop players can jump up (apex 1.18 m + 0.45 step-up)
 

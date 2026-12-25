@@ -171,7 +171,7 @@ export function createWeather(ctx, { atm, night, mats, dust, noAO, bounds }) {
     // world: night.set() just rewrote the base lighting (day <-> night): take it as the new base, weather on top
     onNight(dustVisible) { dustBase = dustVisible; base = null; apply(); },
     setQuality(q, dustVisible) { quality = q; dustBase = dustVisible; apply(); },
-    roofAt, roofs() { if (!hTex) buildHeights(); return { tex: hTex, rect: U.uRoofB.value }; }, // the height map, for the snow of maps/polaire.js
+    roofAt,
     // materials that arrive later (photoreal map, hdmap.js) join the wet look; the current weather is re-applied
     addMats(list) { restore(); for (const m of list) if (m?.isMeshStandardMaterial && !wetMats.some(w => w.m === m)) wetMats.push({ m, r: m.roughness, c: m.color.clone() }); base = null; apply(); },
     update(dt) {

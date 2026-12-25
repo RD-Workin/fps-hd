@@ -27,11 +27,15 @@ export function curtain({ w, h, y0, frame, sill, lit, solid = null, shop = false
           if (isV) k = rd.y > 0.0 ? vec3(0.62) + 2.4 * step(0.72, fract(p.z * 0.55)) * step(abs(p.x - RW * 0.5), RW * 0.3) : vec3(0.26, 0.21, 0.17);
           else { vec2 s = isD ? p.xy : p.zy; float sh = cH(floor(s * vec2(${shop ? '3.6, 2.6' : '1.1, 0.9'}) ) + rid * 3.0);
             k = vec3(0.6, 0.55, 0.48) * (isD ? 1.0 : 0.8);
-            ${shop ? `float far = clamp(cPx.x * 14.0 - 0.3, 0.0, 1.0), set = cH(rid + (isD ? 21.0 : 22.0)); vec2 q = s * vec2(6.5, 2.4), qi = floor(q), qf = q - qi; // shelves of small things, or a plain wall with a picture
-              float a = cH(qi + rid * 5.0), it = step(qf.y, 0.25 + 0.6 * a) * step(0.1, qf.x) * step(qf.x, 0.55 + 0.4 * cH(qi + 31.0)) * step(0.12, qf.y) * step(0.12, a);
-              vec3 thing = mix(vec3(0.50, 0.34, 0.20), vec3(cH(qi + 41.0), cH(qi + 47.0), cH(qi + 53.0)), 0.45) * (0.3 + 0.5 * a), wood = vec3(0.30, 0.20, 0.12);
-              vec3 shelf = mix(mix(wood * 0.7, thing, it), wood * 1.5, step(qf.y, 0.12)); shelf = mix(shelf, vec3(0.27, 0.2, 0.14), far);
-              if (s.y < 2.3 && set > 0.3) k = shelf; else if (set <= 0.3) k = s.y < 1.05 ? vec3(0.2, 0.13, 0.09) : abs(s.x - 1.5) < 0.5 && abs(s.y - 1.65) < 0.32 ? vec3(0.15, 0.25, 0.3) + 0.3 * cH(rid + 2.0) : vec3(0.62, 0.45, 0.32);` : `k *= s.y < 1.05 ? 0.35 + 0.4 * sh : sh > 0.8 && s.y < 2.0 ? 0.45 : 1.0;`} }
+            ${shop ? `float far = clamp(cPx.x * 14.0 - 0.3, 0.0, 1.0); vec2 sid = vec2(floor(rid.x / 3.0), rid.y); float kind = cH(sid + 61.0), a, it; vec3 wood = vec3(0.30, 0.20, 0.12); // one shop every three panes
+              vec3 wall = kind < 0.3 ? vec3(0.5, 0.38, 0.28) : kind < 0.55 ? vec3(0.66, 0.6, 0.53) : kind < 0.78 ? vec3(0.16, 0.24, 0.23) : vec3(0.6, 0.42, 0.4); k = wall;
+              if (kind < 0.3) { vec2 q = s * vec2(6.5, 2.4), qi = floor(q), qf = q - qi; a = cH(qi + rid * 5.0); it = step(qf.y, 0.25 + 0.6 * a) * step(0.1, qf.x) * step(qf.x, 0.55 + 0.4 * cH(qi + 31.0)) * step(0.12, qf.y) * step(0.12, a); // books and boxes
+                vec3 thing = mix(vec3(0.50, 0.34, 0.20), vec3(cH(qi + 41.0), cH(qi + 47.0), cH(qi + 53.0)), 0.45) * (0.3 + 0.5 * a); if (s.y < 2.3) k = mix(mix(mix(wood * 0.7, thing, it), wood * 1.5, step(qf.y, 0.12)), vec3(0.27, 0.2, 0.14), far); }
+              else if (kind < 0.55) { vec2 q = vec2(s.x * 5.5, 0.0); float c = floor(q.x), f = fract(q.x); a = cH(vec2(c, 3.0) + rid * 5.0); float lo = 0.72 + 0.35 * cH(vec2(c, 9.0) + rid); // clothes on a rail, folded ones under
+                vec3 cloth = mix(vec3(0.5, 0.46, 0.42), vec3(cH(vec2(c, 41.0)), cH(vec2(c, 47.0)), cH(vec2(c, 53.0))), 0.55) * (0.25 + 0.6 * a); if (s.y > lo && s.y < 1.62 - 0.1 * abs(f - 0.5) && abs(f - 0.5) < 0.46) k = mix(cloth * (0.75 + 0.5 * f), vec3(0.32, 0.28, 0.26), far); if (abs(s.y - 1.66) < 0.02) k = vec3(0.1); if (s.y < 0.42) k = wood * (s.y > 0.36 ? 1.6 : 0.8); }
+              else if (kind < 0.78) { vec2 q = s * vec2(9.0, 2.6), qi = floor(q), qf = q - qi; a = cH(qi + rid * 5.0); if (s.y < 1.08) k = s.y > 1.0 ? vec3(0.75, 0.7, 0.62) : wood * (0.7 + 0.5 * step(0.5, fract(s.x * 4.0))); // café: counter, bottles, menu board
+                else if (s.y < 2.25) k = mix(mix(wall, mix(vec3(0.1, 0.22, 0.1), vec3(0.6, 0.3, 0.08), a) * (0.5 + a), step(0.25, qf.x) * step(qf.x, 0.75) * step(qf.y, 0.45 + 0.35 * a) * step(0.1, qf.y)), vec3(0.95, 0.75, 0.45), step(qf.y, 0.1)); vec2 l = vec2(fract(s.x / 0.9) * 0.9 - 0.45, s.y - 2.52); if (dot(l, l) < 0.012) k = vec3(5.0, 3.6, 2.0); }
+              else { vec2 q = s / vec2(1.0, 1.1), qi = floor(q), l = fract(q) - 0.5; a = cH(qi + rid * 5.0); if (s.y > 1.1 && s.y < 2.2 && abs(l.x) < 0.33 && abs(l.y) < 0.3) k = abs(l.x) > 0.3 || abs(l.y) > 0.27 ? vec3(0.08) : mix(vec3(0.2, 0.3, 0.42), vec3(0.75, 0.45, 0.2), a) * (0.5 + 0.8 * cH(floor(l * 9.0) + qi)); if (s.y < 0.5) k = wood; }` : `k *= s.y < 1.05 ? 0.35 + 0.4 * sh : sh > 0.8 && s.y < 2.0 ? 0.45 : 1.0;`} }
           cRoom = k * tone * (on * ${shop ? '1.0' : '0.62'} + ${shop ? '0.12' : '0.035'}) * (0.55 + 0.6 * cH(rid + 5.0)) / (1.0 + 0.10 * t);`}
           cRoom *= (1.0 - cO) * (1.0 - pow(1.0 - ri, 4.0)); }
         diffuseColor.rgb = mix(diffuseColor.rgb * ${shop ? '0.12' : far ? '0.75' : '0.55'}, ${solid ? `vec3(${solid.map(F).join()})` : 'vec3(0.10, 0.11, 0.12)'}, cO);`)
@@ -48,13 +52,16 @@ export function curtain({ w, h, y0, frame, sill, lit, solid = null, shop = false
 }
 
 export const SHOPS = ['CAFÉ DU PONT', 'LIBRAIRIE', 'PHARMACIE', 'HÔTEL AZUR', 'BOULANGERIE', 'CINÉMA LUX', 'BANQUE NOVA', 'FLEURS', 'OPTIQUE', 'PRESSE', 'MÉTRO', 'GALERIE 21'];
-const TINT = ['#ffd9a0', '#ffffff', '#7dffb0', '#ffe6bf', '#ffcf8a', '#ff6f6f', '#9fd0ff', '#ffb3d1', '#ffffff', '#ffe27a', '#8fc7ff', '#ffffff'];
+export const NAMES = [...SHOPS, 'GARE OUEST', 'GARE EST', 'GALERIE OUEST', 'GALERIE EST']; // the 16 lines of the sheet of signs
+const AW = h => new THREE.Color(h).toArray();
+export const AWNINGS = [AW(0xa3281f), AW(0x23503c), null, null, AW(0xc07a22), null, null, AW(0x9c3f63), null, AW(0x274a78), null, null]; // cloth over the window, by shop
+const TINT = ['#ffd9a0', '#ffffff', '#7dffb0', '#ffe6bf', '#ffcf8a', '#ff6f6f', '#9fd0ff', '#ffb3d1', '#ffffff', '#ffe27a', '#8fc7ff', '#ffffff', '#fff4e0', '#fff4e0', '#ffe0ae', '#ffe0ae'];
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
 const texture = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
 const FONT = '"Helvetica Neue", Arial, sans-serif';
 
 export function signSheet() { const [c, x] = canvas(1024, 2816); x.fillStyle = '#0b0c0e'; x.fillRect(0, 0, 1024, 2816); x.textAlign = 'center'; x.textBaseline = 'middle'; // 16 lines
-  SHOPS.forEach((t, i) => { x.fillStyle = TINT[i]; x.font = `${i % 3 === 1 ? '300' : 'bold'} 112px ${i % 4 === 0 ? 'Georgia, serif' : FONT}`; x.fillText(t, 512, i * 176 + 92, 960); }); return texture(c); }
+  NAMES.forEach((t, i) => { x.fillStyle = TINT[i]; x.font = `${i % 3 === 1 ? '300' : 'bold'} 112px ${i % 4 === 0 ? 'Georgia, serif' : FONT}`; x.fillText(t, 512, i * 176 + 92, 960); }); return texture(c); }
 
 // One sheet of 2048: 4 tall screens (512 x 1360), 2 motorway signs, 2 lines of running text. A poster is the middle of a tall one.
 const S = 2048, uv = (x, y, w, h) => [x / S, 1 - (y + h) / S, (x + w) / S, 1 - y / S];
