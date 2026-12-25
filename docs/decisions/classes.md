@@ -19,6 +19,7 @@ classes personnalisées qu'on peut choisir avant la partie ; pour les bots ça s
 ## Bots (botKit, src/gear/bots.js)
 - Tirage à chaque vie : 30 % grenade, 20 % collante, 25 % Claymore, 25 % rien ; flash pour tous (les escouades comptent dessus),
   puis fumigène 55 %, seringue 20 %, détecteur 13 %, balise 12 % (détecteur si on ne réapparaît pas). Pas de couteau : réservé à l'Infecté.
+- Équilibre R&D (bench 5c5) : attaque 71 % avant (92 manches), 73 % après (86).
 - Ils posent en tenant une position, ou derrière eux dans un passage de moins de 5 m. Un ennemi peut voir l'objet à temps et tirer dessus (`skill.dodge`).
 ## Tests
 `scripts/weapons/geartest.cjs [dossier]`, `scripts/weapons/loadouttest.cjs`, `scripts/menu/menutest.cjs mouse`.
