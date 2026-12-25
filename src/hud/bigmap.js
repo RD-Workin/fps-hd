@@ -79,7 +79,7 @@ export function createBigMap(ctx, root) {
     const fs = Math.max(10, Math.min(15, k * 4.2));
     // zone labels
     g.font = `600 ${fs * 0.8}px "Barlow Condensed", Rajdhani, sans-serif`; g.fillStyle = 'rgba(220, 235, 245, .6)';
-    for (const l of ctx.world?.minimap?.labels || []) if (l.x > bb.minX && l.x < bb.maxX && l.z > bb.minZ && l.z < bb.maxZ) g.fillText(String(l.text).toUpperCase(), X(l.x), Y(l.z));
+    for (const l of ctx.world?.minimap?.labels || []) if (l.x > bb.minX && l.x < bb.maxX && l.z > bb.minZ && l.z < bb.maxZ) g.fillText(String((ctx.game?.mode === 'dom' && l.place) || l.text).toUpperCase(), X(l.x), Y(l.z));
     // sites: active ones bright, others dimmed
     const active = new Set((ctx.world?.bombSites || []).map(s => s.name));
     const sites = ['ctf', 'zombie', 'ffa', 'gun', 'tdm', 'dom', 'inf'].includes(ctx.game?.mode) ? [] : (ctx.world?.allSites || ctx.world?.bombSites || []);

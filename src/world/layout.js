@@ -106,11 +106,11 @@ export const SPAWNS = ALT ? ALT.SPAWNS : {
 export const SITES = ALT ? ALT.SITES : [{ name: 'A', x: -56, z: -12, radius: 7 }, { name: 'B', x: 60, z: -6, radius: 7 }];
 
 export const LABELS = ALT ? ALT.LABELS.map(([text, x, z]) => ({ text, x, z })) : [
-  ['Port', 0, 47], ['Citadelle', 0, -46], ['Site A', -56, -18], ['Site B', 60, -12], ['Montée', -56, 38], ['Halle', -21, 35],
+  ['Port', 0, 47], ['Citadelle', 0, -46], ['Site A', -56, -18, 'Église'], ['Site B', 60, -12, 'Chantier'], ['Montée', -56, 38], ['Halle', -21, 35],
   ['Place Ronde', 2, 24], ['Rue des Filets', -34, 25], ['Cour', -58, 22], ['Café', -11, 8], ['Tunnel', 26, 17], ['Hangar', 38, 35],
   ['Entrepôt', 42, 16], ['Quai Est', 71, 34], ['Atelier', 61, 11], ['Abbaye', -34, -13], ['Médina', 2, -9], ['Corniche', 32, -10],
   ['Bastion', 50, -38], ['Jardins', -52, -42], ['Passage', -41, 3], ['Escalier', 9, 7],
-].map(([text, x, z]) => ({ text, x, z })).concat(GRAND_LABELS);
+].map(([text, x, z, place]) => ({ text, x, z, place })).concat(GRAND_LABELS); // place: name in Domination, where A and B are other places
 
 // Bot hints (x,z only; floor height via world.nav.floorAt). routes[site]: ATK spawn -> site polylines.
 export const NAV = ALT ? { ...ALT.NAV, holds: { ...ALT.NAV.holds } } : {
@@ -152,16 +152,16 @@ export const CTF = ALT ? ALT.CTF : {
   ],
 };
 
-// Domination: the three zones to hold. A and B are the bomb sites (their letters are painted on the ground and the walls),
-// C is the middle of the map, at the top of the Grand Escalier: about as far on foot from both spawns.
+// Domination: A on the port's side (left), B in the middle at the top of the Grand Escalier, C on the citadel's side (right).
+// On foot, A and C are as far from their own start (65 m) as from the other one (about 120 m), and B is halfway.
 export const DOMINATION = ALT ? ALT.DOMINATION : [
-  { name: 'A', x: -56, z: -12, radius: 7, zone: "Place de l'Église" },
-  { name: 'B', x: 60, z: -6, radius: 7, zone: 'Chantier naval' },
-  { name: 'C', x: 2, z: -3, radius: 6.5, zone: 'Médina' },
+  { name: 'A', x: -57, z: 24, radius: 7, zone: 'Cour des Pêcheurs' },
+  { name: 'B', x: 4, z: 1, radius: 6.5, zone: 'Médina' },
+  { name: 'C', x: 58, z: -32, radius: 7, zone: 'Bastion' },
 ];
-// Start of a Domination match. The citadel is closer to A and C than the quay: the port side starts in two groups, one at
-// each end of the quay, which makes the first run to the zones about as long for both teams.
+// Start of a Domination match: from the usual places the citadel would be 10 m closer to B, and it holds the high ground. So the
+// port side starts at the front of the quay and the citadel at the back of its yard.
 export const DOMINATION_STARTS = ALT ? SPAWNS : {
-  ATK: [-32, 26].flatMap(x0 => [50, 53].flatMap((z, r) => [0, 2, 4, 6, 8].map(k => ({ x: x0 + k + r, z, yaw: 0 })))),
-  DEF: SPAWNS.DEF,
+  ATK: [[44, [-16, -14, -5, -3, -1, 1, 3]], [46, [-6, -4, -2, 0, 2, 4, 6]], [48, [-5, -3, -1, 1, 3, 5]]].flatMap(([z, l]) => l.map(x => ({ x, z, yaw: 0 }))),
+  DEF: [-52, -54].flatMap((z, r) => [-24, -22, -20, -18, -16, 7, 9, 11, 13, 15].map(x => ({ x: x - r, z, yaw: Math.PI }))),
 };
