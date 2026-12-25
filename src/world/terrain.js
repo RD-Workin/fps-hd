@@ -122,10 +122,10 @@ export function buildTerrain(T, G, addSolid) {
         side = sIsA ? -1 : 1; top = Math.max(lf, s.high) + 1.0; bottom = Math.min(lf, s.low);
       }
       // on the edge of a deck the parapet stops at the deck: one walks below
-      const u = sa < 0 && sb < 0 && deck(...(side > 0 ? [i + di, j + dj] : [i, j])) ? Math.max(la, lb) - DECK : 0;
+      const u = sa < 0 && sb < 0 && deck(...(side > 0 ? [i + di, j + dj] : [i, j])) ? Math.max(la, lb) - DECK : 0, st = sa >= 0 || sb >= 0;
       // edge line: vertical edge (di=1) at x = GX0+(i+1)*CELL spanning z of row j; horizontal (dj=1) at z
-      if (di) pushSeg(`x|${i + 1}|${side}|${top}|${bottom}|${u}`, j, j + 1, { ax: 'x', line: GX0 + (i + 1) * CELL, side, top, bottom, u });
-      else pushSeg(`z|${j + 1}|${side}|${top}|${bottom}|${u}`, i, i + 1, { ax: 'z', line: GZ0 + (j + 1) * CELL, side, top, bottom, u });
+      if (di) pushSeg(`x|${i + 1}|${side}|${top}|${bottom}|${u}|${st}`, j, j + 1, { st, ax: 'x', line: GX0 + (i + 1) * CELL, side, top, bottom, u });
+      else pushSeg(`z|${j + 1}|${side}|${top}|${bottom}|${u}|${st}`, i, i + 1, { st, ax: 'z', line: GZ0 + (j + 1) * CELL, side, top, bottom, u });
     }
   }
   const TH = 0.4;
@@ -138,7 +138,7 @@ export function buildTerrain(T, G, addSolid) {
       const box = data.ax === 'x' ? [p0, data.u, t0, p1, data.top, t1] : [t0, data.u, p0, t1, data.top, p1];
       G.stone.box(box[0], Math.max(0, data.bottom - 0.2), box[2], box[3], box[4], box[5], stoneC, 'ny', 1.4);
       G.stone.box(box[0] - 0.05, box[4], box[2] - 0.05, box[3] + 0.05, box[4] + 0.1, box[5] + 0.05, capC, 'ny', 1.4);
-      addSolid(new THREE.Box3(new THREE.Vector3(box[0], box[1], box[2]), new THREE.Vector3(box[3], box[4] + 0.1, box[5])), 'concrete', {});
+      addSolid(new THREE.Box3(new THREE.Vector3(box[0], box[1], box[2]), new THREE.Vector3(box[3], box[4] + 0.1, box[5])), 'concrete', { parapet: true, stair: data.st });
     }
   }
   // ledges: nav-only blockers + a worn stone lip on the upper edge (visual only)

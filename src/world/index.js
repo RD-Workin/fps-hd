@@ -17,6 +17,7 @@ import { buildStoreys, storeyFloorAt, HOUSE_HOLDS } from './storeys.js';
 import { createBreakables } from './breakables.js';
 import { createNight } from './night.js';
 import { createWeather } from './weather.js';
+import { buildSnowfall } from './snowfall.js';
 import { createDebris } from './debris.js';
 import { loadScans, HD_NEED } from './scans.js';
 import { hdEnabled, loadHDMap, hdMaterials, DETAIL } from './hdmap.js';
@@ -135,7 +136,7 @@ export function createWorld(ctx) {
   const atm = buildAtmosphere(ctx);
   if (other?.hazeSky) scene.add(other.hazeSky(scene.fog));
   if (ALT) atm.fitShadow(BOUNDS.minX, BOUNDS.maxX, BOUNDS.minZ, BOUNDS.maxZ);
-  const dust = buildDust(scene, uTime);
+  const dust = other?.snowfall ? new THREE.Group() : buildDust(scene, uTime); // no warm motes in the snow
   noAO.push(atm.sky, dust);
   const post = buildComposer(ctx, { noAO });
   const night = createNight(ctx, { atm, dust, post, glowMat: MAT.glow, lights: K.lights, floorAt: T.floorAt, noAO });
@@ -144,6 +145,7 @@ export function createWorld(ctx) {
   const debris = createDebris(ctx, { navColliders, floorAt: T.floorAt, Tx, bounds: BOUNDS, none: !!ALT, avoid: [...SPAWNS.ATK, ...SPAWNS.DEF, ...Object.values(INSERTIONS).flat(), ...Object.values(POSTS).flat(), ...ALL_SITES, ...Object.values(CTF.bases).map(([x, z]) => ({ x, z })), ...NAV.chokes.map(([x, z]) => ({ x, z })), ...Object.values(NAV.routes).flat(2).map(([x, z]) => ({ x, z }))].filter(Boolean), breakables });
   // weather (rain / storm / fog) over the day or night lighting: weather.js
   const weather = createWeather(ctx, { atm, night, mats: [MAT.plaster, MAT.stone, MAT.concrete, MAT.roof, MAT.wood, MAT.metal, MAT.paint, groundMat], dust, noAO, bounds: BOUNDS });
+  if (other?.snowfall) noAO.push(buildSnowfall(scene, uTime, weather.roofs));
 
   // ---------- shadows: static map cached; dynamic casters (soldiers, bomb) composited over it at a capped rate on HIGH ----------
   // The world (~700 k shadow triangles) is rendered into the 4096 map ONCE (and on quality change). On HIGH, every 2nd
@@ -200,18 +202,18 @@ export function createWorld(ctx) {
   if (other) hdLoad = loadOther().catch(e => console.warn('[world] map look incomplete', e));
   // the other map: scans on its surfaces, its few props, debris and wall marks, then what bullets and eyes meet
   async function loadOther() {
-    if (!other.props) { await null; world.shots = buildShots({ scene, physics, camera: ctx.camera, debris, breakables }); return; } // plain boxes: nothing to load (await: `world` is only made below)
     const mask = buildGroundMask({ bounds: { minX: BOUNDS.minX - 1, maxX: BOUNDS.maxX + 1, minZ: BOUNDS.minZ - 1, maxZ: BOUNDS.maxZ + 1 }, colliders: navColliders, floorAt: T.floorAt });
     gMask = mask; DETAIL.tex.value = mask.texture; DETAIL.rect.value.copy(mask.rect);
-    const material = hdMaterials(renderer, { puddles: 0.25 }), P = createHDProps();
-    for (const [n, x, y, z, o] of other.props) P.add(n, x, y, z, o);
-    P.scatter(other.lines); P.smokes.push(...other.smokes);
-    const [props, mats] = await Promise.all([P.load({ scene, renderer, file: './assets/world/ruins/props.glb', port: false }), Promise.all(Object.keys(other.bare).map(async n => [other.bare[n], await material(n)]))]);
+    const material = hdMaterials(renderer, { puddles: 0.25 }), P = other.props ? createHDProps() : null; // no props: a look made of its own geometry only
+    if (P) { for (const [n, x, y, z, o] of other.props) P.add(n, x, y, z, o); P.scatter(other.lines); P.smokes.push(...other.smokes); }
+    const [props, mats] = await Promise.all([P?.load({ scene, renderer, file: './assets/world/ruins/props.glb', port: false }), Promise.all(Object.keys(other.bare).map(async n => [other.bare[n], await material(n)]))]);
     const swap = new Map(mats); for (const [, m] of mats) m.vertexColors = true;
     scene.traverse(o => { if (o.isMesh && swap.has(o.material)) o.material = swap.get(o.material); });
+    if (P) {
     const d = await createHDDetail({ renderer, mask, levelAt: T.levelCell, bounds: BOUNDS, feet: props.userData.feet, marks: other.decals, amount: 1.6 });
     hdProps = props; hdDetail = d; scene.add(d.group); noAO.push(props, ...d.noAO); weather.addMats([...swap.values(), ...d.mats]);
     console.log('[world] map look', JSON.stringify({ props: props.userData.count, ...d.stats }));
+    } else weather.addMats([...swap.values()]);
     SH.reset(); shadowDirty = true;
     world.shots = buildShots({ scene, physics, camera: ctx.camera, debris, breakables });
     if (!ctx.loading) return world.prewarm();

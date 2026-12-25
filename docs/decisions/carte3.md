@@ -1,7 +1,7 @@
 # Station polaire (carte 3) : décisions
 
 Carte moyenne, 120 × 80 m, 20 à 32 joueurs (40 au plus), pour les cinq modes de Ville en ruine. Plan « Les deux rives » et thème
-validés par le joueur (25/12/2026) parmi six maquettes. Une étape à la fois : 1 version simple (faite), 2 thème et un lieu témoin,
+validés par le joueur (25/12/2026) parmi six maquettes. Une étape à la fois : 1 version simple (faite), 2 thème et un lieu témoin (faite),
 3 modèles partout, 4 objectifs (Domination et Recherche & Destruction jouables dès l'étape 1, à régler), 5 bots.
 
 ## Plan (`src/world/maps/polaire.js`)
@@ -29,3 +29,13 @@ validés par le joueur (25/12/2026) parmi six maquettes. Une étape à la fois :
 - `shots.cjs` : 0 % de mur invisible, 0 % de tir à travers le décor. `stuck.cjs` : 0 bot bloqué en Match à mort, bombe et Domination.
 - Bots seuls, Match à mort : 24 à 29 éliminations par minute en 10 c 10, 39 en 16 c 16 ; crevasse 6 % du temps.
 - Réapparitions en vue d'un ennemi (150 s) : 1 sur 56 en 10 c 10, 0 sur 96 en 16 c 16.
+
+## Décor de l'étape 2
+- `maps/polarlook.js` construit tout au chargement à partir de la grille : chaque face de mur visible devient de la glace (rives,
+  falaises, rochers) ou une façade (bâtiments). Les boîtes qui arrêtent les pieds n'ont pas bougé ; la glace dessinée reste à moins
+  de 25 cm d'elles à hauteur d'homme, et la neige soufflée au pied des murs n'arrive qu'à la cheville.
+- Garde-corps ajourés : on voit et on tire entre les barres. La plus longue ligne de vue passe ainsi de 74 à 115 m, 95 % restent sous 29 m.
+- Cinq matières générées (`scripts/gfx/polaire/textures.py`, 500 Ko), presque blanches : la couleur vient des sommets.
+- Neige qui tombe (`world/snowfall.js`) : un seul appel de dessin, rien sous les ponts ni dans les Halles.
+- Charge par image (16 vues) : 116 appels et 494 000 triangles en médiane, contre 166 et 745 000 sur Ville en ruine.
+- La pluie et l'orage du menu tombent encore en pluie sur cette carte.
