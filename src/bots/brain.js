@@ -167,7 +167,7 @@ export class Brain {
     if (!P.siteChosen && from && game.phase === 'live') {
       P.siteChosen = true;
       const by = [...this.sites()].sort((a, b) => hd(from, a.center) - hd(from, b.center));
-      if (by.length) P.site = (by.length > 1 && Math.random() < 0.3 && hd(from, by[1].center) < hd(from, by[0].center) * 1.6 ? by[1] : by[0]).name;
+      if (by.length) P.site = (by.length > 1 && Math.random() < (this.ctx.world?.nav?.second ?? 0.3) && hd(from, by[1].center) < hd(from, by[0].center) * 1.6 ? by[1] : by[0]).name;
     }
     // bomb picked up again far from the planned site: the closest one is now the target if it saves a lot of ground
     if (carrier && carrier !== P.lastCarrier) {

@@ -57,3 +57,9 @@ Le thème polaire ne plaît pas : le plan « Les deux rives » est rhabillé en 
 - Façades (`villemats.js`) : des boîtes simples et un shader (vitres, cadres, pièces éclairées calculées depuis le regard). 140 000 triangles pour la carte, contre 314 000 pour la station polaire. Quatre sortes de boutiques, sans texture ni géométrie.
 - Les immeubles côté soleil restent bas pour que la lumière entre ; les balles et les regards traversent le verre des garde-corps et les feuilles, pas les haies.
 - Nuit propre à la carte (`NIGHT`) : une ville n'est jamais tout à fait noire.
+
+### Objectifs et bots (25 décembre 2026)
+- Domination : A et C passent des galeries aux passerelles nord et sud, à égale distance des deux gares. Avant, chaque équipe gardait la zone de son côté (96 % du temps) ; maintenant les trois zones changent de camp (A prise 6 fois, B 6 fois et C 7 fois en 500 s à 10 contre 10).
+- R&D : sites inchangés. Les défenseurs mouraient au bord de la terrasse, vus à travers le verre : garde-corps plein à cet étage, haie haute côté ouest, postes reculés, milieu tenu depuis la rive est. L'attaque gagne 22 manches sur 37 en 10 contre 10 (68 % sur les premières mesures) ; Port-Cassis 4 sur 8, Ville en ruine 5 sur 8.
+- Essayé puis écarté : le site B dans l'avenue est (l'attaque gagne 13 manches sur 15).
+- `NAV.second` : part des attaques vers le site le plus éloigné (0,5 ici, 0,3 ailleurs).

@@ -46,7 +46,7 @@ export function buildCity(T, ALT, addSolid) {
   for (const [a, c, stair] of rails) {
     const ax = c.x - a.x > c.z - a.z, L = c.y - 1.1, mid = ax ? (a.z + c.z) / 2 : (a.x + c.x) / 2, f = { ax: ax ? 'x' : 'z', p: mid, d: 1 }, u0 = ax ? a.x : a.z, u1 = ax ? c.x : c.z, n = Math.max(1, Math.round((u1 - u0) / 1.5));
     if (stair) { box('beton', a.x, 0, a.z, c.x, L, c.z, CONCRETE, 'ny'); }
-    fbox('steel', f, u0, u1, L, L + 0.1, -0.06, 0.06, sh(STEEL, 0.55), 'ny'); fbox('glass', f, u0, u1, L + 0.1, L + 1.0, -0.008, 0.008, W, 'ny py');
+    fbox('steel', f, u0, u1, L, L + 0.1, -0.06, 0.06, sh(STEEL, 0.55), 'ny'); if (L > 5 && !stair) fbox('panel', f, u0, u1, L + 0.1, L + 1.0, -0.05, 0.05, WHITE, 'ny'); /* a Terrasse overlooks everything: its edge hides who crouches there */ else fbox('glass', f, u0, u1, L + 0.1, L + 1.0, -0.008, 0.008, W, 'ny py');
     fbox('rail', f, u0, u1, L + 1.04, L + 1.1, -0.045, 0.045, STEEL); fbox('led', f, u0 + 0.02, u1 - 0.02, L + 1.022, L + 1.04, -0.02, 0.02, W);
     for (let i = 0; i <= n; i++) { const u = clamp(u0 + (u1 - u0) * i / n, u0 + 0.02, u1 - 0.02); fbox('rail', f, u - 0.02, u + 0.02, L, L + 1.05, -0.035, 0.035, sh(STEEL, 0.8), 'ny py'); }
   }
@@ -309,8 +309,11 @@ export function buildCity(T, ALT, addSolid) {
     ecrans: lit(screens, 0.95), enseignes: lit(names, 1.3), feuilles: { map: leaves, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.8 } };
   const CURTAINS = { verre: { w: 1.5, h: FLOOR, y0: FLOOR0, frame: 0.03, sill: 0.55, lit: 0.42 }, trame: { w: 1.5, h: FLOOR, y0: FLOOR0, frame: 0.05, sill: 0.8, lit: 0.36, solid: [0.72, 0.68, 0.62] }, bande: { w: 3, h: FLOOR, y0: FLOOR0, frame: 0.03, sill: 1.05, lit: 0.4, solid: [0.78, 0.77, 0.74] }, vitrine: { w: 3, h: 3, y0: 3, frame: 0, sill: 0, lit: 0.93, shop: true }, loin: { w: 3, h: 3.6, y0: 0, frame: 0.12, sill: 1.1, lit: 0.3, far: true } };
   const meshes = [], bare = {}, clear = [];
-  for (const k in G) { const m0 = CURTAINS[k] ? curtain(CURTAINS[k]) : new THREE.MeshStandardMaterial({ vertexColors: !PLAIN[k]?.map || k === 'feuilles', roughness: 0.85, ...(PLAIN[k] || {}) }); m0.name = 'ville_' + k; if (SCANS.includes(k)) bare[k] = m0;
-    const m = G[k].mesh(m0, { cast: !['loin', 'glass', 'led', 'rouge', 'ecrans', 'enseignes', 'paint', 'cadran', 'vitrine', 'vert', 'lampions', 'cables'].includes(k), receive: k !== 'loin' }); m.name = 'map_' + k; m.userData.static = true; meshes.push(m); if (k === 'glass') clear.push(m); }
+  for (const k in G) { const m0 = CURTAINS[k] ? curtain(CURTAINS[k]) : new THREE.MeshStandardMaterial({ vertexColors: !PLAIN[k]?.map || k === 'feuilles', roughness: 0.85, ...(PLAIN[k] || {}) }); m0.name = 'ville_' + k;
+    if (k === 'feuilles') m0.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')); }; // both sides of a leaf are lit as the crown is
+    if (SCANS.includes(k)) bare[k] = m0;
+    const m = G[k].mesh(m0, { cast: !['loin', 'glass', 'led', 'rouge', 'ecrans', 'enseignes', 'paint', 'cadran', 'vitrine', 'vert', 'lampions', 'cables'].includes(k), receive: k !== 'loin' }); m.name = 'map_' + k; m.userData.static = true; meshes.push(m); if (k === 'glass' || k === 'feuilles') clear.push(m); // the ambient occlusion pass would take a card of leaves for a full square
+    }
   return { meshes, bare, bulbs, lights, clear, puddles: 0.55, hazeSky: haze };
 }
 
