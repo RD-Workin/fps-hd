@@ -66,10 +66,10 @@ const out = process.argv[2] === '-' ? '' : process.argv[2];
       await p.waitForTimeout(500); await p.screenshot({ path: `${out}/${name}.png` });
     };
     await p.evaluate(() => { const c = window.__ctx; c.game.setMode('dom'); c.game.setTeamSizes(9, 10); c.game.setDomSettings({ score: 500 }); c.game.restart(); });
-    await step(30 * 45, true); await shot('2_place_eglise', 'A', [7, 12]); await shot('3_medina', 'C', [1, 14]); await shot('4_chantier', 'B', [-11, 3]);
-    await step(30 * 40, true); await shot('5_dans_la_zone', 'C', [2, 2], [0, -20]);
-    await p.keyboard.press('n'); await p.keyboard.press('n'); await shot('6_carte', 'C', [3, 3]); await p.keyboard.press('n');
-    await p.evaluate(() => { const c = window.__ctx; Object.defineProperty(c.input, 'scoreboard', { get: () => true, configurable: true }); }); await shot('7_scores', 'C', [3, 3]);
+    await step(30 * 45, true); await shot('2_cour', 'A', [8, 6]); await shot('3_medina', 'B', [-1, -12]); await shot('4_bastion', 'C', [-12, 2]);
+    await step(30 * 40, true); await shot('5_dans_la_zone', 'B', [2, 2], [0, -20]);
+    await p.keyboard.press('n'); await p.keyboard.press('n'); await shot('6_carte', 'B', [3, 3]); await p.keyboard.press('n');
+    await p.evaluate(() => { const c = window.__ctx; Object.defineProperty(c.input, 'scoreboard', { get: () => true, configurable: true }); }); await shot('7_scores', 'B', [3, 3]);
   }
   console.log(fails ? fails + ' FAILED' : 'all good', errs.length ? 'errors: ' + [...new Set(errs)].slice(0, 5).join('\n') : ''); await b.close(); process.exit(fails || errs.length ? 1 : 0);
 })();

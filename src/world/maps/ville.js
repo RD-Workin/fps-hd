@@ -75,8 +75,8 @@ export const CITY = {
 
   HIGH: 5, // posts above that height overlook a site: the Terrasses, not the banks
   GX0, GZ0, GW, GH, BOUNDS, CARVES, BRIDGES, WALLS, COVERS, SPAWNS, LABELS,
-  // B turns around the screen tower, on the deck of the Grand pont (y: the middle is inside the tower, without a floor)
-  DOMINATION: [{ name: 'A', x: 0, z: -31, y: 3, radius: 5, zone: 'Pont nord' }, { name: 'B', x: 0, z: 0, y: 3, radius: 7, zone: 'Grand pont' }, { name: 'C', x: 0, z: 31, y: 3, radius: 5, zone: 'Pont sud' }],
+  // A and C are each in the avenue of one side, at opposite corners of the map. B turns around the screen tower, on the deck of the Grand pont (y: the middle is inside the tower, without a floor)
+  DOMINATION: [{ name: 'A', x: -34, z: 25, radius: 6, zone: 'Avenue sud' }, { name: 'B', x: 0, z: 0, y: 3, radius: 7, zone: 'Grand pont' }, { name: 'C', x: 34, z: -25, radius: 6, zone: 'Avenue nord' }],
   // both sites on the defenders' side: 35 and 50 m from their base, 92 and 87 m for the attackers. marks: see maps/ruins.js
   SITES: [
     { name: 'A', x: 31, z: 7, radius: 5, zone: 'Galerie est', marks: [[32.4, 3, 7.2, 2.6, 'up'], [32, 5, 10, 1.8, '-z'], [26.4, 5, 4.15, 1.6, '+z']] },

@@ -7,6 +7,10 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const NEAR = 16;       // m outside the ring: from here on the bot plays the zone instead of travelling
 const INSIDE = 3;      // bots standing in the ring to take a zone (more would not go faster)
 const STICKY = 30;     // m: how much closer another zone must be for a bot to change
+const RAID = 90;       // m: same, for a bot sent to the zone his team is after; or he would drop it for the zones he walks past
+const FAR = 0.15;      // weight of the distance when a team picks its target: more, and nobody ever goes for the zone next to the enemy's start
+const AROUND = 14;     // m outside a ring: a bot on its way to another zone rather goes round
+const PACE = 0.45;     // s per metre (straight line) to reach a zone through the streets, fights on the way included
 const PLAYER = 12;     // m outside the ring: the human player counts as one of those holding or taking the zone
 
 export class ZonePlay {
@@ -47,10 +51,10 @@ export class ZonePlay {
     let left = bots.length - state.reduce((n, s) => n + s.n, 0);
     for (const s of [...state].sort((a, b) => b.rest - a.rest)) if (left-- > 0) s.n++;
     // closest pairs first; a bot counts as closer to the zone it already has
-    const pairs = [];
+    const A = this.aim.get(team), after = A && this.brain.ctx.time < A.until ? A.zone : null, pairs = [];
     for (const b of bots) for (const s of state) {
       const j = this.job.get(b), kept = j && j.at === b.spawnedAt && j.zone === s.z;
-      pairs.push({ b, s, d: hd(b.position, s.z.center) - (kept ? STICKY : 0) });
+      pairs.push({ b, s, d: hd(b.position, s.z.center) - (kept ? (s.z === after && !s.mine ? RAID : STICKY) : 0) });
     }
     pairs.sort((a, b) => a.d - b.d);
     const done = new Set();
@@ -62,13 +66,13 @@ export class ZonePlay {
     }
   }
 
-  // zone the team concentrates on, kept 35-50 s: close, nobody holding it yet or few enemies seen on it
+  // zone the team concentrates on, kept long enough to walk there and fight for it: close, nobody holding it yet or few enemies seen on it
   target(goals, team) {
     const t = this.brain.ctx.time, A = this.aim.get(team), kept = A && t < A.until && goals.find(s => s.z === A.zone);
     if (kept) return kept;
-    const cost = new Map(goals.map(s => [s, s.d * 0.5 + s.near.length * 8 - (s.z.owner ? 0 : 20) + (A?.zone === s.z ? 25 : 0) + rand(0, 30)])); // not the same one again after a failure
+    const cost = new Map(goals.map(s => [s, s.d * FAR + s.near.length * 8 - (s.z.owner ? 0 : 20) + (A?.zone === s.z ? 25 : 0) + rand(0, 45)])); // not the same one again after a failure
     const best = goals.reduce((a, b) => (cost.get(b) < cost.get(a) ? b : a));
-    this.aim.set(team, { zone: best.z, until: t + rand(35, 50) }); return best;
+    this.aim.set(team, { zone: best.z, until: t + rand(20, 35) + best.d * PACE }); return best;
   }
 
   // street by street towards the zone, by a way few team-mates are already using
@@ -82,6 +86,8 @@ export class ZonePlay {
     if (!r || r.i >= r.way.length) {
       const load = new Uint8Array(lanes.zones.length);
       for (const o of mates) { const q = o !== b && this.trips.get(o); if (q) for (let i = q.i; i < q.way.length; i++) load[q.way[i]]++; }
+      // round the other zones: whoever is sent to the far one would otherwise stop and fight in the middle of the map
+      for (const o of ctx.game.zones) if (o !== zone) lanes.zones.forEach((q, k) => { if (hd(q, o.center) < o.radius + AROUND) load[k] += 3; });
       const from = lanes.zoneAt(b.position), way = lanes.route(from, lanes.zoneAt(zone.center), load);
       r = { way: way?.length ? way : [from], i: 0, end: { x: zone.center.x, z: zone.center.z } };
       lanes.aim(r, t); this.trips.set(b, r);

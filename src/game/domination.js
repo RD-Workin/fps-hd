@@ -38,7 +38,7 @@ export function createDomination(ctx, sd, options = {}) {
   function spawnBias(a, c) {
     let own = Infinity, other = Infinity;
     for (const z of zones) { const d = hd(z.center, c); if (z.owner === a.team && ctx.time > z.alertAt) own = Math.min(own, d); else other = Math.min(other, d); }
-    return (own < Infinity ? -Math.max(0, own - 35) * 0.5 : 0) - Math.max(0, 40 - other) * 1.2;
+    return (own < Infinity ? -Math.max(0, own - 60) * 0.5 : 0) - Math.max(0, 40 - other) * 1.2;
   }
 
   function reward(z, team, points, stat) {

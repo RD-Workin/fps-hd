@@ -65,7 +65,7 @@ export function createWorld(ctx) {
   };
   const TILE = { plaster: 4, stone: 1.4, concrete: 4, corr: 2.4, roof: 2, metal: 1, paint: 1.5, hull: 3, wood: 1.2, bark: 1, leaf: 1, cloth: 1, frond: 1, facade: 1, decal: 1, glow: 1, glass: 1 };
   const G = {}; for (const k in MAT) G[k] = new Geo(TILE[k]);
-  G.groundTop = new Geo(2.4);
+  G.groundTop = new Geo(2.4); G.letters = new Geo(1);
 
   // ---------- colliders: physics + nav (heights relative to the local floor) ----------
   const T = createTerrain();
@@ -108,9 +108,10 @@ export function createWorld(ctx) {
   const groundMat = groundMaterial(Tx, groundMask(T, navColliders, GB), GB);
   if (other) { scene.add(...other.meshes); const b = other.bulbs.mesh(MAT.glow, { cast: false }); b.name = 'world_glow'; scene.add(b); K.lights.push(...other.lights); }
   if (ALT) for (const p of ALT.NAV.posts) { const y = T.floorAt(p.x, p.z) ?? 0; if (y > (ALT.HIGH ?? 2.8)) HOUSE_HOLDS.push({ x: p.x, z: p.z, y, high: true }); } // windows of the Galerie: a defender watches the site from there
-  const siteMarks = other ? buildSiteMarks(ALL_SITES, MAT.decal) : null; if (siteMarks) { scene.add(siteMarks); noAO.push(siteMarks); }
+  // painted letters of the bomb sites. Domination gives A and B to other places, so they are hidden there
+  const siteMarks = other ? buildSiteMarks(ALL_SITES, MAT.decal) : G.letters.mesh(MAT.decal, { cast: false }); siteMarks.name = 'site_marks'; siteMarks.renderOrder = 1; scene.add(siteMarks); noAO.push(siteMarks);
   for (const k in G) {
-    if (!G[k].p.length) continue;
+    if (!G[k].p.length || k === 'letters') continue;
     const m = G[k].mesh(k === 'groundTop' ? groundMat : MAT[k], { cast: k !== 'decal' && k !== 'glow' && k !== 'groundTop', receive: true });
     m.name = 'world_' + k; m.userData.static = true; scene.add(m);
     if (k === 'decal') { m.renderOrder = 1; noAO.push(m); }
@@ -328,7 +329,7 @@ export function createWorld(ctx) {
       return gMask && gMask.at(p.x, p.z) < 0.5 ? 'dirt' : 'concrete';
     },
     update(dt) {
-      if (siteMarks) siteMarks.visible = ctx.game?.mode === 'sd';
+      siteMarks.visible = other ? ctx.game?.mode === 'sd' : ctx.game?.mode !== 'dom';
       night.update(dt);
       weather.update(dt);
       hdProps?.userData.update?.(ctx.camera.position, dt);

@@ -106,12 +106,13 @@ export function createKit(G, Tx, T, physics, addSolid, scene) {
     for (const zz of [-2.7, -1.5, 2.8]) for (const s of [-1, 1]) tyre(x + s * 1.02, 0.52, z + zz, R, 0.52, 0.38);
     solid(x - 1.25, 0, z - 3.8, x + 1.25, 3.2, z + 1.5, 'metal'); solid(x - 1.2, 0, z + 1.5, x + 1.2, 2.6, z + 3.8, 'metal');
   };
+  const sheet = reg => (reg === DECAL.A || reg === DECAL.B ? G.letters : G.decal); // letters of the bomb sites: a mesh of their own, hidden in Domination
   const decal = (reg, x, z, w, h, ang = 0, c = W) => { // ground decal; ang rotates the decal's "up" from -z
     const ux = Math.sin(ang), uz = -Math.cos(ang), rx = -uz, rz = ux, y = 0.015;
     const P = (a, b) => [x + rx * a * w / 2 + ux * b * h / 2, y, z + rz * a * w / 2 + uz * b * h / 2];
-    G.decal.quad(P(-1, -1), P(1, -1), P(1, 1), P(-1, 1), [0, 1, 0], decalUV(reg), c);
+    sheet(reg).quad(P(-1, -1), P(1, -1), P(1, 1), P(-1, 1), [0, 1, 0], decalUV(reg), c);
   };
-  const wallDecal = (reg, ax, s, p, t, y, w, h, c = W) => faceQuad(G.decal, { ax, s, p }, t - w / 2, t + w / 2, y, y + h, 0.04, decalUV(reg), c);
+  const wallDecal = (reg, ax, s, p, t, y, w, h, c = W) => faceQuad(sheet(reg), { ax, s, p }, t - w / 2, t + w / 2, y, y + h, 0.04, decalUV(reg), c);
   const lamp = (x, z, ang) => {
     G.metal.add(new THREE.CylinderGeometry(0.07, 0.1, 4.2, 8), mat4(x, 2.1, z), col(0x2b2d2e));
     const ax = Math.sin(ang) * 0.6, az = Math.cos(ang) * 0.6;
