@@ -28,9 +28,9 @@ export const WEAPONS = {
   },
 };
 // Knife (Infecté, game/infected.js): one blow kills. No ammo, no aim, no reload.
-export const MELEE = { dmg: 400, reach: 2.2, cone: 0.72, hitAt: 0.07, hitEnd: 0.24, swing: 0.42, lunge: 3.6, lungeSpeed: 8.5 }; // m, cos of the half angle, s; lunge: step towards somebody just out of reach
+export const MELEE = { dmg: 400, reach: 1.3, cone: 0.72, hitAt: 0.07, hitEnd: 0.24, swing: 0.42, every: 1 }; // m from the eyes to the body (1.6 m between two players), cos of the half angle, s; every: s between two blows
 WEAPONS.knife = {
-  id: 'knife', name: 'Couteau', label: 'CORPS À CORPS', blurb: 'Un coup suffit', melee: true, model: 'knife', magSize: 1, reserve: 0, maxReserve: 0, loot: 0, interval: 0.55, auto: false, dmg: MELEE.dmg, headMult: 1,
+  id: 'knife', name: 'Couteau', label: 'CORPS À CORPS', blurb: 'Un coup suffit', melee: true, model: 'knife', magSize: 1, reserve: 0, maxReserve: 0, loot: 0, interval: MELEE.every, auto: false, dmg: MELEE.dmg, headMult: 1,
   base: [0.2, -0.13, -0.42], brot: [-0.62, 0.32, 0.28], palm: [0, -0.045, -0.2], magHand: [0, -0.1, 0.1], adsFov: 75, run: 1.1,
   spread: { base: 0.004, move: 0, air: 0, bloom: 0, recover: 1, ads: 0 }, feel: { draw: 0.32, bob: 1.5, sway: 1.3, tilt: 1.6 },
 };
@@ -346,9 +346,6 @@ export function createWeapon(ctx) {
     slash() {
       swingT = 0; swingSide = -swingSide; struck = false; player.protectedUntil = 0;
       events.emit('weapon:melee', { actor: player });
-      if (this.meleeTarget(MELEE.reach)) return;
-      const t = this.meleeTarget(MELEE.lunge, 0.94); if (!t || !player.onGround) return;
-      _v.subVectors(t.position, player.position).setY(0).normalize().multiplyScalar(MELEE.lungeSpeed); player.velocity.x = _v.x; player.velocity.z = _v.z;
     },
     meleeTarget(reach, cone = MELEE.cone) {
       player.getEyePosition(_o); player.getForward(_d); let best = null, bd = reach;
@@ -372,7 +369,7 @@ export function createWeapon(ctx) {
       }
       if (swingT < 0.14) return; // the wall only if nobody turned up
       struck = true; ctx.beacons?.hit(_o, _d, MELEE.reach, player);
-      const w = ctx.physics.raycast(_o, _d, 1.7); if (!w) return;
+      const w = ctx.physics.raycast(_o, _d, MELEE.reach); if (!w) return;
       ctx.effects?.impact?.(w.point, w.normal, w.collider?.material || 'concrete'); events.emit('weapon:impact', { collider: w.collider, point: w.point, dmg: 60, by: player }); events.emit('knife:stick', { pos: w.point.clone() });
     },
     fire() {

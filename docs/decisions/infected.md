@@ -16,6 +16,7 @@
 - `weaponFor`, `grenadeKit`, `revealed(a, viewer)` (cartes), `last`, `gun`, `first`. Événements `inf:turned`, `inf:knife`, `inf:last`.
 - Retour : la balise d'abord, sinon hors de vue et à environ 38 m d'un survivant (`COME_BACK`).
 - Couteau : `MELEE` (weapon/index.js) pour le joueur, `BLOW` (bots/bot.js) pour les bots. `actor.melee` = couteau en main.
+  Portée 1,6 m d'un corps à l'autre, sans bond en avant, et 1 s entre deux coups, touché ou non (Romain), pour le joueur comme pour les bots.
 ## Bots
 - Infectés : la position de tous les survivants est connue en permanence. Chacun chasse le plus proche, réparti s'il y a déjà du monde, court en
   zigzag, pose sa balise à 10-26 m hors de vue, lance son couteau à 5-22 m ou sur quelqu'un de perché, puis va le reprendre.

@@ -53,13 +53,15 @@ const { chromium } = require('playwright'), fs = require('fs');
     ok('player infected: knife, throwing knife, beacon', r.alive && r.team === 'DEF' && r.w === 'knife' && r.kit.knife === 1 && r.kit.beacon === 1 && r.melee && r.us === 3 && /infectés/.test(r.t), r);
 
     // --- the knife
-    r = await ev(() => { const c = __ctx, d = open(12), f = c.actors.find(a => a.team === 'ATK' && a.alive); ahead(f, 4, d); step(30); const h = f.health; click(true); step(1); click(false); step(20); return { far: f.health === h, name: f.name }; });
+    r = await ev(() => { const c = __ctx, d = open(12), f = c.actors.find(a => a.team === 'ATK' && a.alive); ahead(f, 2.1, d); step(30); const h = f.health; click(true); step(1); click(false); step(20); return { far: f.health === h, name: f.name }; });
     ok('out of reach: nothing', r.far, r); await shot('4_couteau');
-    r = await ev(() => { const c = __ctx, d = open(12), f = c.actors.find(a => a.team === 'ATK' && a.alive); ahead(f, 1.6, d); step(20); let w; const off = c.events.on('actor:killed', e => { w = e.weapon; }); click(true); step(4); click(false); window.__v = f; step(1); off?.(); return { alive: f.alive, w }; });
+    r = await ev(() => { const c = __ctx, d = open(12), f = c.actors.find(a => a.team === 'ATK' && a.alive); step(20); ahead(f, 1.3, d); step(1); let w; const off = c.events.on('actor:killed', e => { w = e.weapon; }); click(true); step(4); click(false); window.__v = f; step(1); off?.(); return { alive: f.alive, w }; });
     ok('one blow kills', !r.alive && r.w === 'knife', r); await shot('5_coup');
+    r = await ev(() => { const c = __ctx; step(60); let n = 0; const off = c.events.on('weapon:melee', () => n++); for (let i = 0; i < 90; i++) { click(true); step(1); click(false); } off?.(); return n; });
+    ok('one blow a second, however fast the clicks', r === 3, r);
     r = await ev(() => { const c = __ctx, d = open(12); step(150); const f = c.actors.find(a => a.team === 'ATK' && a.alive);
       // a wall between them: found by walking to one
-      const s = c.world.spawns.ATK.concat(c.world.spawns.DEF); for (const o of s) for (let k = 0; k < 32; k++) { const a = k * Math.PI / 16, q = V3(-Math.sin(a), 0, -Math.cos(a)), y = ground(o.pos); if (y == null) continue; const h = c.physics.raycast(o.pos.clone().setY(y + 1.6), q, 20), l = c.physics.raycast(o.pos.clone().setY(y + 0.9), q, 20); if (!h || !l || Math.abs(h.distance - l.distance) > 0.05 || h.distance < 1.5) continue; const at = o.pos.clone().addScaledVector(q, h.distance - 0.6).setY(y); c.player.position.copy(at); c.player.velocity.set(0, 0, 0); c.player.yaw = a; c.player.pitch = 0; ahead(f, 1.6, q); step(1); c.player.position.copy(at); f.protectedUntil = 0; click(true); step(12); click(false); return { alive: f.alive }; } return { none: 1 }; });
+      const s = c.world.spawns.ATK.concat(c.world.spawns.DEF); for (const o of s) for (let k = 0; k < 32; k++) { const a = k * Math.PI / 16, q = V3(-Math.sin(a), 0, -Math.cos(a)), y = ground(o.pos); if (y == null) continue; const h = c.physics.raycast(o.pos.clone().setY(y + 1.6), q, 20), l = c.physics.raycast(o.pos.clone().setY(y + 0.9), q, 20); if (!h || !l || Math.abs(h.distance - l.distance) > 0.05 || h.distance < 1.5) continue; const at = o.pos.clone().addScaledVector(q, h.distance - 0.6).setY(y); c.player.position.copy(at); c.player.velocity.set(0, 0, 0); c.player.yaw = a; c.player.pitch = 0; ahead(f, 1.2, q); step(1); c.player.position.copy(at); f.protectedUntil = 0; click(true); step(12); click(false); return { alive: f.alive }; } return { none: 1 }; });
     ok('not through a wall', r.alive, r);
 
     // --- last survivor
