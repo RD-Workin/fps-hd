@@ -82,7 +82,7 @@ export function buildAtmosphere(ctx) {
   }
   fitShadow();
   sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.00025; sun.shadow.normalBias = 0.035; sun.shadow.radius = 2;
-  const hemi = HD_LOOK ? new THREE.HemisphereLight(LIGHT?.sky ?? 0xcdd0d4, LIGHT?.ground ?? 0xa88a62, 0.72) : new THREE.HemisphereLight(0xcfe0ff, 0xb08a64, 0.95); scene.add(hemi);
+  const hemi = HD_LOOK ? new THREE.HemisphereLight(LIGHT?.sky ?? 0xcdd0d4, LIGHT?.ground ?? 0xa88a62, 0.72) : new THREE.HemisphereLight(0xcfe0ff, 0xb08a64, 0.95); scene.add(hemi); if (HD_LOOK && LIGHT?.groundPower) hemi.groundColor.multiplyScalar(LIGHT.groundPower); // snow sends much more light back up than streets do
   // bounce fill from the opposite side (no shadow): lifts shaded streets so soldiers stay readable
   const bounce = new THREE.DirectionalLight(LIGHT?.bounce ?? 0xffd9b0, HD_LOOK ? 0.5 : 0.55); bounce.position.set(-sunDir.x * 100, 40, -sunDir.z * 100); scene.add(bounce);
   return { sky, sun, hemi, bounce, sunDir, fitShadow, rebuildEnv, ready };

@@ -69,7 +69,7 @@ const LABELS = [['Base Ouest', -52, 0], ['Base Est', 52, 0], ['Halle ouest', -32
   ...LABELS_HALF, ...LABELS_HALF.map(([t, x, z]) => [t.replace(/nord|sud/, k => (k === 'nord' ? 'sud' : 'nord')), -x, -z])];
 
 export const POLAR = {
-  LIGHT: { elev: 27, az: 232, fog: 0xb9cbdc, haze: 0.0052, sun: 0xffe2bd, sunPower: 3.6, sky: 0xc4d8ec, ground: 0x9fb4c8, bounce: 0xbdd4ee }, // low cold sun; the snow sends a blue light back into the shade
+  LIGHT: { elev: 27, az: 232, fog: 0xb9cbdc, haze: 0.0052, sun: 0xffe2bd, sunPower: 3.6, sky: 0xc4d8ec, ground: 0xa9bfd4, groundPower: 2.4, bounce: 0xbdd4ee }, // low cold sun; the snow sends a blue light back into the shade
 
   HIGH: 5, // posts above that height overlook a site: the Belvédères, not the banks
   GX0, GZ0, GW, GH, BOUNDS, CARVES, BRIDGES, WALLS, COVERS, SPAWNS, LABELS,
