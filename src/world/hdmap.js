@@ -23,6 +23,7 @@ const DEF = {
   zinc: { color: 0x8c8f90, rough: 0.4, metal: 0.85 }, cable: { color: 0x050505, rough: 0.6 },
   cast: { tex: 'quay', grime: 0.35 }, brick: { tex: 1, dir: './assets/world/ruins/' }, hesco: { tex: 1, dir: './assets/world/ruins/' }, burlap: { tex: 1, dir: './assets/world/ruins/' }, dark: { rough: 1, color: 0xffffff }, far: { tex: 'quay', dust: 2.2 }, far_dark: { rough: 1, color: 0xffffff, dust: 2.2 }, // « Ville en ruine »
   snow: { tex: 1, dir: './assets/world/polaire/' }, ice: { tex: 1, dir: './assets/world/polaire/', glow: 0.6 }, tole: { tex: 1, dir: './assets/world/polaire/' }, panel: { tex: 1, dir: './assets/world/polaire/' }, grate: { tex: 1, dir: './assets/world/polaire/', metal: 0.5 }, // « Station polaire »
+  dalle: { tex: 1, dir: './assets/world/ville/' }, beton: { tex: 1, dir: './assets/world/ville/', grime: 0.2 }, haie: { tex: 1, dir: './assets/world/ville/' }, road: { tex: 'asphalt' }, // « Centre-ville »
   zellige_band: { tex: 1 }, zellige_green: { tex: 1 }, pool: { color: 0x1b4044, rough: 0.03, metal: 0.25 }, // Moorish fountains
   awning_red: { color: 0x9a2a20, rough: 0.85, side: 2 }, awning_green: { color: 0x255a3a, rough: 0.85, side: 2 }, awning_blue: { color: 0x22406e, rough: 0.85, side: 2 },
 };
@@ -138,6 +139,7 @@ const GROUND = {
   asphalt: { ground: 1, puddles: 1, stains: 1, macro: 0.2, sand: 0.8, warm: 0.3 }, concrete: { ground: 1, puddles: 0.8, stains: 0.8, macro: 0.2, sand: 0.75 },
   cobble: { ground: 1, puddles: 0.7, stains: 0.3, macro: 0.2, sand: 1, warm: 0.8 }, quay: { ground: 1, puddles: 0.9, stains: 0.6, macro: 0.2, sand: 0.6 },
   stone_trim: { macro: 0.16, ledge: 0.75 }, stone: { macro: 0.14, ledge: 0.5 }, plaster_peel: { macro: 0.18, breakup: 1 }, plaster_worn: { macro: 0.18, breakup: 1 }, plaster_red: { macro: 0.18, breakup: 1 },
+  dalle: { ground: 1, puddles: 0.8, stains: 0.35, macro: 0.16 }, road: { ground: 1, puddles: 1, stains: 0.9, macro: 0.2 }, beton: { macro: 0.14 }, haie: { macro: 0.1 },
   snow: { macro: 0.05 }, ice: { macro: 0.14 }, tole: { macro: 0.12 }, panel: { macro: 0.1 }, grate: { macro: 0.1 },
   cast: { macro: 0.2, ledge: 0.85 }, brick: { macro: 0.16 },
 };

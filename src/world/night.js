@@ -10,10 +10,12 @@
 //     an additive light pool on the ground (one instanced draw call), cross-faded with its real light.
 //   - flashlights (weapon/flashlight.js, bots/lamps.js) add a fixed number of SpotLights of their own.
 import * as THREE from 'three';
+import { ALT } from './maps/index.js';
 
 const NIGHT = {
   exposure: 1.0, sun: 0.22, sunColor: 0x8ea6ff, hemi: 0.07, hemiSky: 0x5a6f9e, hemiGround: 0x1a1612, bounce: 0.03, env: 0.04,
   fog: 0x0b1020, fogDensity: 0.016, glow: 5.0, bloom: [0.42, 0.5, 0.7], lamp: 9, lampDist: 12, pool: 4.6,
+  ...(ALT?.NIGHT || {}), // a map's own night
 };
 
 export function createNight(ctx, { atm, dust, post, glowMat, lights, floorAt, noAO }) {

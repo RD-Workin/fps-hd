@@ -30,8 +30,9 @@ import { ALT, MAP } from './maps/index.js';
 import { buildRuins } from './maps/ruinslook.js';
 import { buildSiteMarks } from './maps/sitemarks.js';
 import { buildPolar } from './maps/polarlook.js';
+import { buildCity } from './maps/villelook.js';
 
-const LOOKS = { ruines: buildRuins, polaire: buildPolar };
+const LOOKS = { ruines: buildRuins, polaire: buildPolar, ville: buildCity };
 
 export function createWorld(ctx) {
   const { scene, physics, renderer } = ctx;
@@ -145,6 +146,7 @@ export function createWorld(ctx) {
   const debris = createDebris(ctx, { navColliders, floorAt: T.floorAt, Tx, bounds: BOUNDS, none: !!ALT, avoid: [...SPAWNS.ATK, ...SPAWNS.DEF, ...Object.values(INSERTIONS).flat(), ...Object.values(POSTS).flat(), ...ALL_SITES, ...Object.values(CTF.bases).map(([x, z]) => ({ x, z })), ...NAV.chokes.map(([x, z]) => ({ x, z })), ...Object.values(NAV.routes).flat(2).map(([x, z]) => ({ x, z }))].filter(Boolean), breakables });
   // weather (rain / storm / fog) over the day or night lighting: weather.js
   const weather = createWeather(ctx, { atm, night, mats: [MAT.plaster, MAT.stone, MAT.concrete, MAT.roof, MAT.wood, MAT.metal, MAT.paint, groundMat], dust, noAO, bounds: BOUNDS });
+  if (other?.clear) noAO.push(...other.clear);
   if (other?.snowfall) noAO.push(buildSnowfall(scene, uTime, weather.roofs));
 
   // ---------- shadows: static map cached; dynamic casters (soldiers, bomb) composited over it at a capped rate on HIGH ----------
@@ -204,7 +206,7 @@ export function createWorld(ctx) {
   async function loadOther() {
     const mask = buildGroundMask({ bounds: { minX: BOUNDS.minX - 1, maxX: BOUNDS.maxX + 1, minZ: BOUNDS.minZ - 1, maxZ: BOUNDS.maxZ + 1 }, colliders: navColliders, floorAt: T.floorAt });
     gMask = mask; DETAIL.tex.value = mask.texture; DETAIL.rect.value.copy(mask.rect);
-    const material = hdMaterials(renderer, { puddles: 0.25 }), P = other.props ? createHDProps() : null; // no props: a look made of its own geometry only
+    const material = hdMaterials(renderer, { puddles: other.puddles ?? 0.25 }), P = other.props ? createHDProps() : null; // no props: a look made of its own geometry only
     if (P) { for (const [n, x, y, z, o] of other.props) P.add(n, x, y, z, o); P.scatter(other.lines); P.smokes.push(...other.smokes); }
     const [props, mats] = await Promise.all([P?.load({ scene, renderer, file: './assets/world/ruins/props.glb', port: false }), Promise.all(Object.keys(other.bare).map(async n => [other.bare[n], await material(n)]))]);
     const swap = new Map(mats); for (const [, m] of mats) m.vertexColors = true;
