@@ -371,11 +371,11 @@ class HDSoldier {
     }
     // ---- weapon placement in body frame, anchored to the shoulder line: stock in the right shoulder, sights at the eye
     const chest = r.worldToLocal(wpos(B.neck, new THREE.Vector3())), lr = 1 - this.ready, rl = s.reload ?? -1, h = this.holder, W3 = this.holds;
-    if (this.wt?.melee) { // knife low in front of the right shoulder, thrown across the body at each blow
+    if (this.wt?.melee) { // blade up in front of the right shoulder (seen from afar), thrown across the body at each blow
       if (s.fired) this.swing = 0; else if (this.swing >= 0 && (this.swing += dt / 0.45) >= 1) this.swing = -1;
       const u = this.swing ?? -1, up = u < 0 ? 0 : smooth(0, 0.18, u) * (1 - smooth(0.2, 0.5, u)), cut = u < 0 ? 0 : smooth(0.16, 0.5, u) * (1 - smooth(0.6, 1, u)), sway = Math.sin(this.phase * 6.283) * run * 0.06;
       h.position.set(chest.x + 0.24 + 0.06 * up - 0.34 * cut, chest.y - 0.24 - 0.12 * lr + 0.32 * up - 0.02 * cut + sway * 0.5, chest.z - 0.3 - 0.1 * up - 0.3 * cut + 0.08 * lr + sway);
-      h.rotation.set(pitch * 0.6 - 0.75 - 0.45 * cut + 0.75 * up, 0.25 + 0.7 * cut, 0.1 + 0.8 * cut, 'YXZ');
+      h.rotation.set(pitch * 0.6 + 0.65 - 1.5 * cut + 0.35 * up, 0.45 + 0.5 * cut, -0.9 + 1.8 * cut, 'YXZ');
     } else if (pistol) { // two-handed pistol: arms pushed out toward the target, gun near eye level on the centre line
       h.position.set(chest.x + 0.03 - 0.02 * lr, chest.y + 0.03 - 0.36 * lr, chest.z - 0.5 + 0.2 * lr + this.recoil * 0.04);
       h.rotation.set(pitch - 0.9 * lr + this.recoil * 0.2, 0.02 + 0.2 * lr, 0.05 * lr, 'YXZ');

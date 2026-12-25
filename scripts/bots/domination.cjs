@@ -19,7 +19,7 @@ const { chromium } = require('playwright');
     for (let m = 0; m < matches; m++) {
       caps = {}; kills = 0; const held = { ATK: [0, 0, 0, 0], DEF: [0, 0, 0, 0] }; let n = 0, on = 0, alive = 0, lead = 0, last = 0, stuck = 0, dead = 0; const pos = new Map();
       for (let f = 0; f < 1800 / DT && g.phase !== 'over'; f++) {
-        c.time += DT; c.bots.update(DT); g.update(DT); c.paused = false; c.grenades.update(DT); c.paused = true; c.effects?.update?.(DT);
+        c.time += DT; c.bots.update(DT); g.update(DT); c.paused = false; c.grenades.update(DT); c.gear?.update(DT); c.paused = true; c.effects?.update?.(DT);
         c.player.alive = false; if (c.player.dom) c.player.dom.respawnAt = null; c.player.position.set(0, -50, 0);
         if (f % 900 === 0) await new Promise(r => setTimeout(r, 0));
         if (f % 30 || g.phase !== 'live') continue;

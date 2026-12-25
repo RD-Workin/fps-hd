@@ -74,9 +74,9 @@ body.nv-menuopen .nv-game, body.nv-menuopen > .nv-scope, body.nv-menuopen > div:
 .nv-more.open::after { transform: rotate(225deg); margin-bottom: -1px; }
 .nv-more:hover { color: var(--sel); }
 
-.nv-menu .nv-wpn { display: grid; grid-template-columns: 116px 1fr auto; align-items: center; gap: 14px; flex: none; margin-top: 6px; padding: 12px 0; border-top: 1px solid var(--rule); }
+.nv-menu .nv-wpn { display: grid; grid-template-columns: 116px 1fr auto; align-items: center; gap: 14px; flex: none; width: 100%; padding: 10px 0; }
 .nv-wpn img { width: 116px; height: 45px; object-fit: contain; filter: brightness(2); }
-.nv-wpn small { display: block; font-size: 15px; color: var(--soft); } .nv-wpn b { font-size: 21px; font-weight: 700; line-height: 1.1; }
+.nv-wpn small { display: block; font-size: 15px; color: var(--soft); } .nv-wpn b { display: block; font-size: 20px; font-weight: 700; line-height: 1.1; }
 .nv-wpn em { font-style: normal; font-weight: 600; } .nv-wpn:hover em { color: var(--sel); }
 .nv-menu .nv-shopnote { flex: none; margin-top: 6px; padding: 12px 0; border-top: 1px solid var(--rule); color: var(--soft); font-size: 16px; }
 .nv-go { flex: none; }
@@ -126,24 +126,40 @@ body.nv-menuopen .nv-game, body.nv-menuopen > .nv-scope, body.nv-menuopen > div:
 .nv-set > label { font-size: 19px; font-weight: 500; } .nv-set > label small { display: block; font-size: 15px; font-weight: 400; color: var(--soft); max-width: 52ch; }
 .nv-set .nv-range { width: 300px; } .nv-set .nv-seg, .nv-set .nv-padst { justify-self: end; }
 
-/* weapons */
-.nv-arms { grid-template-columns: minmax(0, 1.25fr) minmax(360px, 1fr); gap: clamp(20px, 4vw, 72px); align-items: start; }
-.nv-wlist { display: flex; flex-direction: column; gap: 18px; }
-.nv-wlist .g > div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; }
-.nv-menu .nv-wlist button { background: rgba(224, 234, 244, .1); padding: 12px 14px 10px; min-width: 0; }
-.nv-wlist img { display: block; width: 100%; height: clamp(44px, 8.2vh, 84px); object-fit: contain; filter: brightness(1.45); }
-.nv-wlist b { display: block; margin-top: 8px; font-size: 19px; font-weight: 700; line-height: 1.1; }
+/* classes (hud/classes.js): the class on the left, what the selected slot can hold on the right */
+.nv-arms { grid-template-columns: minmax(320px, 460px) minmax(0, 1fr); gap: clamp(20px, 3.4vw, 60px); align-items: start; }
+.nv-ctabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.nv-menu .nv-ctabs button { padding: 9px 6px 10px; text-align: center; font-size: 17px; font-weight: 600; background: rgba(224, 234, 244, .1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nv-menu .nv-ctabs button:hover, .nv-menu .nv-cslots button:hover { background: rgba(224, 234, 244, .2); }
+.nv-menu .nv-ctabs button.on { background: var(--sel); color: var(--ink); }
+.nv-cname { display: block; margin-top: 16px; font-size: 16px; color: var(--soft); }
+.nv-cname input { display: block; box-sizing: border-box; width: 100%; margin-top: 4px; padding: 6px 12px 7px; font: 700 26px/1.2 var(--f-ui, 'Barlow Condensed', sans-serif); color: #fff; background: rgba(11, 15, 20, .55); border: 1px solid var(--rule); border-radius: 0; }
+.nv-cname input:focus { outline: 2px solid #fff; outline-offset: 1px; }
+.nv-cslots { display: flex; flex-direction: column; gap: 5px; margin-top: 14px; }
+.nv-menu .nv-cslots button { display: grid; grid-template-columns: 128px 1fr; align-items: center; gap: 16px; padding: 10px 16px; min-height: clamp(58px, 9.6vh, 88px); background: rgba(224, 234, 244, .1); border-left: 4px solid transparent; }
+.nv-menu .nv-cslots button.on { border-left-color: var(--sel); background: rgba(224, 234, 244, .24); }
+.nv-cslots .pic { display: flex; justify-content: center; } .nv-cslots img { width: 128px; height: 46px; object-fit: contain; filter: brightness(1.6); } .nv-cslots .nv-ico { width: 32px; height: 42px; }
+.nv-cslots small { display: block; font-size: 15px; color: var(--soft); } .nv-cslots b { display: block; font-size: 22px; font-weight: 700; line-height: 1.1; }
+.nv-wlist { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 12px 24px; }
+.nv-wlist .g { flex: 1 1 100%; } .nv-wlist .g > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 30%), 1fr)); gap: 6px; margin-top: 4px; }
+.nv-wlist:not(.items):has(h3) { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px 6px; }
+.nv-wlist .g:has(h3) { grid-column: span 2; } .nv-wlist .g:has(h3) > div { grid-template-columns: 1fr 1fr; } .nv-wlist .g:has(h3):first-child { grid-column: span 3; } .nv-wlist .g:has(h3):first-child > div { grid-template-columns: repeat(3, 1fr); }
+.nv-menu .nv-wlist button { background: rgba(224, 234, 244, .1); padding: 9px 12px 8px; min-width: 0; }
+.nv-wlist img { display: block; width: 100%; height: clamp(34px, 6.2vh, 62px); object-fit: contain; filter: brightness(1.45); }
+.nv-wlist .nv-ico { display: block; height: clamp(48px, 8vh, 76px); width: auto; margin: 6px auto; }
+.nv-wlist b { display: block; margin-top: 5px; font-size: 18px; font-weight: 700; line-height: 1.1; } .nv-wlist.items b { text-align: center; }
 .nv-menu .nv-wlist button:hover { background: rgba(224, 234, 244, .2); }
 .nv-menu .nv-wlist button.on { background: var(--sel); color: var(--ink); } .nv-wlist .on img { filter: brightness(.95); }
-.nv-wview .pic { background: linear-gradient(180deg, #8f9aa3, #5d6871); padding: 22px 26px; }
-.nv-wview .pic img { display: block; width: 100%; height: clamp(90px, 19vh, 200px); object-fit: contain; }
-.nv-menu .nv-wview h2 { font-size: 40px; font-weight: 800; margin-top: 14px; } .nv-wview .k { color: var(--soft); font-size: 18px; }
-.nv-wstats { margin-top: 16px !important; display: grid; grid-template-columns: 1fr 1fr; gap: 14px 28px; }
+.nv-wview { display: grid; grid-template-columns: minmax(200px, 38%) 1fr; gap: 24px; align-items: center; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--rule); }
+.nv-wview.item { grid-template-columns: 78px 1fr; } .nv-wview .big .nv-ico { display: block; width: 66px; height: 88px; }
+.nv-wview .pic { background: linear-gradient(180deg, #8f9aa3, #5d6871); padding: 14px 18px; } .nv-wview .pic img { display: block; width: 100%; height: clamp(64px, 12vh, 130px); object-fit: contain; }
+.nv-menu .nv-wview h3 { font-size: 28px; font-weight: 800; color: #fff; line-height: 1.1; } .nv-wview p { margin-top: 4px; font-size: 18px; max-width: 62ch; } .nv-wview .k { color: var(--soft); }
+.nv-wstats { margin-top: 10px !important; display: grid; grid-template-columns: 1fr 1fr; gap: 9px 28px; }
 .nv-wstats div { display: grid; grid-template-columns: 1fr auto; } .nv-wstats dt { color: var(--soft); } .nv-wstats dd { font-weight: 700; }
 .nv-wstats i { grid-column: 1 / -1; height: 4px; margin-top: 4px; background: linear-gradient(90deg, #eef5fb var(--k), rgba(224, 234, 244, .2) 0); }
-.nv-wsec { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--rule); }
-.nv-wsec > div { display: flex; gap: 32px; margin-top: 8px; } .nv-wsec span { display: grid; grid-template-columns: 78px auto; column-gap: 12px; align-items: center; }
-.nv-wsec img { grid-row: 1 / 3; width: 78px; height: 48px; object-fit: contain; filter: brightness(1.5); } .nv-wsec b { font-size: 18px; align-self: end; line-height: 1.1; } .nv-wsec small { font-size: 15px; color: var(--soft); align-self: start; }
+/* class choice on the home page */
+.nv-cpick { flex: none; margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--rule); } .nv-cpick > label { display: block; font-size: 16px; font-weight: 500; color: var(--soft); margin-bottom: 5px; }
+.nv-cpick .nv-seg { width: 100%; display: flex; } .nv-menu .nv-cpick .nv-seg button { flex: 1 1 0; min-width: 0; padding-left: 4px; padding-right: 4px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* controls page */
 .nv-keysp { grid-template-columns: minmax(340px, 1fr) minmax(0, 2.1fr); gap: 24px clamp(28px, 4.5vw, 84px); align-content: start; }
@@ -192,14 +208,14 @@ body.nv-menuopen .nv-game, body.nv-menuopen > .nv-scope, body.nv-menuopen > div:
   .nv-panel { padding: 14px 20px 16px; } .nv-menu h2 { font-size: 26px; } .nv-rows { gap: 9px; margin-top: 10px; } .nv-row > label { margin-bottom: 3px; }
   .nv-menu .nv-wpn, .nv-menu .nv-shopnote { margin-top: 2px; padding: 7px 0; } .nv-menu .nv-play { font-size: 29px; padding: 10px 20px 12px; }
   .nv-menu h1 { font-size: 50px; } .nv-pinfo { margin-bottom: 16px; } .nv-menu .nv-acts button { padding: 7px 14px 8px; font-size: 20px; } .nv-menu .nv-acts .go { font-size: 25px; }
-  .nv-menu .nv-bind { min-height: 34px; } .nv-binds { gap: 10px 20px; margin-top: 10px; } .nv-set { gap: 12px 24px; } .nv-wlist { gap: 10px; }
+  .nv-menu .nv-bind { min-height: 34px; } .nv-binds { gap: 10px 20px; margin-top: 10px; } .nv-set { gap: 12px 24px; } .nv-wlist { gap: 8px 20px; } .nv-wlist b { margin-top: 3px; } .nv-wview { margin-top: 10px; padding-top: 10px; } .nv-cname { margin-top: 10px; } .nv-cslots { margin-top: 10px; }
 }
 /* narrow window: one column that scrolls, JOUER stays at the bottom */
 @media (max-width: 860px) {
   .nv-mtop { gap: 8px; } .nv-logo span { display: none; } .nv-logo { margin-right: 0; } .nv-nav button { font-size: 19px; padding: 0 9px; } .nv-nav button.on::after { left: 9px; right: 9px; }
   .nv-page.on { display: flex; flex-direction: column; gap: 18px; overflow-y: auto; } .nv-left { overflow: visible; flex: none; }
   .nv-modes { gap: 2px; } .nv-panel { max-height: none; flex: none; align-self: stretch; } .nv-rows { overflow: visible; margin-right: 0; padding: 0; }
-  .nv-go { position: sticky; bottom: 0; } .nv-wview { align-self: stretch; } .nv-binds, .nv-keys { grid-template-columns: 1fr; } .nv-tabs { flex-direction: row; flex-wrap: wrap; }
+  .nv-go { position: sticky; bottom: 0; } .nv-wview { grid-template-columns: 1fr; } .nv-wlist:not(.items):has(h3) { display: flex; } .nv-binds, .nv-keys { grid-template-columns: 1fr; } .nv-tabs { flex-direction: row; flex-wrap: wrap; }
   .nv-set { grid-template-columns: 1fr; gap: 6px; } .nv-set > label { margin-top: 10px; } .nv-set .nv-range, .nv-mouse .nv-set .nv-range { width: 100%; } .nv-set .nv-seg { justify-self: start; }
   .nv-mfoot .kb { display: none; }
 }

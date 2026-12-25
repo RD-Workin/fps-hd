@@ -36,8 +36,9 @@ const { chromium } = require('playwright'), fs = require('fs');
   let r = await ev(() => { const c = __ctx; kit(); step(1); const L = look(2.5, 16); key('KeyV'); step(12); return { L, holding: c.grenades.holding, slots: [...document.querySelectorAll('.gr-slot')].filter(e => !e.hidden).map(e => e.dataset.k) }; });
   ok('V raises the knife, two slots', r.holding === 'knife' && r.slots.join() === 'knife,beacon' && r.L, r); await shot('1_couteau_main');
   r = await ev(() => { const c = __ctx; key('KeyV', false); step(2); const g = c.grenades.projectiles[0], a = g && g.pos.y; step(60); const k = c.grenades.knives[0]; return { flew: !!g, a, left: c.grenades.inventory(c.player).knife, k: k && k.pos.toArray(), me: c.player.position.toArray() }; });
+  // straight to the knife, without a player frame: furniture under it would push him away
   ok('thrown, stuck in the wall, none left', r.flew && r.k && r.left === 0, r); await shot('2_plante');
-  r = await ev(() => { const c = __ctx, k = c.grenades.knives[0]; c.player.position.set(k.pos.x + 0.8 * Math.sin(c.player.yaw), c.player.position.y, k.pos.z + 0.8 * Math.cos(c.player.yaw)); step(3); return { n: c.grenades.inventory(c.player).knife, left: c.grenades.knives.length }; });
+  r = await ev(() => { const c = __ctx, k = c.grenades.knives[0]; c.player.position.set(k.pos.x + 0.8 * Math.sin(c.player.yaw), c.player.position.y, k.pos.z + 0.8 * Math.cos(c.player.yaw)); c.grenades.update(1 / 30); return { n: c.grenades.inventory(c.player).knife, left: c.grenades.knives.length }; });
   ok('picked up by walking to it', r.n === 1 && r.left === 0, r);
   r = await ev(() => { const c = __ctx, o = V3(0, 60, 0), v = V3(0, 0, -25), pts = []; const e = c.grenades.simulate(o, v, 'knife', pts); const t = 20 / 40; return { drop: 60 - pts[20].y, want: 0.5 * 9.8 * t * t, z: pts[20].z }; });
   ok('falls like a grenade', Math.abs(r.drop - r.want) < 0.2, r);

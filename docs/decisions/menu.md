@@ -4,7 +4,7 @@ Demande de Romain (déc. 2026) : menu d'accueil incompréhensible, le refaire en
 ## Principes
 - Lecture de gauche à droite : je choisis un mode (liste), je règle ma partie (panneau), je joue (gros bouton, toujours visible).
   Une liste et non des vignettes en vrac : c'est ce que les joueurs ont reproché au menu de Modern Warfare 2 (2022).
-- Cinq pages dans la barre du haut : Jouer, Armes, Carrière ([career.md](career.md)), Commandes, Réglages. Les touches ont leur page, avec un lien depuis Réglages.
+- Cinq pages dans la barre du haut : Jouer, Classes, Carrière ([career.md](career.md)), Commandes, Réglages. Les touches ont leur page, avec un lien depuis Réglages.
 - Le panneau ne montre que les réglages du mode choisi ; les plus rares sont sous « Plus d'options ».
 - Une seule couleur d'accent (cyan allié) : l'élément choisi et le bouton Jouer. Textes en français courant, 15 px au minimum.
 ## Structure

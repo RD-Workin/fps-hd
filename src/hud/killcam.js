@@ -8,6 +8,7 @@
 // While it plays, ctx.replay is set: live bots do not pose their model, live shots make no effect or sound.
 // Final killcam (playBest, after the end banner): the best action of the match, by anybody on anybody. Every kill is scored
 // with the ones the same killer made just before; the best one so far is kept as a clip, a copy of the recorder's last seconds.
+import { ITEMS, ITEM_ICONS } from '../gear/items.js';
 import { ARSENAL } from '../weapon/arsenal.js';
 import { iconFor } from './weaponicons.js';
 import { WEAPONS } from '../weapon/index.js';
@@ -106,7 +107,7 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
     pushShot({ t: ctx.time, shooter: ctx.player, hit: !!h, target: h?.actor, origin: origin?.clone(), end: h?.point, dir: dir.clone() });
   });
   ctx.events.on('grenade:throw', ({ actor, kind, pos } = {}) => {
-    const g = (kind === 'frag' || kind === 'knife') && ctx.grenades?.projectiles.at(-1); if (!g) return;
+    const g = (kind === 'frag' || kind === 'sticky' || kind === 'knife') && ctx.grenades?.projectiles.at(-1); if (!g) return;
     nades = nades.filter(n => ctx.time - n.t0 < SPAN + 2); nades.push({ owner: actor, blade: kind === 'knife', t0: ctx.time, t1: null, g, pts: [{ t: ctx.time, p: pos.clone() }] });
   });
   ctx.events.on('grenade:frag', ({ pos } = {}) => { // popped: the one that is no longer flying
@@ -134,7 +135,7 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
   });
   // sent just before 'player:died'
   ctx.events.on('actor:killed', ({ killer, victim, headshot, weapon } = {}) => { 
-    const blade = weapon === 'throwknife', how = { hs: !!headshot, strike: weapon === 'strike', blade, frag: blade || weapon === 'frag' || weapon === 'strike', wid: weapon }; // frag: any blast, or anything thrown (blade: throwing knife)
+    const blade = weapon === 'throwknife', how = { hs: !!headshot, strike: weapon === 'strike', blade, frag: blade || (weapon !== 'knife' && !!ITEMS[weapon]) || weapon === 'strike', wid: weapon }; // frag: any blast, or anything thrown (blade: throwing knife)
     how.melee = weapon === 'knife'; if (victim?.isPlayer) lastHit = how;
     noteKill(killer, victim, how); noteLast(killer, victim, how);
   });
@@ -269,8 +270,8 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
     kEl.textContent = p.self ? 'TOMBÉ SEUL' : !p.final || p.last ? 'ÉLIMINÉ PAR' : p.kills.length === 1 && p.hs ? 'TIR À LA TÊTE' : TITLE[p.kills.length] || `${p.kills.length} ÉLIMINATIONS D'AFFILÉE`;
     whoEl.textContent = foeEl.firstChild.textContent = nameOf(killer); youEl.firstChild.textContent = nameOf(vic); foeEl.children[1].textContent = `à ${p.dist} m`;
     const W = WEAPONS[wid] || {}, A = ARSENAL[wid] || {}, me = p.hurt.get(killer), also = [...p.hurt].filter(([a]) => a !== killer).sort((a, b) => b[1].dmg - a[1].dmg);
-    nadeEl.firstChild.textContent = p.strike ? 'OBUS' : p.blade ? 'COUTEAU' : 'GRENADE';
-    wpnEl.innerHTML = p.strike ? `${ICONS.bomb}<div><b>Frappe de mortier</b><small>tir indirect</small></div>` : p.blade ? `${iconFor('throwknife')}<div><b>Couteau de lancer</b><small>lancé à la main</small></div>` : p.frag ? `${ICONS.frag}<div><b>Grenade</b><small>à fragmentation</small></div>`
+    nadeEl.firstChild.textContent = p.strike ? 'OBUS' : p.blade ? 'COUTEAU' : ITEMS[p.wid]?.label || 'GRENADE';
+    wpnEl.innerHTML = p.strike ? `${ICONS.bomb}<div><b>Frappe de mortier</b><small>tir indirect</small></div>` : p.blade ? `${iconFor('throwknife')}<div><b>Couteau de lancer</b><small>lancé à la main</small></div>` : p.frag ? `${ITEM_ICONS[p.wid] || ICONS.frag}<div><b>${ITEMS[p.wid]?.name || 'Grenade'}</b><small>${p.wid === 'claymore' ? 'mine posée au sol' : 'explosion'}</small></div>`
       : `${iconFor(wid)}<div><b>${esc(W.name || A.name || 'NV-4')}</b><small>${esc(A.label || W.label || '')}</small></div>`;
     rowEl.innerHTML = `<span><b>${p.dist}</b> m</span>` + (me ? `<span>${p.frag || p.melee ? '' : `<b>${me.n}</b> balle${me.n > 1 ? 's' : ''} · `}<b>${Math.round(me.dmg)}</b> dégâts</span>` : '') +
       `<span>${ICONS.cross}<b>${p.hp}</b> PV restants</span>${p.hs ? `<span class="hs">${ICONS.skull}<b>TÊTE</b></span>` : ''}`;

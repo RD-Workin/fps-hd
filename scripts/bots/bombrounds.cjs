@@ -24,7 +24,7 @@ const { chromium } = require('playwright');
     let wasF = null; const t0 = performance.now();
     while (S.rounds < rounds && performance.now() - t0 < 70000) {
       for (let i = 0; i < 300; i++) {
-        ctx.time += DT; ctx.player.update(DT); ctx.bots.update(DT); ctx.weapon.update(DT); g.update(DT); ctx.world.update?.(DT); ctx.paused = false; ctx.grenades?.update(DT); ctx.paused = true; ctx.effects?.update?.(DT);
+        ctx.time += DT; ctx.player.update(DT); ctx.bots.update(DT); ctx.weapon.update(DT); g.update(DT); ctx.world.update?.(DT); ctx.paused = false; ctx.grenades?.update(DT); ctx.gear?.update(DT); ctx.paused = true; ctx.effects?.update?.(DT);
         const F = ctx.bots.brain.plan.fetch; if (F?.fails && F !== wasF && F.fails >= 2) { S.rescues++; wasF = F; }
         if (g.phase === 'live' && ctx.player.alive) ctx.combat.applyDamage(ctx.player, 999, ctx.actors.find(a => a.team !== ctx.player.team && a.alive));
         if (g.phase === 'over') g.restart();

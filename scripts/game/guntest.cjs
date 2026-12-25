@@ -26,7 +26,7 @@ const { chromium } = require('playwright'), fs = require('fs');
 
   if (P.includes('ui')) {
     await p.click('.nv-modes [data-v=gun]'); await p.waitForTimeout(1200);
-    ok('menu: mode selected, no weapon choice', await ev(() => __ctx.game.mode === 'gun' && document.querySelector('.nv-wpn').hidden && !document.querySelector('.nv-shopnote').hidden)); if (pics) await p.screenshot({ path: `${out}/1_menu.png` });
+    ok('menu: mode selected, no weapon choice', await ev(() => __ctx.game.mode === 'gun' && document.querySelector('.nv-cpick').hidden && !document.querySelector('.nv-shopnote').hidden)); if (pics) await p.screenshot({ path: `${out}/1_menu.png` });
   }
   await start('gun'); let s = await ev(() => state()); const L = await ev(() => __ctx.game.ladder);
   ok('12 different weapons', new Set(L).size === 12 && await ev(L => L.every(id => __ctx.weapon.defs[id]), L));

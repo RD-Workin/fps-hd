@@ -30,7 +30,7 @@ const { chromium } = require('playwright');
     const wall = performance.now(); let f = 0;
     for (; f < secs / DT && performance.now() - wall < 480000; f++) {
       c.time += DT; const P = c.player; P.alive = false; P.position.set(0, -50, 0); if (P.ffa) P.ffa.respawnAt = null; for (const m of ['tdm', 'dom', 'ctf']) if (P[m]) P[m].respawnAt = null;
-      c.bots.update(DT); g.update(DT); c.streaks.update(DT); c.grenades.update(DT);
+      c.bots.update(DT); g.update(DT); c.streaks.update(DT); c.grenades.update(DT); c.gear?.update(DT);
       if (g.phase === 'live') { live++; for (const t of ['ATK', 'DEF']) if (c.bots.list.some(a => a.team === t && c.drone.covers(a))) up[t]++; }
       if (g.phase === 'over') { g.restart(); }
       if (f % 300 === 0) await new Promise(r => setTimeout(r));

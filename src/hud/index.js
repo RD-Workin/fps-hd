@@ -4,6 +4,7 @@
 import './hud.css';
 import { ICONS } from './icons.js';
 import { iconFor } from './weaponicons.js';
+import { ITEM_ICONS } from '../gear/items.js';
 import { ARSENAL } from '../weapon/arsenal.js';
 import { createMinimap } from './minimap.js';
 import { createBigMap } from './bigmap.js';
@@ -542,7 +543,7 @@ export function createHud(ctx) {
     const c = a => (isAlly(a) ? 'a' : 'e');
     const e = document.createElement('div');
     e.className = 'nv-kf-e' + (killer?.isPlayer || victim.isPlayer ? ' me' : '');
-    e.innerHTML = (killer && killer !== victim ? `<span class="${c(killer)}">${esc(killer.name)}</span>${weapon === 'frag' ? ICONS.frag : weapon === 'strike' ? ICONS.bomb : ARSENAL[weapon] || weapon === 'knife' || weapon === 'throwknife' ? iconFor(weapon) : ICONS.rifle}` : weapon === 'frag' ? ICONS.frag : ICONS.bomb) +
+    e.innerHTML = (killer && killer !== victim ? `<span class="${c(killer)}">${esc(killer.name)}</span>${weapon === 'strike' ? ICONS.bomb : ARSENAL[weapon] || weapon === 'knife' || weapon === 'throwknife' ? iconFor(weapon) : ITEM_ICONS[weapon] || ICONS.rifle}` : ITEM_ICONS[weapon] || ICONS.bomb) +
       (headshot ? ICONS.skull : '') + `<span class="${c(victim)}">${esc(victim.name)}</span>`;
     E.kf.appendChild(e);
     while (E.kf.children.length > 6) E.kf.firstChild.remove();
@@ -610,8 +611,8 @@ export function createHud(ctx) {
         return atk ? `Posez la charge sur le site ${l ? l + ' ou ' : ''}${last}` : `Protégez ${l ? 'les sites ' + l + ' et ' : 'le site '}${last}`; })() + mp, 2.8);
   });
   // ---------------------------------------------------------------- infecté
-  ev.on('inf:turned', ({ actor } = {}) => { if (actor?.isPlayer) banner('alert', 'INFECTÉ', 'VOUS ÊTES INFECTÉ', `Clic : couteau · <b>${esc(keyL('KeyV'))}</b> : lancer un couteau · <b>${esc(keyL('KeyT'))}</b> : balise de retour`, 3.4, true); });
-  ev.on('inf:knife', ({ actor } = {}) => { if (actor?.isPlayer) banner('alert', 'PREMIÈRE VICTIME', 'COUTEAU SEULEMENT', `Clic : couteau · <b>${esc(keyL('KeyV'))}</b> : lancer un couteau · <b>${esc(keyL('KeyT'))}</b> : balise de retour`, 3.4, true); });
+  ev.on('inf:turned', ({ actor } = {}) => { if (actor?.isPlayer) banner('alert', 'INFECTÉ', 'VOUS ÊTES INFECTÉ', `Clic : couteau · <b>${esc(keyL('KeyV'))}</b> : lancer un couteau · <b>${esc(keyL('KeyG'))}</b> : balise de retour`, 3.4, true); });
+  ev.on('inf:knife', ({ actor } = {}) => { if (actor?.isPlayer) banner('alert', 'PREMIÈRE VICTIME', 'COUTEAU SEULEMENT', `Clic : couteau · <b>${esc(keyL('KeyV'))}</b> : lancer un couteau · <b>${esc(keyL('KeyG'))}</b> : balise de retour`, 3.4, true); });
   ev.on('inf:last', ({ actor } = {}) => {
     if (actor?.isPlayer) banner('alert', 'DERNIER SURVIVANT', 'VOUS ÊTES SEUL', 'Les infectés vous voient sur leur carte. Bougez !', 3.2, true);
     else banner('gold', 'DERNIER SURVIVANT', esc(actor?.name || '').toUpperCase(), 'Sa position est affichée sur votre carte', 3.2, true);

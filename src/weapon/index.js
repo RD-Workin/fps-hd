@@ -267,7 +267,7 @@ export function createWeapon(ctx) {
     scoped: false, sensScale: 1, bloom: 0, shotIndex: 0, cycling: false, defs: WEAPONS,
     ammo: {}, // ammo left in the weapon that is not in hand {id: {mag, reserve}}
     get comp() { return ctx.game?.mode === 'comp'; },
-    // weapons carried: bought kit in Compétitif, else the primary chosen (loadout.js) + the basic pistol of the side
+    // weapons carried: bought kit in Compétitif, else the two weapons of the chosen class (loadout.js)
     carried: { primary: 'rifle', secondary: 'p9' },
     get slots() { return this.comp ? player.kit : this.carried; },
     get loadout() { return loadout; },
@@ -295,7 +295,7 @@ export function createWeapon(ctx) {
     resetForRound() {
       const only = ctx.game?.weaponFor?.(player); if (only) { this.arm(only, false); return; }
       if (this.comp) { const kit = player.kit; this.ammo = {}; this.equip(kit?.primary || kit?.secondary || 'p9'); return; }
-      this.ammo = {}; this.carried = { primary: loadout.primary, secondary: loadout.pistolFor(player.team) };
+      this.ammo = {}; const c = loadout.begin(); this.carried = { primary: c.primary, secondary: c.secondary };
       this.equip(this.carried.primary);
     },
     // competitive shop: a new weapon goes in hand with a full load (the one it replaces is gone)
@@ -645,7 +645,7 @@ export function createWeapon(ctx) {
     },
   };
   // weapon slots (1 primary, 2 pistol, wheel toggles); applied in update(). While the picker is open the wheel and the
-  // D-pad (synthetic 1 / 2) choose the primary instead (loadout.js).
+  // D-pad (synthetic 1 / 2) choose the class instead (loadout.js).
   const slotKeys = () => ctx.input.locked && !ctx.paused && player.alive;
   addEventListener('keydown', e => {
     if (e.repeat || !slotKeys() || (loadout.open && !e.isTrusted)) return;
@@ -653,13 +653,14 @@ export function createWeapon(ctx) {
     else if (e.code === 'Digit2' || e.code === 'Numpad2') switchTo = 'secondary';
   });
   addEventListener('wheel', e => { if (slotKeys() && !loadout.open && !ctx.shop?.open && Math.abs(e.deltaY) > 0) switchTo = 'toggle'; }, { passive: true });
-  const loadout = createLoadout(ctx, WEAPONS, w, id => {
-    kitFor(id); // built now, not at the respawn
-    if (w.comp || ctx.game?.weaponFor || !ctx.game?.started || ctx.game.phase !== 'freeze' || !player.alive) return; // next round / respawn
-    w.carried.primary = id; w.ammo[id] = null;
-    if (id !== w.current) w.equip(id, true);
+  const loadout = createLoadout(ctx, WEAPONS, w, () => {
+    const c = loadout.current; kitFor(c.primary); kitFor(c.secondary); // built now, not at the respawn
+    if (!loadout.on || !ctx.game?.started || ctx.game.phase !== 'freeze' || !player.alive) return; // next round / respawn
+    const was = w.carried; loadout.begin(); w.carried = { primary: c.primary, secondary: c.secondary }; ctx.grenades?.restock(player);
+    if (c.primary !== was.primary) w.ammo[c.primary] = null; if (c.secondary !== was.secondary) w.ammo[c.secondary] = null;
+    if (c.primary !== was.primary || w.current !== c.primary) w.equip(c.primary, true);
   });
-  for (const id of [loadout.primary, 'p9', 'g45']) kitFor(id); // drawn from the first round: prepared behind the loading screen
+  for (const id of [loadout.primary, loadout.current.secondary, 'p9', 'g45']) kitFor(id); // drawn from the first round: prepared behind the loading screen
   w.equip(loadout.primary);
   events.on('player:died', () => scope.setK(0));
   return w;

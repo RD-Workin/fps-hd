@@ -1,6 +1,6 @@
 # Opération Nova — FPS Recherche & Destruction (navigateur)
 
-FPS original jouable dans le navigateur : trois cartes (Port-Cassis, et deux autres pour la Recherche & Destruction, le Match à mort par équipe, la Domination, la Mêlée générale et la Course aux armes : Ville en ruine, petite, et Centre-ville, moyenne), huit modes (Recherche & Destruction, Compétitif, Capture du drapeau, Match à mort par équipe, Domination, Zombies, Mêlée générale et Course aux armes, jusqu'à 40c40 contre des bots).
+FPS original jouable dans le navigateur : trois cartes (Port-Cassis, et deux autres pour la Recherche & Destruction, le Match à mort par équipe, la Domination, la Mêlée générale, la Course aux armes et Infecté : Ville en ruine, petite, et Centre-ville, moyenne), huit modes (Recherche & Destruction, Compétitif, Capture du drapeau, Match à mort par équipe, Domination, Zombies, Mêlée générale et Course aux armes, jusqu'à 40c40 contre des bots).
 Three.js 0.170 + Vite 5, 100 % gratuit (code open source, assets procéduraux ou CC0/MIT).
 
 ```bash
@@ -13,12 +13,12 @@ Version en ligne : https://rd-workin.github.io/fps-hd/ (redéployée automatique
 par `.github/workflows/pages.yml` ; activer une fois Settings > Pages > Source = « GitHub Actions »).
 
 Contrôles : ZQSD (AZERTY) se déplacer · souris viser · clic gauche tirer · clic droit viser · R recharger · E poser/désamorcer · passer sur un cadavre = munitions ·
-Maj sprinter (endurance limitée) · W marcher sans bruit · Espace sauter · C s'accroupir · V grenade · G fumigène · T flash (selon l'équipement : V couteau de lancer, T balise tactique) · A drone, Y caisse, U frappe, I nuke (séries de kills) · 1 arme principale, 2 pistolet (ou molette) · Tab scores · B boutique (Compétitif) · X lâcher l'arme (Compétitif) / mort : maintenir X = avance rapide · H lâcher la bombe · E ramasser l'arme visée (adversaire mort, tous les modes sauf Zombies et Course aux armes) · mort : clic/Espace allié suivant, V ou clic droit vue FPS de l'allié · M couper le son · F3 compteur de perfs · Échap pause.
+Maj sprinter (endurance limitée) · W marcher sans bruit · Espace sauter · C s'accroupir · V équipement létal · G ou T équipement tactique (Compétitif et Course aux armes : V grenade, G fumigène, T flash) · A drone, Y caisse, U frappe, I nuke (séries de kills) · 1 arme principale, 2 pistolet (ou molette) · Tab scores · B boutique (Compétitif) · X lâcher l'arme (Compétitif) / mort : maintenir X = avance rapide · H lâcher la bombe · E ramasser l'arme visée (adversaire mort, tous les modes sauf Zombies et Course aux armes) · mort : clic/Espace allié suivant, V ou clic droit vue FPS de l'allié · M couper le son · F3 compteur de perfs · Échap pause.
 Toutes les touches du clavier se changent sur la page Commandes du menu.
 
 Manette (Xbox, PlayStation, la plupart des manettes USB / Bluetooth) : stick gauche se déplacer (incliner peu = marcher) · stick droit viser · RT tirer ·
-LT viser · A sauter · B s'accroupir · X recharger · Y poser/désamorcer · LB fumigène · RB flash · R3 grenade (boutique pendant l'achat) · L3 en courant sprint · croix ←/→ arme, ↑ carte, ↓ récompense de série prête, sinon (ou appui long) lampe · Vue scores · Menu pause.
-Menus : cinq pages (Jouer, Armes, Carrière, Commandes pour changer les touches, Réglages), à la souris, aux flèches + Entrée ou à la manette (A choisir, B retour). Voir [docs/decisions/menu.md](docs/decisions/menu.md). Aide à la visée et vibrations réglables.
+LT viser · A sauter · B s'accroupir · X recharger · Y poser/désamorcer · LB / RB équipement tactique · R3 équipement létal (boutique pendant l'achat) · L3 en courant sprint · croix ←/→ arme, ↑ carte, ↓ récompense de série prête, sinon (ou appui long) lampe · Vue scores · Menu pause.
+Menus : cinq pages (Jouer, Classes, Carrière, Commandes pour changer les touches, Réglages), à la souris, aux flèches + Entrée ou à la manette (A choisir, B retour). Voir [docs/decisions/menu.md](docs/decisions/menu.md). Aide à la visée et vibrations réglables.
 
 Menu RÉGLAGES : qualité graphique (basse, moyenne, haute), résolution de rendu, champ de vision, compteur d'i/s, réticule (couleur, taille, point), viser et s'accroupir en maintenant ou en basculant, sensibilité en visée, sensibilité souris
 et manette, axe vertical inversé, volume et musique. Météo au choix dans la partie : dégagé, pluie, orage, brouillard ou aléatoire
@@ -27,10 +27,11 @@ et manette, axe vertical inversé, volume et musique. Météo au choix dans la p
 Carrière : un pseudo au premier lancement, puis un niveau (50), un grade et les statistiques de combat de ce profil, page Carrière du menu. Trois défis par jour, 29 médailles à quatre paliers et un insigne qui s'embellit à chaque grade. Rien ne se débloque. Voir [docs/decisions/career.md](docs/decisions/career.md).
 Jusqu'à 8 profils par navigateur, choisis au lancement. Rien ne se débloque, les niveaux sont là pour le suivi. Voir [docs/decisions/career.md](docs/decisions/career.md).
 
-Équipement : hors Compétitif et Course aux armes, on choisit son arme principale parmi les 9 de l'arsenal (compte à rebours de début de manche ou attente de
-réapparition : molette ou ← →, à la manette croix ← →) ; le pistolet de base du camp est en deuxième arme. L'arme d'un mort reste au sol : la viser et appuyer sur E l'échange contre la sienne, jusqu'à la fin de la manche ou de la vie.
+Classes : hors Compétitif, Course aux armes et Infecté, on joue avec l'une de ses cinq classes, à composer dans la page Classes : nom, arme principale, pistolet,
+un équipement létal (grenade, grenade collante, Claymore, couteau de lancer) et un tactique (fumigène, flash, détecteur, seringue, balise tactique). Elle se choisit avant la partie, pendant le compte à rebours
+ou en attendant de réapparaître (molette ou ← →). Voir [docs/decisions/classes.md](docs/decisions/classes.md). L'arme d'un mort reste au sol : la viser et appuyer sur E l'échange contre la sienne, jusqu'à la fin de la manche ou de la vie.
 
-Séries de kills (sans mourir, tous les modes sauf Zombies et Course aux armes) : 3 donnent un drone (A, ennemis sur la carte pendant 15 s), 5 une caisse de ravitaillement
+Séries de kills (sans mourir, tous les modes sauf Zombies, Course aux armes et Infecté) : 3 donnent un drone (A, ennemis sur la carte pendant 15 s), 5 une caisse de ravitaillement
 (Y, munitions, grenades et soin), 7 une frappe de mortier (U, cible à choisir sur la carte), 25 une nuke (I, gagne la partie). Les bots ont les mêmes. Voir [docs/decisions/streaks.md](docs/decisions/streaks.md).
 
 Modes (au choix dans le menu). La santé remonte après 6 s sans dégât, sauf en Compétitif :
@@ -46,6 +47,8 @@ Modes (au choix dans le menu). La santé remonte après 6 s sans dégât, sauf e
   joueur au score cible gagne (2000 par défaut). Voir [docs/decisions/ffa.md](docs/decisions/ffa.md).
 - Course aux armes : chacun pour soi, tout le monde commence avec la même arme et chaque élimination donne la suivante ; le premier à
   réussir une élimination avec chacune des 12 armes gagne. Voir [docs/decisions/gungame.md](docs/decisions/gungame.md).
+- Infecté : un infecté contre X survivants (nombre et durée au menu). Chaque mort passe chez les infectés : couteau, couteau à lancer et balise. Un survivant
+  encore debout à la fin du temps suffit pour gagner. Voir [docs/decisions/infected.md](docs/decisions/infected.md).
 - Match à mort par équipe : deux équipes, réapparitions illimitées, 100 points par élimination ; la première équipe au score cible gagne
   (5000 par défaut), sans manches ni limite de temps. Voir [docs/decisions/tdm.md](docs/decisions/tdm.md).
 - Domination : trois zones A, B et C à prendre en restant dedans ; chaque zone tenue rapporte 1 point par seconde, la première équipe au

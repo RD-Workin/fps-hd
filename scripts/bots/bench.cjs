@@ -33,7 +33,7 @@ const { chromium } = require('playwright');
     const step = () => {
       ctx.time += DT; ctx.player.update(DT);
       const t0 = performance.now(); ctx.bots.update(DT); S.botMs += performance.now() - t0; S.frames++;
-      ctx.weapon.update(DT); g.update(DT); ctx.world.update?.(DT); ctx.paused = false; ctx.grenades?.update(DT); ctx.paused = true; ctx.effects?.update?.(DT);
+      ctx.weapon.update(DT); g.update(DT); ctx.world.update?.(DT); ctx.paused = false; ctx.grenades?.update(DT); ctx.gear?.update(DT); ctx.paused = true; ctx.effects?.update?.(DT);
       const live = g.phase === 'live';
       if (live && !wasLive) { liveAt = ctx.time; contact = false; deaths.length = 0; }
       if (live && ctx.player.alive) { const e = ctx.actors.find(a => a.team !== ctx.player.team && a.alive); ctx.combat.applyDamage(ctx.player, 999, e); }
