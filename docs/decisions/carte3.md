@@ -48,3 +48,12 @@ validés par le joueur (25/12/2026) parmi six maquettes. Une étape à la fois :
 - Murs : rien de plus de 25 cm d'épaisseur à hauteur d'homme ; échelles et chauffages commencent au-dessus des têtes. Les câbles laissent passer les balles.
 - Panneaux avec le nom des lieux sur les façades, pour s'orienter.
 - Charge par image (16 vues) : 134 appels et 642 000 triangles en médiane, toujours moins que Ville en ruine (166 et 745 000).
+
+## « Centre-ville » (25 décembre 2026)
+
+Le thème polaire ne plaît pas : le plan « Les deux rives » est rhabillé en centre-ville moderne au coucher du soleil.
+- Même plan, mêmes boîtes (`maps/ville.js` part de `maps/polaire.js`) ; seuls changent les abris de la faille, devenus des voitures et des fourgons à leur vraie taille.
+- Hors du menu tant que le style n'est pas validé : `?carte=ville` (`preview` dans `maps/index.js`). La station polaire reste en ligne d'ici là.
+- Façades (`villemats.js`) : des boîtes simples et un shader (vitres, cadres, pièces éclairées calculées depuis le regard). 92 000 triangles pour la carte, contre 314 000 pour la station polaire.
+- Les immeubles côté soleil restent bas pour que la lumière entre ; les balles et les regards traversent le verre des garde-corps et les feuilles, pas les haies.
+- Nuit propre à la carte (`NIGHT`) : une ville n'est jamais tout à fait noire.
