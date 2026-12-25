@@ -218,6 +218,14 @@ export function createAudio(ctx) {
   E.on('grenade:pin', () => play('grenadePin', { prio: 4, max: 1, send: 0.05 }));
   E.on('grenade:throw', p => play('grenadeThrow', me(p?.actor) ? { prio: 4, max: 2, send: 0.05 } : { pos: p.pos, gain: 0.8, prio: 2, max: 3 }));
   E.on('grenade:bounce', p => p?.pos && play(p.kind !== 'smoke' ? 'grenadeBounce' : 'smokeBounce', { pos: p.pos, gain: Math.min(1, 0.25 + p.speed / 9), prio: 2, max: 4, send: 0.12 }));
+  // knives (thrown: grenades/index.js, in hand: weapon/index.js) and tactical beacon (gear/beacon.js)
+  E.on('weapon:melee', p => play('slash', me(p?.actor) ? { prio: 4, gain: 0.8, max: 2, send: 0.05 } : { pos: p?.actor?.position, gain: 0.7, prio: 2, max: 3 }));
+  E.on('knife:hit', p => play('stab', { pos: p?.pos || null, gain: 0.9, prio: 4, max: 3 }));
+  E.on('knife:stick', p => play('knifeStick', { pos: p?.pos || null, gain: 0.7, prio: 2, max: 3, send: 0.15 }));
+  E.on('knife:pickup', p => { if (me(p?.actor)) play('knifeStick', { prio: 4, gain: 0.35, rate: 1.5 }); });
+  E.on('beacon:placed', p => { play('stepMetal', { pos: p?.pos || null, gain: 0.7, prio: 3 }); if (me(p?.actor)) { play('keypad', { bus: 'ui', delay: 0.12, rate: 1.1 }); play('keypad', { bus: 'ui', delay: 0.24, rate: 1.5 }); } });
+  E.on('beacon:used', p => play('keypad', { pos: p?.pos || null, gain: 0.8, rate: 0.7, prio: 3 }));
+  E.on('beacon:destroyed', p => play('impact:metal', { pos: p?.pos || null, gain: 1, rate: 0.8, prio: 4 }));
   E.on('grenade:smoke', p => p?.pos && play('smokeHiss', { pos: p.pos.clone().setY(p.pos.y + 0.3), gain: 0.9, prio: 4, max: 3, send: 0.2 }));
   E.on('grenade:frag', p => { // sharper and shorter than the bomb
     if (!p?.pos) return; const d = camPos.distanceTo(p.pos);
@@ -225,6 +233,13 @@ export function createAudio(ctx) {
     if (d < 25) { play('explosionSub', { gain: 0.6 * (1 - d / 25), rate: 1.3, prio: 6, send: 0 }); duck('music', 0.5, 0.25, 0.5); duck('amb', 0.4, 0.5, 0.8); }
     if (d < 7) { play('tinnitus', { gain: 0.2 * (1 - d / 7), bus: 'ui', send: 0, prio: 6 }); blastMuffle = Math.max(blastMuffle, 0.6 * (1 - d / 7)); }
   });
+  // items of the classes (src/gear)
+  E.on('grenade:stick', p => play('grenadeBounce', { pos: p.pos, gain: 0.7, rate: 0.6, prio: 4, max: 2 }));
+  E.on('gear:placed', p => play('magIn', { pos: p.pos, gain: me(p.actor) ? 0.9 : 0.5, rate: 0.8, prio: 4, max: 2 }));
+  E.on('gear:tripped', p => play('keypad', { pos: p.pos, gain: 1.2, rate: 1.6, prio: 6, max: 2 }));
+  E.on('gear:ping', p => play('keypad', { pos: p.pos, gain: p.found ? 0.6 : 0.25, rate: p.found ? 1.35 : 0.9, prio: 2, max: 2 }));
+  E.on('gear:broken', p => play('grenadeBounce', { pos: p.pos, gain: 0.8, prio: 4, max: 2 }));
+  E.on('gear:stim', p => play('smokeHiss', { ...(me(p.actor) ? {} : { pos: p.pos }), gain: 0.25, rate: 2.6, prio: 3, max: 1 }));
   // kill streak rewards (game/streaks.js)
   E.on('supply:drop', p => play('crackCrate', { pos: p.pos, gain: 0.5, rate: 0.7, prio: 4, max: 1 }));
   E.on('supply:taken', () => { play('pickup', { bus: 'ui', prio: 5 }); play('magIn', { delay: 0.12, prio: 4 }); });

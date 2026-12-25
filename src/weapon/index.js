@@ -9,6 +9,7 @@ import { createEffects } from './effects.js';
 import { buildModel } from './models/index.js';
 import { hdWeapons, skinViewmodel, aimFit, ANCHOR } from './hdskin.js';
 import { ARSENAL } from './arsenal.js';
+import { foes } from '../core/teams.js';
 import { createArms, armHolds, hideKitHands, pouchTurn } from './arms.js';
 
 const VM_FOV = 56, DRAW_T = 0.55, SCOPE_FOV = 13;
@@ -25,6 +26,13 @@ export const WEAPONS = {
     base: [0.17, -0.165, -0.42], brot: [0.01, 0.045, -0.03], ads: [0, -0.078, -0.2], adsFov: 40, magHand: [-0.012, -0.11, 0.335], palm: [0, -0.045, -0.38],
     feel: { sway: 1.5, bob: 1.25, tilt: 1.9, kick: 1.35, draw: 0.44, ads: 15 }, // light rifle: livelier in the hands (see FEEL)
   },
+};
+// Knife (Infecté, game/infected.js): one blow kills. No ammo, no aim, no reload.
+export const MELEE = { dmg: 400, reach: 2.2, cone: 0.72, hitAt: 0.07, hitEnd: 0.24, swing: 0.42, lunge: 3.6, lungeSpeed: 8.5 }; // m, cos of the half angle, s; lunge: step towards somebody just out of reach
+WEAPONS.knife = {
+  id: 'knife', name: 'Couteau', label: 'CORPS À CORPS', blurb: 'Un coup suffit', melee: true, model: 'knife', magSize: 1, reserve: 0, maxReserve: 0, loot: 0, interval: 0.55, auto: false, dmg: MELEE.dmg, headMult: 1,
+  base: [0.2, -0.13, -0.42], brot: [-0.62, 0.32, 0.28], palm: [0, -0.045, -0.2], magHand: [0, -0.1, 0.1], adsFov: 75, run: 1.1,
+  spread: { base: 0.004, move: 0, air: 0, bloom: 0, recover: 1, ads: 0 }, feel: { draw: 0.32, bob: 1.5, sway: 1.3, tilt: 1.6 },
 };
 // competitive arsenal (arsenal.js): weapons with a model are added here, NV-4 / SR-8 only take their shop data
 for (const [id, d] of Object.entries(ARSENAL)) if (d.model) WEAPONS[id] = d; else if (WEAPONS[id]) Object.assign(WEAPONS[id], { cat: d.cat, slot: d.slot, price: d.price, reward: d.reward, pen: d.pen, speed: d.speed });
@@ -244,6 +252,7 @@ export function createWeapon(ctx) {
   let cooldown = 0, flashT = 0, flashF = 0, reloadT = 0, reloadDur = 2, emptyReload = false, drawT = 1, bobT = 0, bobAmp = 0, breathe = 0;
   let wasGround = true, lastVy = 0, fireHeat = 0, smokeT = 0, dryT = 0, chargerKick = 0, boltT = -1, boltEjected = false, scopeK = 0;
   let shellSt = null, shellT = 0, switchTo = null, clickT = 0, sprintK = 0;
+  let swingT = -1, swingSide = 1, struck = true; // knife: time since the blow started, -1 at rest
   const pose = {}, bpose = {}, ppose = {}, spose = {};
 
   const ejectCasing = () => {
@@ -258,12 +267,12 @@ export function createWeapon(ctx) {
     scoped: false, sensScale: 1, bloom: 0, shotIndex: 0, cycling: false, defs: WEAPONS,
     ammo: {}, // ammo left in the weapon that is not in hand {id: {mag, reserve}}
     get comp() { return ctx.game?.mode === 'comp'; },
-    // weapons carried: bought kit in Compétitif, else the primary chosen (loadout.js) + the basic pistol of the side
+    // weapons carried: bought kit in Compétitif, else the two weapons of the chosen class (loadout.js)
     carried: { primary: 'rifle', secondary: 'p9' },
     get slots() { return this.comp ? player.kit : this.carried; },
     get loadout() { return loadout; },
     // competitive: movement speed of the weapon in hand (rifle = 1)
-    get moveMul() { return this.comp ? (WEAPONS[this.current]?.speed ?? 225) / 225 : 1; },
+    get moveMul() { return this.comp ? (WEAPONS[this.current]?.speed ?? 225) / 225 : K.def.run ?? 1; },
     get def() { return K.def; },
     get viewmodel() { return vm; }, effects, flashlight, emptyReload: false, get _base() { return K.BASE; }, get _brot() { return K.BROT; },
     // switch weapon (full ammo, draw animation). Used by the loadout picker during the freeze and at round reset / respawn.
@@ -275,7 +284,7 @@ export function createWeapon(ctx) {
       const st = keep ? this.ammo[d.id] : null;
       this.mag = st ? st.mag : d.magSize; this.reserve = st ? st.reserve : d.reserve; this.reloading = false; this.reloadProgress = 0; this.bloom = 0; this.shotIndex = 0;
       drawT = 0; pos.reset(); rot.reset(); vm.mag.visible = !vm.noMag; vm.magFresh.visible = false; vm.mag.position.copy(k.MAG_REST); vm.mag.rotation.copy(k.MAG_ROT); fireHeat = 0;
-      boltT = -1; this.cycling = false; this.adsK = 0; scopeK = 0; cooldown = 0; shellSt = null;
+      boltT = -1; this.cycling = false; this.adsK = 0; scopeK = 0; cooldown = 0; shellSt = null; swingT = -1;
       if (vm.bolt) { vm.bolt.position.copy(k.BOLT_REST); vm.bolt.rotation.set(0, 0, 0); }
       if (vm.pump) vm.pump.position.z = k.PUMP_REST;
       events.emit('weapon:equip', { id: d.id, name: d.name, switched });
@@ -286,7 +295,7 @@ export function createWeapon(ctx) {
     resetForRound() {
       const only = ctx.game?.weaponFor?.(player); if (only) { this.arm(only, false); return; }
       if (this.comp) { const kit = player.kit; this.ammo = {}; this.equip(kit?.primary || kit?.secondary || 'p9'); return; }
-      this.ammo = {}; this.carried = { primary: loadout.primary, secondary: loadout.pistolFor(player.team) };
+      this.ammo = {}; const c = loadout.begin(); this.carried = { primary: c.primary, secondary: c.secondary };
       this.equip(this.carried.primary);
     },
     // competitive shop: a new weapon goes in hand with a full load (the one it replaces is gone)
@@ -317,6 +326,8 @@ export function createWeapon(ctx) {
       if (!this.reloading) this.mag = Math.max(this.mag, K.def.magSize);
       this.reserve = K.def.maxReserve;
     },
+    // spare magazines for the weapon in hand (Infecté: one per kill)
+    addMags(n) { this.reserve = Math.min(K.def.maxReserve, this.reserve + n * K.def.magSize); },
     // bring the weapon back up after a grenade throw (draw animation + sound)
     redraw() { drawT = 0; pos.reset(); rot.reset(); events.emit('weapon:equip', { id: this.current, name: this.name, switched: true }); },
     startReload() {
@@ -330,6 +341,39 @@ export function createWeapon(ctx) {
     canFire() {
       const ph = ctx.game?.phase;
       return player.alive && !player.frozen && !ctx.grenades?.busy && !ctx.shop?.open && !ctx.strike?.blocksFire && (ph === undefined || ph === 'live');
+    },
+    // knife: one swing per click. It lands during a short window, on the closest enemy in front, never through a wall.
+    slash() {
+      swingT = 0; swingSide = -swingSide; struck = false; player.protectedUntil = 0;
+      events.emit('weapon:melee', { actor: player });
+      if (this.meleeTarget(MELEE.reach)) return;
+      const t = this.meleeTarget(MELEE.lunge, 0.94); if (!t || !player.onGround) return;
+      _v.subVectors(t.position, player.position).setY(0).normalize().multiplyScalar(MELEE.lungeSpeed); player.velocity.x = _v.x; player.velocity.z = _v.z;
+    },
+    meleeTarget(reach, cone = MELEE.cone) {
+      player.getEyePosition(_o); player.getForward(_d); let best = null, bd = reach;
+      for (const a of ctx.actors) {
+        if (!a.alive || !foes(player, a)) continue;
+        _v.copy(a.position); const top = a.position.y + (a.height || 1.8), dy = Math.max(a.position.y - _o.y, _o.y - top, 0); _v.y = Math.min(top - 0.25, Math.max(a.position.y + 0.3, _o.y)); // the part of the body at the height of the eyes
+        const flat = Math.hypot(_v.x - _o.x, _v.z - _o.z), d = Math.max(0, Math.hypot(flat, dy) - 0.3); if (d > bd) continue;
+        _end.subVectors(_v, _o).normalize(); const f = Math.hypot(_d.x, _d.z) || 1; if (flat > 0.6 && (_end.x * _d.x + _end.z * _d.z) / (f * (Math.hypot(_end.x, _end.z) || 1)) < cone) continue;
+        if (!ctx.physics.lineOfSight(_o, _v)) continue;
+        bd = d; best = a;
+      }
+      return best;
+    },
+    strike() {
+      const a = this.meleeTarget(MELEE.reach); player.getEyePosition(_o); player.getForward(_d);
+      if (a) {
+        struck = true; const pt = a.position.clone(); pt.y = Math.min(_o.y - 0.2, a.position.y + (a.height || 1.8) * 0.75);
+        const dir = pt.clone().sub(_o).normalize(), killed = ctx.combat.applyDamage(a, MELEE.dmg, player, { fromPos: _o.clone(), pen: 1, weapon: 'knife' });
+        ctx.effects?.blood?.(pt, dir); ctx.effects?.shake?.(0.25, 0.12); events.emit('knife:hit', { pos: pt, actor: a });
+        events.emit('weapon:hit', { actor: a, headshot: false, killed, point: pt, weapon: 'knife' }); return;
+      }
+      if (swingT < 0.14) return; // the wall only if nobody turned up
+      struck = true; ctx.beacons?.hit(_o, _d, MELEE.reach, player);
+      const w = ctx.physics.raycast(_o, _d, 1.7); if (!w) return;
+      ctx.effects?.impact?.(w.point, w.normal, w.collider?.material || 'concrete'); events.emit('weapon:impact', { collider: w.collider, point: w.point, dmg: 60, by: player }); events.emit('knife:stick', { pos: w.point.clone() });
     },
     fire() {
       const def = K.def, sniper = !!def.bolt, pump = !!def.pump, heavy = sniper || pump, S = def.spread || LEGACY_SPREAD;
@@ -413,7 +457,7 @@ export function createWeapon(ctx) {
       // aim down sights (right click held). Sniper: unscopes while the bolt is cycled.
       sprintK += ((player.sprinting && !this.reloading ? 1 : 0) - sprintK) * (1 - Math.exp(-dt * (player.sprinting ? 9 : 18)));
       this.sprintK = sprintK;
-      this.aiming = !!inp.aimDown && player.alive && !this.reloading && drawT > 0.6 && sprintK < 0.5 && !this.cycling && !ctx.grenades?.busy;
+      this.aiming = !!inp.aimDown && !def.melee && player.alive && !this.reloading && drawT > 0.6 && sprintK < 0.5 && !this.cycling && !ctx.grenades?.busy;
       this.adsK += ((this.aiming ? 1 : 0) - this.adsK) * (1 - Math.exp(-dt * (K.FEEL.ads || (sniper ? 12 : 16))));
       if (this.adsK < 0.001) this.adsK = 0;
       scopeK = sniper ? smooth(0.55, 0.95, this.adsK) : 0;
@@ -477,7 +521,10 @@ export function createWeapon(ctx) {
       // a click made a moment before the weapon is ready (pistol cadence, bolt, end of sprint) is kept, not lost
       clickT = inp.firePressed ? 0.16 : clickT - dt;
       const trigger = (def.auto && inp.fireDown) || clickT > 0;
-      if (trigger && cooldown <= 0 && (!this.reloading || shellSt === 'end') && !this.cycling && drawT > 0.6 && sprintK < 0.3 && this.canFire()) {
+      if (def.melee) {
+        if (swingT >= 0) { swingT += dt; if (!struck && swingT >= MELEE.hitAt && swingT <= MELEE.hitEnd && player.alive) this.strike(); if (swingT > MELEE.swing) swingT = -1; }
+        if ((trigger || inp.fireDown) && cooldown <= 0 && drawT > 0.5 && this.canFire()) { clickT = 0; cooldown = def.interval; this.slash(); }
+      } else if (trigger && cooldown <= 0 && (!this.reloading || shellSt === 'end') && !this.cycling && drawT > 0.6 && sprintK < 0.3 && this.canFire()) {
         clickT = 0;
         if (shellSt) { this.reloading = false; shellSt = null; this.reloadProgress = 0; }
         if (this.mag > 0) { const late = def.auto ? Math.max(cooldown, -dt) : 0; this.fire(); cooldown = def.interval + late; } // the remainder is kept: same rate of fire at any frame rate
@@ -533,6 +580,11 @@ export function createWeapon(ctx) {
         const s = smooth(0, 1, sprintK), sw = Math.sin(bobT) * s;
         root.position.x += -0.035 * s + sw * 0.022; root.position.y += -0.055 * s - Math.abs(Math.cos(bobT)) * 0.014 * s; root.position.z += 0.05 * s;
         root.rotation.x += -0.22 * s; root.rotation.y += 0.62 * s + sw * 0.05; root.rotation.z += 0.2 * s + sw * 0.04;
+      }
+      if (def.melee && swingT >= 0) { // the blow: arm drawn back to one side, across the view, back to guard
+        const u = swingT / MELEE.swing, back = smooth(0, 0.14, u) * (1 - smooth(0.14, 0.34, u)), cut = smooth(0.12, 0.42, u), home = 1 - smooth(0.55, 1, u), s = swingSide, c = cut * home, reach = Math.sin(Math.min(1, u / 0.6) * Math.PI);
+        root.position.x += (s > 0 ? -0.34 * c + 0.07 * back : 0.05 * c - 0.2 * back); root.position.y += 0.07 * back + 0.03 * reach - 0.05 * c; root.position.z -= 0.17 * reach;
+        root.rotation.x += -0.55 * c + 0.3 * back; root.rotation.y += s * (0.95 * c - 0.4 * back); root.rotation.z += s * (1.15 * c - 0.35 * back);
       }
       // charging handle (rifle): reciprocates on each shot, pulled during reload
       if (vm.charger) { // charging handle / slide: kicks back on each shot, racked on reload, pistol slide locks back when empty
@@ -595,7 +647,7 @@ export function createWeapon(ctx) {
     },
   };
   // weapon slots (1 primary, 2 pistol, wheel toggles); applied in update(). While the picker is open the wheel and the
-  // D-pad (synthetic 1 / 2) choose the primary instead (loadout.js).
+  // D-pad (synthetic 1 / 2) choose the class instead (loadout.js).
   const slotKeys = () => ctx.input.locked && !ctx.paused && player.alive;
   addEventListener('keydown', e => {
     if (e.repeat || !slotKeys() || (loadout.open && !e.isTrusted)) return;
@@ -603,13 +655,14 @@ export function createWeapon(ctx) {
     else if (e.code === 'Digit2' || e.code === 'Numpad2') switchTo = 'secondary';
   });
   addEventListener('wheel', e => { if (slotKeys() && !loadout.open && !ctx.shop?.open && Math.abs(e.deltaY) > 0) switchTo = 'toggle'; }, { passive: true });
-  const loadout = createLoadout(ctx, WEAPONS, w, id => {
-    kitFor(id); // built now, not at the respawn
-    if (w.comp || ctx.game?.weaponFor || !ctx.game?.started || ctx.game.phase !== 'freeze' || !player.alive) return; // next round / respawn
-    w.carried.primary = id; w.ammo[id] = null;
-    if (id !== w.current) w.equip(id, true);
+  const loadout = createLoadout(ctx, WEAPONS, w, () => {
+    const c = loadout.current; kitFor(c.primary); kitFor(c.secondary); // built now, not at the respawn
+    if (!loadout.on || !ctx.game?.started || ctx.game.phase !== 'freeze' || !player.alive) return; // next round / respawn
+    const was = w.carried; loadout.begin(); w.carried = { primary: c.primary, secondary: c.secondary }; ctx.grenades?.restock(player);
+    if (c.primary !== was.primary) w.ammo[c.primary] = null; if (c.secondary !== was.secondary) w.ammo[c.secondary] = null;
+    if (c.primary !== was.primary || w.current !== c.primary) w.equip(c.primary, true);
   });
-  for (const id of [loadout.primary, 'p9', 'g45']) kitFor(id); // drawn from the first round: prepared behind the loading screen
+  for (const id of [loadout.primary, loadout.current.secondary, 'p9', 'g45']) kitFor(id); // drawn from the first round: prepared behind the loading screen
   w.equip(loadout.primary);
   events.on('player:died', () => scope.setK(0));
   return w;

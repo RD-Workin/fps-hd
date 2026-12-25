@@ -1,13 +1,13 @@
 // Menus (home, pause, end of match): markup, game-mode list, pages and weapon choice. The settings themselves (values,
 // saving, applying to the game) stay in hud/index.js, which finds its controls through [data-set]. See docs/decisions/menu.md.
 //   JOUER      modes on the left, the selected mode's picture behind, its settings and the big JOUER button on the right
-//   ARMES      primary weapon used in every mode except Compétitif and Course aux armes (ctx.weapon.loadout)
+//   CLASSES    the player's five classes, used in every mode except Compétitif, Course aux armes and Infecté (hud/classes.js)
 //   CARRIÈRE   level and combat statistics of the profile (hud/career.js)
 //   COMMANDES  mouse settings + every key, click to rebind
 //   RÉGLAGES   image / crosshair / gamepad / sound
 import './menu.css';
 import { ICONS } from './icons.js';
-import { WEAPONS } from '../weapon/index.js';
+import { classPick, classesPage, createClassesUi } from './classes.js';
 import { careerPage, careerChip, profileGate } from './career.js';
 import { MAPS, MAP, mapFor } from '../world/maps/index.js';
 
@@ -29,6 +29,8 @@ export const MODES = [
     text: s => `Chacun pour soi, bots compris. Chaque élimination rapporte 100 points et vous réapparaissez quelques secondes après chaque mort. Le premier joueur à ${fmt(s.fscore)} points gagne.` },
   { id: 'gun', name: 'Course aux armes', tag: 'Chaque élimination vous donne l\'arme suivante.',
     text: () => 'Chacun pour soi, bots compris. Tout le monde commence avec la même arme et chaque élimination donne la suivante. Mourir ne fait rien perdre. Le premier à réussir une élimination avec chacune des 12 armes gagne.' },
+  { id: 'inf', name: 'Infecté', tag: 'Survivez, ou rejoignez-les.',
+    text: s => `Un infecté contre ${s.infN} survivant${s.infN > 1 ? 's' : ''}. Chaque mort passe chez les infectés, qui n'ont qu'un couteau, un couteau à lancer et une balise. Un seul survivant encore debout après ${s.infMin} min suffit pour gagner.` },
   { id: 'zombie', name: 'Zombies', tag: 'Tenez le plus de vagues possible.',
     text: () => 'Les morts sortent de la mer par vagues de plus en plus dures. Munitions illimitées, et vos alliés tiennent la position avec vous.' },
 ];
@@ -44,7 +46,7 @@ const set = (label, control, hint = '') => `<label>${label}${hint ? `<small>${hi
 
 const PAD_KEYS = [
   ['Stick G', 'Se déplacer (incliner peu = marcher)'], ['Stick D', 'Regarder'], ['RT', 'Tirer'], ['LT', 'Viser'], ['A', 'Sauter'], ['B', 'S\'accroupir'],
-  ['X', 'Recharger'], ['Y', 'Poser / désamorcer (maintenir)'], ['LB', 'Fumigène (maintenir)'], ['RB', 'Flash (maintenir)'], ['R3', 'Grenade (maintenir) · boutique (Compétitif)'], ['← / →', 'Arme principale / pistolet'],
+  ['X', 'Recharger'], ['Y', 'Poser / désamorcer (maintenir)'], ['LB / RB', 'Équipement tactique (maintenir)'], ['R3', 'Équipement létal (maintenir) · boutique (Compétitif)'], ['← / →', 'Arme principale / pistolet'],
   ['↑', 'Dézoomer la carte'], ['↓', 'Récompense de série prête · sinon, ou maintenu : lampe (nuit)'], ['Vue', 'Scores'], ['L3', 'En courant : sprint · arrêté : lâcher l\'arme · mort : avance rapide'], ['Menu', 'Pause'],
 ];
 
@@ -57,7 +59,7 @@ export function menuMarkup() {
     <kbd class="nv-pk">LB</kbd>
     <nav class="nv-nav">
       <button data-page="home" class="on"><span>Jouer</span></button>
-      <button data-page="arms">Armes</button>
+      <button data-page="arms">Classes</button>
       <button data-page="career">Carrière</button>
       <button data-page="keys">Commandes</button>
       <button data-page="opts">Réglages</button>
@@ -76,7 +78,7 @@ export function menuMarkup() {
           <div class="nv-pinfo"></div>
           <div class="nv-acts">
             <button class="go" data-act="resume">Reprendre</button>
-            <button data-act="goto" data-page="arms">Changer d'arme</button>
+            <button data-act="goto" data-page="arms">Changer de classe</button>
             <button data-act="goto" data-page="keys">Commandes</button>
             <button data-act="goto" data-page="opts">Réglages</button>
             <button data-act="restart">Recommencer la partie</button>
@@ -97,19 +99,21 @@ export function menuMarkup() {
       <aside class="nv-panel">
         <div class="nv-ph"><h2></h2><p></p></div>
         <div class="nv-rows">
-          ${row('sd tdm dom ffa gun', 'Carte', seg('map', MAPS.map(m => [m.id, m.name])) + '<div class="nv-mapnote"></div>')}
+          ${row('sd tdm dom ffa gun inf', 'Carte', seg('map', MAPS.map(m => [m.id, m.name])) + '<div class="nv-mapnote"></div>')}
           ${row(TEAMS, 'Taille des équipes', seg('preset', [5, 6, 8, 10, 12, 16, 20, 40].map(n => [n, `${n} c ${n}`])) + '<div class="nv-perfwarn"></div>')}
           ${row('comp', 'Durée du match', seg('cformat', [[4, 'Court · 4'], [7, 'Standard · 7'], [13, 'Long · 13']]))}
           ${row('tdm', 'Score à atteindre', seg('tscore', [[3000, '3 000'], [5000, '5 000'], [7500, '7 500'], [10000, '10 000']]))}
           ${row('dom', 'Score à atteindre', seg('dscore', [[250, '250'], [500, '500'], [750, '750'], [1000, '1 000']]))}
           ${row('ctf', 'Captures pour gagner', range('ccaps', 1, 7, 1))}
           ${row('ffa gun', 'Adversaires', range('fbots', 1, 39, 1))}
+          ${row('inf', 'Survivants au départ', range('infN', 1, 39, 1))}
+          ${row('inf', 'Tenir pendant', range('infMin', 1, 20, 1))}
           ${row('ffa', 'Score à atteindre', seg('fscore', [[1000, '1 000'], [2000, '2 000'], [3000, '3 000'], [5000, '5 000']]))}
           ${row('zombie', 'La difficulté monte par', seg('zprog', [['count', 'Nombre'], ['speed', 'Vitesse'], ['both', 'Les deux']]))}
-          ${row(TEAMS + ' ffa gun', 'Niveau des ennemis', seg('skill', [['easy', 'Recrue'], ['normal', 'Normal'], ['veteran', 'Vétéran']]), { live: true })}
+          ${row(TEAMS + ' ffa gun inf', 'Niveau des ennemis', seg('skill', [['easy', 'Recrue'], ['normal', 'Normal'], ['veteran', 'Vétéran']]), { live: true })}
           ${row(TEAMS + ' zombie', '<span class="al">Bots alliés</span>', range('allies', 0, 39, 1), { adv: TEAMS })}
-          ${row(TEAMS + ' ffa gun zombie', 'Moment', seg('night', [['day', 'Jour'], ['night', 'Nuit']]), { live: true })}
-          ${row(TEAMS + ' ffa gun zombie', 'Météo', seg('weather', [['clear', 'Dégagé'], ['rain', 'Pluie'], ['storm', 'Orage'], ['fog', 'Brouillard'], ['random', 'Au hasard']], 'tight'), { live: true })}
+          ${row(TEAMS + ' ffa gun inf zombie', 'Moment', seg('night', [['day', 'Jour'], ['night', 'Nuit']]), { live: true })}
+          ${row(TEAMS + ' ffa gun inf zombie', 'Météo', seg('weather', [['clear', 'Dégagé'], ['rain', 'Pluie'], ['storm', 'Orage'], ['fog', 'Brouillard'], ['random', 'Au hasard']], 'tight'), { live: true })}
           <button class="nv-more" data-act="more" data-sfx aria-expanded="false">Plus d'options</button>
           ${row(TEAMS, 'Bots adverses', range('enemies', 1, 40, 1), { adv: TEAMS })}
           ${row(TEAMS, 'Camp de départ', seg('side', [['ATK', 'Attaque'], ['DEF', 'Défense'], ['RND', 'Au hasard']]), { adv: TEAMS })}
@@ -119,7 +123,7 @@ export function menuMarkup() {
           ${row('ctf', 'Attente en plus à chaque mort', range('cstep', 0, 12, 1), { adv: 'ctf' })}
           ${row('ctf', 'Vies par manche', range('clives', 0, 15, 1), { adv: 'ctf' })}
         </div>
-        <button class="nv-wpn" data-act="goto" data-page="arms"><img alt=""><span><small>Votre arme</small><b></b></span><em>Changer</em></button>
+        ${classPick}
         <p class="nv-shopnote"></p>
         <div class="nv-go">
           <button class="nv-play" data-act="play">Jouer</button>
@@ -128,15 +132,7 @@ export function menuMarkup() {
       </aside>
     </section>
 
-    <section class="nv-page nv-arms" data-page="arms">
-      <div class="nv-wlist"></div>
-      <div class="nv-wview">
-        <div class="pic"><img alt=""></div>
-        <h2></h2><p class="k"></p>
-        <dl class="nv-wstats"></dl>
-        <div class="nv-wsec"></div>
-      </div>
-    </section>
+    ${classesPage}
 
     ${careerPage}
 
@@ -262,37 +258,18 @@ export function createMenu(ctx, root, h) {
     layoutRows(); picture(); weapon();
   }
 
-  // ---------------------------------------------------------------- weapons
-  const L = () => ctx.weapon?.loadout;
-  const CATS = { rifle: 'Fusils', sniper: 'Précision', smg: 'Pistolets-mitrailleurs', heavy: 'Lourdes' };
-  const pic = id => ASSET(`weapons/${id}.webp`);
-  const cap = t => t.charAt(0) + t.slice(1).toLowerCase();
-  const stats = id => { const d = WEAPONS[id], dmg = id === 'sniper' ? 150 : (d.dmg || 0) * (d.pellets || 1), rpm = Math.round(60 / d.interval); // SR-8: damage by body part, 150 in the chest
-    const load = d.reloadTac || (d.shell ? d.shell.start + d.shell.per * d.magSize + d.shell.end : 0);
-    return [['Dégâts par tir', d.pellets ? `${d.pellets} × ${d.dmg}` : dmg, Math.min(1, dmg / 150)], ['Cadence', `${rpm} / min`, Math.min(1, rpm / 800)], ['Chargeur', `${d.magSize} coups`, Math.min(1, d.magSize / 60)], ['Rechargement', `${load.toFixed(1).replace('.', ',')} s`, Math.max(0.08, 1 - load / 7)]]; };
-  function buildWeapons() {
-    const items = L()?.items, has = !!items?.length;
-    nav.find(b => b.dataset.page === 'arms').hidden = !has;
-    if (!has) return;
-    $('.nv-wlist').innerHTML = Object.entries(CATS).map(([c, name]) => { const list = items.filter(d => d.cat === c); return list.length ? `<div class="g"><h3>${name}</h3><div>${list.map(d => `<button data-w="${d.id}"><img alt="" src="${pic(d.id)}"><b>${d.name}</b></button>`).join('')}</div></div>` : ''; }).join('');
-    $('.nv-wsec').innerHTML = `<h3>Et toujours un pistolet, en deuxième arme</h3><div>${['ATK', 'DEF'].map(t => { const id = L().pistolFor(t); return `<span><img alt="" src="${pic(id)}"><b>${WEAPONS[id].name}</b><small>${t === 'ATK' ? 'en attaque' : 'en défense'}</small></span>`; }).join('')}</div>`;
-  }
-  $('.nv-wlist').addEventListener('click', e => { const id = e.target.closest('button')?.dataset.w; if (id) { L().setPrimary(id); weapon(); } });
+  // ---------------------------------------------------------------- classes (hud/classes.js)
+  const classes = ctx.weapon?.loadout?.items ? createClassesUi(ctx, el) : null;
+  nav.find(b => b.dataset.page === 'arms').hidden = !classes;
   function weapon() {
-    const has = !!L()?.items, comp = mode === 'comp', gun = mode === 'gun', own = !comp && !gun, d = has && L().items.find(i => i.id === L().primary);
-    $('.nv-wpn').hidden = !d || !own || state === 'pause'; $('.nv-shopnote').hidden = own || state === 'pause';
-    $('.nv-shopnote').textContent = gun ? 'Les armes sont imposées, dans le même ordre pour tout le monde. Munitions illimitées.' : 'Les armes s\'achètent en jeu, à la boutique (touche B).';
-    $('.nv-acts [data-page="arms"]').hidden = !d || !own;
-    if (!d) return;
-    $('.nv-wpn img').src = pic(d.id); $('.nv-wpn b').textContent = d.name;
-    for (const b of $$('.nv-wlist button')) { const on = b.dataset.w === d.id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
-    $('.nv-wview .pic img').src = pic(d.id); $('.nv-wview h2').textContent = d.name; $('.nv-wview .k').textContent = `${cap(d.label)} · ${d.blurb}`;
-    $('.nv-wstats').innerHTML = stats(d.id).map(([l, v, k]) => `<div><dt>${l}</dt><dd>${v}</dd><i style="--k:${(k * 100).toFixed(0)}%"></i></div>`).join('');
+    const comp = mode === 'comp', gun = mode === 'gun', inf = mode === 'inf', own = !comp && !gun && !inf;
+    $('.nv-cpick').hidden = !classes || !own || state === 'pause'; $('.nv-shopnote').hidden = own || state === 'pause';
+    $('.nv-shopnote').textContent = inf ? 'L\'arme des survivants est tirée au hasard à chaque partie, la même pour tous.' : gun ? 'Les armes sont imposées, dans le même ordre pour tout le monde. Munitions illimitées.' : 'Les armes s\'achètent en jeu, à la boutique (touche B).';
+    $('.nv-acts [data-page="arms"]').hidden = !classes || !own;
   }
-  ctx.events.on('loadout:change', weapon);
   const pad = () => el.classList.toggle('pad', !!ctx.gamepad?.connected);
   ctx.events.on('gamepad:connected', pad); ctx.events.on('gamepad:disconnected', pad); pad();
-  buildWeapons(); goto('home');
+  goto('home');
   if (typeof requestIdleCallback === 'function') requestIdleCallback(preloadPictures, { timeout: 8000 }); else setTimeout(preloadPictures, 4000);
 
   return {

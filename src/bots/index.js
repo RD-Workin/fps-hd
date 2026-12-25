@@ -117,17 +117,18 @@ export function createBots(ctx) {
     },
     get lamps() { return mgr.lamps; },
     // hitboxes: head sphere + torso/limb capsules from the animated bones
-    raycast(origin, dir, maxDist = 1000) {
+    // skip(actor): not hit; pad: m added around the body (thrown and melee blades)
+    raycast(origin, dir, maxDist = 1000, skip = null, pad = 0) {
       let best = null, bt = maxDist;
       for (const b of mgr.list) {
-        if (!b.alive) continue;
+        if (!b.alive || skip?.(b)) continue;
         const hb = b.hb;
         // broad phase: sphere around the body
         _oc.copy(b.position); _oc.y += 0.9;
         if (raySphere(origin, dir, bt, _oc.clone(), 1.3) < 0) continue;
-        let t = raySphere(origin, dir, bt, hb.head, 0.14), head = t >= 0, part = 'head';
+        let t = raySphere(origin, dir, bt, hb.head, 0.14 + pad), head = t >= 0, part = 'head';
         if (!head) t = Infinity;
-        hb.segs.forEach((s, i) => { const ts = rayCapsule(origin, dir, bt, s.a, s.b, s.r); if (ts >= 0 && ts < t - 0.02) { t = ts; head = false; part = SEG_PART[i]; } });
+        hb.segs.forEach((s, i) => { const ts = rayCapsule(origin, dir, bt, s.a, s.b, s.r + pad); if (ts >= 0 && ts < t - 0.02) { t = ts; head = false; part = SEG_PART[i]; } });
         if (t < bt) { bt = t; best = { actor: b, distance: t, point: origin.clone().addScaledVector(dir, t), headshot: head, part }; }
       }
       return best;

@@ -12,12 +12,9 @@
 - Scope: ADS ramps FOV 75->40 (adsK<0.6) then overlay fades in and FOV -> 13 (scopeK = smooth(0.55,0.95,adsK)); viewmodel hidden
   when scopeK > 0.97; weapon.scoped when scopeK > 0.9. Thin black duplex reticle, 2 px dark-red centre dot, no glow.
 - weapon.sensScale (read by core/player.js): rifle 1-0.3*adsK, sniper scoped 0.24.
-## Loadout (every mode except Compétitif, loadout.js)
-- Primary = any of the 9 of `PRIMARIES`, second weapon = basic pistol of the side (`DEFAULT_PISTOL`: P9 attack, G45 defence). `weapon.carried`
-  is set by resetForRound(): every mode must call it at round start and at each respawn of the player. `weapon.slots` = carried, or player.kit in comp.
-- In-game picker: freeze (applied at once) and waiting for a respawn (not in S&D). Wheel, ← →, left click (freeze), D-pad (synthetic 1 / 2).
-  Keyboard 1 / 2 and the wheel out of the picker switch slots, ammo kept in `weapon.ammo`. A choice made while alive waits for the next life / round.
-- Menus: `weapon.loadout` {items, primary, setPrimary(id), icon(id), pistolFor(team)}, event 'loadout:change' {primary}. Saved in 'nova.weapon'.
+## Loadout (every mode except Compétitif, loadout.js): the player's classes, see classes.md
+- `weapon.carried` is set by resetForRound(): every mode must call it at round start and at each respawn of the player.
+  `weapon.slots` = carried, or player.kit in comp. Keyboard 1 / 2 and the wheel out of the picker switch slots, ammo kept in `weapon.ammo`.
 - Ammo from corpses: walking over any corpse feeds the weapon in hand, whatever it is and whatever the dead carried (`loot`). Every weapon
   holds at least 3 corpses more than its starting reserve (`LOOTS`), once per death. Test: `scripts/weapons/ammotest.cjs`.
 - Weapons on the ground (game/drops.js, `ctx.game.drops`, asked by Romain on 24 Dec 2026): in every mode except Zombies and Course aux

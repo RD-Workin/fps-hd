@@ -15,6 +15,8 @@ const K = 1 / 0.88; // viewmodels are drawn ~14 % larger than life (soldiers/wea
 const vm = (c, f, p, curl) => hold([c[0] * K + GRIP_TOP.x, c[1] * K + GRIP_TOP.y, c[2] * K + GRIP_TOP.z], f, p, curl); // c: metres from the top of the grip
 const GRIP = vm([0.017, -0.036, 0.021], [0.1, -0.12, -1], [-1, 0.05, -0.3], 'trigger');
 const STOCK = vm([0.02, -0.014, 0.015], [0.05, -0.5, -0.86], [-0.9, 0.35, -0.25], 'trigger'); // straight stock (SR-8)
+const FIST = vm([0.018, -0.052, 0.018], [0.02, -0.1, -1], [-1, 0.02, -0.22], [50, 62, 30, 54, 66, 30, 56, 68, 32, 60, 68, 32, 30, 34, 26]); // around the handle of the knife
+const AWAY = hold([-0.35, -0.62, 0.2], [0.4, 0.3, -0.86], [0.8, -0.5, 0.1], 'relax'); // left hand out of view
 const SUPPORT = vm([-0.034, -0.046, -0.012], [0.42, -0.25, -0.87], [0.95, 0.12, 0.2], 'support');
 const FORE = hold([-0.007, 0.027, 0.01], [0.5, 0.12, -0.86], [0.35, 0.93, 0.05], 'hold'); // from the palm point (hdskin.js: under the handguard)
 const MAG = hold([-0.018, 0.0, 0.014], [0.3, 0.3, -0.9], [0.95, 0.25, 0.25], 'mag'); // from the grab point
@@ -44,6 +46,7 @@ function armsMat(A, world) {
 
 // hold points of a weapon. palm: left palm point (vm space), f: hdskin.js fit (magazine, bolt) or null
 export function armHolds(id, def, palm, f = null) {
+  if (def?.melee) return { left: AWAY, right: FIST, mag: MAG, palm: palm.clone(), bolt: null };
   const pistol = def?.cat === 'pistol', left = copyHold(hold([0, 0, 0], [0, 0, -1], [1, 0, 0], 'relax'), pistol ? SUPPORT : FORE);
   if (!pistol) left.c.add(palm);
   return { left, right: ANCHOR[id]?.straight ? STOCK : GRIP, mag: def?.shell ? SHELL : pistol ? MAG_PISTOL : ANCHOR[id]?.pull ? MAG_SIDE : MAG, palm: palm.clone(), bolt: f?.bolt || null };

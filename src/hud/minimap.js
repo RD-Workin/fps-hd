@@ -6,6 +6,13 @@ import { drawZone } from './zones.js';
 const SIZE = 220;           // CSS px
 const PPM0 = 3.3;           // display pixels per meter at zoom 1 (view radius ≈ 33 m)
 
+// tactical beacon of the player: a lozenge with its waves (also on the big map)
+export function drawBeacon(g, x, y, r) {
+  const k = (performance.now() / 1100) % 1;
+  g.strokeStyle = `rgba(84, 224, 255, ${(0.9 * (1 - k)).toFixed(2)})`; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, r * (0.9 + 1.5 * k), 0, Math.PI * 2); g.stroke();
+  g.fillStyle = '#eafcff'; g.strokeStyle = 'rgba(0, 24, 34, .9)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); g.fill(); g.stroke();
+}
+
 export function createMinimap(ctx, canvas, zoneEl) {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = canvas.height = Math.round(SIZE * dpr);
@@ -18,7 +25,7 @@ export function createMinimap(ctx, canvas, zoneEl) {
   let zoom = 1; // N: 1 = close (≈ 33 m), 0.36 = wide (≈ 90 m); the whole map is the tactical panel (bigmap.js)
 
   const zones = () => (ctx.game?.mode === 'dom' ? ctx.game.zones || [] : []); // Domination
-  const sites = () => (['tdm', 'ffa', 'gun', 'dom'].includes(ctx.game?.mode) ? [] : ctx.world?.bombSites || []); // modes without objective: nothing to plant
+  const sites = () => (['tdm', 'ffa', 'gun', 'dom', 'inf'].includes(ctx.game?.mode) ? [] : ctx.world?.bombSites || []); // modes without objective: nothing to plant
   function signature() {
     const cols = ctx.world?.minimap?.colliders || ctx.physics?.colliders || [];
     return cols.length + ':' + sites().map(s => s.name).join('');
@@ -140,6 +147,12 @@ export function createMinimap(ctx, canvas, zoneEl) {
       for (const l of labels) { toMini(l.x, l.z, pt); if (Math.hypot(pt.x - C, pt.y - C) < R - 14) g.fillText(String((ctx.game?.mode === 'dom' && l.place) || l.text).toUpperCase(), pt.x, pt.y); }
     }
 
+    // the player's own beacon (gear/beacon.js), kept on the rim when it is farther
+    const bk = ctx.beacons?.of(p);
+    if (bk) {
+      toMini(bk.at.x, bk.at.z, pt); const dx = pt.x - C, dy = pt.y - C, d = Math.hypot(dx, dy), lim = R - 9; if (d > lim) { pt.x = C + dx / d * lim; pt.y = C + dy / d * lim; }
+      drawBeacon(g, pt.x, pt.y, 5);
+    }
     // smoke clouds (src/grenades)
     for (const c of ctx.grenades?.clouds || []) {
       const dens = ctx.grenades.smokeDensity(c); if (dens <= 0.05) continue;
@@ -152,32 +165,42 @@ export function createMinimap(ctx, canvas, zoneEl) {
       g.fillStyle = '#59e08a'; g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 1; g.beginPath(); g.rect(pt.x - 5, pt.y - 5, 10, 10); g.fill(); g.stroke();
       g.fillStyle = '#0b2415'; g.fillRect(pt.x - 1, pt.y - 3.5, 2, 7); g.fillRect(pt.x - 3.5, pt.y - 1, 7, 2);
     }
+    // Claymores (their front) and detectors (their range) of the player's side
+    for (const i of ctx.gear?.usable || []) {
+      toMini(i.pos.x, i.pos.z, pt); g.fillStyle = g.strokeStyle = '#7fe3ff'; g.lineWidth = 1;
+      if (i.kind === 'sensor') { g.globalAlpha = 0.35; g.beginPath(); g.arc(pt.x, pt.y, 14 * PPM, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1; g.fillRect(pt.x - 2.5, pt.y - 2.5, 5, 5); continue; }
+      const a = -Math.PI / 2 - (i.yaw - yaw); g.beginPath(); g.moveTo(pt.x, pt.y); g.arc(pt.x, pt.y, 8, a - 0.6, a + 0.6); g.closePath(); g.fill();
+    }
     for (const z of ctx.strike?.zones || []) {
       toMini(z.x, z.z, pt);
       g.fillStyle = z.foe ? 'rgba(255, 60, 60, .28)' : 'rgba(255, 150, 40, .22)'; g.strokeStyle = z.foe ? '#ff4646' : '#ffa028'; g.lineWidth = 2; g.beginPath(); g.arc(pt.x, pt.y, ctx.strike.radius * PPM, 0, Math.PI * 2); g.fill(); g.stroke();
     }
-    const now = ctx.time || 0;
+    const now = ctx.time || 0, last = ctx.game?.revealed?.(ctx.game.last) ? ctx.game.last : null; // Infecté: the last survivor, seen by the infected
     const actors = ctx.actors || [];
     // enemies: while recently firing, or all of them while the recon drone flies (out of range = small dot on the rim)
-    const scan = !!ctx.drone?.active;
+    const drone = !!ctx.drone?.active;
     for (const a of actors) {
       if (a === v || a === p || a.team === p.team || !a.alive) continue;
       const since = now - (a.lastShotTime ?? -1e9);
-      const heard = since >= 0 && since <= 2;
-      if (!heard && !scan) continue;
+      const heard = since >= 0 && since <= 2, scan = drone || !!ctx.gear?.seen(a);
+      if (!heard && !scan && a !== last) continue;
       toMini(a.position.x, a.position.z, pt);
       const dx = pt.x - C, dy = pt.y - C, d = Math.hypot(dx, dy);
       if (d > R - 4) {
-        if (!scan) continue;
+        if (!scan && a !== last) continue;
         g.fillStyle = '#ff4a3a'; g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 1; g.beginPath(); g.arc(C + dx / d * (R - 7), C + dy / d * (R - 7), 3.6, 0, Math.PI * 2); g.fill(); g.stroke();
         continue;
       }
-      const k = scan ? 1 : 1 - since / 2;
+      const k = scan || a === last ? 1 : 1 - since / 2;
       g.globalAlpha = 0.35 + 0.65 * k;
       g.fillStyle = 'rgba(255, 60, 60, .35)'; g.beginPath(); g.arc(pt.x, pt.y, 4 + 5 * (1 - k), 0, Math.PI * 2); g.fill();
       g.fillStyle = '#ff4a3a'; g.beginPath(); g.arc(pt.x, pt.y, 3.6, 0, Math.PI * 2); g.fill();
       g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 1; g.stroke();
       g.globalAlpha = 1;
+    }
+    if (last && last !== v) { // sweep around him, also when he is on the rim
+      toMini(last.position.x, last.position.z, pt); const dx = pt.x - C, dy = pt.y - C, d = Math.hypot(dx, dy), s = d > R - 7 ? (R - 7) / d : 1, q = (now * 0.9) % 1;
+      g.strokeStyle = `rgba(255, 74, 58, ${(0.95 * (1 - q)).toFixed(2)})`; g.lineWidth = 2; g.beginPath(); g.arc(C + dx * s, C + dy * s, 4 + 15 * q, 0, Math.PI * 2); g.stroke();
     }
     // zombies (zombie mode): always visible, small dots
     const zs = ctx.game?.mode === 'zombie' ? ctx.game.zombie?.horde?.dots?.() : null;

@@ -2,7 +2,8 @@
 // game/drone.js), supply crate (5, game/supply.js), mortar strike (7, game/strike.js), nuke (25, game/nuke.js: wins the match).
 // Same rules for the player and for the bots, who use theirs through game/botStreaks.js.
 // A reward is kept until used, even after a death; only the count restarts. This file owns the count, the stock and the
-// keys; each reward owns its rules (canLaunch, launch, update, cancel). Not in Zombies nor in Course aux armes (game.noStreaks). HUD: hud/streaks.js.
+// keys; each reward owns its rules (canLaunch, launch, update, cancel). Not in Zombies nor in Course aux armes (game.noStreaks).
+// A mode may keep only some of them, for some players: game.rewardFor(id, actor) (Infecté: the nuke, for the survivors). HUD: hud/streaks.js.
 // See docs/decisions/streaks.md.
 import { foes } from '../core/teams.js';
 import { createDrone } from './drone.js';
@@ -25,13 +26,14 @@ export function createStreaks(ctx) {
     list: REWARDS,
     get enabled() { return ctx.game?.mode !== 'zombie' && !ctx.game?.noStreaks; },
     of,
+    allowed: (id, a) => ctx.game?.rewardFor?.(id, a) ?? true,
     get count() { return of(ctx.player).count; }, // the player's
     get stock() { return of(ctx.player).stock; },
     // common conditions of every reward: one in stock, round running, owner alive
-    ready(id, a = ctx.player) { return this.enabled && of(a).stock[id] > 0 && ctx.game?.phase === 'live' && !!a?.alive; },
+    ready(id, a = ctx.player) { return this.enabled && this.allowed(id, a) && of(a).stock[id] > 0 && ctx.game?.phase === 'live' && !!a?.alive; },
     spend(id, a = ctx.player) { of(a).stock[id]--; },
     // a nuke that the target score leaves no time to earn (20 kills win a default Mêlée générale) is not shown
-    possible(r) { const g = ctx.game; return !(g?.rules?.KILL && g.scoreToWin / g.rules.KILL <= r.kills); },
+    possible(r) { const g = ctx.game; return this.allowed(r.id, ctx.player) && !(g?.rules?.KILL && g.scoreToWin / g.rules.KILL <= r.kills); },
     // gamepad: reward used now by the D-pad (core/gamepad.js), the nuke before the others
     get next() { return ctx.nuke.canLaunch ? REWARDS.find(r => r.id === 'nuke') : REWARDS.find(r => ctx[r.id].canLaunch) || null; },
     update(dt) { for (const r of REWARDS) ctx[r.id].update(dt); if (streaks.enabled) bots.update(); },
@@ -45,7 +47,7 @@ export function createStreaks(ctx) {
     if (!streaks.enabled || !killer?.alive || !foes(killer, victim)) return; // e.g. own grenade going off after death
     if (weapon === 'strike') return; // a strike does not pay for the next one
     const s = of(killer); s.count++;
-    for (const r of REWARDS) if (s.count % r.kills === 0) {
+    for (const r of REWARDS) if (s.count % r.kills === 0 && streaks.allowed(r.id, killer)) {
       s.stock[r.id]++; s.at = ctx.time;
       if (killer.isPlayer) ctx.events.emit('streak:ready', { id: r.id, streak: s.count, stock: s.stock[r.id] });
     }

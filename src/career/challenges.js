@@ -7,8 +7,8 @@ export const TIER_NAMES = ['', 'Bronze', 'Argent', 'Or', 'Diamant'], TIER_XP = [
 export const DAILY_XP = 400, DAILY_BONUS = 600; // each, and once the three are done
 
 // Name of each mode after « en » / as a sentence: « Terminer 2 parties en Domination »
-const IN_MODE = { sd: 'en Recherche & Destruction', comp: 'en Compétitif', tdm: 'en Match à mort par équipe', dom: 'en Domination', ctf: 'en Capture du drapeau', ffa: 'en Mêlée générale', gun: 'en Course aux armes', zombie: 'en Zombies' };
-const MODE_NAMES = { sd: 'Artificier', comp: 'Compétiteur', tdm: 'Équipier', dom: 'Conquérant', ctf: 'Porte-drapeau', ffa: 'Loup solitaire', gun: 'Armurier' };
+const IN_MODE = { sd: 'en Recherche & Destruction', comp: 'en Compétitif', tdm: 'en Match à mort par équipe', dom: 'en Domination', ctf: 'en Capture du drapeau', ffa: 'en Mêlée générale', gun: 'en Course aux armes', inf: 'en Infecté', zombie: 'en Zombies' };
+const MODE_NAMES = { sd: 'Artificier', comp: 'Compétiteur', tdm: 'Équipier', dom: 'Conquérant', ctf: 'Porte-drapeau', ffa: 'Loup solitaire', gun: 'Armurier', inf: 'Patient zéro' };
 
 // value(p, t): progress, from the profile and its totals (every mode but Zombies)
 const kills = id => p => p.weapons[id]?.kills || 0;
@@ -24,6 +24,8 @@ export const MEDALS = [
   { id: 'mode-zombie', glyph: 'zombie', group: 'Modes', name: 'Survivant', text: 'Vague atteinte en Zombies', tiers: [5, 10, 15, 20], value: p => p.modes.zombie?.wave || 0 },
   ...[...PRIMARIES, ...Object.keys(WEAPONS).filter(id => !PRIMARIES.includes(id))].map(id => ({ id: `arme-${id}`, glyph: id, group: 'Armes', name: WEAPONS[id].name, text: 'Éliminations avec cette arme', tiers: [25, 100, 300, 750], value: kills(id) })),
   { id: 'arme-frag', glyph: 'frag', group: 'Armes', name: 'Grenade', text: 'Éliminations à la grenade', tiers: [10, 50, 150, 400], value: kills('frag') },
+  { id: 'arme-sticky', glyph: 'sticky', group: 'Armes', name: 'Collante', text: 'Éliminations à la grenade collante', tiers: [10, 50, 150, 400], value: kills('sticky') },
+  { id: 'arme-claymore', glyph: 'claymore', group: 'Armes', name: 'Démineur', text: 'Éliminations à la Claymore', tiers: [10, 50, 150, 400], value: kills('claymore') },
   { id: 'arme-strike', glyph: 'strike', group: 'Armes', name: 'Mortier', text: 'Éliminations à la frappe de mortier', tiers: [10, 50, 150, 400], value: kills('strike') },
 ];
 export const tierOf = (m, v) => m.tiers.filter(t => v >= t).length;

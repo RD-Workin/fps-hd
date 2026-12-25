@@ -23,7 +23,7 @@ const { chromium } = require('playwright');
       worst.push([+s.t.toFixed(1), +s.x.toFixed(2), +s.y.toFixed(2), +s.z.toFixed(2), s.why]); };
     const t0 = performance.now();
     for (let f = 0; f < secs / DT && performance.now() - t0 < 540000; f++) {
-      ctx.time += DT; ctx.player.update(DT); ctx.bots.update(DT); ctx.weapon.update(DT); g.update(DT); ctx.world.update?.(DT); ctx.paused = false; ctx.grenades?.update(DT); ctx.paused = true; ctx.effects?.update?.(DT);
+      ctx.time += DT; ctx.player.update(DT); ctx.bots.update(DT); ctx.weapon.update(DT); g.update(DT); ctx.world.update?.(DT); ctx.paused = false; ctx.grenades?.update(DT); ctx.gear?.update(DT); ctx.paused = true; ctx.effects?.update?.(DT);
       if (g.phase === 'over') { g.restart?.(); }
       if (g.phase === 'live' && ctx.player.alive && mode !== 'zombie') ctx.combat.applyDamage(ctx.player, 999, ctx.actors.find(a => a !== ctx.player && a.alive));
       if (f % 3) continue;

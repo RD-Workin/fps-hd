@@ -4,6 +4,7 @@
 // firing) is redrawn at ~20 Hz while the map is open. Only what the player's team knows is shown.
 import { viewActor } from './viewactor.js';
 import { drawZone } from './zones.js';
+import { drawBeacon } from './minimap.js';
 
 const ALLY = '#40d9ff', ENEMY = '#ff4a3a', GOLD = '#ffcf4d';
 
@@ -11,7 +12,7 @@ export function createBigMap(ctx, root) {
   const el = document.createElement('div');
   el.className = 'nv-bigmap';
   el.innerHTML = `<div class="nv-bm-head"><b>CARTE</b><span class="nv-bm-obj"></span></div><canvas></canvas>
-    <div class="nv-bm-leg"><i class="me"></i><b class="nv-bm-me">Vous</b><i class="al"></i>Alliés<i class="en"></i>Ennemi repéré (tir, drone)<i class="si"></i>Site visé<i class="bo"></i>Bombe<span>N : revenir à la minimap</span></div>`;
+    <div class="nv-bm-leg"><i class="me"></i><b class="nv-bm-me">Vous</b><i class="al"></i>Alliés<i class="en"></i>Ennemi repéré (tir, drone, détecteur)<i class="si"></i>Site visé<i class="bo"></i>Bombe<span>N : revenir à la minimap</span></div>`;
   root.appendChild(el);
   const cv = el.querySelector('canvas'), g = cv.getContext('2d'), objEl = el.querySelector('.nv-bm-obj'), meEl = el.querySelector('.nv-bm-me');
   let open = false, acc = 1, sig = '', off = null, bb = null, W = 0, H = 0, dpr = 1;
@@ -21,7 +22,7 @@ export function createBigMap(ctx, root) {
 
   const cols = () => ctx.world?.minimap?.colliders || ctx.physics?.colliders || [];
   function bounds() {
-    const b = ['zombie', 'ctf', 'ffa', 'gun', 'tdm', 'dom'].includes(ctx.game?.mode) ? (ctx.world?.coreBounds || ctx.world?.bounds) : ctx.world?.bounds;
+    const b = ['zombie', 'ctf', 'ffa', 'gun', 'tdm', 'dom', 'inf'].includes(ctx.game?.mode) ? (ctx.world?.coreBounds || ctx.world?.bounds) : ctx.world?.bounds;
     return b && isFinite(b.minX) ? { minX: b.minX - 4, maxX: b.maxX + 4, minZ: b.minZ - 4, maxZ: b.maxZ + 4 } : { minX: -60, maxX: 60, minZ: -50, maxZ: 50 };
   }
   function buildStatic() {
@@ -81,7 +82,7 @@ export function createBigMap(ctx, root) {
     for (const l of ctx.world?.minimap?.labels || []) if (l.x > bb.minX && l.x < bb.maxX && l.z > bb.minZ && l.z < bb.maxZ) g.fillText(String((ctx.game?.mode === 'dom' && l.place) || l.text).toUpperCase(), X(l.x), Y(l.z));
     // sites: active ones bright, others dimmed
     const active = new Set((ctx.world?.bombSites || []).map(s => s.name));
-    const sites = ['ctf', 'zombie', 'ffa', 'gun', 'tdm', 'dom'].includes(ctx.game?.mode) ? [] : (ctx.world?.allSites || ctx.world?.bombSites || []);
+    const sites = ['ctf', 'zombie', 'ffa', 'gun', 'tdm', 'dom', 'inf'].includes(ctx.game?.mode) ? [] : (ctx.world?.allSites || ctx.world?.bombSites || []);
     for (const s of sites) {
       const on = active.has(s.name), r = (s.radius || 6) * k;
       g.globalAlpha = on ? 1 : 0.35;
@@ -93,6 +94,7 @@ export function createBigMap(ctx, root) {
       g.globalAlpha = 1;
     }
     if (ctx.game?.mode === 'dom') for (const z of ctx.game.zones || []) drawZone(g, z, p.team, X(z.center.x), Y(z.center.z), z.radius * k, { font: fs * 1.3 });
+    { const bk = ctx.beacons?.of(p); if (bk) drawBeacon(g, X(bk.at.x), Y(bk.at.z), 7); }
     // smokes
     for (const c of ctx.grenades?.clouds || []) {
       const d = ctx.grenades.smokeDensity(c); if (d <= 0.05) continue;
@@ -104,13 +106,18 @@ export function createBigMap(ctx, root) {
       g.fillStyle = '#59e08a'; g.strokeStyle = 'rgba(0,0,0,.75)'; g.lineWidth = 1.2; g.beginPath(); g.rect(x - 7, y - 7, 14, 14); g.fill(); g.stroke();
       g.fillStyle = '#0b2415'; g.fillRect(x - 1.5, y - 5, 3, 10); g.fillRect(x - 5, y - 1.5, 10, 3);
     }
+    for (const i of ctx.gear?.usable || []) { // Claymores (their front) and detectors of the player's side
+      const x = X(i.pos.x), y = Y(i.pos.z), a = -Math.PI / 2 - i.yaw; g.fillStyle = '#7fe3ff'; g.beginPath();
+      if (i.kind === 'sensor') g.rect(x - 4, y - 4, 8, 8); else { g.moveTo(x, y); g.arc(x, y, 11, a - 0.6, a + 0.6); g.closePath(); } g.fill();
+    }
     const now = ctx.time || 0, actors = ctx.actors || [];
     // enemies heard firing in the last 3 s, or all of them while the recon drone flies
-    const scan = !!ctx.drone?.active;
+    const drone = !!ctx.drone?.active;
     for (const a of actors) {
       if (a === v || a === p || a.team === p.team || !a.alive) continue;
-      const since = now - (a.lastShotTime ?? -1e9); if (!scan && (since < 0 || since > 3)) continue;
-      g.globalAlpha = scan ? 1 : 1 - since / 3.5;
+      const last = !!ctx.game?.revealed?.(a), scan = drone || !!ctx.gear?.seen(a), since = now - (a.lastShotTime ?? -1e9); if (!scan && !last && (since < 0 || since > 3)) continue;
+      if (last) { const q = (now * 0.9) % 1; g.strokeStyle = `rgba(255, 74, 58, ${(0.95 * (1 - q)).toFixed(2)})`; g.lineWidth = 2.5; g.beginPath(); g.arc(X(a.position.x), Y(a.position.z), 5 + 24 * q, 0, Math.PI * 2); g.stroke(); } // Infecté: the last survivor
+      g.globalAlpha = scan || last ? 1 : 1 - since / 3.5;
       g.fillStyle = 'rgba(255, 60, 60, .3)'; g.beginPath(); g.arc(X(a.position.x), Y(a.position.z), 9, 0, Math.PI * 2); g.fill();
       g.fillStyle = ENEMY; g.beginPath(); g.arc(X(a.position.x), Y(a.position.z), 4.5, 0, Math.PI * 2); g.fill();
       g.globalAlpha = 1;
@@ -132,7 +139,7 @@ export function createBigMap(ctx, root) {
     }
     // bomb
     const bomb = ctx.game?.bomb;
-    if (bomb && !['ctf', 'zombie', 'ffa', 'gun', 'tdm', 'dom'].includes(ctx.game?.mode)) {
+    if (bomb && !['ctf', 'zombie', 'ffa', 'gun', 'tdm', 'dom', 'inf'].includes(ctx.game?.mode)) {
       let pos = null;
       if ((bomb.state === 'dropped' && (!bomb.opening || p.team === 'ATK') || bomb.state === 'planted') && bomb.position) pos = bomb.position;
       else if (bomb.state === 'planted' && bomb.site) pos = ctx.world?.bombSites?.find(s => s.name === bomb.site)?.center;
@@ -184,6 +191,7 @@ export function createBigMap(ctx, root) {
     if (mode === 'zombie') return 'Survie';
     if (mode === 'ffa') return 'Mêlée générale — chacun pour soi';
     if (mode === 'dom') return `Domination — premier à ${ctx.game.scoreToWin}`;
+    if (mode === 'inf') return p?.team === 'DEF' ? (ctx.game.last ? `Infecté — dernier survivant : ${ctx.game.last.name}` : 'Infecté — éliminez tous les survivants') : 'Infecté — restez en vie jusqu\'à la fin du temps';
     if (mode === 'gun') return 'Course aux armes — chaque élimination donne l\'arme suivante';
     if (mode === 'tdm') return `Match à mort par équipe — premier à ${ctx.game.scoreToWin}`;
     const names = (ctx.world?.bombSites || []).map(s => s.name);

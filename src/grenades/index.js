@@ -1,29 +1,42 @@
-// Grenades module: frag, smoke (fumigène) and flash grenades for the player and the bots. See docs/decisions/grenades.md.
+// Grenades module: everything the player and the bots throw (frag, sticky, smoke, flash), plus the hand that lays a Claymore or
+// a detector (gear/placed.js) and gives the syringe. See docs/decisions/grenades.md and classes.md.
 import { createArms } from '../weapon/arms.js';
 import { hold as holdOf, copyHold, blendHold, CURL } from '../soldiers/hands.js';
-import { friends } from '../core/teams.js';
+import { friends, foes } from '../core/teams.js';
+import { ITEMS, ITEM_ICONS, LETHALS, TACTICALS, countFor, kitOf, botKit } from '../gear/items.js';
+import { gearMesh } from '../gear/placed.js';
 // ctx.grenades = {
-//   busy (player is holding / throwing one), clouds, inventory(actor) -> {frag, smoke, flash}, blocksSight(a, b) -> bool,
+//   busy (player is holding / throwing one), clouds, inventory(actor) -> {kind: count}, blocksSight(a, b) -> bool,
 //   smokeAt(p) -> 0..1, throwFrom(actor, kind, vel), solveThrow(actor, kind, target, opts) -> {vel, yaw, pitch} | null,
 //   teamReady(team, kind, gap), blindness(actor) -> 0..1, update(dt)
 // }
 // Events: 'grenade:pin' {actor, kind}, 'grenade:throw' {actor, kind, pos}, 'grenade:bounce' {pos, kind, speed},
-//         'grenade:frag' {pos, thrower}, 'grenade:smoke' {pos}, 'grenade:flash' {pos, thrower}, 'grenade:flashed' {actor, amount, thrower}
+//         'knife:stick' {pos}, 'knife:pickup' {actor}, 'grenade:frag' {pos, thrower}, 'grenade:smoke' {pos}, 'grenade:flash' {pos, thrower}, 'grenade:flashed' {actor, amount, thrower}
 import * as THREE from 'three';
 import { SmokeRenderer, SMOKE } from './smoke.js';
+import { buildBeacon } from '../gear/beacon.js';
+import { buildThrowKnife } from '../gear/knife.js';
 
 export const GRENADES = {
   frag: { label: 'GRENADE', key: 'V', alt: 'Digit5', code: 'KeyV', perRound: 1 },
   smoke: { label: 'FUMIGÈNE', key: 'G', alt: 'Digit3', code: 'KeyG', perRound: 1 },
   flash: { label: 'FLASH', key: 'T', alt: 'Digit4', code: 'KeyT', perRound: 2 },
+  // only in the kits that name them (game.grenadeKit): same keys as the frag and the flash
+  knife: { label: 'COUTEAU', key: 'V', alt: 'Digit5', code: 'KeyV', perRound: 1 },
+  beacon: { label: 'BALISE', key: 'T', alt: 'Digit4', code: 'KeyT', perRound: 1 },
 };
+const each = f => Object.fromEntries(KINDS.map(k => [k, f(k)]));
 const G = 9.8, R = 0.05, FLASH_FUSE = 1.6, SMOKE_MAX_FUSE = 3.2;
-const KINDS = ['frag', 'smoke', 'flash'];
+const KINDS = [...LETHALS, ...TACTICALS];
+const BLAST = { frag: 'frag', sticky: 'frag' }; // kinds that explode, sharing the bots' team delay
+export const STICKY = { fuse: 2, core: 1.8, radius: 6.5, damage: 140 }; // stays where it touches, a man included
+export const STIM = { heal: 1, use: 0.75 }; // s to be back to full health, s with the weapon down
+// throwing knife: same gravity as the grenades. One hit kills; it stays where it lands, until somebody who has the kind in his kit walks on it
+export const KNIFE = { speed: 25, lob: 12, dmg: 400, pad: 0.05, reach: 1.25, max: 24, life: 120, carry: 1 };
 // frag: fuse from the throw, full damage inside `core` m then linear down to 0 at `radius` m, only what the blast can see
 export const FRAG = { fuse: 2.6, core: 2, radius: 8.5, damage: 130, warn: 10 };
 const THROW_SPEED = 17, LOB_SPEED = 8.5;
 const RAISE_T = 0.28, THROW_T = 0.22;
-const BOT_INV = () => ({ frag: Math.random() < 0.5 ? 1 : 0, flash: 1, smoke: Math.random() < 0.55 ? 1 : 0 });
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Quaternion();
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp01 = x => Math.min(1, Math.max(0, x));
@@ -41,8 +54,27 @@ function buildFragMesh() {
   g.userData.ring = ring; g.userData.lever = lever;
   return g;
 }
+function buildStickyMesh() {
+  const g = new THREE.Group(), body = new THREE.MeshStandardMaterial({ color: 0x33373c, roughness: 0.55, metalness: 0.35 }), pad = new THREE.MeshStandardMaterial({ color: 0xb5482a, roughness: 0.9 });
+  g.add(new THREE.Mesh(new THREE.SphereGeometry(0.034, 16, 12), body));
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.018, 18), pad); g.add(band);
+  for (const a of [0, 2.094, 4.189]) for (const y of [-0.022, 0.022]) { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.006, 8), pad); s.position.set(Math.cos(a) * 0.028, y, Math.sin(a) * 0.028); s.rotation.z = Math.PI / 2; s.rotation.y = -a; g.add(s); }
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.006, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff5a2a })); lamp.position.y = 0.036; g.add(lamp);
+  g.userData.ring = lamp; return g;
+}
+function buildSyringeMesh() {
+  const g = new THREE.Group(), m = (r, h, y, mat, r2 = r) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r2, h, 14), mat); o.position.y = y; g.add(o); return o; };
+  const shell = new THREE.MeshStandardMaterial({ color: 0xe8e6da, roughness: 0.45 }), green = new THREE.MeshStandardMaterial({ color: 0x3fae6a, roughness: 0.5 }), steel = new THREE.MeshStandardMaterial({ color: 0xb9bdc2, roughness: 0.3, metalness: 0.9 });
+  m(0.014, 0.085, 0, shell); m(0.0145, 0.03, -0.012, green); m(0.017, 0.012, 0.046, green); m(0.009, 0.02, 0.06, steel); m(0.006, 0.014, -0.05, green, 0.003); m(0.0009, 0.03, -0.07, steel);
+  g.userData.ring = new THREE.Object3D(); return g;
+}
 function buildGrenadeMesh(kind) {
   if (kind === 'frag') return buildFragMesh();
+  if (kind === 'sticky') return buildStickyMesh();
+  if (kind === 'stim') return buildSyringeMesh();
+  if (ITEMS[kind].placed) { const g = new THREE.Group(), m = gearMesh(kind); m.position.set(0, kind === 'claymore' ? -0.06 : -0.02, -0.02); m.scale.setScalar(kind === 'claymore' ? 0.75 : 0.7); g.add(m); g.userData.ring = new THREE.Object3D(); return g; }
+  if (kind === 'knife') return buildThrowKnife();
+  if (kind === 'beacon') { const g = buildBeacon(); g.scale.setScalar(0.62); return g; } // held in the hand
   const g = new THREE.Group();
   const body = kind === 'smoke'
     ? new THREE.MeshStandardMaterial({ color: 0x55603f, roughness: 0.7, metalness: 0.25 })
@@ -61,6 +93,11 @@ function buildGrenadeMesh(kind) {
   g.userData.ring = ring; g.userData.lever = lever;
   g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
   return g;
+}
+function glintTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(0.18, 'rgba(255,255,255,.4)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
 }
 function buildHand() {
   const hand = new THREE.Group();
@@ -91,11 +128,12 @@ function buildDom(ctx) {
   .gr-slot .n { font: 700 20px/1 'Rajdhani', 'Barlow Condensed', sans-serif; min-width: 10px; text-align: center; }
   .gr-slot .lb { font-size: 11px; letter-spacing: .2em; color: rgba(214,228,242,.62); font-weight: 600; }
   .gr-slot kbd { font: 600 11px/16px 'Rajdhani', monospace; min-width: 16px; padding: 0 3px; text-align: center; border: 1px solid rgba(255,255,255,.35); border-radius: 3px; color: rgba(255,255,255,.8); }
+  .gr-slot[hidden] { display: none; }
   .gr-slot.empty { opacity: .38; border-bottom-color: rgba(255,255,255,.15); }
   .gr-slot.hold { background: rgba(64,217,255,.2); border-bottom-color: #40d9ff; }
   .gr-warn { position: absolute; left: 50%; top: 50%; width: 0; height: 0; opacity: 0; pointer-events: none; }
   .gr-warn .in { position: absolute; left: -20px; top: -132px; width: 40px; height: 52px; text-align: center; color: #ffb347; filter: drop-shadow(0 1px 3px #000); }
-  .gr-warn .ic { display: block; width: 24px; height: 32px; margin: 0 auto; }
+  .gr-warn .ic { display: block; width: 24px; height: 32px; margin: 0 auto; } .gr-warn .ic svg { display: block; width: 100%; height: 100%; }
   .gr-warn .ar { display: block; width: 0; height: 0; margin: 0 auto 3px; border: 8px solid transparent; border-top: 0; border-bottom: 10px solid currentColor; }
   .gr-warn.hot .in { color: #ff4438; }
   @media (max-width: 1000px) { .gr-inv { bottom: 120px; } }`;
@@ -104,16 +142,11 @@ function buildDom(ctx) {
   const smoke = mk('gr-smoke');
   const after = mk('gr-after', 'canvas'); after.width = 480; after.height = 270;
   const white = mk('gr-white');
-  const ICON = {
-    frag: '<svg viewBox="0 0 18 24"><ellipse cx="8.5" cy="15" rx="6.5" ry="7.6" fill="currentColor"/><rect x="5.8" y="4" width="5.4" height="4.5" rx="1" fill="currentColor"/><path d="M11 4.6h3.6l1.6 8" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M2.4 13h12.2M2.4 17h12.2M8.5 8v14" stroke="rgba(0,0,0,.4)" stroke-width="1.1"/></svg>',
-    smoke: '<svg viewBox="0 0 18 24"><rect x="3" y="7" width="12" height="16" rx="2" fill="currentColor"/><rect x="3" y="11" width="12" height="2.4" fill="rgba(0,0,0,.45)"/><rect x="6" y="3" width="6" height="4" rx="1" fill="currentColor"/><path d="M12 4h3v9" stroke="currentColor" stroke-width="1.6" fill="none"/><circle cx="5" cy="2.6" r="2" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
-    flash: '<svg viewBox="0 0 18 24"><rect x="3.5" y="7" width="11" height="16" rx="1.6" fill="currentColor"/><path d="M3.5 11h11M3.5 15h11M3.5 19h11" stroke="rgba(0,0,0,.5)" stroke-width="1.3"/><rect x="6" y="3" width="6" height="4" rx="1" fill="currentColor"/><path d="M12 4h3v9" stroke="currentColor" stroke-width="1.6" fill="none"/><circle cx="5" cy="2.6" r="2" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>',
-  };
   const inv = document.createElement('div'); inv.className = 'gr-inv off';
-  inv.innerHTML = KINDS.map(k => `<div class="gr-slot" data-k="${k}">${ICON[k]}<span class="n">0</span><span class="lb">${GRENADES[k].label}</span><kbd>${GRENADES[k].key}</kbd></div>`).join('');
+  inv.innerHTML = KINDS.map(k => `<div class="gr-slot" data-k="${k}">${ITEM_ICONS[k]}<span class="n">0</span><span class="lb">${ITEMS[k].label}</span><kbd></kbd></div>`).join('');
   document.body.appendChild(inv);
   const slots = Object.fromEntries([...inv.querySelectorAll('.gr-slot')].map(s => [s.dataset.k, { el: s, n: s.querySelector('.n') }]));
-  const warn = document.createElement('div'); warn.className = 'gr-warn'; warn.innerHTML = `<div class="in"><i class="ar"></i>${ICON.frag.replace('<svg', '<svg class="ic"')}</div>`; app.appendChild(warn);
+  const warn = document.createElement('div'); warn.className = 'gr-warn'; warn.innerHTML = `<div class="in"><i class="ar"></i><span class="ic">${ITEM_ICONS.frag}</span></div>`; app.appendChild(warn);
   return { smoke, after, white, warn, inv, slots, afterCtx: after.getContext('2d') };
 }
 
@@ -124,17 +157,18 @@ export function createGrenades(ctx) {
   const dom = buildDom(ctx);
   const inv = new Map();           // actor -> {frag, smoke, flash}
   const projectiles = [];          // live grenades in the world
-  const teamLast = { ATK: { frag: -100, smoke: -100, flash: -100 }, DEF: { frag: -100, smoke: -100, flash: -100 } };
-  const protos = { frag: buildGrenadeMesh('frag'), smoke: buildGrenadeMesh('smoke'), flash: buildGrenadeMesh('flash') };
-  const pool = { frag: [], smoke: [], flash: [] };
+  const teamLast = { ATK: each(() => -100), DEF: each(() => -100) }, resting = []; // resting: knives on the ground or stuck in something
+  const protos = each(buildGrenadeMesh);
+  const pool = each(() => []);
   const getMesh = kind => { const m = pool[kind].pop() || protos[kind].clone(true); m.visible = true; scene.add(m); return m; };
   const freeMesh = (kind, m) => { scene.remove(m); pool[kind].push(m); };
 
   // first-person hand + grenade (child of the camera)
   const fp = new THREE.Group(); fp.visible = false; camera.add(fp);
   const hand = buildHand(); fp.add(hand);
-  const fpG = { frag: protos.frag.clone(true), smoke: protos.smoke.clone(true), flash: protos.flash.clone(true) };
+  const fpG = each(k => protos[k].clone(true));
   for (const k in fpG) { fpG[k].position.set(-0.005, 0.03, -0.01); fpG[k].rotation.set(0.25, 0, -0.15); hand.add(fpG[k]); }
+  fpG.knife.position.set(-0.012, 0.055, -0.03); fpG.knife.rotation.set(1.15, 0, 0); fpG.beacon.position.set(-0.03, 0.0, -0.03);
   // the arms of the player's soldier (weapon/arms.js) replace the simple hand: right hand around the body, the left one pulls the pin
   const arms = createArms(ctx, camera, { world: true }), simpleHand = hand.children.filter(o => !Object.values(fpG).includes(o));
   const HOLD = holdOf([0.03, 0.026, 0.004], [-0.1, 0.42, -0.9], [-0.9, 0.05, -0.35], [30, 44, 22, 38, 48, 24, 42, 50, 24, 46, 52, 24, 22, 26, 16]);
@@ -142,7 +176,7 @@ export function createGrenades(ctx) {
   function poseArms() {
     const on = arms.ready(); arms.group.visible = on; for (const o of simpleHand) o.visible = !on; if (!on) return;
     const k = P.state === 'raise' ? P.t / RAISE_T : 1, away = P.state === 'raise' ? 0 : Math.min(1, P.t / 0.25);
-    copyHold(left, AWAY); if (P.state !== 'throw') { blendHold(left, PIN, Math.min(1, k * 1.6)); blendHold(left, PIN_OUT, Math.max(0, k * 4 - 3)); blendHold(left, AWAY, P.state === 'hold' ? away : 0); }
+    copyHold(left, AWAY); if (P.state !== 'throw' && fpG[P.kind].userData.ring) { blendHold(left, PIN, Math.min(1, k * 1.6)); blendHold(left, PIN_OUT, Math.max(0, k * 4 - 3)); blendHold(left, AWAY, P.state === 'hold' ? away : 0); }
     HOLD.curl.set(P.state === 'throw' && P.t > 0.05 ? CURL.relax : HOLD0); hand.updateMatrix(); arms.solve(left, HOLD, hand.matrix, hand.quaternion);
   }
   const HOLD0 = Float32Array.from(HOLD.curl);
@@ -154,8 +188,18 @@ export function createGrenades(ctx) {
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.3, 28), new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, fog: false }));
   ring.renderOrder = 7; ring.visible = false; scene.add(ring);
 
-  const keyLabels = () => { for (const k of KINDS) dom.slots[k].el.querySelector('kbd').textContent = ctx.input.binds?.label(GRENADES[k].code) ?? GRENADES[k].key; };
-  keyLabels(); events.on('keys:changed', keyLabels);
+  const glint = new THREE.Sprite(new THREE.SpriteMaterial({ map: glintTex(), color: 0x8fe9ff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); glint.visible = false; scene.add(glint);
+
+  // Which item a key gives: V = the lethal one of his kit. G and T = the tactical one, or one key each when the kit has several
+  // (Compétitif, Course aux armes: game.grenadeKit).
+  const held = list => { const it = inventory(ctx.player); return list.filter(k => k in it); };
+  const kindFor = code => {
+    const on = k => GRENADES[k] && (code === GRENADES[k].code || code === GRENADES[k].alt); if (!Object.keys(GRENADES).some(on)) return null;
+    const mine = held(on('frag') ? LETHALS : TACTICALS), it = inventory(ctx.player);
+    return mine.length < 2 ? mine[0] || null : mine.find(k => it[k] && (on('frag') || on(k))) || mine.find(on) || null;
+  };
+  const keyOf = k => (ITEMS[k].slot === 'lethal' ? 'KeyV' : (held(TACTICALS).length > 1 && GRENADES[k]?.code) || 'KeyG');
+  events.on('keys:changed', () => { invKey = ''; });
   // player throw state: idle | raise | hold | throw
   const P = { state: 'idle', kind: null, t: 0, release: false, lob: false, keyCode: null };
   // flash state of the local player
@@ -189,12 +233,18 @@ export function createGrenades(ctx) {
   // Predict where a grenade ends (flash: at the fuse; smoke: when it comes to rest). Fills pts (optional) with the path.
   function simulate(p0, v0, kind, pts) {
     const p = _a.copy(p0), v = _b.copy(v0), s = { ground: false }, dt = 1 / 40;
-    const maxT = kind === 'flash' ? FLASH_FUSE : kind === 'frag' ? FRAG.fuse : SMOKE_MAX_FUSE;
+    if (kind === 'knife') { // straight on until it meets something
+      let t = 0, n = 0, w = null; if (pts) pts[n++] = p.clone();
+      while (t < 3 && !w) { v.y -= G * dt; const L = v.length() * dt; w = physics.throwcast(p, _d.copy(v).normalize(), L); if (w) p.copy(w.point).addScaledVector(w.normal, 0.02); else p.addScaledVector(v, dt); t += dt; if (pts && n < PREV_N) pts[n++] = p.clone(); }
+      if (pts) pts.length = n; return { pos: p.clone(), t };
+    }
+    const maxT = kind === 'flash' ? FLASH_FUSE : kind === 'frag' ? FRAG.fuse : kind === 'sticky' ? STICKY.fuse : SMOKE_MAX_FUSE;
     let t = 0, rest = 0, n = 0;
     if (pts) { pts[n++] = p.clone(); }
     while (t < maxT) {
-      s.ground = false; step(p, v, dt, s); t += dt;
+      s.ground = false; const hit = step(p, v, dt, s); t += dt;
       if (pts && n < PREV_N) pts[n++] = p.clone();
+      if (kind === 'sticky' && (hit || s.ground)) break;
       if (kind === 'smoke') { if (v.lengthSq() < 0.09 && s.ground) { if ((rest += dt) > 0.15) break; } else rest = 0; }
     }
     if (pts) pts.length = n;
@@ -250,15 +300,77 @@ export function createGrenades(ctx) {
     const eye = actor.getEyePosition(_a); _b.subVectors(pos, eye); const L = _b.length(); _b.divideScalar(L);
     const h = physics.raycast(eye, _b, L + R); if (h) pos.copy(eye).addScaledVector(_b, Math.max(0, h.distance - R - 0.02));
     const mesh = getMesh(kind); mesh.position.copy(pos);
-    const g = { kind, mk: kind, owner: actor, team: actor.team, pos, vel: vel.clone(), mesh, t: 0, rest: 0, s: { ground: false }, spin: new THREE.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize(), w: rnd(8, 14), done: false };
+    const g = { kind, mk: kind, from: eye.clone(), owner: actor, team: actor.team, pos, vel: vel.clone(), mesh, t: 0, rest: 0, s: { ground: false }, spin: new THREE.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize(), w: rnd(8, 14), done: false };
+    if (kind === 'knife') { g.dir = vel.clone().normalize(); aimKnife(g, 0); }
     projectiles.push(g);
-    teamLast[actor.team] && (teamLast[actor.team][kind] = ctx.time);
+    teamLast[actor.team] && (teamLast[actor.team][BLAST[kind] || kind] = ctx.time);
     events.emit('grenade:throw', { actor, kind, pos: pos.clone() });
     return g;
   }
+  // ---------------------------------------------------------------- throwing knife
+  const _m = new THREE.Matrix4(), _o0 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), tip = new THREE.Vector3(1, 0, 0);
+  // point first along its path, turning end over end by `spin`
+  function aimKnife(g, spin) { _m.lookAt(_o0, g.dir, Math.abs(g.dir.y) > 0.99 ? tip : UP); g.mesh.quaternion.setFromRotationMatrix(_m).multiply(_q.setFromAxisAngle(tip, -spin)); }
+  // the player's body on the segment p -> p + d * L (the bots have hitboxes: bots.raycast): distance or -1
+  function onPlayer(p, d, L) {
+    const a = ctx.player, r = 0.3 + KNIFE.pad; if (!a.alive) return -1;
+    for (let s = 0; s <= L; s += 0.08) { const x = p.x + d.x * s, y = p.y + d.y * s, z = p.z + d.z * s; if (Math.hypot(x - a.position.x, z - a.position.z) < r && y > a.position.y && y < a.position.y + (a.height || 1.8) + 0.05) return s; }
+    return -1;
+  }
+  // flight of one frame. A knife that hits somebody, or something too high to be reached, falls and lies on the ground.
+  function flyKnife(g, dt) {
+    const p = g.pos, v = g.vel, mine = a => a === g.owner || friends(a, g.owner);
+    v.y -= G * dt; const L = v.length() * dt; if (L < 1e-6) return false; const d = new THREE.Vector3().copy(v).normalize();
+    const w = physics.throwcast(p, d, L);
+    if (!g.spent) {
+      const max = w ? w.distance : L, b = ctx.bots?.raycast?.(p, d, max, mine, KNIFE.pad), s = mine(ctx.player) ? -1 : onPlayer(p, d, max);
+      const at = b && (s < 0 || b.distance < s) ? b.distance : s, who = b && at === b.distance ? b.actor : s >= 0 ? ctx.player : null;
+      if (who) {
+        const pt = p.clone().addScaledVector(d, at), head = !!b?.headshot && who === b.actor, killed = ctx.combat.applyDamage(who, KNIFE.dmg, g.owner, { headshot: head, fromPos: g.from.clone(), weapon: 'throwknife', pen: 1 });
+        ctx.effects?.blood?.(pt, d); events.emit('knife:hit', { pos: pt, actor: who });
+        if (g.owner?.isPlayer) events.emit('weapon:hit', { actor: who, headshot: head, killed, point: pt, weapon: 'throwknife' }); else if (!killed) who.onHit?.(g.owner);
+        p.copy(pt); g.spent = true; v.set(d.x * 0.6, 0.6, d.z * 0.6); return false;
+      }
+    }
+    if (!w) { p.addScaledVector(v, dt); g.dir.copy(d); return false; }
+    const flat = w.normal.y > 0.6, breaks = w.collider?.breakable || w.collider?.debris;
+    if (!g.spent) { ctx.effects?.impact?.(w.point, w.normal, w.collider?.material || 'concrete'); if (w.collider) events.emit('weapon:impact', { collider: w.collider, point: w.point, dmg: 60, by: g.owner }); events.emit('knife:stick', { pos: w.point.clone(), material: w.collider?.material }); }
+    p.copy(w.point).addScaledVector(w.normal, 0.012);
+    const drop = flat ? 0 : p.y - floorUnder(p, w.normal);
+    if (!flat && (g.spent || breaks || drop > 1.7)) { g.spent = true; v.copy(w.normal).multiplyScalar(1.4); v.y = Math.min(0, v.y); return false; } // slides off and falls
+    if (g.spent) { g.mesh.rotation.set(0, rnd(0, 6.28), Math.PI / 2 - 0.05); p.y = w.point.y + 0.014; } // flat on the ground
+    else { g.dir.copy(d); aimKnife(g, 0); p.copy(w.point).addScaledVector(d, -0.085); } // stuck by the point
+    return true;
+  }
+  function floorUnder(p, n) { _c.copy(p).addScaledVector(n, 0.25); const h = physics.throwcast(_c, _d.set(0, -1, 0), 30); return h ? h.point.y : 0; }
+  // who can take one back: the kind is in his kit and his hand is free
+  const wantsKnife = a => { const it = a.alive && inventory(a); return !!it && 'knife' in it && it.knife < KNIFE.carry; };
+  function restKnives(dt) {
+    for (let i = resting.length - 1; i >= 0; i--) {
+      const g = resting[i]; g.t += dt; let by = null;
+      if (g.t > 0.35) for (const a of ctx.actors) { const q = a.position, dy = g.pos.y - q.y; if (dy < -0.8 || dy > 2.2 || Math.abs(q.x - g.pos.x) > KNIFE.reach || Math.hypot(q.x - g.pos.x, q.z - g.pos.z) > KNIFE.reach || !wantsKnife(a)) continue; by = a; break; }
+      if (by) { inventory(by).knife++; events.emit('knife:pickup', { actor: by, pos: g.pos.clone() }); }
+      if (by || g.t > KNIFE.life) { freeMesh(g.mk, g.mesh); resting.splice(i, 1); }
+    }
+    const mine = resting.length && wantsKnife(ctx.player); let near = null, nd = 40; // a glint on the nearest one he can take
+    if (mine) for (const g of resting) { const d = g.pos.distanceTo(ctx.player.position); if (d < nd) { nd = d; near = g; } }
+    glint.visible = !!near; if (near) { glint.position.copy(near.pos); glint.position.y += 0.06; const k = 0.5 + 0.5 * Math.sin(ctx.time * 5); glint.material.opacity = 0.35 + 0.5 * k; glint.scale.setScalar(Math.max(0.22, nd * 0.022) * (0.85 + 0.3 * k)); }
+  }
+  // the beacon of the kit goes to the ground (player: end of the gesture; bots: when they choose)
+  function putBeacon(actor) { const it = inventory(actor); if (!it.beacon || !ctx.beacons?.place(actor)) return false; it.beacon--; return true; }
+
   // Bots: find a throw that sends the grenade to `target`. opts.victimEye: a flash must see this point when it pops.
   function solveThrow(actor, kind, target, opts = {}) {
     const O = handPos(actor, new THREE.Vector3()), eye = actor.getEyePosition(new THREE.Vector3());
+    if (kind === 'knife') { // target: a point of the body; the path must be clear up to it
+      for (const k of [1, 0.75, 1.35]) {
+        const d = O.distanceTo(target), T = Math.max(0.12, d / KNIFE.speed) * k, v = new THREE.Vector3((target.x - O.x) / T, (target.y - O.y + 0.5 * G * T * T) / T, (target.z - O.z) / T);
+        const p = O.clone(), u = v.clone(), dt = 1 / 60; let ok = true;
+        for (let t = 0; t < T && ok; t += dt) { u.y -= G * dt; const L = u.length() * dt, w = physics.throwcast(p, _d.copy(u).normalize(), L); if (w && w.point.distanceTo(target) > 0.6) ok = false; p.addScaledVector(u, dt); }
+        if (ok) return { vel: v, end: p, yaw: Math.atan2(-v.x, -v.z), pitch: Math.atan2(v.y, Math.hypot(v.x, v.z)) };
+      }
+      return null;
+    }
     let best = null, bestScore = Infinity;
     const tries = kind === 'flash' ? 9 : 7;
     for (let i = 0; i < tries; i++) {
@@ -302,7 +414,10 @@ export function createGrenades(ctx) {
   function teamReady(team, kind, gap = 5) { return ctx.time - (teamLast[team]?.[kind] ?? -100) > gap; }
   function inventory(actor) {
     let it = inv.get(actor);
-    if (!it) { it = ctx.game?.grenadeKit?.(actor) || (actor.isPlayer ? { frag: { sd: GRENADES.frag.perRound, zombie: 3 }[ctx.game?.mode] ?? 2, smoke: GRENADES.smoke.perRound, flash: GRENADES.flash.perRound } : BOT_INV()); inv.set(actor, it); } // competitive: bought grenades
+    if (!it) { // kit of the mode (Compétitif: what was bought), else the class of the player, a random one for a bot
+      const c = actor.isPlayer && ctx.weapon?.loadout?.active;
+      it = ctx.game?.grenadeKit?.(actor) || (c ? kitOf(c, ctx.game?.mode) : botKit(ctx.game?.mode)); inv.set(actor, it);
+    }
     return it;
   }
 
@@ -351,21 +466,21 @@ export function createGrenades(ctx) {
   }
   // Frag: damage falls with the distance to the body and needs a clear line from the blast to the head or the chest.
   function popFrag(g) {
-    const p = g.pos.clone(); p.y += 0.2;
+    const B = g.mk === 'sticky' ? STICKY : FRAG, p = g.pos.clone(); p.y += g.stuck ? 0.05 : 0.2;
     ctx.effects?.frag?.(p);
-    events.emit('grenade:frag', { pos: p.clone(), thrower: g.owner });
+    events.emit('grenade:frag', { pos: p.clone(), thrower: g.owner, kind: g.mk });
     // crates, jars, boards around it break first (they do not shield)
     for (const c of physics.colliders.filter(c => (c.breakable || c.debris) && c.box.distanceToPoint(p) < 3.5)) events.emit('weapon:impact', { collider: c, point: p.clone(), dmg: 200, by: null });
     const chest = new THREE.Vector3(), head = new THREE.Vector3(), zombies = ctx.game?.mode === 'zombie' ? ctx.game.zombie?.horde?.dots?.() || [] : [];
     for (const a of [...ctx.actors, ...zombies]) {
       if (!a.alive) continue;
       chest.copy(a.position); chest.y += (a.height || 1.8) * 0.55;
-      const d = chest.distanceTo(p); if (d > FRAG.radius) continue;
+      const d = chest.distanceTo(p); if (d > B.radius) continue;
       head.copy(a.position); head.y += (a.height || 1.8) - 0.15;
-      if (!physics.lineOfSight(p, chest) && !physics.lineOfSight(p, head)) continue;
-      const dmg = FRAG.damage * Math.min(1, (FRAG.radius - d) / (FRAG.radius - FRAG.core));
-      const killed = ctx.combat.applyDamage(a, dmg, g.owner, { fromPos: p.clone(), weapon: 'frag', pen: 0.6 });
-      if (g.owner?.isPlayer && a !== g.owner && !friends(a, g.owner)) events.emit('weapon:hit', { actor: a, headshot: false, killed, point: chest.clone(), weapon: 'frag' });
+      if (a !== g.stuck && !physics.lineOfSight(p, chest) && !physics.lineOfSight(p, head)) continue;
+      const dmg = a === g.stuck ? 300 : B.damage * Math.min(1, (B.radius - d) / (B.radius - B.core));
+      const killed = ctx.combat.applyDamage(a, dmg, g.owner, { fromPos: p.clone(), weapon: g.mk, pen: 0.6 });
+      if (g.owner?.isPlayer && a !== g.owner && !friends(a, g.owner)) events.emit('weapon:hit', { actor: a, headshot: false, killed, point: chest.clone(), weapon: g.mk });
       else if (!killed && a !== g.owner) a.onHit?.(g.owner);
       ctx.effects?.blood?.(chest.clone(), chest.clone().sub(p).normalize());
     }
@@ -374,12 +489,39 @@ export function createGrenades(ctx) {
   }
   // bots near a live frag run for it (skill.dodge = chance to notice it in time)
   function warnBots(g) {
-    const left = FRAG.fuse - g.t;
+    const left = (g.kind === 'sticky' ? STICKY : FRAG).fuse - g.t;
     for (const b of ctx.bots?.list || []) {
       if (!b.alive || !b.dodge || b.position.distanceTo(g.pos) > FRAG.radius) continue;
       if (!physics.lineOfSight(b.getEyePosition(_c), _d.copy(g.pos).setY(g.pos.y + 0.1))) continue;
       b.dodge(g.pos, left);
     }
+  }
+  // sticky: first thing touched, an opponent included (never the thrower nor his side). a = whom, or null for a wall
+  const _s = new THREE.Vector3();
+  function stick(g, wall) {
+    let on = null;
+    if (!wall) for (const a of [...ctx.actors, ...(ctx.game?.mode === 'zombie' ? ctx.game.zombie?.horde?.dots?.() || [] : [])]) {
+      if (!a.alive || a === g.owner || !(a.isZombie || foes(a, g.owner))) continue;
+      const h = a.height || 1.8, y = g.pos.y - a.position.y; if (y < 0 || y > h + 0.05) continue;
+      if (Math.hypot(g.pos.x - a.position.x, g.pos.z - a.position.z) < 0.42) { on = a; break; }
+    }
+    if (!wall && !on) return;
+    g.stuck = on || true; g.vel.set(0, 0, 0);
+    if (on) {
+      g.off = _s.subVectors(g.pos, on.position).clone(); const r = Math.hypot(g.off.x, g.off.z) || 1; g.off.x *= 0.26 / r; g.off.z *= 0.26 / r; g.yaw0 = on.yaw ?? 0;
+      if (on.isPlayer) events.emit('hud:toast', { text: 'Grenade collée sur vous !', kind: 'warn' });
+      else if (g.owner?.isPlayer) events.emit('hud:toast', { text: on.name ? `Collée sur ${on.name} !` : 'Collée !' });
+    }
+    events.emit('grenade:stick', { pos: g.pos.clone(), actor: on, thrower: g.owner });
+  }
+  // syringe: full health in STIM.heal s. The player goes through the hand animation, a bot takes it at once
+  const healing = new Map(); // actor -> s left
+  function heal(a) {
+    const it = inventory(a); if (!it.stim || !a.alive) return false;
+    it.stim--; healing.set(a, STIM.heal); events.emit('gear:stim', { actor: a, pos: a.position.clone() }); return true;
+  }
+  function updateHealing(dt) {
+    for (const [a, left] of healing) { if (!a.alive || left <= 0) { healing.delete(a); continue; } a.health = Math.min(100, a.health + 100 / STIM.heal * dt); healing.set(a, left - dt); }
   }
   function popSmoke(g) {
     const base = _a.copy(g.pos); base.y -= R;
@@ -405,14 +547,13 @@ export function createGrenades(ctx) {
     const p = ctx.player, w = ctx.weapon, g = ctx.game;
     return ctx.input.locked && !ctx.paused && p.alive && !p.frozen && (!g || g.phase === 'live') && !w?.reloading && !w?.cycling && P.state === 'idle';
   };
-  const kindOf = code => KINDS.find(k => code === GRENADES[k].code || code === GRENADES[k].alt) || null;
   addEventListener('keydown', e => {
-    const k = kindOf(e.code); if (!k || e.repeat) return;
-    if (!canStart()) return;
+    if (e.repeat) return; const k = kindFor(e.code); if (!k || !canStart()) return;
     if (!inventory(ctx.player)[k]) { events.emit('grenade:empty', { kind: k }); return; }
+    if (k === 'stim' && ctx.player.health >= 100) { events.emit('hud:toast', { text: 'Santé déjà au maximum' }); return; }
     P.state = 'raise'; P.kind = k; P.t = 0; P.release = false; P.keyCode = e.code;
     for (const kk in fpG) fpG[kk].visible = kk === k;
-    fpG[k].userData.ring.visible = true;
+    if (fpG[k].userData.ring) fpG[k].userData.ring.visible = true;
     if (ctx.weapon) ctx.weapon.aiming = false;
   });
   addEventListener('keyup', e => { if (P.state !== 'idle' && e.code === P.keyCode) P.release = true; });
@@ -421,32 +562,53 @@ export function createGrenades(ctx) {
   function playerThrowVel(out) {
     const p = ctx.player; p.getForward(out);
     const lob = !!ctx.input.aimDown;
-    out.y += lob ? 0.12 : 0.08; out.normalize().multiplyScalar(lob ? LOB_SPEED : THROW_SPEED);
+    out.y += lob ? 0.12 : 0.08; out.normalize().multiplyScalar(P.kind === 'knife' ? (lob ? KNIFE.lob : KNIFE.speed) : lob ? LOB_SPEED : THROW_SPEED);
     out.x += p.velocity.x * 0.8; out.z += p.velocity.z * 0.8; out.y += Math.max(0, p.velocity.y) * 0.5;
     return out;
   }
   const prevPts = [];
+  const stow = () => { P.state = 'idle'; ctx.weapon?.redraw?.(); fp.visible = arms.group.visible = false; prevLine.visible = false; ring.visible = false; ghost(null); };
+  // Claymore / detector in hand: where it would stand, seen through
+  const ghosts = {};
+  function ghost(kind) {
+    for (const k in ghosts) if (k !== kind) ghosts[k].visible = false; if (!kind) return;
+    const m = ghosts[kind] ||= Object.assign(gearMesh(kind), { material: new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.45, depthWrite: false, fog: false }), renderOrder: 7 });
+    if (!m.parent) scene.add(m);
+    const s = ctx.gear.spot(ctx.player); m.visible = !!s; if (s) { m.position.copy(s.pos); m.rotation.y = s.yaw; }
+  }
   function updatePlayer(dt) {
     const p = ctx.player;
-    if (P.state !== 'idle' && (!p.alive || (ctx.game && ctx.game.phase !== 'live'))) { P.state = 'idle'; ctx.weapon?.redraw?.(); }
+    if (P.state !== 'idle' && (!p.alive || (ctx.game && ctx.game.phase !== 'live'))) { stow(); }
     if (P.state === 'idle') { fp.visible = arms.group.visible = false; prevLine.visible = false; ring.visible = false; return; }
     P.t += dt;
-    if (P.state === 'raise' && P.t >= RAISE_T) { P.state = 'hold'; P.t = 0; fpG[P.kind].userData.ring.visible = false; events.emit('grenade:pin', { actor: p, kind: P.kind }); }
+    const item = ITEMS[P.kind];
+    if (P.state === 'raise' && P.t >= RAISE_T && item.use) { P.state = 'use'; P.t = 0; P.done = false; }
+    if (P.state === 'use') {
+      if (!P.done && P.t > 0.22) { P.done = true; heal(p); }
+      if (P.t >= STIM.use - RAISE_T) { stow(); return; }
+    }
+    if (P.state === 'raise' && P.t >= RAISE_T) { P.state = 'hold'; P.t = 0; const pin = fpG[P.kind].userData.ring; if (pin) pin.visible = false; if (pin && !item.placed) events.emit('grenade:pin', { actor: p, kind: P.kind }); }
     if (P.state === 'hold' && P.release && P.t > 0.05) {
       P.state = 'throw'; P.t = 0;
-      throwFrom(p, P.kind, playerThrowVel(new THREE.Vector3()));
+      if (P.kind === 'beacon') { if (!putBeacon(p)) { P.state = 'hold'; P.release = true; } } // in the air: put down on landing
+      else if (!item.placed) throwFrom(p, P.kind, playerThrowVel(new THREE.Vector3()));
+      else if (p.onGround !== false && ctx.gear.place(p, P.kind)) inventory(p)[P.kind]--;
+      else { events.emit('hud:toast', { text: 'Pas de place ici', kind: 'warn' }); stow(); return; }
     }
-    if (P.state === 'throw' && P.t >= THROW_T) { P.state = 'idle'; ctx.weapon?.redraw?.(); fp.visible = arms.group.visible = false; prevLine.visible = false; ring.visible = false; return; }
+    if (P.state === 'throw' && P.t >= THROW_T) { stow(); return; }
     // hand animation (camera space)
     let x = 0.19, y = -0.17, z = -0.45, rx = 0, rz = 0;
     if (P.state === 'raise') { const k = 1 - Math.pow(1 - P.t / RAISE_T, 3); y -= (1 - k) * 0.22; rx = -(1 - k) * 0.6; }
     else if (P.state === 'hold') { y += Math.sin(ctx.time * 1.7) * 0.002 - (ctx.input.aimDown ? 0.04 : 0); x += 0.02; z += 0.04; rx = -0.25; }
+    else if (P.state === 'use') { const k = Math.min(1, P.t / 0.18); x -= 0.17 * k; y -= 0.05 * k; z += 0.08 * k; rx = -0.2; rz = 1.15 * k; } // into the left arm
+    else if (P.state === 'throw' && item.placed) { const k = P.t / THROW_T; y -= k * 0.3; z -= k * 0.12; rx = -0.5 * k; }
     else if (P.state === 'throw') { const k = P.t / THROW_T; y += 0.05 * Math.sin(k * Math.PI) - k * 0.1; z -= k * 0.25; rx = 0.9 * k; rz = 0.2 * k; }
     hand.position.set(x, y, z); hand.rotation.set(rx, 0.2, rz);
     fpG[P.kind].visible = P.state !== 'throw' || P.t < 0.06;
     fp.visible = true; poseArms();
     // trajectory preview while holding
-    if (P.state === 'hold') {
+    ghost(P.state === 'hold' && item.placed ? P.kind : null);
+    if (P.state === 'hold' && !item.placed && P.kind !== 'beacon') {
       const o = handPos(p, new THREE.Vector3()), v = playerThrowVel(new THREE.Vector3());
       const end = simulate(o, v, P.kind, prevPts);
       const arr = prevGeo.attributes.position.array, n = prevPts.length;
@@ -485,7 +647,7 @@ export function createGrenades(ctx) {
     lastWhite = set(dom.white, wa, lastWhite); lastAfter = set(dom.after, aa, lastAfter); lastSmoke = set(dom.smoke, sa, lastSmoke);
     // live frag close enough to hurt: arrow toward it, red inside the lethal zone
     let near = null, nd = FRAG.warn;
-    if (p.alive) for (const g of projectiles) if (g.kind === 'frag') { const d = g.pos.distanceTo(p.position); if (d < nd) { nd = d; near = g; } }
+    if (p.alive) for (const g of projectiles) if (BLAST[g.kind]) { const d = g.pos.distanceTo(p.position); if (d < nd) { nd = d; near = g; } }
     const wo = near ? 1 : 0; if (wo !== lastWarn) dom.warn.style.opacity = lastWarn = wo;
     if (near) {
       const dx = near.pos.x - p.position.x, dz = near.pos.z - p.position.z, y = p.yaw;
@@ -494,17 +656,18 @@ export function createGrenades(ctx) {
     }
     // inventory widget
     const g = ctx.game, show = !!(g?.started && p.alive && g.phase !== 'over' && g.phase !== 'menu' && !ctx.paused);
-    const it = inventory(p), key = `${show}|${it.frag}|${it.smoke}|${it.flash}|${P.state !== 'idle' ? P.kind : ''}`;
+    const it = inventory(p), key = `${show}|${KINDS.map(k => it[k])}|${P.state !== 'idle' ? P.kind : ''}`;
     if (key !== invKey) {
       invKey = key; dom.inv.classList.toggle('off', !show);
-      for (const kk of KINDS) { const s = dom.slots[kk]; s.n.textContent = it[kk] || 0; s.el.classList.toggle('empty', !it[kk]); s.el.classList.toggle('hold', P.state !== 'idle' && P.kind === kk); }
+      for (const kk of KINDS) { const s = dom.slots[kk]; s.el.hidden = !(kk in it); s.n.textContent = it[kk] || 0; s.el.querySelector('kbd').textContent = ctx.input.binds?.label(keyOf(kk)) ?? keyOf(kk).slice(3); s.el.classList.toggle('empty', !it[kk]); s.el.classList.toggle('hold', P.state !== 'idle' && P.kind === kk); }
     }
   }
 
   // ---------------------------------------------------------------- round lifecycle
   function reset() {
     for (const g of projectiles) freeMesh(g.mk, g.mesh);
-    projectiles.length = 0; smokeR.clear(); inv.clear();
+    for (const g of resting) freeMesh(g.mk, g.mesh);
+    projectiles.length = resting.length = 0; glint.visible = false; smokeR.clear(); inv.clear(); healing.clear(); ghost(null);
     flashFx.dur = 0; flashFx.t = 0; P.state = 'idle'; fp.visible = false; prevLine.visible = false; ring.visible = false;
     for (const t in teamLast) for (const k of KINDS) teamLast[t][k] = -100;
   }
@@ -524,26 +687,35 @@ export function createGrenades(ctx) {
     get projectiles() { return projectiles; },
     smokeDensity: c => SmokeRenderer.density(c), smokeRadius: c => SmokeRenderer.radius(c),
     restock(actor) { inv.delete(actor); }, // back to the full set of the mode (supply crate)
-    inventory, blocksSight, smokeAt, throwFrom, solveThrow, teamReady, blindness, simulate, reset,
+    heal, countFor: k => countFor(k, ctx.game?.mode), // syringe (gear/bots.js)
+    inventory, putBeacon, knives: resting, blocksSight, smokeAt, throwFrom, solveThrow, teamReady, blindness, simulate, reset,
     update(dt) {
       if (!ctx.paused) {
-        updatePlayer(dt);
+        updatePlayer(dt); restKnives(dt); updateHealing(dt);
         for (let i = projectiles.length - 1; i >= 0; i--) {
           const g = projectiles[i]; g.t += dt;
           const n = Math.max(1, Math.ceil(dt / (1 / 90))), h = dt / n;
-          for (let k = 0; k < n; k++) {
+          if (g.kind === 'knife') {
+            let rest = g.t > 12; for (let k = 0; k < n && !rest; k++) rest = flyKnife(g, h);
+            g.mesh.position.copy(g.pos); if (!rest) aimKnife(g, g.t * (g.spent ? 9 : 26)); else { projectiles.splice(i, 1); g.t = 0; resting.push(g); if (resting.length > KNIFE.max) { const o = resting.shift(); freeMesh(o.mk, o.mesh); } }
+            continue;
+          }
+          if (g.stuck) { // sticky: stays on the wall, or follows the man it is on (turns with him)
+            const a = g.stuck; if (a !== true) { const r = (a.yaw ?? 0) - g.yaw0; g.pos.set(a.position.x + g.off.x * Math.cos(r) + g.off.z * Math.sin(r), a.position.y + Math.min(g.off.y, (a.height || 1.8) - 0.1), a.position.z - g.off.x * Math.sin(r) + g.off.z * Math.cos(r)); }
+          } else for (let k = 0; k < n; k++) {
             g.s.ground = false;
             const b = step(g.pos, g.vel, h, g.s);
+            if (g.kind === 'sticky') { stick(g, b > 0 || g.s.ground); if (g.stuck) break; continue; }
             if (b > 1.2) events.emit('grenade:bounce', { pos: g.pos.clone(), kind: g.kind, speed: b });
           }
           const sp = g.vel.length();
           if (g.kind === 'smoke' && sp < 0.3 && g.s.ground) g.rest += dt; else g.rest = 0;
           g.mesh.position.copy(g.pos);
           if (sp > 0.5) { _q.setFromAxisAngle(g.spin, g.w * dt * Math.min(1, sp / 6)); g.mesh.quaternion.premultiply(_q); }
-          if (g.kind === 'frag' && !g.warned && g.t > 0.8) { g.warned = true; warnBots(g); }
-          const pop = g.kind === 'frag' ? g.t >= FRAG.fuse : g.kind === 'flash' ? g.t >= FLASH_FUSE : (g.rest > 0.25 || g.t >= SMOKE_MAX_FUSE);
+          if (BLAST[g.kind] && !g.warned && g.t > 0.8) { g.warned = true; warnBots(g); }
+          const pop = g.kind === 'frag' ? g.t >= FRAG.fuse : g.kind === 'sticky' ? g.t >= STICKY.fuse : g.kind === 'flash' ? g.t >= FLASH_FUSE : (g.rest > 0.25 || g.t >= SMOKE_MAX_FUSE);
           if (pop) {
-            if (g.kind === 'frag') { freeMesh(g.mk, g.mesh); projectiles.splice(i, 1); popFrag(g); }
+            if (BLAST[g.kind]) { freeMesh(g.mk, g.mesh); projectiles.splice(i, 1); popFrag(g); }
             else if (g.kind === 'flash') { popFlash(g); freeMesh(g.mk, g.mesh); projectiles.splice(i, 1); }
             else if (!g.done) { g.done = true; popSmoke(g); g.t = -100; g.kind = 'spent'; }
           }

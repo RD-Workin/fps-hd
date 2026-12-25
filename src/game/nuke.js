@@ -39,7 +39,7 @@ export function createNuke(ctx) {
       const a = owner; owner = null;
       const prev = blastAt; blastAt = ctx.time; // before forceWin: the HUD reads showLeft when the match ends
       if (!ctx.game?.forceWin?.(a, 'Nuke')) { blastAt = prev; return; } // match already decided
-      victims = (ctx.bots?.list || []).filter(b => b.alive && foes(b, a));
+      victims = (ctx.bots?.list || []).filter(b => b.alive && (ctx.game.mode === 'inf' ? b.team === 'DEF' : foes(b, a))); // Infecté: its owner may have been turned since the launch
       const b = ctx.world?.coreBounds || ctx.world?.bounds || { minX: 0, maxX: 0, minZ: 0, maxZ: 0 }; pos.set((b.minX + b.maxX) / 2, 0, (b.minZ + b.maxZ) / 2); // middle of the town
       ctx.effects?.nuke?.(pos);
       ctx.events.emit('nuke:blast', { actor: a, pos: pos.clone() });
