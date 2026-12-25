@@ -45,6 +45,7 @@ export function chunkStatics(scene, opts = {}) {
       p.onBeforeRender = o.onBeforeRender;
       scene.children.splice(i, 0, p); p.parent = scene;
     }
+    const q = opts.noAO?.indexOf(o) ?? -1; if (q >= 0) opts.noAO.splice(q, 1, ...parts); // the parts stay out of the AO pre-pass as the whole did
     stats.meshes++; stats.chunks += parts.length; stats.far += parts.filter(p => p.userData.far).length; if (o.isInstancedMesh) stats.instanced++;
   }
   return stats;

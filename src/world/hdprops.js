@@ -182,8 +182,8 @@ export function createHDProps() {
     }
   }
 
-  // file / port: another map's own models, without the port's gulls and distant fires
-  function load({ scene, renderer, file = BASE + 'props.glb', port = true }) {
+  // file / port: another map's own models, without the port's gulls and distant fires · tile / near: size of the culling tiles, distance at which small clutter goes (m)
+  function load({ scene, renderer, file = BASE + 'props.glb', port = true, tile = 48, near = 45 }) {
     // textures are KTX2 / UASTC (scripts/gfx/ktx2/compress.mjs): kept compressed on the GPU (BC7 / ASTC / ETC2), 4x less
     // video memory than the WebP they replace; the transcoder is the one shipped with the soldiers
     const ktx2 = new KTX2Loader().setTranscoderPath((import.meta.env?.BASE_URL ?? '/') + 'assets/soldiers/basis/').setWorkerLimit(2).detectSupport(renderer);
@@ -224,7 +224,7 @@ export function createHDProps() {
         }
         if (!r.rx && !r.centre && w * s[0] < 7 && !/lamp|camera|aircon|security|power_box|palm|crane|arcade|rubble/.test(r.n)) feet.push([...r.p, w * s[0], d * s[2], r.ry]);
         // spatial tiles (48 m) so frustum culling works on the instances
-        const key = r.n + '|' + (tiled(r.n) ? Math.floor(r.p[0] / 48) + ',' + Math.floor(r.p[2] / 48) : 'all');
+        const key = r.n + '|' + (tiled(r.n) ? Math.floor(r.p[0] / tile) + ',' + Math.floor(r.p[2] / tile) : 'all');
         (byModel[key] ||= []).push(M.clone());
       }
       const group = new THREE.Group(); group.name = 'world_props_hd';
@@ -245,7 +245,7 @@ export function createHDProps() {
       const small = group.children.filter(m => m.userData.small).map(m => ({ m, c: m.boundingSphere.center.clone(), r: m.boundingSphere.radius }));
       let acc = 0;
       const life = createLife({ lines, smokes, port }); group.add(life);
-      group.userData.update = (cam, dt) => { life.userData.update(dt, renderer, cam); if ((acc += dt) < 0.25) return; acc = 0; for (const s of small) s.m.visible = cam.distanceTo(s.c) - s.r < 45; };
+      group.userData.update = (cam, dt) => { life.userData.update(dt, renderer, cam); if ((acc += dt) < 0.25) return; acc = 0; for (const s of small) s.m.visible = cam.distanceTo(s.c) - s.r < near; };
       scene.add(group); resolve(group);
     }, track('props.glb'), reject));
   }
