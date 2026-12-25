@@ -525,7 +525,7 @@ export function createHud(ctx) {
     const c = a => (isAlly(a) ? 'a' : 'e');
     const e = document.createElement('div');
     e.className = 'nv-kf-e' + (killer?.isPlayer || victim.isPlayer ? ' me' : '');
-    e.innerHTML = (killer && killer !== victim ? `<span class="${c(killer)}">${esc(killer.name)}</span>${weapon === 'frag' ? ICONS.frag : weapon === 'strike' ? ICONS.bomb : ARSENAL[weapon] ? iconFor(weapon) : ICONS.rifle}` : weapon === 'frag' ? ICONS.frag : ICONS.bomb) +
+    e.innerHTML = (killer && killer !== victim ? `<span class="${c(killer)}">${esc(killer.name)}</span>${weapon === 'frag' ? ICONS.frag : weapon === 'strike' ? ICONS.bomb : ARSENAL[weapon] || weapon === 'knife' || weapon === 'throwknife' ? iconFor(weapon) : ICONS.rifle}` : weapon === 'frag' ? ICONS.frag : ICONS.bomb) +
       (headshot ? ICONS.skull : '') + `<span class="${c(victim)}">${esc(victim.name)}</span>`;
     E.kf.appendChild(e);
     while (E.kf.children.length > 6) E.kf.firstChild.remove();

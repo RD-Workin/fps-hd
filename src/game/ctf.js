@@ -158,8 +158,8 @@ export function createCtf(ctx, sd, options = {}) {
     }
     return s;
   }
-  function spawnActor(a, taken = []) {
-    const s = spawnPoint(a.team, taken);
+  function spawnActor(a, taken = [], at = null) {
+    const s = at || spawnPoint(a.team, taken);
     a.spawn?.(s.pos.clone(), s.yaw ?? 0, a.team);
     a.hasBomb = false; a.hasFlag = false; a.spawnedAt = ctx.time;
     taken.push(s.pos);
@@ -274,7 +274,8 @@ export function createCtf(ctx, sd, options = {}) {
     for (const a of actors()) {
       const s = a.ctf; if (a.alive || !s || s.out || s.respawnAt == null || ctx.time < s.respawnAt) continue;
       s.respawnAt = null;
-      spawnActor(a, taken); a.frozen = false;
+      const beacon = ctx.beacons?.take(a);
+      spawnActor(a, taken, beacon); a.frozen = false;
       if (a.isPlayer) { try { ctx.weapon?.resetForRound?.(); } catch (e) { console.warn(e); } }
       rules.protect(a);
       ev(a.isPlayer ? 'player:respawn' : 'actor:respawn', { actor: a });
