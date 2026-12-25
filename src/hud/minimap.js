@@ -85,7 +85,7 @@ export function createMinimap(ctx, canvas, zoneEl) {
     for (const z of zones()) if (Math.hypot(p.x - z.center.x, p.z - z.center.z) < z.radius && Math.abs((p.y ?? z.center.y) - z.center.y) < 2.2) return 'Zone ' + z.name;
     for (const l of ctx.world?.minimap?.labels || []) {
       const d = Math.hypot(p.x - l.x, p.z - l.z);
-      if (d < bd) { bd = d; best = l.text; }
+      if (d < bd) { bd = d; best = (ctx.game?.mode === 'dom' && l.place) || l.text; }
     }
     return bd < 16 ? best : '';
   }
@@ -137,7 +137,7 @@ export function createMinimap(ctx, canvas, zoneEl) {
     const labels = ctx.world?.minimap?.labels;
     if (labels?.length && zoom === 1) { // wide zoom: street names would overlap
       g.font = '600 9px "Barlow Condensed", Rajdhani, sans-serif'; g.fillStyle = 'rgba(220, 235, 245, .55)';
-      for (const l of labels) { toMini(l.x, l.z, pt); if (Math.hypot(pt.x - C, pt.y - C) < R - 14) g.fillText(String(l.text).toUpperCase(), pt.x, pt.y); }
+      for (const l of labels) { toMini(l.x, l.z, pt); if (Math.hypot(pt.x - C, pt.y - C) < R - 14) g.fillText(String((ctx.game?.mode === 'dom' && l.place) || l.text).toUpperCase(), pt.x, pt.y); }
     }
 
     // smoke clouds (src/grenades)
