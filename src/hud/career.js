@@ -18,7 +18,7 @@ const ago = t => {
   const d = new Date(t), day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), n = Math.round((day(new Date()) - day(d)) / 864e5);
   return n <= 0 ? 'aujourd\'hui' : n === 1 ? 'hier' : n < 7 ? `il y a ${n} jours` : `le ${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}`;
 };
-const OTHER = { frag: 'Grenade', sticky: 'Grenade collante', claymore: 'Claymore', strike: 'Frappe de mortier' };
+const OTHER = { frag: 'Grenade', sticky: 'Grenade collante', claymore: 'Claymore', throwknife: 'Couteau de lancer', knife: 'Couteau', strike: 'Frappe de mortier' };
 const badge = n => `<span class="nv-lvl">${insignia(n, true)}</span>`;
 const xpLine = l => (l.max ? 'Niveau maximum atteint' : `${int(l.into)} / ${int(l.need)} XP`);
 

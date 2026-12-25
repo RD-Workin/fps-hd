@@ -28,7 +28,7 @@ Carrière : un pseudo au premier lancement, puis un niveau (50), un grade et les
 Jusqu'à 8 profils par navigateur, choisis au lancement. Rien ne se débloque, les niveaux sont là pour le suivi. Voir [docs/decisions/career.md](docs/decisions/career.md).
 
 Classes : hors Compétitif et Course aux armes, on joue avec l'une de ses cinq classes, à composer dans la page Classes : nom, arme principale, pistolet,
-un équipement létal (grenade, grenade collante, Claymore) et un tactique (fumigène, flash, détecteur, seringue). Elle se choisit avant la partie, pendant le compte à rebours
+un équipement létal (grenade, grenade collante, Claymore, couteau de lancer) et un tactique (fumigène, flash, détecteur, seringue, balise tactique). Elle se choisit avant la partie, pendant le compte à rebours
 ou en attendant de réapparaître (molette ou ← →). Voir [docs/decisions/classes.md](docs/decisions/classes.md). L'arme d'un mort reste au sol : la viser et appuyer sur E l'échange contre la sienne, jusqu'à la fin de la manche ou de la vie.
 
 Séries de kills (sans mourir, tous les modes sauf Zombies et Course aux armes) : 3 donnent un drone (A, ennemis sur la carte pendant 15 s), 5 une caisse de ravitaillement

@@ -14,6 +14,7 @@ import { createHud } from './hud/index.js';
 import { createAudio } from './audio/index.js';
 import { createGrenades } from './grenades/index.js';
 import { createPlaced } from './gear/placed.js';
+import { createBeacons } from './gear/beacon.js';
 import { preloadSoldiers } from './soldiers/index.js';
 import { chunkStatics } from './core/chunks.js';
 import { createGamepad } from './core/gamepad.js';
@@ -62,6 +63,7 @@ ctx.bots = createBots(ctx);       // AI actors
 ctx.game = createGame(ctx);       // Search & Destroy rules
 createStreaks(ctx);               // kill streak rewards: ctx.streaks, ctx.drone, ctx.supply, ctx.strike, ctx.nuke
 ctx.gear = createPlaced(ctx);     // Claymores and detectors laid on the ground
+ctx.beacons = createBeacons(ctx); // tactical beacons: where their owner comes back (gear/beacon.js)
 ctx.grenades = createGrenades(ctx); // grenades and other items of the classes (player keys V, G, T; bots use them too)
 ctx.audio = createAudio(ctx);     // Web Audio: weapon, steps, bomb, UI (mute: M)
 ctx.career = createCareer(ctx);   // profiles, XP and levels, combat statistics (after the game: reads its results)
@@ -158,10 +160,11 @@ function frame() {
       ctx.streaks.update(dt);
       ctx.gear.update(dt);
     }
-    if (i < steps - 1) { ctx.grenades.update(dt); ctx.effects?.update?.(dt); }
+    if (i < steps - 1) { ctx.grenades.update(dt); ctx.beacons.update(dt); ctx.effects?.update?.(dt); }
   }
   ctx.world.update?.(dt);
   ctx.grenades.update(dt);
+  ctx.beacons.update(ctx.paused ? 0 : dt);
   ctx.effects?.update?.(dt);
   ctx.audio.update?.(dt);
   ctx.hud.update(dt);

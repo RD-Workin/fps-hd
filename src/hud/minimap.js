@@ -6,6 +6,13 @@ import { drawZone } from './zones.js';
 const SIZE = 220;           // CSS px
 const PPM0 = 3.3;           // display pixels per meter at zoom 1 (view radius ≈ 33 m)
 
+// tactical beacon of the player: a lozenge with its waves (also on the big map)
+export function drawBeacon(g, x, y, r) {
+  const k = (performance.now() / 1100) % 1;
+  g.strokeStyle = `rgba(84, 224, 255, ${(0.9 * (1 - k)).toFixed(2)})`; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, r * (0.9 + 1.5 * k), 0, Math.PI * 2); g.stroke();
+  g.fillStyle = '#eafcff'; g.strokeStyle = 'rgba(0, 24, 34, .9)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); g.fill(); g.stroke();
+}
+
 export function createMinimap(ctx, canvas, zoneEl) {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = canvas.height = Math.round(SIZE * dpr);
@@ -140,6 +147,12 @@ export function createMinimap(ctx, canvas, zoneEl) {
       for (const l of labels) { toMini(l.x, l.z, pt); if (Math.hypot(pt.x - C, pt.y - C) < R - 14) g.fillText(String(l.text).toUpperCase(), pt.x, pt.y); }
     }
 
+    // the player's own beacon (gear/beacon.js), kept on the rim when it is farther
+    const bk = ctx.beacons?.of(p);
+    if (bk) {
+      toMini(bk.at.x, bk.at.z, pt); const dx = pt.x - C, dy = pt.y - C, d = Math.hypot(dx, dy), lim = R - 9; if (d > lim) { pt.x = C + dx / d * lim; pt.y = C + dy / d * lim; }
+      drawBeacon(g, pt.x, pt.y, 5);
+    }
     // smoke clouds (src/grenades)
     for (const c of ctx.grenades?.clouds || []) {
       const dens = ctx.grenades.smokeDensity(c); if (dens <= 0.05) continue;

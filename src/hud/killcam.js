@@ -107,13 +107,16 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
     pushShot({ t: ctx.time, shooter: ctx.player, hit: !!h, target: h?.actor, origin: origin?.clone(), end: h?.point, dir: dir.clone() });
   });
   ctx.events.on('grenade:throw', ({ actor, kind, pos } = {}) => {
-    const g = (kind === 'frag' || kind === 'sticky') && ctx.grenades?.projectiles.at(-1); if (!g) return;
-    nades = nades.filter(n => ctx.time - n.t0 < SPAN + 2); nades.push({ owner: actor, t0: ctx.time, t1: null, g, pts: [{ t: ctx.time, p: pos.clone() }] });
+    const g = (kind === 'frag' || kind === 'sticky' || kind === 'knife') && ctx.grenades?.projectiles.at(-1); if (!g) return;
+    nades = nades.filter(n => ctx.time - n.t0 < SPAN + 2); nades.push({ owner: actor, blade: kind === 'knife', t0: ctx.time, t1: null, g, pts: [{ t: ctx.time, p: pos.clone() }] });
   });
   ctx.events.on('grenade:frag', ({ pos } = {}) => { // popped: the one that is no longer flying
     const flying = ctx.grenades?.projectiles || [];
     for (const n of nades) if (n.t1 == null && !flying.includes(n.g)) { n.t1 = ctx.time; n.pts.push({ t: ctx.time, p: pos.clone() }); }
   });
+
+  // throwing knife: its flight ends in somebody or in a wall
+  for (const e of ['knife:hit', 'knife:stick']) ctx.events.on(e, ({ pos } = {}) => { const n = nades.findLast(n => n.blade && n.t1 == null && n.g.pos.distanceTo(pos) < 1.5); if (n) { n.t1 = ctx.time; n.pts.push({ t: ctx.time, p: pos.clone() }); } });
 
   // mortar shell (game/strike.js, before its damage): kept as a throw that falls from the sky
   ctx.events.on('strike:impact', ({ pos } = {}) => {
@@ -132,7 +135,7 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
   });
   // sent just before 'player:died'
   ctx.events.on('actor:killed', ({ killer, victim, headshot, weapon } = {}) => { 
-    const how = { hs: !!headshot, strike: weapon === 'strike', frag: !!ITEMS[weapon] || weapon === 'strike', wid: weapon }; // frag: any blast
+    const blade = weapon === 'throwknife', how = { hs: !!headshot, strike: weapon === 'strike', blade, frag: blade || (weapon !== 'knife' && !!ITEMS[weapon]) || weapon === 'strike', wid: weapon }; // frag: any blast, or anything thrown (blade: throwing knife)
     if (victim?.isPlayer) lastHit = how;
     noteKill(killer, victim, how);
   });
@@ -233,7 +236,7 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
     const sm1 = sample(clip.frames, t1 - 1e-4), oldest = clip.frames[0].t, pl = ctx.player, ally = a => clip.allies.has(a);
     const k1 = lerpActor(sm1, killer, {}) || { x: killer.position.x, y: killer.position.y, z: killer.position.z, yaw: killer.yaw ?? 0, pitch: 0, h: 1.8, spd: 0, vx: 0, vz: 0, reload: -1, ready: 1 };
     const y1 = lerpActor(sm1, vic, {}); if (!y1) return;
-    const nade = p.frag ? nades.findLast(n => (p.strike ? n.strike : n.owner === killer) && n.t1 != null && Math.abs(n.t1 - t1) < 0.1) : null;
+    const nade = p.frag ? nades.findLast(n => (p.strike ? n.strike : n.owner === killer && !!n.blade === !!p.blade) && n.t1 != null && Math.abs(n.t1 - t1) < 0.1) : null;
     const shot = p.frag ? null : shots.findLast(s => s.shooter === killer && s.target === vic && s.hit && Math.abs(s.t - t1) < 0.05);
     // time budget: everything fits before the respawn
     const back = p.final ? [] : [pl.ffa, pl.ctf, pl[ctx.game?.mode]].map(s => s?.respawnAt).filter(t => t > ctx.time);
@@ -261,8 +264,8 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
     kEl.textContent = !p.final ? 'ÉLIMINÉ PAR' : p.kills.length === 1 && p.hs ? 'TIR À LA TÊTE' : TITLE[p.kills.length] || `${p.kills.length} ÉLIMINATIONS D'AFFILÉE`;
     whoEl.textContent = foeEl.firstChild.textContent = nameOf(killer); youEl.firstChild.textContent = nameOf(vic); foeEl.children[1].textContent = `à ${p.dist} m`;
     const W = WEAPONS[wid] || {}, A = ARSENAL[wid] || {}, me = p.hurt.get(killer), also = [...p.hurt].filter(([a]) => a !== killer).sort((a, b) => b[1].dmg - a[1].dmg);
-    nadeEl.firstChild.textContent = p.strike ? 'OBUS' : ITEMS[p.wid]?.label || 'GRENADE';
-    wpnEl.innerHTML = p.strike ? `${ICONS.bomb}<div><b>Frappe de mortier</b><small>tir indirect</small></div>` : p.frag ? `${ITEM_ICONS[p.wid] || ICONS.frag}<div><b>${ITEMS[p.wid]?.name || 'Grenade'}</b><small>${p.wid === 'claymore' ? 'mine posée au sol' : 'explosion'}</small></div>`
+    nadeEl.firstChild.textContent = p.strike ? 'OBUS' : p.blade ? 'COUTEAU' : ITEMS[p.wid]?.label || 'GRENADE';
+    wpnEl.innerHTML = p.strike ? `${ICONS.bomb}<div><b>Frappe de mortier</b><small>tir indirect</small></div>` : p.blade ? `${iconFor('throwknife')}<div><b>Couteau de lancer</b><small>lancé à la main</small></div>` : p.frag ? `${ITEM_ICONS[p.wid] || ICONS.frag}<div><b>${ITEMS[p.wid]?.name || 'Grenade'}</b><small>${p.wid === 'claymore' ? 'mine posée au sol' : 'explosion'}</small></div>`
       : `${iconFor(wid)}<div><b>${esc(W.name || A.name || 'NV-4')}</b><small>${esc(A.label || W.label || '')}</small></div>`;
     rowEl.innerHTML = `<span><b>${p.dist}</b> m</span>` + (me ? `<span>${p.frag ? '' : `<b>${me.n}</b> balle${me.n > 1 ? 's' : ''} · `}<b>${Math.round(me.dmg)}</b> dégâts</span>` : '') +
       `<span>${ICONS.cross}<b>${p.hp}</b> PV restants</span>${p.hs ? `<span class="hs">${ICONS.skull}<b>TÊTE</b></span>` : ''}`;
@@ -284,7 +287,7 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
     K.cast = new Map(); if (!ally(K.killer)) K.col = { foe: COL.killer, you: COL.player }; else K.col = { foe: COL.player, you: COL.killer };
     const guns = K.kills.filter(k => !k.frag).at(-1); K.blastFrom = guns ? guns.t + 0.4 : -1;
     if (guns && K.blast) K.cam = pickShoulder(K.eyeK, K.chest, K.chest);
-    K.booms = K.clip.nades.filter(n => n.t1 != null && n.t1 > K.t0 && n.t1 < K.t1 - 1e-3).sort((a, b) => a.t1 - b.t1);
+    K.booms = K.clip.nades.filter(n => !n.blade && n.t1 != null && n.t1 > K.t0 && n.t1 < K.t1 - 1e-3).sort((a, b) => a.t1 - b.t1);
     K.hidden = new Map(); ctx.effects?.clear?.(); ctx.grenades?.reset?.(); // nothing of the end of the match over it (smoke, nuke cloud)
     hudRoot.classList.add('is-finalcam'); document.body.classList.add('nv-finalcam');
   }
@@ -404,7 +407,7 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
     if (K.phase === 'flight') { K.fatal.p = Math.min(1, K.pt / K.flight); if (K.fatal.p >= 1) { K.phase = 'hold'; K.pt = 0; } }
     if (K.phase === 'hold' && !K.impact) {
       K.impact = true;
-      if (K.frag) { const p = (K.nade?.pts.at(-1).p || K.chest).clone(); boom(p, K.strike); }
+      if (K.frag) { const p = (K.nade?.pts.at(-1).p || K.chest).clone(); if (K.blade) fx(e => e.blood?.(p, V().subVectors(p, K.eyeK).normalize())); else boom(p, K.strike); }
       const o = K.frag && K.nade ? K.nade.pts.at(-1).p : K.eyeK;
       you?.kill(fallFrom(K.y, o));
     }

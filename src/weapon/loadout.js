@@ -18,7 +18,7 @@ export const DEFAULTS = [
   { name: 'Éclaireur', primary: 'frelon', secondary: 'g45', lethal: 'sticky', tactical: 'stim' },
   { name: 'Tireur', primary: 'sniper', secondary: 'm50', lethal: 'claymore', tactical: 'sensor' },
   { name: 'Défense', primary: 'enclume', secondary: 'p9', lethal: 'claymore', tactical: 'smoke' },
-  { name: 'Rupture', primary: 'brisant', secondary: 'g45', lethal: 'sticky', tactical: 'flash' },
+  { name: 'Rupture', primary: 'brisant', secondary: 'g45', lethal: 'knife', tactical: 'beacon' },
 ];
 export const pistolFor = team => DEFAULT_PISTOL[team] || 'p9';
 const FIELDS = { primary: PRIMARIES, secondary: PISTOLS, lethal: LETHALS, tactical: TACTICALS };

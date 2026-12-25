@@ -4,6 +4,7 @@
 // firing) is redrawn at ~20 Hz while the map is open. Only what the player's team knows is shown.
 import { viewActor } from './viewactor.js';
 import { drawZone } from './zones.js';
+import { drawBeacon } from './minimap.js';
 
 const ALLY = '#40d9ff', ENEMY = '#ff4a3a', GOLD = '#ffcf4d';
 
@@ -93,6 +94,7 @@ export function createBigMap(ctx, root) {
       g.globalAlpha = 1;
     }
     if (ctx.game?.mode === 'dom') for (const z of ctx.game.zones || []) drawZone(g, z, p.team, X(z.center.x), Y(z.center.z), z.radius * k, { font: fs * 1.3 });
+    { const bk = ctx.beacons?.of(p); if (bk) drawBeacon(g, X(bk.at.x), Y(bk.at.z), 7); }
     // smokes
     for (const c of ctx.grenades?.clouds || []) {
       const d = ctx.grenades.smokeDensity(c); if (d <= 0.05) continue;

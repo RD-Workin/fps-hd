@@ -14,10 +14,11 @@ classes personnalisées qu'on peut choisir avant la partie ; pour les bots ça s
 - Claymore : armée en 1 s, se déclenche à 2,4 m dans un angle de 60° de chaque côté, 0,25 s de délai, 160 dégâts jusqu'à 3 m puis 25 % à 5,5 m.
   Épargne le poseur et son camp. Une balle ou une explosion proche la fait sauter. Deux par joueur, 32 objets sur la carte.
 - Collante : 2 s, 140 dégâts, mortelle pour celui sur qui elle est collée. Détecteur : 14 m, 60 s, `gear.seen(actor)` lu par les cartes.
+- Couteau de lancer et balise tactique : ceux de beacon.md, un par vie. Sans réapparition (`instead` : R&D, Zombies), des flashs remplacent la balise.
 - Seringue : 100 PV en 1 s. Tout est retiré au début d'une manche ; mourir laisse ses objets en place.
 ## Bots (botKit, src/gear/bots.js)
 - Tirage à chaque vie : 30 % grenade, 20 % collante, 25 % Claymore, 25 % rien ; flash pour tous (les escouades comptent dessus),
-  puis fumigène 55 %, seringue 25 %, détecteur 20 %.
+  puis fumigène 55 %, seringue 20 %, détecteur 13 %, balise 12 % (détecteur si on ne réapparaît pas). Pas de couteau : réservé à l'Infecté.
 - Ils posent en tenant une position, ou derrière eux dans un passage de moins de 5 m. Un ennemi peut voir l'objet à temps et tirer dessus (`skill.dodge`).
 ## Tests
 `scripts/weapons/geartest.cjs [dossier]`, `scripts/weapons/loadouttest.cjs`, `scripts/menu/menutest.cjs mouse`.

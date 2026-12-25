@@ -46,6 +46,7 @@ export function createQuietSpawns(ctx, { nearMates = false, bias = null } = {}) 
     reset() { pool = null; },
     // taken: spots already given in this batch (kept apart like opponents in the free-for-all, just not stacked in a team)
     pick(a, taken = []) {
+      const beacon = ctx.beacons?.take(a); if (beacon) return beacon; // his tactical beacon first (gear/beacon.js)
       if (!pool?.length) pool = openGround(ctx); // the nav grid exists once the bots ran a frame (or on round:start)
       if (!pool.length) return fallback();
       const floorAt = world().nav?.floorAt;

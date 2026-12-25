@@ -218,6 +218,13 @@ export function createAudio(ctx) {
   E.on('grenade:pin', () => play('grenadePin', { prio: 4, max: 1, send: 0.05 }));
   E.on('grenade:throw', p => play('grenadeThrow', me(p?.actor) ? { prio: 4, max: 2, send: 0.05 } : { pos: p.pos, gain: 0.8, prio: 2, max: 3 }));
   E.on('grenade:bounce', p => p?.pos && play(p.kind !== 'smoke' ? 'grenadeBounce' : 'smokeBounce', { pos: p.pos, gain: Math.min(1, 0.25 + p.speed / 9), prio: 2, max: 4, send: 0.12 }));
+  // knives (thrown: grenades/index.js, in hand: weapon/index.js) and tactical beacon (gear/beacon.js)
+  E.on('knife:hit', p => play('stab', { pos: p?.pos || null, gain: 0.9, prio: 4, max: 3 }));
+  E.on('knife:stick', p => play('knifeStick', { pos: p?.pos || null, gain: 0.7, prio: 2, max: 3, send: 0.15 }));
+  E.on('knife:pickup', p => { if (me(p?.actor)) play('knifeStick', { prio: 4, gain: 0.35, rate: 1.5 }); });
+  E.on('beacon:placed', p => { play('stepMetal', { pos: p?.pos || null, gain: 0.7, prio: 3 }); if (me(p?.actor)) { play('keypad', { bus: 'ui', delay: 0.12, rate: 1.1 }); play('keypad', { bus: 'ui', delay: 0.24, rate: 1.5 }); } });
+  E.on('beacon:used', p => play('keypad', { pos: p?.pos || null, gain: 0.8, rate: 0.7, prio: 3 }));
+  E.on('beacon:destroyed', p => play('impact:metal', { pos: p?.pos || null, gain: 1, rate: 0.8, prio: 4 }));
   E.on('grenade:smoke', p => p?.pos && play('smokeHiss', { pos: p.pos.clone().setY(p.pos.y + 0.3), gain: 0.9, prio: 4, max: 3, send: 0.2 }));
   E.on('grenade:frag', p => { // sharper and shorter than the bomb
     if (!p?.pos) return; const d = camPos.distanceTo(p.pos);
