@@ -23,7 +23,7 @@ const DEF = {
   zinc: { color: 0x8c8f90, rough: 0.4, metal: 0.85 }, cable: { color: 0x050505, rough: 0.6 },
   cast: { tex: 'quay', grime: 0.35 }, brick: { tex: 1, dir: './assets/world/ruins/' }, hesco: { tex: 1, dir: './assets/world/ruins/' }, burlap: { tex: 1, dir: './assets/world/ruins/' }, dark: { rough: 1, color: 0xffffff }, far: { tex: 'quay', dust: 2.2 }, far_dark: { rough: 1, color: 0xffffff, dust: 2.2 }, // « Ville en ruine »
   panel: { tex: 1, dir: './assets/world/ville/' }, tole: { tex: 1, dir: './assets/world/ville/' },
-  dalle: { tex: 1, dir: './assets/world/ville/' }, beton: { tex: 1, dir: './assets/world/ville/', grime: 0.2 }, haie: { tex: 1, dir: './assets/world/ville/' }, road: { tex: 'bitume', dir: './assets/world/ville/' }, sol: { tex: 'dalle', dir: './assets/world/ville/', rough: 0.5 }, // « Centre-ville »
+  dalle: { tex: 1, dir: './assets/world/ville/' }, beton: { tex: 1, dir: './assets/world/ville/', grime: 0.2 }, haie: { tex: 1, dir: './assets/world/ville/' }, road: { tex: 'bitume', dir: './assets/world/ville/' }, sol: { tex: 1, dir: './assets/world/ville/' }, // « Centre-ville »
   zellige_band: { tex: 1 }, zellige_green: { tex: 1 }, pool: { color: 0x1b4044, rough: 0.03, metal: 0.25 }, // Moorish fountains
   awning_red: { color: 0x9a2a20, rough: 0.85, side: 2 }, awning_green: { color: 0x255a3a, rough: 0.85, side: 2 }, awning_blue: { color: 0x22406e, rough: 0.85, side: 2 },
 };

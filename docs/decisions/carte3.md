@@ -63,3 +63,17 @@ Le thème polaire ne plaît pas : le plan « Les deux rives » est rhabillé en 
 - R&D : sites inchangés. Les défenseurs mouraient au bord de la terrasse, vus à travers le verre : garde-corps plein à cet étage, haie haute côté ouest, postes reculés, milieu tenu depuis la rive est. L'attaque gagne 22 manches sur 37 en 10 contre 10 (68 % sur les premières mesures) ; Port-Cassis 4 sur 8, Ville en ruine 5 sur 8.
 - Essayé puis écarté : le site B dans l'avenue est (l'attaque gagne 13 manches sur 15).
 - `NAV.second` : part des attaques vers le site le plus éloigné (0,5 ici, 0,3 ailleurs).
+
+### Moins de cubes, plus de relief (25 décembre 2026)
+Demande du joueur : « un peu trop cubisme », plus de détail et de profondeur, vrais modèles gratuits, même ambiance (lumière et couleurs gardées).
+- Modèles (`ville/props.glb`, 21 Mo, CC0) : arbres, arbustes, voitures, tables, bancs, pots, chariot à café. Posés par `prop()` / `fprop()` dans `villelook.js`,
+  un `InstancedMesh` par modèle (`hdprops.js`). Les tuiles de tri font 24 m, les petits objets disparaissent à 26 m (`culling`).
+- Formes arrondies en code (`villeshapes.js`) : `slab` (bloc à coins ronds), fourgon, camion, bus. Aucun modèle gratuit convenable trouvé pour ces trois-là.
+- Façades : fenêtres en retrait, corniche, balcons, brise-soleil. Vitrines de 1,1 m de profondeur : le corps de l'immeuble recule au rez-de-chaussée et
+  l'ancien shader de boutique fait le fond. Un mur de moins de 3 m d'épaisseur (`thick`) garde sa vitrine plate.
+- Style des immeubles identique des deux côtés : un balcon cache autant de vue à l'est qu'à l'ouest.
+- Mobilier de rue posé tout seul le long des murs (`fits`) : 2,6 m de passage devant, 1,5 m autour des abris, rien aux départs ni aux portes, et seulement
+  si la place symétrique est libre. Il a ses boîtes : bots et joueurs le contournent.
+- Feuillages, garde-corps, objets de vitrine et modèles restent hors de la passe d'occlusion ambiante, qui redessine tout.
+- Mesures (16 vues) : 353 appels et 1,14 million de triangles en médiane, 1,43 au plus. Port-Cassis : 490, 1,14 et 1,60. Fluidité non mesurée sur une vraie carte graphique.
+  0 trajet accroché sur 700, 0 % de mur invisible, 0 bot bloqué (Match à mort, bombe, Domination 16 c 16).

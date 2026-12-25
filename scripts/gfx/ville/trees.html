@@ -1,0 +1,32 @@
+<!doctype html><script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script><script type="module">
+// Bakes a Poly Haven tree (millions of real leaves) into a game tree: a light trunk and cards of twigs. See trees.mjs.
+import * as THREE from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'; window.THREE = THREE;
+window.bake = async ({ file, leaf, node, cards, tile, cols, rows, seed = 1, box }) => {
+  let s = seed; const R = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  const g = await new GLTFLoader().loadAsync(file); g.scene.updateMatrixWorld(true);
+  const pos = [], nor = [], uv = []; let mat = null, box3 = new THREE.Box3();
+  g.scene.traverse(o => { if (!o.isMesh || (node && !(o.name.includes(node) || o.parent.name.includes(node)))) return; const q = o.geometry.clone().applyMatrix4(o.matrixWorld); q.computeBoundingBox(); box3.union(q.boundingBox);
+    if (new RegExp(leaf, 'i').test(o.material.name)) { mat = o.material; const G = q.index ? q.toNonIndexed() : q; pos.push(G.attributes.position.array); nor.push(G.attributes.normal.array); uv.push(G.attributes.uv.array); } });
+  const cat = l => { const n = l.reduce((a, b) => a + b.length, 0), o = new Float32Array(n); let k = 0; for (const a of l) { o.set(a, k); k += a.length; } return o; }; const P = cat(pos), N = cat(nor), U = cat(uv), T = P.length / 9;
+  // k-means of the leaf triangles
+  const S = Math.min(T, 40000), sm = []; for (let i = 0; i < S; i++) { const t = (R() * T) | 0; sm.push([P[t * 9], P[t * 9 + 1], P[t * 9 + 2]]); }
+  let C = Array.from({ length: cards }, () => [...sm[(R() * S) | 0]]); const near = p => { let b = 0, d = 1e9; for (let k = 0; k < C.length; k++) { const c = C[k], e = (c[0] - p[0]) ** 2 + (c[1] - p[1]) ** 2 + (c[2] - p[2]) ** 2; if (e < d) { d = e; b = k; } } return b; };
+  for (let it = 0; it < 7; it++) { const A = C.map(() => [0, 0, 0, 0]); for (const p of sm) { const a = A[near(p)]; a[0] += p[0]; a[1] += p[1]; a[2] += p[2]; a[3]++; } C = C.map((c, k) => (A[k][3] ? A[k].slice(0, 3).map(v => v / A[k][3]) : c)); }
+  const own = new Int32Array(T), L = C.map(() => []); for (let t = 0; t < T; t++) { const k = near([P[t * 9], P[t * 9 + 1], P[t * 9 + 2]]); own[t] = k; L[k].push(t); }
+  const rad = C.map((c, k) => { const d = L[k].map(t => Math.hypot(P[t * 9] - c[0], P[t * 9 + 1] - c[1], P[t * 9 + 2] - c[2])).sort((a, b) => a - b); return d[(d.length * 0.93) | 0] || 0.1; });
+  const n = cols * rows, order = C.map((_, k) => k).sort((a, b) => L[b].length - L[a].length), pick = Array.from({ length: n }, (_, i) => order[(i * order.length * 0.5 / n) | 0]);
+  const rd = new THREE.WebGLRenderer({ preserveDrawingBuffer: true, alpha: true, antialias: true, premultipliedAlpha: false }); rd.setSize(tile * cols, tile * rows); rd.setClearColor(0, 0); rd.outputColorSpace = THREE.LinearSRGBColorSpace; rd.autoClear = false;
+  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 100), crown = box3.getCenter(new THREE.Vector3()), out = {}; crown.y = box3.min.y + (box3.max.y - box3.min.y) * 0.62;
+  mat.map.colorSpace = THREE.NoColorSpace;
+  for (const pass of ['col', 'nor']) { rd.clear(); rd.setScissorTest(true);
+    pick.forEach((k, i) => { const c0 = C[k], l = L[k].filter(t => Math.hypot(P[t * 9] - c0[0], P[t * 9 + 1] - c0[1], P[t * 9 + 2] - c0[2]) < rad[k] * (0.82 + 0.2 * Math.sin(P[t * 9] * 9 / rad[k] + P[t * 9 + 1] * 7 / rad[k]))), p = new Float32Array(l.length * 9), nn = new Float32Array(l.length * 9), u = new Float32Array(l.length * 6); l.forEach((t, q) => { p.set(P.subarray(t * 9, t * 9 + 9), q * 9); nn.set(N.subarray(t * 9, t * 9 + 9), q * 9); u.set(U.subarray(t * 6, t * 6 + 6), q * 6); });
+      const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(p, 3)); G.setAttribute('normal', new THREE.BufferAttribute(nn, 3)); G.setAttribute('uv', new THREE.BufferAttribute(u, 2));
+      const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { t: { value: mat.map }, r: { value: rad[k] } }, vertexShader: 'varying vec2 v; varying vec3 n; varying float d; void main(){ v = uv; n = normalMatrix * normal; vec4 q = modelViewMatrix * vec4(position,1.); d = q.z; gl_Position = projectionMatrix * q; }',
+        fragmentShader: `varying vec2 v; varying vec3 n; varying float d; uniform sampler2D t; uniform float r; void main(){ vec4 c = texture2D(t, v); if (c.a < .45) discard; vec3 k = normalize(n) * (gl_FrontFacing ? 1. : -1.); if (k.z < 0.) k = -k; ${pass === 'col' ? 'gl_FragColor = vec4(pow(c.rgb, vec3(2.2)) * mix(.5, 1.1, smoothstep(-10. - r, -10. + r * .6, d)), 1.); gl_FragColor.rgb = pow(gl_FragColor.rgb, vec3(1. / 2.2));' : 'gl_FragColor = vec4(normalize(k + vec3(0.,0.,.4)) * .5 + .5, 1.);'} }` });
+      const me = new THREE.Mesh(G, m), sc = new THREE.Scene(); sc.add(me); const c = new THREE.Vector3(...C[k]), dir = c.clone().sub(crown).normalize(); if (dir.lengthSq() < 0.1) dir.set(0, 0, 1); dir.y *= 0.3; dir.normalize(); cam.position.copy(c).addScaledVector(dir, 10); cam.up.set(0, 1, 0); cam.lookAt(c); const r = rad[k] * 1.08; cam.left = cam.bottom = -r; cam.right = cam.top = r; cam.updateProjectionMatrix();
+      const x = (i % cols) * tile, y = ((i / cols) | 0) * tile; rd.setViewport(x, y, tile, tile); rd.setScissor(x, y, tile, tile); rd.render(sc, cam); G.dispose(); });
+    out[pass] = rd.domElement.toDataURL('image/png'); }
+  rd.dispose(); return { ...out, C, rad, count: L.map(l => l.length), box: [box3.min.toArray(), box3.max.toArray()], crown: crown.toArray(), tris: T };
+};
+window.ready = 1;
+</script>

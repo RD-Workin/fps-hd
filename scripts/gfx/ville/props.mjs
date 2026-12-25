@@ -1,0 +1,51 @@
+// Models of « Centre-ville »: Poly Haven, Khronos and Zuujis models cut down to what a street needs, one GLB out. Then ktx2/compress.mjs.
+// Sources and licences: public/assets/world/LICENSES.md. Run from a folder with the tools of ktx2/compress.mjs:
+//   node <repo>/scripts/gfx/ville/props.mjs <folder of the sources> <folder of trees.mjs> out.glb
+import { createRequire } from 'node:module'; import { pathToFileURL } from 'node:url';
+const req = createRequire(process.cwd() + '/'), load = n => import(pathToFileURL(req.resolve(n)));
+const { NodeIO, Document } = await load('@gltf-transform/core'), { ALL_EXTENSIONS } = await load('@gltf-transform/extensions'), F = await load('@gltf-transform/functions'), { MeshoptSimplifier, MeshoptEncoder, MeshoptDecoder } = await load('meshoptimizer'), sharp = (await load('sharp')).default;
+const [,, src, trees, dst] = process.argv; await Promise.all([MeshoptSimplifier.ready, MeshoptEncoder.ready, MeshoptDecoder.ready]);
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
+const ph = n => `${src}/raw/${n}/1k/${n}_1k.gltf`, car = n => `${src}/z_free-game-assets-cars/models/${n}/${n}.glb`, seat = /^(legs_double|legs_single|crossbar|back_support_r|back_support_l|arm_rest_01|arm_rest_02|seat|seat_back)$/;
+// cars: their many materials become five plain ones [test, name, colour, roughness, metalness, emission]
+const CAR = [[/^(paint|Paint)/, 'laque', 0xffffff, 0.24, 0.4], [/glass|mirror/i, 'vitre', 0x20262b, 0.06, 0.9], [/head|signall/i, 'phare', 0xfff2d8, 0.2, 0, 0.35], [/tail|brakel/i, 'feu', 0x8a0f0c, 0.25, 0, 0.5], [/rim|disc|hardware/i, 'jante', 0x9a9da0, 0.3, 0.9], [/^/, 'noir', 0x15161a, 0.7, 0]];
+const BOTTLE = [[/glass/i, 'verre', 0x16261a, 0.08, 0.3]];
+// name: [file, nodes kept, triangles, texture size, { h: height wanted, mat: material -> plain colour, drop: materials left out, turn }]
+const LIST = {
+  table: [ph('outdoor_table_chair_set_01'), /table$/, 420, 512], chaise: [ph('outdoor_table_chair_set_01'), /chair_01$/, 640, 512], banc: [ph('modular_street_seating'), seat, 1300, 512],
+  ardoise: [ph('standing_chalkboard_01'), /./, 900, 512], chariot: [ph('CoffeeCart_01'), /./, 3000, 512],
+  pot_a: [ph('potted_plant_01'), /./, 1900, 512, { h: 1.55 }], pot_b: [ph('potted_plant_02'), /./, 1500, 512, { h: 0.95 }], pachira: [ph('pachira_aquatica_01'), /_d$/, 3200, 512, { h: 2.1 }],
+  fougere: [ph('fern_02'), /_b$/, 650, 512], anthurium: [ph('anthurium_botany_01'), /01_a$/, 1000, 512], calathea: [ph('calathea_orbifolia_01'), /_a$/, 700, 512],
+  clim: [ph('exterior_aircon_unit'), /unit$/, 700, 512], camera: [ph('security_camera_02'), /./, 260, 256], plaque: [ph('water_manhole_cover'), /./, 160, 512], coffret: [ph('utility_box_02'), /./, 700, 512], 
+  vin_a: [ph('wine_bottles_01'), /bordeaux$/, 200, 256, { drop: /liquid|wine$/i, plain: BOTTLE }], vin_b: [ph('wine_bottles_01'), /champagne$/, 200, 256, { drop: /liquid|wine$/i, plain: BOTTLE }], croissant: [ph('croissant'), /./, 120, 128], livres: [ph('book_encyclopedia_set_01'), /./, 480, 256], vase_a: [ph('ceramic_vase_01'), /./, 260, 256], vase_b: [ph('ceramic_vase_03'), /./, 200, 256], etagere: [ph('wooden_display_shelves_01'), /./, 700, 512], fauteuil: [ph('modern_arm_chair_01'), /./, 1000, 512], buste: [ph('marble_bust_01'), /./, 800, 256], valise: [ph('vintage_suitcase'), /_01_/, 420, 256],
+  voiture: [car('skipjack'), /./, 11000, 256, { drop: /interior/, plain: CAR, paints: { gris: 0x8d9296, rouge: 0x7c1a1c, bleu: 0x1c3350, blanc: 0xd9d8d2 } }], 
+};
+const shift = n => ({ legs_single: 0.2, arm_rest_01: 0.2, legs_double: -0.2, arm_rest_02: -0.2 })[n] || 0; // the bench comes in pieces
+const doc = new Document(), scene = doc.createScene(), buf = doc.createBuffer();
+for (const [name, [file, keep, tris, size, o = {}]] of Object.entries(LIST)) {
+  if (process.env.ONLY && !new RegExp(process.env.ONLY).test(name)) continue;
+  const d = await io.read(file), r = d.getRoot(); for (const n of r.listNodes()) if (n.getMesh() && !keep.test(n.getName())) n.setMesh(null);
+  await d.transform(F.dequantize(), F.unpartition()); for (const m of r.listMaterials()) for (const e of m.listExtensions()) m.setExtension(e.extensionName, null);
+  // everything in one node, one primitive per material
+  const by = new Map(); for (const n of r.listNodes()) { const M = n.getWorldMatrix(); if (n.getMesh()) for (const p of n.getMesh().listPrimitives()) { const m = p.getMaterial(), k0 = m?.getName() || '', pl = o.plain?.find(q => q[0].test(k0)), k = pl ? pl[1] : k0; if (o.drop?.test(k0)) continue; if (!by.has(k)) by.set(k, { m, pl, P: [], N: [], U: [], I: [] }); const b = by.get(k), P = p.getAttribute('POSITION'), N = p.getAttribute('NORMAL'), U = p.getAttribute('TEXCOORD_0'), o0 = b.P.length / 3, e = [0, 0, 0], ix = p.getIndices()?.getArray() || Uint32Array.from({ length: P.getCount() }, (_, i) => i), det = M[0] * (M[5] * M[10] - M[6] * M[9]) - M[4] * (M[1] * M[10] - M[2] * M[9]) + M[8] * (M[1] * M[6] - M[2] * M[5]);
+    for (let i = 0; i < P.getCount(); i++) { P.getElement(i, e); b.P.push(...[0, 1, 2].map(k => e[0] * M[k] + e[1] * M[4 + k] + e[2] * M[8 + k] + M[12 + k] + (k === 0 ? shift(n.getName()) : 0))); if (N) { N.getElement(i, e); const q = [0, 1, 2].map(k => e[0] * M[k] + e[1] * M[4 + k] + e[2] * M[8 + k]), l = Math.hypot(...q) || 1; b.N.push(...q.map(v => v / l)); } else b.N.push(0, 1, 0); if (U) { const u = [0, 0]; U.getElement(i, u); b.U.push(...u); } else b.U.push(0, 0); }
+    for (let i = 0; i < ix.length; i += 3) b.I.push(o0 + ix[i], o0 + ix[i + (det < 0 ? 2 : 1)], o0 + ix[i + (det < 0 ? 1 : 2)]); } }
+  const L = [...by.values()], lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const b of L) for (let i = 0; i < b.P.length; i++) { lo[i % 3] = Math.min(lo[i % 3], b.P[i]); hi[i % 3] = Math.max(hi[i % 3], b.P[i]); }
+  const s = o.h ? o.h / (hi[1] - lo[1]) : 1, c = [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2], all = L.reduce((n, b) => n + b.I.length / 3, 0), mesh = doc.createMesh('mesh_' + name), done = new Map(); let total = 0;
+  for (const b of L) { const P = new Float32Array(b.P), leaf = b.m && !b.pl && (b.m.getAlphaMode() === 'MASK' || /lea|fern|anth|cala/i.test(b.m.getName())), want = Math.max(60, Math.round(b.I.length / 3 * Math.min(1, tris / all))); let I = new Uint32Array(b.I);
+    // vertices that only differ by their normal or uv are simplified together thanks to the attribute weights
+    if (want < I.length / 3) { let [J] = MeshoptSimplifier.simplifyWithAttributes(I, P, 3, new Float32Array(b.N), 3, [0.3, 0.3, 0.3], null, want * 3, 0.08, leaf ? [] : ['Prune']); if (J.length > want * 3 * 1.35) [J] = MeshoptSimplifier.simplifySloppy(J, P, 3, null, want * 3, 0.1); I = J; }
+    const map = new Map(), p2 = [], n2 = [], u2 = [], i2 = []; for (const v of I) { if (!map.has(v)) { map.set(v, map.size); for (let k = 0; k < 3; k++) { p2.push((P[v * 3 + k] - c[k]) * s); n2.push(b.N[v * 3 + k]); } u2.push(b.U[v * 2], b.U[v * 2 + 1]); } i2.push(map.get(v)); } if (!i2.length) continue; total += i2.length / 3;
+    const m = doc.createMaterial(name + '_' + (b.m?.getName() || 'x').replace(/\W/g, '')).setRoughnessFactor(b.m?.getRoughnessFactor() ?? 0.8).setMetallicFactor(b.m?.getMetallicFactor() ?? 0).setBaseColorFactor(b.m?.getBaseColorFactor() || [1, 1, 1, 1]).setEmissiveFactor(b.m?.getEmissiveFactor() || [0, 0, 0]);
+    if (b.pl) { const lin = h => [16, 8, 0].map(q => (((h >> q) & 255) / 255) ** 2.2), [, id, c, ro, me, em] = b.pl; m.setName(name + '_' + id).setBaseColorFactor([...lin(c), 1]).setRoughnessFactor(ro).setMetallicFactor(me).setEmissiveFactor(em ? lin(c).map(v => v * em) : [0, 0, 0]); }
+    if (leaf) m.setAlphaMode('MASK').setAlphaCutoff(0.4).setDoubleSided(true); else if (b.m?.getAlphaMode() === 'BLEND' && !/coupe|voiture/.test(name)) m.setAlphaMode('BLEND');
+    const tex = async (T, z) => { if (!T) return null; if (!done.has(T)) done.set(T, doc.createTexture(name + '_' + T.getName()).setMimeType('image/png').setImage(await sharp(Buffer.from(T.getImage())).resize(z, z, { fit: 'fill' }).png().toBuffer())); return done.get(T); };
+    if (b.m && !b.pl) { m.setBaseColorTexture(await tex(b.m.getBaseColorTexture(), size)); m.setNormalTexture(await tex(b.m.getNormalTexture(), size)); m.setMetallicRoughnessTexture(await tex(b.m.getMetallicRoughnessTexture(), size / 2)); m.setEmissiveTexture(await tex(b.m.getEmissiveTexture(), size / 2)); }
+    const acc = (t, a) => doc.createAccessor().setType(t).setArray(a).setBuffer(buf); mesh.addPrimitive(doc.createPrimitive().setMaterial(m).setIndices(acc('SCALAR', new Uint32Array(i2))).setAttribute('POSITION', acc('VEC3', new Float32Array(p2))).setAttribute('NORMAL', acc('VEC3', new Float32Array(n2))).setAttribute('TEXCOORD_0', acc('VEC2', new Float32Array(u2)))); }
+  if (o.paints) for (const [k, h] of Object.entries(o.paints)) { const me = mesh.clone().setName('mesh_' + name + '_' + k); for (const p of me.listPrimitives()) if (/_laque$/.test(p.getMaterial().getName())) { const q = p.clone().setMaterial(p.getMaterial().clone().setName(name + '_laque_' + k).setBaseColorFactor([...[16, 8, 0].map(x => (((h >> x) & 255) / 255) ** 2.2), 1])); me.removePrimitive(p).addPrimitive(q); } scene.addChild(doc.createNode('prop_' + name + '_' + k).setExtras({ size: hi.map((v, i) => +((v - lo[i]) * s).toFixed(3)) }).addChild(doc.createNode('mesh_' + name + '_' + k).setMesh(me))); }
+  const z = hi.map((v, k) => +((v - lo[k]) * s).toFixed(3)); if (!o.paints) scene.addChild(doc.createNode('prop_' + name).setExtras({ size: z }).addChild(doc.createNode('mesh_' + name).setMesh(mesh))); console.log(name.padEnd(11), String(total).padStart(6), 'of', all, L.length, 'materials', z.join(' x '), process.env.ONLY ? L.map(b => b.m?.getName() + ':' + b.I.length / 3).join(' ') : '');
+}
+if (!process.env.ONLY) for (const t of ['arbre_a', 'arbre_b', 'buisson_a', 'buisson_b']) { const d = await io.read(`${trees}/${t}.glb`); F.mergeDocuments(doc, d); }
+{ const r = doc.getRoot(), [a, ...more] = r.listScenes(); for (const s of more) { for (const n of s.listChildren()) a.addChild(n); s.dispose(); } }
+await doc.transform(F.prune({ keepExtras: true }), F.unpartition());
+await io.write(dst, doc);

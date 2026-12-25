@@ -29,3 +29,8 @@ export function tuneMaterials(root) {
   root.traverse(o => { for (const m of [].concat(o.material || [])) if (!seen.has(m)) { seen.add(m); tuneMaterial(m); } });
   return seen.size;
 }
+
+// leaves drawn on flat cards: both sides are lit as the crown is, and some of the sun comes through (sh: onBeforeCompile's shader)
+export function litLeaf(sh) {
+  sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'));
+}

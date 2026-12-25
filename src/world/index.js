@@ -203,14 +203,15 @@ export function createWorld(ctx) {
   async function loadOther() {
     const mask = buildGroundMask({ bounds: { minX: BOUNDS.minX - 1, maxX: BOUNDS.maxX + 1, minZ: BOUNDS.minZ - 1, maxZ: BOUNDS.maxZ + 1 }, colliders: navColliders, floorAt: T.floorAt });
     gMask = mask; DETAIL.tex.value = mask.texture; DETAIL.rect.value.copy(mask.rect);
-    const material = hdMaterials(renderer, { puddles: other.puddles ?? 0.25 }), P = other.props ? createHDProps() : null; // no props: a look made of its own geometry only
-    if (P) { for (const [n, x, y, z, o] of other.props) P.add(n, x, y, z, o); P.scatter(other.lines); P.smokes.push(...other.smokes); }
-    const [props, mats] = await Promise.all([P?.load({ scene, renderer, file: './assets/world/ruins/props.glb', port: false }), Promise.all(Object.keys(other.bare).map(async n => [other.bare[n], await material(n)]))]);
+    const material = hdMaterials(renderer, { puddles: other.puddles ?? 0.25 }), P = other.props ? createHDProps() : null; // no props: a look made of its own geometry only; no decals: no grass or marks on the ground
+    if (P) { for (const [n, x, y, z, o] of other.props) P.add(n, x, y, z, o); P.scatter(other.lines || []); P.smokes.push(...(other.smokes || [])); }
+    const [props, mats] = await Promise.all([P?.load({ scene, renderer, file: other.propsFile || './assets/world/ruins/props.glb', port: false, ...other.culling }), Promise.all(Object.keys(other.bare).map(async n => [other.bare[n], await material(n)]))]);
     const swap = new Map(mats); for (const [, m] of mats) m.vertexColors = true;
     scene.traverse(o => { if (o.isMesh && swap.has(o.material)) o.material = swap.get(o.material); });
-    if (P) {
+    if (P) { other.dress?.(props); hdProps = props; scene.add(props); noAO.push(props); }
+    if (P && other.decals) {
     const d = await createHDDetail({ renderer, mask, levelAt: T.levelCell, bounds: BOUNDS, feet: props.userData.feet, marks: other.decals, amount: 1.6 });
-    hdProps = props; hdDetail = d; scene.add(d.group); noAO.push(props, ...d.noAO); weather.addMats([...swap.values(), ...d.mats]);
+    hdDetail = d; scene.add(d.group); noAO.push(...d.noAO); weather.addMats([...swap.values(), ...d.mats]);
     console.log('[world] map look', JSON.stringify({ props: props.userData.count, ...d.stats }));
     } else weather.addMats([...swap.values()]);
     SH.reset(); shadowDirty = true;
@@ -290,7 +291,7 @@ export function createWorld(ctx) {
     ready: Promise.all([hdLoad, scans, atm.ready]).catch(() => {}), // every asset of the world is loaded (main.js, loading screen)
     // upload every texture and compile every shader (gpuMemory.js), for the render target the scene is drawn into
     prewarm: (o = {}) => prewarm(renderer, scene, ctx.camera, { skip: world.hiddenRoots || [], target: post.composer.readBuffer, ...o }),
-    bounds: { ...BOUNDS },
+    bounds: { ...BOUNDS }, chunks: other?.chunks,
     coreBounds: { ...CORE_BOUNDS },
     spawns: { ATK: SPAWNS.ATK.map(toSpawn), DEF: SPAWNS.DEF.map(toSpawn) },
     bombSites: allSites.filter(s => s.name === 'A' || s.name === 'B'),
