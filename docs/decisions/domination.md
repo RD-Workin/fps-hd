@@ -20,7 +20,7 @@
 - Score personnel : 150 par prise, 50 pour avoir rendu une zone neutre, à tous les présents. `stats.captures` = colonne OBJ.
 - Départ sur Port-Cassis (`DOMINATION_STARTS`) : le port part à l'avant du quai, la citadelle au fond de sa cour. Les départs changent peu l'équilibre :
   ce qui compte est la place de A et C. A à (-55, 22) et C à (60, -35), quatre jeux de départs : le port gagnait 27 parties sur 76 ; A reculée et C au-dessus de l'escalier
-  du Chantier : 6 sur 12, scores totaux égaux.
+  du Chantier : 9 sur 16.
 - Réapparition après 5 s, à 60 m au plus d'une zone tenue, à plus de 40 m d'une zone ennemie, neutre ou attaquée si possible (`spawnBias`).
 ## Bots (src/bots/domination.js)
 - Toutes les 0,4 s, chaque équipe répartit ses bots vivants entre les zones selon un poids : zone attaquée > zone à prendre > zone calme.
@@ -31,7 +31,7 @@
 - Sur place : trois bots au plus dans le cercle pour la prendre, les autres couvrent autour ; les gardes changent de poste toutes les 14 à 26 s.
 - Mesure : `node scripts/bots/domination.cjs <url>/ <parCamp> <parties> [score]`. Avec un 5e paramètre, on essaie d'autres
   emplacements sans toucher à la carte. En 400 points, 10c10 : A et C sont repris à l'adversaire 0 à 5 fois chacune par partie, B 2 à 8 fois.
-  Port-Cassis 5c5 : le port gagne 2 sur 5. Centre-ville 10c10 : 6 sur 8. Ville en ruine 8c8 : 7 sur 10. 0 bot bloqué, 16c16 compris.
+  Port-Cassis 5c5 : le port gagne 2 sur 5. Centre-ville 10c10 : 6 sur 12. Ville en ruine 8c8 : 7 sur 10. 0 bot bloqué, 16c16 compris.
 ## API
 - `game.zones[] = { name, center, radius, zone, owner: null|'ATK'|'DEF', control: -1 (DEF)..1 (ATK), contested, pull: équipe en train de prendre, count }`,
   `game.zoneAt(actor)`, `game.held(team)`, `setDomSettings({ score })`, `actor.dom = { respawnAt }`.
