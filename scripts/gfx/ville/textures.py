@@ -1,16 +1,16 @@
-# Surfaces of « Centre-ville »: granite paving, smooth cast concrete, clipped hedge, spray of leaves.
+# Surfaces of « Centre-ville »: granite paving, smooth cast concrete, clipped hedge, spray of leaves, painted plate, corrugated sheet, asphalt.
 # Original, generated, tileable. The vertices give the tint (src/world/maps/villelook.js).
-#   python3 scripts/gfx/ville/textures.py   -> public/assets/world/ville/{dalle,beton,haie}_{col,nor,arm}.webp, feuilles.webp (numpy, pillow)
+#   python3 scripts/gfx/ville/textures.py   -> public/assets/world/ville/{dalle,beton,haie,panel,tole,bitume}_{col,nor,arm}.webp, feuilles.webp (numpy, pillow)
 import numpy as np, os
 from PIL import Image, ImageDraw, ImageFilter
 N = 1024; OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../public/assets/world/ville'); os.makedirs(OUT, exist_ok=True); rng = np.random.default_rng(5)
-def noise(f, oct=5):  # periodic value noise, 0..1
+def noise(f, oct=5, ax=1.0):  # periodic value noise, 0..1; ax: more cells along y than along x
     out = np.zeros((N, N)); w = 1; t = 0
     for o in range(oct):
-        a = max(2, int(f * 2 ** o))
-        if a > N // 2: break
-        g = rng.random((a, a)); y = np.arange(N) / N * a; i = y.astype(int); f0 = y - i; f0 = f0 * f0 * (3 - 2 * f0); fy, fx = f0[:, None], f0[None]
-        G = lambda p, q: g[np.ix_((i + p) % a, (i + q) % a)]
+        a, b = max(2, int(f * 2 ** o)), max(2, int(f * ax * 2 ** o))
+        if max(a, b) > N // 2: break
+        g = rng.random((b, a)); y = np.arange(N) / N * b; x = np.arange(N) / N * a; yi, xi = y.astype(int), x.astype(int); fy, fx = y - yi, x - xi
+        fy = (fy * fy * (3 - 2 * fy))[:, None]; fx = (fx * fx * (3 - 2 * fx))[None]; G = lambda p, q: g[np.ix_((yi + p) % b, (xi + q) % a)]
         out += w * ((G(0, 0) * (1 - fx) + G(0, 1) * fx) * (1 - fy) + (G(1, 0) * (1 - fx) + G(1, 1) * fx) * fy); t += w; w *= .5
     out /= t; return (out - out.min()) / (out.max() - out.min())
 def save(name, col, h, rough, ao, strength):
@@ -19,6 +19,7 @@ def save(name, col, h, rough, ao, strength):
     for k, a, q in (('col', col, 86), ('nor', n * .5 + .5, 84), ('arm', np.dstack([ao * one, rough * one, 0 * one]), 80)):
         Image.fromarray((np.clip(a, 0, 1) * 255).astype('uint8')).save(f'{OUT}/{name}_{k}.webp', quality=q, method=6)
 rgb = lambda c, k: np.array(c) * k[..., None]
+mix = lambda a, b, t: a * (1 - t)[..., None] + b * t[..., None]
 Y, X = np.mgrid[0:N, 0:N] / N
 fine, mid, big = noise(180, 2), noise(16, 6), noise(3, 6); grain = rng.random((N, N))
 # ---- dalle, 3.6 m: granite slabs, 6 rows of 0.6 m, lengths 0.9 / 1.2 / 1.5 m, speckled, tight joints
@@ -61,3 +62,19 @@ def leaves(S, n, size, alpha):
 im, hm = leaves(N, 5200, 34, False); a = np.asarray(im.convert('RGB')) / 255; h = np.asarray(hm.filter(ImageFilter.GaussianBlur(1.2))) / 255
 save('haie', a, 3 * h, .62 + .2 * (1 - h), .4 + .6 * h, 2.2)
 im, _ = leaves(512, 230, 74, True); im.save(f'{OUT}/feuilles.webp', quality=86, method=6)
+# ---- tole, 2 m: 16 trapezoidal ribs, chipped paint, streaks under the ribs
+u = (X * 16) % 1; rib = np.clip(np.minimum((u - .08) / .14, (.62 - u) / .14), 0, 1); streak = noise(40, 3, .06)
+chip = np.clip((noise(26, 5) - .86) * 16, 0, 1); dirt = np.clip((streak - .55) * 2.2, 0, 1) * (.4 + .6 * big)
+col = rgb([1, .995, .985], .80 + .10 * rib + .06 * mid + .03 * fine); col = mix(col, rgb([.62, .52, .44], .9 + .2 * mid), .42 * dirt); col = mix(col, rgb([.34, .27, .23], .7 + .6 * fine), .85 * chip)
+save('tole', col, 7 * rib + .35 * mid - .25 * chip, .46 + .14 * mid + .3 * chip, .72 + .28 * rib, 2.2)
+# ---- panel, 2 m: flat painted plate, joints every metre, bolts, scratches
+j = np.minimum(np.minimum((X * 2) % 1, 1 - (X * 2) % 1), np.minimum((Y * 2) % 1, 1 - (Y * 2) % 1)); joint = np.clip(1 - j / .007, 0, 1)
+bx, by = np.abs(((X * 2) % 1) - .5), np.abs(((Y * 2) % 1) - .5); bolt = np.clip(1 - np.hypot(bx - .45, by - .45) / .013, 0, 1) ** .4
+scr = np.clip((noise(5, 6, 14.0) - .74) * 9, 0, 1); chip = np.clip((noise(24, 6) - .87) * 15 + np.clip(.04 - j, 0, 1) * 5 * mid, 0, 1)
+col = rgb([1, .995, .985], .86 + .10 * mid + .03 * fine - .06 * big); col = mix(col, rgb([.36, .29, .25], .7 + .6 * fine), .8 * chip); col = mix(col, rgb([.3, .3, .32], .8 + .2 * mid), .8 * joint); col = mix(col, rgb([.72, .72, .72], np.ones((N, N))), .25 * scr)
+save('panel', col, .3 * mid - 3 * joint + 2.2 * bolt - .3 * chip, .42 + .2 * mid + .3 * chip, 1 - .5 * joint, 2.4)
+# ---- bitume, 4 m: fine asphalt, pale stones, tyre polish, a few sealed joints that do not draw attention
+fine, mid, big = noise(200, 2), noise(10, 6), noise(3, 6); grain = rng.random((N, N)); st = np.clip((noise(150, 2) - .62) * 6, 0, 1); c1 = noise(3, 5)
+seal = np.clip(1 - np.abs(c1 - .5) / .0035, 0, 1) * np.clip((big - .62) * 8, 0, 1)
+v = .20 + .035 * (big - .5) + .04 * (mid - .5) + .075 * st + .05 * (grain - .5); v *= 1 - .4 * seal
+save('bitume', rgb([1, 1, 1.02], v), .8 * st + .5 * fine + .3 * grain - .3 * seal, .80 - .12 * big + .08 * fine - .25 * seal, .8 + .2 * st, 1.5)

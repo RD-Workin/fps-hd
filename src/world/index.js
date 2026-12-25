@@ -17,7 +17,6 @@ import { buildStoreys, storeyFloorAt, HOUSE_HOLDS } from './storeys.js';
 import { createBreakables } from './breakables.js';
 import { createNight } from './night.js';
 import { createWeather } from './weather.js';
-import { buildSnowfall } from './snowfall.js';
 import { createDebris } from './debris.js';
 import { loadScans, HD_NEED } from './scans.js';
 import { hdEnabled, loadHDMap, hdMaterials, DETAIL } from './hdmap.js';
@@ -29,10 +28,9 @@ import { releaseHidden, prewarm } from './gpuMemory.js';
 import { ALT, MAP } from './maps/index.js';
 import { buildRuins } from './maps/ruinslook.js';
 import { buildSiteMarks } from './maps/sitemarks.js';
-import { buildPolar } from './maps/polarlook.js';
 import { buildCity } from './maps/villelook.js';
 
-const LOOKS = { ruines: buildRuins, polaire: buildPolar, ville: buildCity };
+const LOOKS = { ruines: buildRuins, ville: buildCity };
 
 export function createWorld(ctx) {
   const { scene, physics, renderer } = ctx;
@@ -137,7 +135,7 @@ export function createWorld(ctx) {
   const atm = buildAtmosphere(ctx);
   if (other?.hazeSky) scene.add(other.hazeSky(scene.fog));
   if (ALT) atm.fitShadow(BOUNDS.minX, BOUNDS.maxX, BOUNDS.minZ, BOUNDS.maxZ);
-  const dust = other?.snowfall ? new THREE.Group() : buildDust(scene, uTime); // no warm motes in the snow
+  const dust = buildDust(scene, uTime);
   noAO.push(atm.sky, dust);
   const post = buildComposer(ctx, { noAO });
   const night = createNight(ctx, { atm, dust, post, glowMat: MAT.glow, lights: K.lights, floorAt: T.floorAt, noAO });
@@ -147,7 +145,6 @@ export function createWorld(ctx) {
   // weather (rain / storm / fog) over the day or night lighting: weather.js
   const weather = createWeather(ctx, { atm, night, mats: [MAT.plaster, MAT.stone, MAT.concrete, MAT.roof, MAT.wood, MAT.metal, MAT.paint, groundMat], dust, noAO, bounds: BOUNDS });
   if (other?.clear) noAO.push(...other.clear);
-  if (other?.snowfall) noAO.push(buildSnowfall(scene, uTime, weather.roofs));
 
   // ---------- shadows: static map cached; dynamic casters (soldiers, bomb) composited over it at a capped rate on HIGH ----------
   // The world (~700 k shadow triangles) is rendered into the 4096 map ONCE (and on quality change). On HIGH, every 2nd

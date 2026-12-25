@@ -52,8 +52,8 @@ validés par le joueur (25/12/2026) parmi six maquettes. Une étape à la fois :
 ## « Centre-ville » (25 décembre 2026)
 
 Le thème polaire ne plaît pas : le plan « Les deux rives » est rhabillé en centre-ville moderne au coucher du soleil.
-- Même plan, mêmes boîtes (`maps/ville.js` part de `maps/polaire.js`) ; seuls changent les abris de la faille, devenus des voitures et des fourgons à leur vraie taille.
-- Hors du menu tant que le style n'est pas validé : `?carte=ville` (`preview` dans `maps/index.js`). La station polaire reste en ligne d'ici là.
-- Façades (`villemats.js`) : des boîtes simples et un shader (vitres, cadres, pièces éclairées calculées depuis le regard). 92 000 triangles pour la carte, contre 314 000 pour la station polaire.
+- Même plan ; les abris de la chaussée et de la voie rapide sont des voitures, des fourgons, un camion et un bus à leur vraie taille (`maps/ville.js`).
+- Style validé le 25 décembre : la carte remplace la station polaire, dont le décor est retiré du dépôt. Un ancien réglage ou un lien `?carte=polaire` mène au centre-ville.
+- Façades (`villemats.js`) : des boîtes simples et un shader (vitres, cadres, pièces éclairées calculées depuis le regard). 140 000 triangles pour la carte, contre 314 000 pour la station polaire. Quatre sortes de boutiques, sans texture ni géométrie.
 - Les immeubles côté soleil restent bas pour que la lumière entre ; les balles et les regards traversent le verre des garde-corps et les feuilles, pas les haies.
 - Nuit propre à la carte (`NIGHT`) : une ville n'est jamais tout à fait noire.

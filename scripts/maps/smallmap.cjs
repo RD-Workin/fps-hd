@@ -1,6 +1,6 @@
 // node scripts/maps/smallmap.cjs [port] [map id, ruines] : checks one of the other maps in the game itself (npx vite build && npx vite preview --port 4173).
 // 1. every walkable cell of the bots' grid is reachable, spawns included · 2. route lengths between the bases, the centre and the
-// main places · 3. the player's own body walks 500 random routes to the end, jumping only where the bots do (sides of the Perchoir), then 200 routes from or to a point under a deck (Station polaire) · 4. sight lines at eye height, between bases too.
+// main places · 3. the player's own body walks 500 random routes to the end, jumping only where the bots do (sides of the Perchoir), then 200 routes from or to a point under a deck (Centre-ville) · 4. sight lines at eye height, between bases too.
 const { chromium } = require('playwright');
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-proxy-server'] });

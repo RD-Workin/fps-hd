@@ -28,8 +28,8 @@ const { chromium } = require('playwright');
     await p.click('.nv-play'); await p.waitForFunction(() => __ctx.game.started && !__ctx.paused, null, { timeout: 20000 }); ok('game started', true);
     await ev(() => document.exitPointerLock()); await p.waitForSelector('.nv-acts [data-act=modes]', { state: 'visible' }); await p.click('.nv-pause [data-act=modes]');
     await p.click('.nv-modes [data-v=ffa]'); ok('ffa on the same map, 19 bots at most', await play() === 'Jouer' && await ev(() => document.querySelector('[data-set=fbots]').max === '19'));
-    await p.click('[data-set=map] [data-v=polaire]'); ok('third map: loads first, 31 bots at most', await play() === 'Charger la carte' && await ev(() => document.querySelector('[data-set=fbots]').max === '31'));
-    await p.click('.nv-modes [data-v=tdm]'); ok('its own sizes', await presets() === '8,10,12,16'); await load(); ok('third map loaded, 10 v 10', await loaded() === 'polaire' && await play() === 'Jouer' && await ev(() => __ctx.game.allyCount === 9 && __ctx.game.enemyCount === 10)); await shot('carte3');
+    await p.click('[data-set=map] [data-v=ville]'); ok('third map: loads first, 31 bots at most', await play() === 'Charger la carte' && await ev(() => document.querySelector('[data-set=fbots]').max === '31'));
+    await p.click('.nv-modes [data-v=tdm]'); ok('its own sizes', await presets() === '8,10,12,16'); await load(); ok('third map loaded, 10 v 10', await loaded() === 'ville' && await play() === 'Jouer' && await ev(() => __ctx.game.allyCount === 9 && __ctx.game.enemyCount === 10)); await shot('carte3');
     await p.click('.nv-modes [data-v=comp]'); ok('comp asks for Port-Cassis', await play() === 'Charger la carte');
     await load(); ok('back on Port-Cassis, 4 + 1 v 5 kept', await loaded() === 'port' && await ev(() => __ctx.game.mode === 'comp' && __ctx.game.allyCount === 4 && __ctx.game.enemyCount === 5));
   }
