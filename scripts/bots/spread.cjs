@@ -23,7 +23,7 @@ const { chromium } = require('playwright');
     c.events.on('actor:killed', e => { S.kills++; if (e.killer && e.killer !== e.victim) dist.push(hd(e.killer.position, e.victim.position)); });
     const place = P => { let b = null, bd = 1e9; for (const l of names) { const d = hd(l, P) + (Math.abs(l.y - P.y) > 1.4 ? 12 : 0); if (d < bd) { bd = d; b = l; } } return b?.text; };
     for (let f = 0; f < secs / DT; f++) {
-      c.time += DT; c.bots.update(DT); g.update(DT); c.paused = false; c.grenades.update(DT); c.paused = true; c.effects?.update?.(DT);
+      c.time += DT; c.bots.update(DT); g.update(DT); c.paused = false; c.grenades.update(DT); c.gear?.update(DT); c.paused = true; c.effects?.update?.(DT);
       if (g.phase === 'over') { g.restart(); S.games++; }
       c.player.alive = false; for (const k of ['tdm', 'dom', 'ffa', 'gun', 'ctf']) if (c.player[k]) c.player[k].respawnAt = null; c.player.position.set(0, -50, 0);
       if (f % 900 === 0) await new Promise(r => setTimeout(r, 0));

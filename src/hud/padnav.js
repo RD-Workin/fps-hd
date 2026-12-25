@@ -3,7 +3,7 @@
 // On a slider ← → change the value. Reads ctx.gamepad.nav (edge-triggered, core/gamepad.js).
 export function createPadNav(ctx, root, h) {
   // where the focus starts on each page
-  const START = { home: '.nv-play, .nv-acts .go', arms: '.nv-wlist .on', career: '.nv-career .acts button', keys: '.nv-mouse input', opts: '.nv-tabs .on' };
+  const START = { home: '.nv-play, .nv-acts .go', arms: '.nv-ctabs .on', career: '.nv-career .acts button', keys: '.nv-mouse input', opts: '.nv-tabs .on' };
   let focus = null;
   const shown = el => el.offsetParent !== null && getComputedStyle(el).visibility !== 'hidden';
   function layer() {

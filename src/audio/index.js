@@ -225,6 +225,13 @@ export function createAudio(ctx) {
     if (d < 25) { play('explosionSub', { gain: 0.6 * (1 - d / 25), rate: 1.3, prio: 6, send: 0 }); duck('music', 0.5, 0.25, 0.5); duck('amb', 0.4, 0.5, 0.8); }
     if (d < 7) { play('tinnitus', { gain: 0.2 * (1 - d / 7), bus: 'ui', send: 0, prio: 6 }); blastMuffle = Math.max(blastMuffle, 0.6 * (1 - d / 7)); }
   });
+  // items of the classes (src/gear)
+  E.on('grenade:stick', p => play('grenadeBounce', { pos: p.pos, gain: 0.7, rate: 0.6, prio: 4, max: 2 }));
+  E.on('gear:placed', p => play('magIn', { pos: p.pos, gain: me(p.actor) ? 0.9 : 0.5, rate: 0.8, prio: 4, max: 2 }));
+  E.on('gear:tripped', p => play('keypad', { pos: p.pos, gain: 1.2, rate: 1.6, prio: 6, max: 2 }));
+  E.on('gear:ping', p => play('keypad', { pos: p.pos, gain: p.found ? 0.6 : 0.25, rate: p.found ? 1.35 : 0.9, prio: 2, max: 2 }));
+  E.on('gear:broken', p => play('grenadeBounce', { pos: p.pos, gain: 0.8, prio: 4, max: 2 }));
+  E.on('gear:stim', p => play('smokeHiss', { ...(me(p.actor) ? {} : { pos: p.pos }), gain: 0.25, rate: 2.6, prio: 3, max: 1 }));
   // kill streak rewards (game/streaks.js)
   E.on('supply:drop', p => play('crackCrate', { pos: p.pos, gain: 0.5, rate: 0.7, prio: 4, max: 1 }));
   E.on('supply:taken', () => { play('pickup', { bus: 'ui', prio: 5 }); play('magIn', { delay: 0.12, prio: 4 }); });
