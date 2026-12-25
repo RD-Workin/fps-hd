@@ -137,10 +137,10 @@ export function createHud(ctx) {
   const op = (el, v) => { v = Math.round(v * 100) / 100; if (memo(el, 'op', v)) el.style.opacity = v; };
 
   // ---------------------------------------------------------------- state
-  const settings = { obj: 'auto', night: 'day', skill: 'normal', mode: 'sd', map: 'port', small: { allies: 5, enemies: 6, fbots: 11 }, zallies: 3, zprog: 'both', ccaps: 3, cmin: 10, cstep: 0, clives: 0, fbots: 11, fscore: 2000, cformat: 7, tscore: 5000, dscore: 500, rtime: 0, btime: 0, allies: 9, enemies: 10, side: 'ATK', quality: 'high', weather: 'clear', rscale: 100, fov: 75, invY: 0, padSens: 3.2, assist: 1, vib: 1, adsSens: 100, aimT: 0, crouchT: 0, xhColor: 'white', xhLen: 9, xhThick: 2, xhDot: 1, xhDyn: 1, sens: +((input?.sensitivity ?? 0.0022) * 1000).toFixed(1), ...load() };
-  // Map: sd, tdm, dom, ffa and gun can be played on the small map, which keeps its own team sizes (settings.small)
+  const settings = { obj: 'auto', night: 'day', skill: 'normal', mode: 'sd', map: 'port', small: { allies: 5, enemies: 6, fbots: 11 }, polar: { allies: 9, enemies: 10, fbots: 15 }, zallies: 3, zprog: 'both', ccaps: 3, cmin: 10, cstep: 0, clives: 0, fbots: 11, fscore: 2000, cformat: 7, tscore: 5000, dscore: 500, rtime: 0, btime: 0, allies: 9, enemies: 10, side: 'ATK', quality: 'high', weather: 'clear', rscale: 100, fov: 75, invY: 0, padSens: 3.2, assist: 1, vib: 1, adsSens: 100, aimT: 0, crouchT: 0, xhColor: 'white', xhLen: 9, xhThick: 2, xhDot: 1, xhDyn: 1, sens: +((input?.sensitivity ?? 0.0022) * 1000).toFixed(1), ...load() };
+  // Map: sd, tdm, dom, ffa and gun can be played on the other maps, which keep their own team sizes (settings.small, settings.polar)
   if (FORCED) settings.map = MAP.id; // ?carte= (tests)
-  const mapNow = () => mapFor(settings.mode, settings.map), size = () => (mapNow().teams ? settings.small : settings);
+  const mapNow = () => mapFor(settings.mode, settings.map), size = () => (settings[mapNow().teams?.key] || settings);
   const MAXT = () => mapNow().teams?.max ?? 40, MAXF = () => mapNow().ffaMax ?? 39;
   let lastSpec = '';
   const tally = new Map(); // actor -> {kills, deaths}  (fallback when actor.stats missing)

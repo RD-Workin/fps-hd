@@ -78,7 +78,7 @@ export function createBots(ctx) {
     let b = ctx.world?.bounds;
     if (!b) { b = { minX: -60, maxX: 60, minZ: -50, maxZ: 50 }; }
     mgr.nav = wrapPathCache(new NavGrid(cols, b, { cell: 0.5, radius: 0.4 })); mgr.navCount = cols.length;
-    mgr.nav.setLinks(findLinks(ctx, mgr.nav));
+    mgr.nav.setLinks([...findLinks(ctx, mgr.nav), ...mgr.nav.setTunnels(tunnels(ctx, mgr.nav))]);
     mgr.nav.setLayers?.(storeyLayers(ctx.world?.nav?.storeys));
     brain.spotCache.clear();
   }
@@ -157,6 +157,16 @@ function syncNav(ctx, cols) {
     }
     if (hit != null) cols.push({ box: new THREE.Box3(new THREE.Vector3(b.min.x, 0, b.min.z), new THREE.Vector3(b.max.x, b.max.y - hit, b.max.z)), material: c.material });
   }
+}
+
+// Passages under the decks (world.nav.tunnels, [x0, x1, z0, z1], floor 0, open at both ends in z): their own small grid,
+// made from the physics boxes, 1.5 m longer than the deck; exits = free points 1 m outside, about one per 2 m.
+function tunnels(ctx, nav) {
+  return (ctx.world?.nav?.tunnels || []).map(([x0, x1, z0, z1]) => {
+    const M = 1.5, grid = new NavGrid(ctx.physics.colliders, { minX: x0 - 1, maxX: x1 + 1, minZ: z0 - M - 0.5, maxZ: z1 + M + 0.5 }, { cell: 0.5, radius: 0.35 });
+    const exits = [z0 - 1, z1 + 1].map(z => { const out = []; for (let x = x0 + 1; x <= x1 - 1 + 1e-6; x += 2) if (grid.isWalkable(x, z) && nav.isWalkable(x, z)) out.push({ x, z }); return out; });
+    return { rect: { x0, x1, z0, z1 }, y: 0, grid, exits };
+  });
 }
 
 // Multi-storey houses (world storeys.js): one small NavGrid per upper floor, walls along the inner rect, the stair hole and

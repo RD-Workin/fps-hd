@@ -4,11 +4,14 @@
 // The choice is the menu's own setting (localStorage 'nova.hud': mode + map); `?carte=<id>` overrides it for tests.
 // ALT = the data of the loaded map when it is not Port-Cassis (null there): see maps/ruins.js and docs/decisions/carte2.md.
 import { RUINS } from './ruins.js';
+import { POLAR } from './polaire.js';
 
-// modes: the game modes a map is made for (absent = all). teams: its own team sizes (players per side), ffa: opponents.
+// modes: the game modes a map is made for (absent = all). teams: its own team sizes (players per side; key: where the
+// player's choice is kept in the settings, hud/index.js), ffa: opponents.
 export const MAPS = [
   { id: 'port', name: 'Port-Cassis' },
-  { id: 'ruines', name: 'Ville en ruine', modes: ['sd', 'tdm', 'dom', 'ffa', 'gun'], teams: { presets: [5, 6, 8, 10], max: 10 }, ffaMax: 19, data: RUINS },
+  { id: 'ruines', name: 'Ville en ruine', modes: ['sd', 'tdm', 'dom', 'ffa', 'gun'], teams: { key: 'small', presets: [5, 6, 8, 10], max: 10 }, ffaMax: 19, data: RUINS },
+  { id: 'polaire', name: 'Station polaire', modes: ['sd', 'tdm', 'dom', 'ffa', 'gun'], teams: { key: 'polar', presets: [8, 10, 12, 16], max: 20 }, ffaMax: 31, data: POLAR },
 ];
 export const LS_HUD = 'nova.hud';
 const known = id => MAPS.some(m => m.id === id);

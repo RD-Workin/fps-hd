@@ -7,6 +7,8 @@ import { col } from './build.js';
 
 const STAIR = { '^': [0, -1], 'v': [0, 1], '>': [1, 0], '<': [-1, 0] };
 const RISE = 0.3;
+const BRIDGES = ALT?.BRIDGES || []; // decks one can walk under: [x0, x1, z0, z1] (maps/polaire.js)
+export const DECK = 0.35; // thickness of a deck
 const LEDGE = 1.6; // max floor drop players can jump up (apex 1.18 m + 0.45 step-up)
 
 // Greedy rectangle merge of cells matching pred -> [{i0,i1,j0,j1}] (i1/j1 exclusive)
@@ -53,25 +55,29 @@ export function createTerrain() {
     if (id >= 0) { const s = stairs[id]; return stairH(s, stairT(s, x, z)); }
     return null;
   }
+  // the floor under a deck, for somebody standing at height y below it (the grid itself gives the deck)
+  const deckAt = (x, z) => BRIDGES.some(([a, b, p, q]) => x > a && x < b && z > p && z < q);
+  const underAt = (x, z, y) => (y != null && y < 2.4 && deckAt(x, z) ? 0 : null);
   const walkCell = (c) => c in LEVEL || c in STAIR;
   const levelCell = (x, z) => { const [i, j] = cellOf(x, z), c = at(i, j); return c in LEVEL ? LEVEL[c] : null; };
-  return { g, at, cellOf, stairs, stairId, floorAt, levelCell, walkCell, stairH };
+  return { g, at, cellOf, stairs, stairId, floorAt, levelCell, walkCell, stairH, deckAt, underAt };
 }
 
 // Physics + visuals for terraces, stairs, walls, quay. addSolid(box, material, {floor, nav}) registers colliders.
 export function buildTerrain(T, G, addSolid) {
-  const { g, at, stairs, stairId } = T;
+  const { g, at, stairs, stairId } = T, deck = (i, j) => T.deckAt(GX0 + (i + 0.5) * CELL, GZ0 + (j + 0.5) * CELL);
   const stoneC = col(0xd9c8a8), capC = col(0xe8dcc6);
   // terraces: merged per level, solid from 0 to level (retaining walls = stone sides, top = ground material)
   const lvls = [...new Set(Object.values(LEVEL))].filter(v => v > 0);
   for (const lv of lvls) {
-    for (const r of rects(g, c => LEVEL[c] === lv)) {
+    for (const r of rects(g, (c, i, j) => LEVEL[c] === lv && !deck(i, j))) {
       const [x0, x1, z0, z1] = rx(r);
       G.stone.box(x0, 0, z0, x1, lv, z1, stoneC, 'py ny', 1.4);
       G.groundTop.quad([x0, lv, z1], [x1, lv, z1], [x1, lv, z0], [x0, lv, z0], [0, 1, 0], [x0 / 2.4, -z1 / 2.4, x1 / 2.4, -z0 / 2.4], [1, 1, 1]);
       addSolid(new THREE.Box3(new THREE.Vector3(x0, 0, z0), new THREE.Vector3(x1, lv, z1)), 'concrete', { floor: true });
     }
   }
+  for (const [x0, x1, z0, z1] of BRIDGES) { const lv = T.levelCell(x0 + 1, z0 + 1); addSolid(new THREE.Box3(new THREE.Vector3(x0, lv - DECK, z0), new THREE.Vector3(x1, lv, z1)), 'metal', { floor: true }); }
   // stairs: one box per step (band only), stone treads with darker risers
   for (const s of stairs) {
     const L = s.dx ? s.x1 - s.x0 : s.z1 - s.z0, run = L / s.n;
@@ -82,7 +88,7 @@ export function buildTerrain(T, G, addSolid) {
       else if (s.dz > 0) { z0 = s.z0 + a; z1 = s.z0 + b; } else { z1 = s.z1 - a; z0 = s.z1 - b; }
       if (k === s.n - 1) { if (s.dx > 0) x1 = s.x1; else if (s.dx < 0) x0 = s.x0; else if (s.dz > 0) z1 = s.z1; else z0 = s.z0; }
       G.stone.box(x0, Math.max(0, s.low - 0.5), z0, x1, top, z1, col(0xe4d6bc, 0.92 + (k % 2) * 0.06), 'ny', 1.2);
-      addSolid(new THREE.Box3(new THREE.Vector3(x0, 0, z0), new THREE.Vector3(x1, top, z1)), 'concrete', { floor: true });
+      addSolid(new THREE.Box3(new THREE.Vector3(x0, 0, z0), new THREE.Vector3(x1, top, z1)), 'concrete', { floor: true, step: true });
     }
   }
   // walls on every walkable edge with a height jump (parapets / stair cheeks). Edges merged along their line.
@@ -115,9 +121,11 @@ export function buildTerrain(T, G, addSolid) {
         if ((atHigh && Math.abs(lf - s.high) < 0.45) || (atLow && Math.abs(lf - s.low) < 0.45)) continue;
         side = sIsA ? -1 : 1; top = Math.max(lf, s.high) + 1.0; bottom = Math.min(lf, s.low);
       }
+      // on the edge of a deck the parapet stops at the deck: one walks below
+      const u = sa < 0 && sb < 0 && deck(...(side > 0 ? [i + di, j + dj] : [i, j])) ? Math.max(la, lb) - DECK : 0;
       // edge line: vertical edge (di=1) at x = GX0+(i+1)*CELL spanning z of row j; horizontal (dj=1) at z
-      if (di) pushSeg(`x|${i + 1}|${side}|${top}|${bottom}`, j, j + 1, { ax: 'x', line: GX0 + (i + 1) * CELL, side, top, bottom });
-      else pushSeg(`z|${j + 1}|${side}|${top}|${bottom}`, i, i + 1, { ax: 'z', line: GZ0 + (j + 1) * CELL, side, top, bottom });
+      if (di) pushSeg(`x|${i + 1}|${side}|${top}|${bottom}|${u}`, j, j + 1, { ax: 'x', line: GX0 + (i + 1) * CELL, side, top, bottom, u });
+      else pushSeg(`z|${j + 1}|${side}|${top}|${bottom}|${u}`, i, i + 1, { ax: 'z', line: GZ0 + (j + 1) * CELL, side, top, bottom, u });
     }
   }
   const TH = 0.4;
@@ -127,10 +135,10 @@ export function buildTerrain(T, G, addSolid) {
     for (const [a, b] of merged) {
       const t0 = (data.ax === 'x' ? GZ0 : GX0) + a * CELL, t1 = (data.ax === 'x' ? GZ0 : GX0) + b * CELL;
       const p0 = data.side > 0 ? data.line : data.line - TH, p1 = data.side > 0 ? data.line + TH : data.line;
-      const box = data.ax === 'x' ? [p0, 0, t0, p1, data.top, t1] : [t0, 0, p0, t1, data.top, p1];
+      const box = data.ax === 'x' ? [p0, data.u, t0, p1, data.top, t1] : [t0, data.u, p0, t1, data.top, p1];
       G.stone.box(box[0], Math.max(0, data.bottom - 0.2), box[2], box[3], box[4], box[5], stoneC, 'ny', 1.4);
       G.stone.box(box[0] - 0.05, box[4], box[2] - 0.05, box[3] + 0.05, box[4] + 0.1, box[5] + 0.05, capC, 'ny', 1.4);
-      addSolid(new THREE.Box3(new THREE.Vector3(box[0], 0, box[2]), new THREE.Vector3(box[3], box[4] + 0.1, box[5])), 'concrete', {});
+      addSolid(new THREE.Box3(new THREE.Vector3(box[0], box[1], box[2]), new THREE.Vector3(box[3], box[4] + 0.1, box[5])), 'concrete', {});
     }
   }
   // ledges: nav-only blockers + a worn stone lip on the upper edge (visual only)

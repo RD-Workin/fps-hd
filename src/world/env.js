@@ -62,7 +62,7 @@ export function buildAtmosphere(ctx) {
   };
   scene.fog = HD_LOOK ? new THREE.FogExp2(LIGHT?.fog ?? 0xc9bba6, LIGHT?.haze ?? 0.0042) : new THREE.FogExp2(0xd8c0a0, 0.0022); // lighter haze for readability
   // Sun
-  const sun = HD_LOOK ? new THREE.DirectionalLight(0xffcf9a, 5.0) : new THREE.DirectionalLight(0xffdcb0, 4.2);
+  const sun = HD_LOOK ? new THREE.DirectionalLight(LIGHT?.sun ?? 0xffcf9a, LIGHT?.sunPower ?? 5.0) : new THREE.DirectionalLight(0xffdcb0, 4.2);
   sun.position.copy(sunDir).multiplyScalar(120); sun.castShadow = true;
   scene.add(sun, sun.target);
   const sc = sun.shadow.camera;
@@ -82,9 +82,9 @@ export function buildAtmosphere(ctx) {
   }
   fitShadow();
   sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.00025; sun.shadow.normalBias = 0.035; sun.shadow.radius = 2;
-  const hemi = HD_LOOK ? new THREE.HemisphereLight(0xcdd0d4, 0xa88a62, 0.72) : new THREE.HemisphereLight(0xcfe0ff, 0xb08a64, 0.95); scene.add(hemi);
+  const hemi = HD_LOOK ? new THREE.HemisphereLight(LIGHT?.sky ?? 0xcdd0d4, LIGHT?.ground ?? 0xa88a62, 0.72) : new THREE.HemisphereLight(0xcfe0ff, 0xb08a64, 0.95); scene.add(hemi);
   // bounce fill from the opposite side (no shadow): lifts shaded streets so soldiers stay readable
-  const bounce = new THREE.DirectionalLight(0xffd9b0, HD_LOOK ? 0.5 : 0.55); bounce.position.set(-sunDir.x * 100, 40, -sunDir.z * 100); scene.add(bounce);
+  const bounce = new THREE.DirectionalLight(LIGHT?.bounce ?? 0xffd9b0, HD_LOOK ? 0.5 : 0.55); bounce.position.set(-sunDir.x * 100, 40, -sunDir.z * 100); scene.add(bounce);
   return { sky, sun, hemi, bounce, sunDir, fitShadow, rebuildEnv, ready };
 }
 
