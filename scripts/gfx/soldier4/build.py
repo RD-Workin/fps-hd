@@ -9,7 +9,7 @@ import bpy, bmesh, sys, os, math
 import numpy as np, cv2
 from PIL import Image
 from mathutils import Matrix, Vector, Quaternion
-RB, UAL, OUT = sys.argv[1:4]
+RB, UAL, OUT = sys.argv[1:4]  # also imported by ../zombie/build.py (same first arguments)
 PRO = RB + '/Assets/Avatars/Professions/'; ANI = RB + '/Assets/Animations/'
 TEAMS = {
     'ATK': dict(src='Military_Male_04', pre='sm005', suf='_acu', parts=['body', 'helmet', 'head', 'equipment'], band=(0.52, 0.09, 0.06)),
@@ -261,17 +261,18 @@ def ual(T, clips):
         T.write(name, fr)
     for o in new: bpy.data.objects.remove(o)
 
-for team, T in TEAMS.items():
-    arm = load_avatar(team, T)
-    if team == 'ATK':
-        bpy.context.scene.render.fps = 30; tg = Target(arm); X = ANI + 'all_animations_max_motextr_xy/'
-        mocap(tg, X + 'm_walk_neutral.max.fbx', 'walk'); mocap(tg, X + 'm_run_neutral.max.fbx', 'jog'); mocap(tg, X + 'm_run_fast_01.max.fbx', 'sprint')
-        ual(tg, [('Idle_Loop', 'idle', False, 40), ('Crouch_Idle_Loop', 'cidle', False, 40), ('Crouch_Fwd_Loop', 'cwalk', True, 24), ('Death01', 'death', False, 60)])
-        for a in list(bpy.data.actions):
-            if a.name not in ('walk', 'jog', 'sprint', 'idle', 'cidle', 'cwalk', 'death'): bpy.data.actions.remove(a)
-        arm.animation_data.action = None
-        for p in arm.pose.bones: p.rotation_quaternion = (1, 0, 0, 0); p.location = (0, 0, 0)
-    for n in ('hips', 'neck', 'upper_arm.L', 'hand.L', 'thigh.L', 'foot.L'): print(' ', team, n, [round(x, 3) for x in arm.data.bones[D(n)].head_local])
-    bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/{team}.blend')
-    bpy.ops.export_scene.gltf(filepath=f'{OUT}/{team}.glb', export_format='GLB', export_animations=team == 'ATK', export_animation_mode='ACTIONS', export_tangents=False, export_yup=True, export_image_format='AUTO', export_def_bones=False, export_optimize_animation_size=False)
-    print('wrote', team, os.path.getsize(f'{OUT}/{team}.glb'))
+if __name__ == '__main__':
+    for team, T in TEAMS.items():
+        arm = load_avatar(team, T)
+        if team == 'ATK':
+            bpy.context.scene.render.fps = 30; tg = Target(arm); X = ANI + 'all_animations_max_motextr_xy/'
+            mocap(tg, X + 'm_walk_neutral.max.fbx', 'walk'); mocap(tg, X + 'm_run_neutral.max.fbx', 'jog'); mocap(tg, X + 'm_run_fast_01.max.fbx', 'sprint')
+            ual(tg, [('Idle_Loop', 'idle', False, 40), ('Crouch_Idle_Loop', 'cidle', False, 40), ('Crouch_Fwd_Loop', 'cwalk', True, 24), ('Death01', 'death', False, 60)])
+            for a in list(bpy.data.actions):
+                if a.name not in ('walk', 'jog', 'sprint', 'idle', 'cidle', 'cwalk', 'death'): bpy.data.actions.remove(a)
+            arm.animation_data.action = None
+            for p in arm.pose.bones: p.rotation_quaternion = (1, 0, 0, 0); p.location = (0, 0, 0)
+        for n in ('hips', 'neck', 'upper_arm.L', 'hand.L', 'thigh.L', 'foot.L'): print(' ', team, n, [round(x, 3) for x in arm.data.bones[D(n)].head_local])
+        bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/{team}.blend')
+        bpy.ops.export_scene.gltf(filepath=f'{OUT}/{team}.glb', export_format='GLB', export_animations=team == 'ATK', export_animation_mode='ACTIONS', export_tangents=False, export_yup=True, export_image_format='AUTO', export_def_bones=False, export_optimize_animation_size=False)
+        print('wrote', team, os.path.getsize(f'{OUT}/{team}.glb'))

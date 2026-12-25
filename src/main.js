@@ -182,7 +182,7 @@ frame();
 // Before, the menu came first and the temporary procedural map, the downloads and the shaders all ran behind it.
 async function start() {
   const next = () => new Promise(r => { requestAnimationFrame(r); setTimeout(r, 1000); }); // the timeout: tab in the background
-  await loading.wait(Promise.all([ctx.world.ready, preloadSoldiers(renderer), hdWeapons, bombReady]));
+  await loading.wait(Promise.all([ctx.world.ready, preloadSoldiers(renderer), hdWeapons, bombReady, ctx.zombiesReady]));
   await next(); // skins and soldiers swapped in by their own callbacks
   loading.step(0.05, 'Préparation des textures');
   const r = await Promise.race([

@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { track } from '../core/loading.js';
+import { zombieAssets, zombieFragment, zombieMaterial, loadZombies } from '../zombies/look.js';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -23,7 +24,8 @@ export { DIM };
 export const TEAM_COLORS = { ATK: 0xc8372d, DEF: 0x2f7fe0 };
 // subtle team-coloured fresnel rim (readability pass, same idea as the procedural model); 0 disables
 export const RIM_STRENGTH = 0.3; // integrator: raised for readability (user feedback "on identifie mal")
-const RIM = { ATK: [0.95, 0.42, 0.16], DEF: [0.18, 0.42, 0.95] };
+const RIM = { ATK: [0.95, 0.42, 0.16], DEF: [0.18, 0.42, 0.95], ZOM: [0.55, 0.95, 0.12] };
+const ZOM_RIM = 0.55, ZOM_EYES = 6; // infected players: sickly green edge and bright eyes, they must be spotted at a glance
 // m at the hip FOV (75 deg); scaled by the current FOV so a scoped view keeps the detail. LOD1 (14k tris) at 10 m is ~100 px
 // tall at 1080p, LOD2 (3.7k) at 30 m ~40 px: no visible change, ~3x fewer skinned triangles in a crowded fight (perf pass).
 export const LOD_DIST = [10, 30]; // m: LOD0 < 10 < LOD1 < 30 < LOD2
@@ -57,13 +59,13 @@ function yawPremul(M, D) {
 }
 
 // ---------------------------------------------------------------- asset loading (once)
-let assetPromise = null, asset = null;
+let assetPromise = null, asset = null, loader = null;
+const base = () => globalThis.__SOLDIER_BASE || './assets/soldiers/'; // the dev viewer overrides it
+/** glTF loader for compressed characters (KTX2 textures, meshopt), shared with the zombies */
+export const gltfLoader = renderer => (loader ||= new GLTFLoader().setKTX2Loader(new KTX2Loader().setTranscoderPath(base() + 'basis/').detectSupport(renderer)).setMeshoptDecoder(MeshoptDecoder));
 export function preloadSoldiers(renderer) {
   if (assetPromise || !renderer) return assetPromise;
-  const BASE = globalThis.__SOLDIER_BASE || './assets/soldiers/'; // the dev viewer overrides it
-  const ktx2 = new KTX2Loader().setTranscoderPath(BASE + 'basis/').detectSupport(renderer);
-  const loader = new GLTFLoader().setKTX2Loader(ktx2).setMeshoptDecoder(MeshoptDecoder);
-  const load = f => loader.loadAsync(BASE + f, track(f));
+  const load = f => gltfLoader(renderer).loadAsync(base() + f, track(f));
   assetPromise = Promise.all([load('soldier_atk.glb'), load('soldier_def.glb')]).then(([a, d]) => (asset = prepare(a, d))).catch(e => { console.warn('[soldiers] HD model unavailable, procedural fallback', e); return null; });
   return assetPromise;
 }
@@ -76,7 +78,7 @@ const LOOPS = ['idle', 'walk', 'jog', 'sprint', 'cidle', 'cwalk'];
 
 // one team's soldier: materials (team rim light), LOD meshes, hands. The first-person arms ('Arms' mesh of the same file,
 // weapon/arms.js) are split off the third-person model.
-function prepareTeam(gltf, team) {
+function prepareTeam(gltf, team, zombie = null) {
   const scene = gltf.scene; let base = null, lod2Body = null;
   scene.updateMatrixWorld(true);
   const armsScene = cloneSkinned(scene);
@@ -88,16 +90,17 @@ function prepareTeam(gltf, team) {
   scene.traverse(o => {
     if (!o.isMesh) return;
     o.castShadow = true; o.receiveShadow = true;
-    if (!base) { base = o.material; base.envMapIntensity = 0.8; base.side = THREE.FrontSide; }
+    if (!base) { base = zombie ? zombieMaterial(zombie) : o.material; base.envMapIntensity = 0.8; base.side = THREE.FrontSide; }
     if (/LOD2/.test(o.name)) lod2Body = o;
   });
   const mat = base.clone();
   mat.onBeforeCompile = sh => {
+    if (zombie) sh.fragmentShader = zombieFragment(sh.fragmentShader, { glow: ZOM_EYES });
     sh.uniforms.uRim = { value: rim }; sh.uniforms.uRimK = RIM_K;
     if (RIM_STRENGTH > 0) sh.fragmentShader = 'uniform vec3 uRim; uniform float uRimK;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
-      `#include <emissivemap_fragment>\n float rimF = pow(1.0 - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0), 3.0);\n totalEmissiveRadiance += uRim * rimF * ${RIM_STRENGTH.toFixed(2)} * uRimK * mix(0.12, 1.0, smoothstep(7.0, 26.0, length(vViewPosition)));`);
+      `#include <emissivemap_fragment>\n float rimF = pow(1.0 - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0), 3.0);\n totalEmissiveRadiance += uRim * rimF * ${(zombie ? ZOM_RIM : RIM_STRENGTH).toFixed(2)} * uRimK * mix(0.12, 1.0, smoothstep(7.0, 26.0, length(vViewPosition)));`);
   };
-  mat.customProgramCacheKey = () => 'soldierBody';
+  mat.customProgramCacheKey = () => (zombie ? 'infectedBody' : 'soldierBody');
   scene.traverse(o => { if (o.isMesh) o.material = mat; });
   // hands and forearms in the rest pose
   const tmp = cloneSkinned(scene), bone = n => tmp.getObjectByName(sanitize(n)); tmp.updateMatrixWorld(true);
@@ -109,7 +112,7 @@ function prepareTeam(gltf, team) {
   }
   // head and neck looking straight ahead, in the body frame (the model faces +Z, the body -Z)
   const face = n => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI).multiply(bone(n).getWorldQuaternion(new THREE.Quaternion()));
-  return { team, headRest: face('DEF-head'), neckRest: face('DEF-neck'), scene, armsScene, baseMat: base, hands, lod2Body, rimColor: RIM[team], rimK: RIM_K, rimStrength: RIM_STRENGTH };
+  return { team, zombie: !!zombie, headRest: face('DEF-head'), neckRest: face('DEF-neck'), scene, armsScene, baseMat: base, hands, lod2Body, rimColor: RIM[team], rimK: RIM_K, rimStrength: RIM_STRENGTH };
 }
 function prepare(atk, def) {
   const A = { ATK: prepareTeam(atk, 'ATK'), DEF: prepareTeam(def, 'DEF'), crowds: new Map() }, clips = {};
@@ -120,6 +123,19 @@ function prepare(atk, def) {
   mixer.update(clips.death.duration * 0.999); const d = head().sub(h0); // model frame (faces +Z) -> body frame (faces -Z): rotate PI around Y
   for (const t of ['ATK', 'DEF']) Object.assign(A[t], { clips, deathAngle: Math.atan2(-d.x, -d.z), crowds: A.crowds, all: A });
   return A;
+}
+// infected players (mode Infecté): the zombies' bodies on the soldiers' skeleton. Decided here from the side and the mode, so the
+// bots, the killcam and the first-person arms all agree without being told
+const isInfected = (team, ctx) => team === 'DEF' && ctx?.game?.mode === 'inf';
+/** zombie body number i for a player of that side, null for a soldier (or while the zombies are loading) */
+export function infectedBody(team, ctx, i = 0) {
+  const Z = zombieAssets(); if (!asset || !Z || !isInfected(team, ctx)) return null;
+  const all = (asset.infected ||= []), k = i % Z.types.length, t = Z.types[k];
+  if (!all[k]) {
+    all[k] = Object.assign(prepareTeam(t.gltf, 'ZOM', t.material), { clips: asset.ATK.clips, deathAngle: asset.ATK.deathAngle, crowds: asset.crowds, all: asset });
+    if (k) all[k].armsScene = infectedBody(team, ctx, 0).armsScene; // only the first one has the finer first-person arms
+  }
+  return all[k];
 }
 /** HD assets once loaded (null before): { ATK, DEF }, used by the first-person arms */
 export const soldierAssets = () => asset;
@@ -227,7 +243,7 @@ class HDSoldier {
     const hooks = ctx?.scene && (ctx.scene.userData.passHooks ||= []);
     if (hooks && !hooks.includes(passLod)) hooks.push(passLod);
     // instanced far crowd (one per scene, both teams)
-    if (ctx?.scene && CROWD_INSTANCING) {
+    if (ctx?.scene && CROWD_INSTANCING && !A.zombie) {
       if (!A.crowds.has(ctx.scene)) A.crowds.set(ctx.scene, createCrowd(A.all, ctx.scene));
       this.crowd = A.crowds.get(ctx.scene);
       this.crowdBones = this.lods[2][0]?.skeleton.bones; if (!this.crowdBones) this.crowd = null;
@@ -361,7 +377,7 @@ class HDSoldier {
     const run = wl((v - 3) / 2, 0, 1) * (1 - c);
     const breathe = Math.sin(performance.now() * 0.0021 + s.pos.x) * 0.01;
     const pitch = (s.pitch || 0) * this.ready;
-    const lean = -0.1 * run - 0.08 * c;
+    const lean = -0.1 * run - 0.08 * c - (this.A.zombie ? 0.2 : 0); // the infected are hunched
     const sp = (pitch + lean) / 3 + breathe - this.recoil * 0.02;
     for (const n of ['spine.001', 'spine.002', 'spine.003']) rotateWorld(B[n], new THREE.Quaternion().setFromAxisAngle(right, sp));
     // head on the target whatever the back does (leaning, crouched, bladed): brought back towards the aim direction
@@ -511,9 +527,10 @@ class HDSoldier {
 }
 
 // ---------------------------------------------------------------- public drop-in facade
+let VARIANT = 0;
 export class SoldierModel {
   constructor(team, ctx) {
-    this.team = team; this.ctx = ctx;
+    this.team = team; this.ctx = ctx; this.variant = VARIANT++; // which zombie he becomes once infected
     this.root = new THREE.Group(); this.root.name = 'bot';
     this.impl = new ProceduralSoldier(team); this.root.add(this.impl.root);
     this.lastState = null; this.deadYaw = null;
@@ -521,8 +538,8 @@ export class SoldierModel {
     else preloadSoldiers(ctx?.renderer)?.then(A => A && this.upgrade(A));
   }
   upgrade(A) {
-    this.assets = A; const back = this.hd?.[this.team]; // teams swap at half-time: the soldier of each side is kept
-    const hd = back || new HDSoldier(A[this.team], this.ctx); (this.hd ||= {})[this.team] = hd;
+    this.assets = A; const bodyA = this.body(), back = this.hd?.get(bodyA); // teams swap at half-time: the soldier of each side is kept
+    const hd = back || new HDSoldier(bodyA, this.ctx); (this.hd ||= new Map()).set(bodyA, hd);
     this.root.remove(this.impl.root); this.impl = hd; this.root.add(hd.root); if (back) { hd.enlist(); hd.reset(); hd.posed = false; hd.stale = true; } this.applyWeapon();
     // Perf: pose() ends with a full matrix update of the soldier, so the renderer's per-pass scene.updateMatrixWorld()
     // (colour + AO passes) can skip the ~130 nodes of each soldier. The facade root itself never moves (identity).
@@ -531,13 +548,18 @@ export class SoldierModel {
     if (this.lastState) hd.pose({ ...this.lastState, dt: 0 });
     else hd.root.updateMatrixWorld(true);
   }
+  body() { // the body to show: the side's soldier, or a zombie for an infected player
+    if (isInfected(this.team, this.ctx) && !zombieAssets()) loadZombies(this.ctx.renderer)?.then(Z => Z && this.impl.A !== this.body() && this.upgrade(this.assets));
+    return infectedBody(this.team, this.ctx, this.variant) || this.assets[this.team];
+  }
   get hips() { return this.impl.hips; } get spine() { return this.impl.spine; } get neck() { return this.impl.neck; }
   get arms() { return this.impl.arms; } get legs() { return this.impl.legs; } get muzzle() { return this.impl.muzzle; }
   get meshes() { return this.impl.meshes; }
   get isHD() { return this.impl instanceof HDSoldier; }
   setTeam(team) {
-    if (team === this.team && (this.isHD ? this.impl.team === team : true)) { this.impl.setTeam?.(team); return; }
-    this.team = team; if (this.assets) this.upgrade(this.assets); else this.impl.setTeam(team);
+    const same = team === this.team; this.team = team;
+    if (this.isHD ? this.impl.A !== this.body() : this.assets) this.upgrade(this.assets);
+    else if (!same) this.impl.setTeam?.(team);
   }
   // id: 'rifle' | 'sniper' | a competitive arsenal id (weapon/arsenal.js)
   setWeapon(id) { this.weaponId = id; this.applyWeapon(); }

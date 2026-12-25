@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 
 const MAX_RECTS = 1024;
-const _s = new THREE.Sphere(), _m = new THREE.Matrix4();
+const _s = new THREE.Sphere(), _w = new THREE.Sphere(), _m = new THREE.Matrix4();
 
 export function createShadowCache(renderer, sun, scene) {
   let staticRT = null, needCopy = false, statics = null, partial = false, valid = false;
@@ -67,6 +67,11 @@ export function createShadowCache(renderer, sun, scene) {
     statics = [];
     scene.traverse(o => { if ((o.isMesh || o.isSkinnedMesh) && o.userData.static && o.castShadow && o !== restore) statics.push(o); });
   };
+  const rect = (ball, cam, sx, sy, pad, out) => {
+    _s.copy(ball).applyMatrix4(cam.matrixWorldInverse); if (!Number.isFinite(_s.radius)) return;
+    const cx = (_s.center.x - cam.left) * sx - 1, cy = (_s.center.y - cam.bottom) * sy - 1, rx = _s.radius * sx + pad, ry = _s.radius * sy + pad;
+    if (cx + rx > -1 && cx - rx < 1 && cy + ry > -1 && cy - ry < 1) out.push(Math.max(-1, cx - rx), Math.max(-1, cy - ry), Math.min(1, cx + rx), Math.min(1, cy + ry));
+  };
   // light-space footprints (NDC rectangles of the shadow camera) of every dynamic caster that will render
   function footprints(out) {
     out.length = 0;
@@ -75,13 +80,10 @@ export function createShadowCache(renderer, sun, scene) {
     const visit = o => {
       if (!o.visible) return;
       if ((o.isMesh || o.isSkinnedMesh) && o.castShadow && !o.userData.static && o.material?.visible !== false) {
+        if (o.userData.casters) { for (const b of o.userData.casters) rect(b, cam, sx, sy, pad, out); return; } // instanced bodies (zombies/look.js): one sphere each, world space
         const bs = o.boundingSphere ?? (o.geometry.boundingSphere || (o.geometry.computeBoundingSphere(), o.geometry.boundingSphere));
         if (o.isInstancedMesh) o.computeBoundingSphere();
-        _s.copy(o.isInstancedMesh ? o.boundingSphere : bs).applyMatrix4(o.matrixWorld).applyMatrix4(cam.matrixWorldInverse);
-        if (Number.isFinite(_s.radius)) {
-          const cx = (_s.center.x - cam.left) * sx - 1, cy = (_s.center.y - cam.bottom) * sy - 1, rx = _s.radius * sx + pad, ry = _s.radius * sy + pad;
-          if (cx + rx > -1 && cx - rx < 1 && cy + ry > -1 && cy - ry < 1) out.push(Math.max(-1, cx - rx), Math.max(-1, cy - ry), Math.min(1, cx + rx), Math.min(1, cy + ry));
-        }
+        rect(_w.copy(o.isInstancedMesh ? o.boundingSphere : bs).applyMatrix4(o.matrixWorld), cam, sx, sy, pad, out);
       }
       for (const c of o.children) visit(c);
     };
