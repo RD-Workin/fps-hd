@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { SoldierModel, DIM } from '../soldiers/index.js';
 import { SKILLS } from './skill.js';
 import { nightSight, NIGHT_SIGHT } from './lamps.js';
-import { friends } from '../core/teams.js';
+import { foes, friends } from '../core/teams.js';
 import { ARSENAL } from '../weapon/arsenal.js';
 const NORMAL = SKILLS.normal;
 
@@ -48,6 +48,10 @@ const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d 
 const yawTo = (dx, dz) => Math.atan2(-dx, -dz);
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3();
 let nextId = 1;
+const hdist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+// knife of the bots: m at which the arm starts, m it reaches, m of difference in height, s before it lands, s between two
+const BLOW = { start: 1.75, reach: 2, up: 1.7, delay: 0.13, every: 0.75, dmg: 400 }, INF_RUN = 6.6;
+const STEPS = 14; // m within which somebody running up with a knife is noticed, even from behind
 
 export class Bot {
   constructor(ctx, mgr, { name, team, ally }) {
@@ -67,6 +71,7 @@ export class Bot {
   setWeapon(id) {
     const d = ARSENAL[id];
     this.weaponId = d ? id : id === 'sniper' ? 'sniper' : 'rifle';
+    this.melee = id === 'knife'; if (this.melee) this.weaponId = id; // Infecté: no gun at all, see chase()
     this.weapon = d ? (d.cat === 'sniper' ? 'sniper' : 'rifle') : id === 'sniper' ? 'sniper' : 'rifle';
     this.weaponDef = d || null;
     this.ws = d?.model ? botWeaponStats(id) : null;
@@ -80,12 +85,36 @@ export class Bot {
     this.lastKnown = null; this.lastKnownT = -100; this.alertT = -100; this.seen = new Map();
     this.burstLeft = 0; this.shotIdx = 0; this.nextShot = 0; this.aimHead = false;
     this.path = null; this.pathI = 0; this.pathGoal = null; this.repathT = 0; this.stuckT = 0; this.stuckN = 0; this.escape = null; this.stuckPos = this.position.clone();
-    this.goal = null; this.cover = null; this.coverUntil = 0; this.recoverUntil = 0; this.flank = null; this.trade = null; this.crowdT = 0; this.strafeDir = Math.random() < 0.5 ? -1 : 1; this.strafeT = 0;
+    this.goal = null; this.prey = null; this.strikeAt = 0; this.stalled = 0; this.cover = null; this.coverUntil = 0; this.recoverUntil = 0; this.flank = null; this.trade = null; this.crowdT = 0; this.strafeDir = Math.random() < 0.5 ? -1 : 1; this.strafeT = 0;
     this.crouching = false; this.crouchUntil = 0; this.using = false; this.fired = false; this.scanPhase = Math.random() * 6;
     this.aimYaw = this.yaw; this.aimPitch = 0; this.lookYaw = this.yaw; this.ready = 0.3;
     // grenades: flash blindness, a throw being wound up, looking away from our own flash, push after a flash
     this.blindUntil = 0; this.blindAmt = 0; this.throwPlan = null; this.avertUntil = 0; this.avertYaw = 0; this.pushUntil = 0;
     this.lastThrowT = -100; this.nadeT = rand(0.5, 1.5); this.fleeUntil = 0; this.fleeTo = null;
+  }
+  // Infecté: runs at his prey and strikes. The blow lands a moment after the arm has started, on whoever is still there.
+  chase(t) {
+    const P = this.position, p = this.prey?.alive && foes(this, this.prey) ? this.prey : this.target, g = this.goal, ph = this.ctx.physics;
+    if (this.strikeAt && t >= this.strikeAt) { this.strikeAt = 0; this.stab(); }
+    if (!p?.alive) return { dest: g, look: null };
+    let near = p, nd = hdist(p.position, P); // somebody else on the way is just as good
+    for (const a of this.ctx.actors) if (a !== p && a.alive && foes(this, a)) { const d = hdist(a.position, P); if (d < Math.min(nd, 4)) { nd = d; near = a; } }
+    const q = near.position, dy = q.y - P.y, see = nd < 14 && ph.lineOfSight(this.getEyePosition(_a), _b.copy(q).setY(q.y + 1.1));
+    if (see && nd < BLOW.start && Math.abs(dy) < BLOW.up && t > this.nextShot && !this.strikeAt) { this.strikeAt = t + BLOW.delay; this.nextShot = t + BLOW.every; this.fired = true; this.protectedUntil = 0; this.ctx.events.emit('weapon:melee', { actor: this }); }
+    const straight = see && nd < 6 && Math.abs(dy) < 0.6 && this.mgr.nav?.los(P.x, P.z, q.x, q.z, P.y);
+    return { dest: straight ? { x: q.x, z: q.z, direct: true } : near === p && g ? g : { x: q.x, z: q.z, y: q.y }, look: see ? q : null, weave: see && nd > 7 };
+  }
+  stab() {
+    const eye = this.getEyePosition(new THREE.Vector3()); let who = null, wd = BLOW.reach;
+    for (const a of this.ctx.actors) {
+      if (!a.alive || !foes(this, a) || Math.abs(a.position.y - this.position.y) > BLOW.up) continue;
+      const d = hdist(a.position, this.position); if (d > wd || (d > 0.7 && Math.abs(angDiff(this.aimYaw, yawTo(a.position.x - this.position.x, a.position.z - this.position.z))) > 1) || !this.ctx.physics.lineOfSight(eye, _b.copy(a.position).setY(a.position.y + 1.1))) continue;
+      wd = d; who = a;
+    }
+    if (!who) return;
+    const pt = who.position.clone(); pt.y += 1.25; const dir = pt.clone().sub(eye).normalize();
+    this.ctx.combat.applyDamage(who, BLOW.dmg, this, { fromPos: eye, pen: 1, weapon: 'knife' });
+    this.ctx.effects?.blood?.(pt, dir); this.ctx.events.emit('knife:hit', { pos: pt, actor: who });
   }
   get blind() { return this.ctx.time < this.blindUntil; }
   // flash grenade (src/grenades): amount 0..1, blind until `until`
@@ -190,7 +219,7 @@ export class Bot {
       // Ops de nuit: an unlit enemy is only noticed close by; lamps, street lights and muzzle flashes give it away
       const ns = night ? nightSight(this, e, d, dx, dz, t, S) : null;
       if (ns && d > ns.range && !(known && d < ns.range * 1.5)) continue;
-      const inFov = Math.abs(angDiff(this.aimYaw, yawTo(dx, dz))) < D.fov * S.fov / 2 || d < Math.max(2.5, this.mgr.closeAware || 0) || known || ns?.dazzle;
+      const inFov = Math.abs(angDiff(this.aimYaw, yawTo(dx, dz))) < D.fov * S.fov / 2 || d < Math.max(e.melee ? STEPS : 2.5, this.mgr.closeAware || 0) || known || ns?.dazzle;
       if (!inFov) continue;
       // LOS to head then chest
       const head = e.getEyePosition ? e.getEyePosition(_b) : _b.copy(e.position).setY(e.position.y + 1.6);
@@ -242,6 +271,12 @@ export class Bot {
     });
     return Math.abs(push) < 0.08 ? 0 : Math.sign(push);
   }
+  // straight away from `tp`, or beside it when a wall is behind
+  backOff(tp) {
+    const P = this.position, nav = this.mgr.nav, a0 = Math.atan2(P.z - tp.z, P.x - tp.x), s = this.strafeDir || 1; if (!nav) return null;
+    for (const a of [0, 0.5 * s, -0.5 * s, 1 * s, -1 * s, 1.5 * s, -1.5 * s]) { const x = P.x + Math.cos(a0 + a) * 1.6, z = P.z + Math.sin(a0 + a) * 1.6; if (nav.isWalkable(x, z, P.y) && nav.los(P.x, P.z, x, z, P.y)) return { x, z, direct: true }; }
+    return null;
+  }
   // three team-mates or more within 6 m (checked every half second)
   crowdedSpot(t) {
     if (t > (this.crowdT ?? 0)) {
@@ -280,7 +315,7 @@ export class Bot {
   // ------------------------------------------------------------ main update
   update(dt) {
     const { ctx } = this, t = ctx.time, game = ctx.game, D = this.wstats, S = this.skill;
-    this.fired = false;
+    this.fired = !!this.swung; this.swung = false; // swung: a knife thrown since the last frame (infect.js)
     if (!this.alive) { if (!this.ctx.replay?.final) this.model.pose(this.poseState(dt)); this.updateHitboxes(); return; }
     const phase = game?.phase ?? 'live';
     const live = phase === 'live';
@@ -290,7 +325,7 @@ export class Bot {
     const engaged = live && this.target && this.isVisible(this.target);
     this.holding = false; // behind its cover on purpose (scripts/bots/stuck.cjs)
     const goal = this.goal;
-    let speed = 0, crouch = false, dest = null, look = null, faceMove = true;
+    let speed = 0, crouch = false, dest = null, look = null, faceMove = true, weave = false;
 
     // --- objective use (plant / defuse)
     let wantUse = live && goal?.use && this.inUseRange(goal);
@@ -306,8 +341,8 @@ export class Bot {
     const locked = !live || (this.frozen && !this.using) || this.using;
     const blind = t < this.blindUntil, plan = this.throwPlan;
     if (plan && (t > plan.expire || !live)) this.throwPlan = null;
-    if (live && !locked && !blind && (this.nadeT -= dt) <= 0) { this.nadeT = rand(0.5, 0.8); this.considerGrenades(engaged, goal); considerGear(ctx, this, engaged); }
-    if (!this.using && this.mag < D.mag && this.reloadT < 0 && (this.mag === 0 || (!engaged && this.mag < D.mag / 2 && t - this.targetSeenAt > 2))) this.reloadT = 0;
+    if (live && !locked && !blind && !this.melee && (this.nadeT -= dt) <= 0) { this.nadeT = rand(0.5, 0.8); this.considerGrenades(engaged, goal); considerGear(ctx, this, engaged); }
+    if (!this.using && !this.melee && this.mag < D.mag && this.reloadT < 0 && (this.mag === 0 || (!engaged && this.mag < D.mag / 2 && t - this.targetSeenAt > 2))) this.reloadT = 0;
 
     if (!locked && blind) {
       // flashed: back away from the last threat, crouched, firing blind at where it was
@@ -321,6 +356,8 @@ export class Bot {
       crouch = this.blindAmt > 0.5;
     } else if (!locked && t < this.fleeUntil && this.fleeTo) {
       dest = this.fleeTo; speed = D.run; if (engaged) faceMove = false;
+    } else if (!locked && this.melee) {
+      const c = this.chase(t); dest = c.dest; look = c.look; faceMove = !look; speed = INF_RUN; weave = c.weave;
     } else if (!locked && this.throwPlan) {
       dest = null; faceMove = false; // stand and throw
     } else if (!locked) {
@@ -335,7 +372,8 @@ export class Bot {
         // long-range duel and the spot is already full of team-mates: keep going, weapon on the enemy, instead of joining the line
         const full = !pushing && !needCover && goal && dist > (goal.spread ? 16 : 30 * reach) && this.weapon !== 'sniper' && this.crowdedSpot(t) && Math.hypot(goal.x - this.position.x, goal.z - this.position.z) > (goal.tol ?? 1) + 1;
         if (full) { dest = goal; speed = D.tac; faceMove = false; }
-        if (pushing || full) { /* keep moving */ } else if (needCover && this.cover) {
+        const back = !pushing && this.target.melee && dist < 11 ? this.backOff(tp) : null; // a knife is coming: give ground while firing
+        if (back) { dest = back; speed = D.run; faceMove = false; } else if (pushing || full) { /* keep moving */ } else if (needCover && this.cover) {
           dest = this.cover; speed = D.run; faceMove = false;
           if (Math.hypot(this.cover.x - this.position.x, this.cover.z - this.position.z) < 0.6) { dest = null; crouch = true; this.coverUntil = Math.min(this.coverUntil, t + 0.8); } // still seen there: another one
         } else {
@@ -392,6 +430,7 @@ export class Bot {
         const l = want.length(); if (l > 0.05) want.multiplyScalar((jump ? D.run : crouch ? D.crouch : speed) * (this.speedMul ?? 1) / l); else want.set(0, 0, 0);
         if (jump && this.onGround && l > 0.3) { this.velocity.y = 7.2; this.velocity.x = want.x; this.velocity.z = want.z; }
         this.jumpWp = wp.jump ? wp : null;
+        if (weave && !jump && l > 0.05 && this.mgr.nav?.clearance(this.position.x, this.position.z, this.position.y) >= 3) { const k = Math.sin(t * 4.2 + this.scanPhase) * 0.45, wx = want.x; want.x += -want.z * k; want.z += wx * k; } // harder to hit
       }
       // separation from nearby actors (spatial grid: only the cells around): firm under 1.05 m, a light push up to 2.2 m
       // between team-mates so a group opens up as soon as the street allows it
@@ -461,7 +500,7 @@ export class Bot {
       }
     }
     // --- fire (a flashed bot sprays blind for a moment at where its target was)
-    if (engaged && !locked && this.reloadT < 0 && !this.throwPlan) this.tryFire(Math.abs(dy), eye);
+    if (this.melee) { /* chase() */ } else if (engaged && !locked && this.reloadT < 0 && !this.throwPlan) this.tryFire(Math.abs(dy), eye);
     else if (blind && !locked && this.reloadT < 0 && this.target?.alive && t - this.targetSeenAt < 1.2) this.tryFire(0, eye, true);
 
     if (!this.ctx.replay) this.model.pose(this.poseState(dt)); // killcam on screen: it poses the soldiers at their recorded place
@@ -516,8 +555,9 @@ export class Bot {
     // probability-based hit model
     const tMin = Math.min(0.9, D.trackMin * S.trackMin), track = tMin + (1 - tMin) * THREE.MathUtils.clamp((t - this.trackStart) / (D.trackTime * S.trackTime), 0, 1);
     const distF = sniper ? THREE.MathUtils.clamp(1.1 - dist / 120, 0.5, 1.05) * (dist < 8 ? 0.7 : 1) : THREE.MathUtils.clamp(1.15 - dist / (D.rangeK ?? 55), 0.3, 1.1);
-    const moveF = this.moveSpeed > 3 ? 0.55 : this.moveSpeed > 1 ? 0.8 : this.crouching ? 1.15 : 1;
-    const ts = tg.moveSpeed ?? 0; const tMoveF = ts > 4 ? 0.75 : ts > 2 ? 0.88 : 1;
+    const moveF = tg.melee ? 1 : // he comes straight on: easier to hit, and firing while stepping back costs nothing
+       this.moveSpeed > 3 ? 0.55 : this.moveSpeed > 1 ? 0.8 : this.crouching ? 1.15 : 1;
+    const ts = tg.moveSpeed ?? 0; const tMoveF = tg.melee ? 1.25 : ts > 4 ? 0.75 : ts > 2 ? 0.88 : 1;
     const burstF = Math.max(0.6, 1 - this.shotIdx * 0.07);
     // flash: blind fire is mostly wasted, and aim stays shaky for a second after the sight comes back
     const flashF = blindFire ? 0.08 : t < this.blindUntil + 1.2 ? 0.55 : 1;

@@ -10,8 +10,8 @@ import { CITY } from './ville.js';
 // player's choice is kept in the settings, hud/index.js), ffa: opponents.
 export const MAPS = [
   { id: 'port', name: 'Port-Cassis' },
-  { id: 'ruines', name: 'Ville en ruine', modes: ['sd', 'tdm', 'dom', 'ffa', 'gun'], teams: { key: 'small', presets: [5, 6, 8, 10], max: 10 }, ffaMax: 19, data: RUINS },
-  { id: 'ville', name: 'Centre-ville', modes: ['sd', 'tdm', 'dom', 'ffa', 'gun'], teams: { key: 'polar', presets: [8, 10, 12, 16], max: 20 }, ffaMax: 31, data: CITY }, // ('polar': the key of the team sizes players already saved)
+  { id: 'ruines', name: 'Ville en ruine', modes: ['sd', 'tdm', 'dom', 'ffa', 'gun', 'inf'], teams: { key: 'small', presets: [5, 6, 8, 10], max: 10 }, ffaMax: 19, data: RUINS },
+  { id: 'ville', name: 'Centre-ville', modes: ['sd', 'tdm', 'dom', 'ffa', 'gun', 'inf'], teams: { key: 'polar', presets: [8, 10, 12, 16], max: 20 }, ffaMax: 31, data: CITY }, // ('polar': the key of the team sizes players already saved)
 ];
 const OLD = { polaire: 'ville' }; // maps that were replaced: links and saved settings lead to the new one
 export const currentId = id => OLD[id] || id;

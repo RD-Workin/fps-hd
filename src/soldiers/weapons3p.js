@@ -153,7 +153,7 @@ function build(id) {
   if (mag) bake(mag, new THREE.Matrix4().compose(new THREE.Vector3(...[saved0.x, saved0.y, saved0.z]), magQuat0, new THREE.Vector3(1, 1, 1)));
   const low = mergeGeometries(lowParts, false); low.applyMatrix4(toHolder); low.computeBoundingSphere();
   const def = ARSENAL[id];
-  return { id, hd: !!hd, body, mag, low, magRest, magQuat, palm, muzzle, toHolder, pistol: def?.cat === 'pistol' };
+  return { id, hd: !!hd, body, mag, low, magRest, magQuat, palm, muzzle, toHolder, pistol: def?.cat === 'pistol', melee: id === 'knife' };
 }
 
 // shared template for a weapon id (null: unknown id)

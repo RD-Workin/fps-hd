@@ -7,6 +7,7 @@ import { createFfa } from './ffa.js';
 import { createGunGame } from './gungame.js';
 import { createTdm } from './tdm.js';
 import { createDomination } from './domination.js';
+import { createInfected } from './infected.js';
 import { createCompetitive } from './comp.js';
 import { createDrops } from './drops.js';
 import { createRespawnRules } from './respawn.js';
@@ -35,7 +36,7 @@ const shuffle = arr => { const a = [...arr]; for (let i = a.length - 1; i > 0; i
 
 // Game modes: 'sd' (Recherche & Destruction), 'ctf' (Capture du drapeau, ./ctf.js), 'zombie' (inside the S&D object,
 // ./zombie.js), 'ffa' (Mêlée générale, ./ffa.js), 'gun' (Course aux armes, ./gungame.js), 'tdm' (Match à mort par
-// équipe, ./tdm.js) and 'dom' (Domination, ./domination.js). ctx.game is a facade that forwards
+// équipe, ./tdm.js), 'dom' (Domination, ./domination.js) and 'inf' (Infecté, ./infected.js). ctx.game is a facade that forwards
 // every read / write / call to the active mode, so the HUD, bots, weapon and audio keep reading ctx.game.* as before.
 // game.mode, game.setMode(m): applied at once in the main menu, otherwise at the next restart (pendingMode).
 export function createGame(ctx, options = {}) {
@@ -46,10 +47,11 @@ export function createGame(ctx, options = {}) {
   const gun = createGunGame(ctx, sd, options);
   const tdm = createTdm(ctx, sd, options);
   const dom = createDomination(ctx, sd, options);
-  const modes = { sd, ctf, zombie: sd, ffa, gun, tdm, dom, comp: sd };
+  const inf = createInfected(ctx, sd, options);
+  const modes = { sd, ctf, zombie: sd, ffa, gun, tdm, dom, inf, comp: sd };
   let active = sd;
   const facade = {
-    get mode() { return active === ctf ? 'ctf' : active === ffa ? 'ffa' : active === gun ? 'gun' : active === tdm ? 'tdm' : active === dom ? 'dom' : sd.zmode ? 'zombie' : sd.cmode ? 'comp' : 'sd'; },
+    get mode() { return active === ctf ? 'ctf' : active === ffa ? 'ffa' : active === gun ? 'gun' : active === tdm ? 'tdm' : active === dom ? 'dom' : active === inf ? 'inf' : sd.zmode ? 'zombie' : sd.cmode ? 'comp' : 'sd'; },
     pendingMode: null,
     setMode(m) {
       m = Object.hasOwn(modes, m) ? m : 'sd';
@@ -73,11 +75,11 @@ export function createGame(ctx, options = {}) {
     if (next === active) return;
     if (active === sd && sd.zmode) { sd.started = false; sd.setZombie(false); }
     if (active === sd && sd.cmode) { sd.started = false; sd.setComp(false); }
-    if (active === ctf) ctf.leave(); else if ([ffa, gun, tdm, dom].includes(active)) active.leave(); else sd.resetVisuals?.();
+    if (active === ctf) ctf.leave(); else if ([ffa, gun, tdm, dom, inf].includes(active)) active.leave(); else sd.resetVisuals?.();
     active = next;
     if (active === ctf) { if (sd.phase === 'off') sd.init(); ctf.enter(); }
     else if (active === tdm || active === dom) { if (sd.phase === 'off') sd.init(); active.enter(); }
-    else if (active === ffa || active === gun) active.enter();
+    else if (active === ffa || active === gun || active === inf) active.enter();
     else if (m === 'zombie') sd.setZombie(true);
     else if (m === 'comp') { if (sd.phase === 'off') sd.init(); sd.setComp(true); }
     else if (!sd.started || sd.phase === 'off') sd.init();
@@ -85,6 +87,7 @@ export function createGame(ctx, options = {}) {
   facade.setTdmSettings = ({ score } = {}) => tdm.setTarget(score);
   facade.setDomSettings = ({ score } = {}) => dom.setTarget(score); // reachable from any mode: the menu tests that it exists
   facade.setFfaSettings = s => { ffa.setFfaSettings(s); gun.setFfaSettings(s); };
+  facade.setInfSettings = s => inf.setInfSettings(s);
   const game = new Proxy(facade, {
     get(t, k) { return k in t ? t[k] : active[k]; },
     set(t, k, v) { if (k in t) t[k] = v; else active[k] = v; return true; },

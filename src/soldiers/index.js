@@ -128,6 +128,7 @@ export const soldierAssets = () => asset;
 // origin = top of the pistol grip), see hands.js. c = palm, f = hand direction, p = palm normal
 const GRIP = hold([0.017, -0.036, 0.021], [0.1, -0.12, -1], [-1, 0.05, -0.3], 'trigger');
 const STOCK = hold([0.02, -0.014, 0.015], [0.05, -0.5, -0.86], [-0.9, 0.35, -0.25], 'trigger'); // straight stock (SR-8): hand around its neck
+const FIST = hold([0.017, -0.046, 0.016], [0.02, -0.1, -1], [-1, 0.02, -0.22], [50, 62, 30, 54, 66, 30, 56, 68, 32, 60, 68, 32, 30, 34, 26]); // knife
 const SUPPORT = hold([-0.034, -0.046, -0.012], [0.42, -0.25, -0.87], [0.95, 0.12, 0.2], 'support');
 const foreHold = p => hold([p.x - 0.006, p.y - 0.004, p.z + 0.01], [0.5, 0.12, -0.86], [0.35, 0.93, 0.05], 'hold');
 const magHold = m => hold([m.x - 0.014, m.y - 0.045, m.z + 0.012], [0.3, 0.3, -0.9], [0.95, 0.25, 0.25], 'mag');
@@ -139,7 +140,7 @@ const PORT = hold([-0.004, -0.045, -0.1], [0.45, 0.3, -0.84], [0.35, 0.93, 0.1],
 const smooth = (a, b, t) => { const x = Math.min(1, Math.max(0, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
 // hand holds of a weapon and the way it is reloaded: 'mag' (magazine), 'shell' (one round at a time)
 function holdsFor(t) {
-  const d = ARSENAL[t.id] || {}, H = { right: ANCHOR[t.id]?.straight ? STOCK : GRIP, left: t.pistol || !t.palm ? SUPPORT : foreHold(t.palm), reload: d.shell ? 'shell' : 'mag', bolt: d.bolt || (d.cat === 'sniper' ? 0.8 : 0), pump: d.pump || 0 };
+  const d = ARSENAL[t.id] || {}, H = { right: t.melee ? FIST : ANCHOR[t.id]?.straight ? STOCK : GRIP, left: t.pistol || !t.palm ? SUPPORT : foreHold(t.palm), reload: d.shell ? 'shell' : 'mag', bolt: d.bolt || (d.cat === 'sniper' ? 0.8 : 0), pump: d.pump || 0 };
   const pull = ANCHOR[t.id]?.pull;
   if (t.magRest) { H.mag = pull ? sideMagHold(t.magRest, pull) : magHold(t.magRest); H.below = copyHold(hold([0, 0, 0], [0, 0, -1], [1, 0, 0], 'mag'), H.mag); if (pull) H.below.c.addScaledVector(_v0.set(...pull).normalize(), 0.13); else H.below.c.y -= 0.13; }
   else { H.mag = PORT; H.below = PORT; }
@@ -352,7 +353,7 @@ class HDSoldier {
     // forward (feet too when standing still), head back on the target
     const rq = r.getWorldQuaternion(new THREE.Quaternion());
     const up = Y, turn = (b, a) => rotateWorld(b, _qa.setFromAxisAngle(up, a)), pistol = !!this.wt?.pistol;
-    this.blade += ((pistol ? 0.14 : 0.5) * this.ready - this.blade) * ek(6);
+    this.blade += ((this.wt?.melee ? -0.25 : pistol ? 0.14 : 0.5) * this.ready - this.blade) * ek(6);
     const hipsY = this.twist - this.blade * (0.35 + 0.5 * Math.max(0, 1 - v)), chestY = -this.blade;
     turn(B.hips, hipsY); turn(B['spine.001'], (chestY - hipsY) * 0.5); turn(B['spine.002'], (chestY - hipsY) * 0.3); turn(B['spine.003'], (chestY - hipsY) * 0.2);
     // ---- aim pitch through the spine (+ lean when running, crouch hunch)
@@ -370,7 +371,12 @@ class HDSoldier {
     }
     // ---- weapon placement in body frame, anchored to the shoulder line: stock in the right shoulder, sights at the eye
     const chest = r.worldToLocal(wpos(B.neck, new THREE.Vector3())), lr = 1 - this.ready, rl = s.reload ?? -1, h = this.holder, W3 = this.holds;
-    if (pistol) { // two-handed pistol: arms pushed out toward the target, gun near eye level on the centre line
+    if (this.wt?.melee) { // blade up in front of the right shoulder (seen from afar), thrown across the body at each blow
+      if (s.fired) this.swing = 0; else if (this.swing >= 0 && (this.swing += dt / 0.45) >= 1) this.swing = -1;
+      const u = this.swing ?? -1, up = u < 0 ? 0 : smooth(0, 0.18, u) * (1 - smooth(0.2, 0.5, u)), cut = u < 0 ? 0 : smooth(0.16, 0.5, u) * (1 - smooth(0.6, 1, u)), sway = Math.sin(this.phase * 6.283) * run * 0.06;
+      h.position.set(chest.x + 0.24 + 0.06 * up - 0.34 * cut, chest.y - 0.24 - 0.12 * lr + 0.32 * up - 0.02 * cut + sway * 0.5, chest.z - 0.3 - 0.1 * up - 0.3 * cut + 0.08 * lr + sway);
+      h.rotation.set(pitch * 0.6 + 0.65 - 1.5 * cut + 0.35 * up, 0.45 + 0.5 * cut, -0.9 + 1.8 * cut, 'YXZ');
+    } else if (pistol) { // two-handed pistol: arms pushed out toward the target, gun near eye level on the centre line
       h.position.set(chest.x + 0.03 - 0.02 * lr, chest.y + 0.03 - 0.36 * lr, chest.z - 0.5 + 0.2 * lr + this.recoil * 0.04);
       h.rotation.set(pitch - 0.9 * lr + this.recoil * 0.2, 0.02 + 0.2 * lr, 0.05 * lr, 'YXZ');
     } else {
@@ -393,7 +399,7 @@ class HDSoldier {
     h.updateMatrix(); h.matrixWorld.multiplyMatrices(r.matrixWorld, h.matrix);
     // ---- arms: IK to the wrists, part of the wrist twist in the forearm, hand orientation, fingers
     const hq = _qh.copy(rq).multiply(h.quaternion), RHx = this.A.hands, q = new THREE.Quaternion(), down = new THREE.Vector3(0, -1, 0);
-    if (W3) for (const [s1, T, pole] of [['R', HR, right.clone().multiplyScalar(0.55).add(down)], ['L', HL, right.clone().multiplyScalar(-0.3).add(down)]]) {
+    if (W3) for (const [s1, T, pole] of this.wt.melee ? [['R', HR, right.clone().multiplyScalar(0.55).add(down)]] : [['R', HR, right.clone().multiplyScalar(0.55).add(down)], ['L', HL, right.clone().multiplyScalar(-0.3).add(down)]]) {
       const R = RHx[s1], fa = B['forearm.' + s1]; handWorld(R, T, h.matrixWorld, hq, q, _wr);
       solveIK(B['upper_arm.' + s1], fa, B['hand.' + s1], _wr, pole, ...this.armLen[s1]);
       fa.quaternion.multiply(forearmTwist(wquat(fa, _qa), q, R.rel, R.armAxis, 0.6, _q2));

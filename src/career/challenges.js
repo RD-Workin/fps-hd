@@ -7,8 +7,8 @@ export const TIER_NAMES = ['', 'Bronze', 'Argent', 'Or', 'Diamant'], TIER_XP = [
 export const DAILY_XP = 400, DAILY_BONUS = 600; // each, and once the three are done
 
 // Name of each mode after « en » / as a sentence: « Terminer 2 parties en Domination »
-const IN_MODE = { sd: 'en Recherche & Destruction', comp: 'en Compétitif', tdm: 'en Match à mort par équipe', dom: 'en Domination', ctf: 'en Capture du drapeau', ffa: 'en Mêlée générale', gun: 'en Course aux armes', zombie: 'en Zombies' };
-const MODE_NAMES = { sd: 'Artificier', comp: 'Compétiteur', tdm: 'Équipier', dom: 'Conquérant', ctf: 'Porte-drapeau', ffa: 'Loup solitaire', gun: 'Armurier' };
+const IN_MODE = { sd: 'en Recherche & Destruction', comp: 'en Compétitif', tdm: 'en Match à mort par équipe', dom: 'en Domination', ctf: 'en Capture du drapeau', ffa: 'en Mêlée générale', gun: 'en Course aux armes', inf: 'en Infecté', zombie: 'en Zombies' };
+const MODE_NAMES = { sd: 'Artificier', comp: 'Compétiteur', tdm: 'Équipier', dom: 'Conquérant', ctf: 'Porte-drapeau', ffa: 'Loup solitaire', gun: 'Armurier', inf: 'Patient zéro' };
 
 // value(p, t): progress, from the profile and its totals (every mode but Zombies)
 const kills = id => p => p.weapons[id]?.kills || 0;
