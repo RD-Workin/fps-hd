@@ -150,7 +150,7 @@ export function shapeMaterial(o) {
   const m = [].concat(o.material)[0], n = o.name || '', s = n + ' ' + (m.name || '');
   if (!n || THROUGH.test(n) || o.isSkinnedMesh || o.isBatchedMesh || m.isShaderMaterial || m.alphaTest > 0 || (m.transparent && m.opacity < 0.9) || /Palmtree-leaf|Tree_1Mat|glow|SkyShader/.test(s)) return null;
   if (n === 'hd_plants') return 'dirt';
-  if (/^map_|^world_/.test(n)) return /iron|shutter[23]?$|rollshutter|zinc|corr|metal|paint|hull/.test(n) && !/shutter_/.test(n) ? 'metal' : /shutter_|door|frame|wood/.test(n) ? 'wood' : /glass/.test(n) ? 'glass' : /leaf|cloth|awning|hesco|burlap/.test(n) ? 'dirt' : 'concrete';
+  if (/^map_|^world_/.test(n)) return /iron|shutter[23]?$|rollshutter|zinc|corr|metal|paint|hull/.test(n) && !/shutter_/.test(n) ? 'metal' : /shutter_|door|frame|wood/.test(n) ? 'wood' : /glass/.test(n) ? 'glass' : /leaf|cloth|awning|hesco|burlap|snow/.test(n) ? 'dirt' : 'concrete';
   if (/^props_/.test(n)) return /sandbag/.test(n) ? 'dirt' : /barrel/.test(n) ? 'metal' : 'wood';
   if (/crate_0|military_crate|palm|bench|stool|bucket|basket|cardboard|table|ladder|wooden/.test(n)) return 'wood';
   if (/vase|_pot_|pot_clay|bottle/.test(n)) return 'glass';

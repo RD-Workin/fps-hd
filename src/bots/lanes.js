@@ -49,6 +49,7 @@ export class Lanes {
         if (own[j] < 0) { own[j] = own[i]; q[t++] = j; } else if (own[j] !== own[i]) link(own[i], own[j]);
       }
     }
+    if (nav.tunnels) for (const l of [...nav.links.values()].flat()) if (l.via) { const a = own[nav.index(l.ax, l.az)], b = own[nav.index(l.bx, l.bz)]; if (a >= 0 && b >= 0 && a !== b) link(a, b); } // under the decks
   }
   zoneAt(p) {
     const i = this.nav.nearestWalkable(this.nav.index(p.x, p.z), 8), k = i < 0 ? -1 : this.own[i];
@@ -89,7 +90,7 @@ export class Lanes {
       }
       if (!r || r.at !== b.spawnedAt || r.i >= r.way.length) this.routes.set(b, r = this.plan(b, all, bots, t));
       let near = Infinity; for (const a of all) if (foes(a, b)) near = Math.min(near, hd(a.position, b.position));
-      b.goal = { x: r.p.x, z: r.p.z, tol: 2, speed: near < 25 * reach ? 'tac' : 'run', huntRange: 30 * reach };
+      b.goal = { x: r.p.x, z: r.p.z, y: r.p.y, tol: 2, speed: near < 25 * reach ? 'tac' : 'run', huntRange: 30 * reach };
     }
   }
   // Capture du drapeau: every attacker of a side gets its own way to the flag, through the zones its team-mates use least
@@ -162,7 +163,7 @@ export class Lanes {
   step(r, t) { r.i++; if (r.i < r.way.length) this.aim(r, t); }
   aim(r, t) { // not the exact centre: two bots in the same street do not walk in each other's steps
     const last = r.i === r.way.length - 1 && r.end, c = last || this.zones[r.way[r.i]];
-    r.p = this.nav.randomPointNear(c.x, c.z, last ? 3 : 4, Math.random, 1) || c; r.until = t + PATIENCE;
+    r.p = this.nav.randomPointNear(c.x, c.z, last ? 3 : 4, Math.random, 1, 24, c.y) || c; if (c.y != null) r.p = { ...r.p, y: c.y }; r.until = t + PATIENCE;
   }
   plan(b, all, bots, t) {
     const S = b.team, load = new Uint8Array(this.zones.length), hunted = new Map();
@@ -179,6 +180,7 @@ export class Lanes {
       let bs = Infinity; for (const a of enemies) { const s = hd(a.position, b.position) + (hunted.get(a) || 0) * HUNTERS; if (s < bs) { bs = s; prey = a; } }
       const j = few ? 3 : Math.min(10, 2 + hd(prey.position, b.position) * 0.2); // roughly known, not exactly
       end = { x: prey.position.x + rand(-j, j), z: prey.position.z + rand(-j, j) }; to = this.zoneAt(end);
+      { const p = prey.position; if (this.nav.layerAt(p.x, p.z, p.y)?.tunnel) end = { x: p.x, z: p.z, y: p.y }; } // under a deck: go below, not on it
     } else { // the zone neglected the longest by the side, rather not at the other end of the map
       const s = this.seen.get(S); let bs = Infinity;
       this.zones.forEach((z, k) => { const v = hd(z, b.position) * 0.5 - Math.min(60, t - s[k]) + load[k] * 20 + Math.random() * 15; if (k !== b._zone && v < bs) { bs = v; to = k; } });

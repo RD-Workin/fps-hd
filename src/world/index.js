@@ -28,6 +28,9 @@ import { releaseHidden, prewarm } from './gpuMemory.js';
 import { ALT, MAP } from './maps/index.js';
 import { buildRuins } from './maps/ruinslook.js';
 import { buildSiteMarks } from './maps/sitemarks.js';
+import { buildPolar } from './maps/polarlook.js';
+
+const LOOKS = { ruines: buildRuins, polaire: buildPolar };
 
 export function createWorld(ctx) {
   const { scene, physics, renderer } = ctx;
@@ -81,13 +84,13 @@ export function createWorld(ctx) {
   // terrain + buildings: colliders as always; their procedural look goes to a separate set (GO) that is hidden once the
   // photoreal Citadelle (hdmap.js) is loaded, and stays as the fallback if it fails / with ?hd=0
   const GO = {}; for (const k in MAT) GO[k] = new Geo(TILE[k]); GO.groundTop = new Geo(2.4);
-  const other = ALT ? buildRuins(T, ALT, addSolid) : null; // the other map: its colliders and its look (maps/ruinslook.js)
+  const other = ALT ? LOOKS[MAP.id](T, ALT, addSolid) : null; // another map: its colliders and its look (maps/*look.js)
   if (!ALT) { buildTerrain(T, GO, addSolid); buildBuildings(GO, T, addSolid); }
   const B3 = a => new THREE.Box3(new THREE.Vector3(a[0], a[1], a[2]), new THREE.Vector3(a[3], a[4], a[5]));
   const storeyNav = buildStoreys(G, addSolid, B3, col);
   // floor under (x, z): with a height y, the storey of a multi-storey house the actor stands on (else the terrain)
   let roofLayers = []; // filled once the roof stairs exist (below)
-  const floorAt = (x, z, y) => storeyFloorAt(x, z, y) ?? roofFloorAt(roofLayers, x, z, y) ?? T.floorAt(x, z);
+  const floorAt = (x, z, y) => storeyFloorAt(x, z, y) ?? roofFloorAt(roofLayers, x, z, y) ?? T.underAt(x, z, y) ?? T.floorAt(x, z);
   const K = extendKit(createKit(G, Tx, T, physics, addSolid, scene));
   const HDP = HD ? createHDProps() : null; // photoreal props: kit look redirected to the legacy set
   if (HDP) HDP.wrap(K, GO);
@@ -104,7 +107,7 @@ export function createWorld(ctx) {
   const GB = { minX: -82, maxX: 82, minZ: -66, maxZ: 66 };
   const groundMat = groundMaterial(Tx, groundMask(T, navColliders, GB), GB);
   if (other) { scene.add(...other.meshes); const b = other.bulbs.mesh(MAT.glow, { cast: false }); b.name = 'world_glow'; scene.add(b); K.lights.push(...other.lights); }
-  if (ALT) for (const p of ALT.NAV.posts) { const y = T.floorAt(p.x, p.z) ?? 0; if (y > 2.8) HOUSE_HOLDS.push({ x: p.x, z: p.z, y, high: true }); } // windows of the Galerie: a defender watches the site from there
+  if (ALT) for (const p of ALT.NAV.posts) { const y = T.floorAt(p.x, p.z) ?? 0; if (y > (ALT.HIGH ?? 2.8)) HOUSE_HOLDS.push({ x: p.x, z: p.z, y, high: true }); } // windows of the Galerie: a defender watches the site from there
   const siteMarks = other ? buildSiteMarks(ALL_SITES, MAT.decal) : null; if (siteMarks) { scene.add(siteMarks); noAO.push(siteMarks); }
   for (const k in G) {
     if (!G[k].p.length) continue;
@@ -130,7 +133,7 @@ export function createWorld(ctx) {
 
   // ---------- atmosphere / lights / post ----------
   const atm = buildAtmosphere(ctx);
-  if (other) scene.add(other.hazeSky(scene.fog));
+  if (other?.hazeSky) scene.add(other.hazeSky(scene.fog));
   if (ALT) atm.fitShadow(BOUNDS.minX, BOUNDS.maxX, BOUNDS.minZ, BOUNDS.maxZ);
   const dust = buildDust(scene, uTime);
   noAO.push(atm.sky, dust);
@@ -197,6 +200,7 @@ export function createWorld(ctx) {
   if (other) hdLoad = loadOther().catch(e => console.warn('[world] map look incomplete', e));
   // the other map: scans on its surfaces, its few props, debris and wall marks, then what bullets and eyes meet
   async function loadOther() {
+    if (!other.props) { await null; world.shots = buildShots({ scene, physics, camera: ctx.camera, debris, breakables }); return; } // plain boxes: nothing to load (await: `world` is only made below)
     const mask = buildGroundMask({ bounds: { minX: BOUNDS.minX - 1, maxX: BOUNDS.maxX + 1, minZ: BOUNDS.minZ - 1, maxZ: BOUNDS.maxZ + 1 }, colliders: navColliders, floorAt: T.floorAt });
     gMask = mask; DETAIL.tex.value = mask.texture; DETAIL.rect.value.copy(mask.rect);
     const material = hdMaterials(renderer, { puddles: 0.25 }), P = createHDProps();
@@ -258,7 +262,7 @@ export function createWorld(ctx) {
   };
 
   const _sp = new THREE.Vector3(), _down = new THREE.Vector3(0, -1, 0);
-  const V3 = (x, z) => new THREE.Vector3(x, T.floorAt(x, z) ?? 0, z);
+  const V3 = (x, z, y) => new THREE.Vector3(x, y ?? T.floorAt(x, z) ?? 0, z);
   const toSpawn = s => ({ pos: V3(s.x, s.z), yaw: s.yaw });
   const allSites = ALL_SITES.map(s => ({ name: s.name, center: V3(s.x, s.z), radius: s.radius, zone: s.zone }));
   // ---------- objectives (Recherche & Destruction on the grand map) ----------
@@ -292,12 +296,12 @@ export function createWorld(ctx) {
     allSites, objectives: OBJECTIVES, objective: { sites: ['A', 'B'], insertion: ['port'] },
     setObjectives,
     ctf: { bases: { ATK: V3(...CTF.bases.ATK), DEF: V3(...CTF.bases.DEF) }, lanes: CTF.lanes }, // Capture du drapeau
-    domination: DOMINATION.map(z => ({ name: z.name, center: V3(z.x, z.z), radius: z.radius, zone: z.zone })),
+    domination: DOMINATION.map(z => ({ name: z.name, center: V3(z.x, z.z, z.y), radius: z.radius, zone: z.zone })),
     dominationStarts: { ATK: DOMINATION_STARTS.ATK.map(toSpawn), DEF: DOMINATION_STARTS.DEF.map(toSpawn) },
     minimap: { labels: LABELS, colliders: navColliders, floorAt },
     // storeys: per house {house, layers:[{k, y, rect, blocks}], portals:[{k, bottom, top}]} (bots/nav.js setLayers)
     // highHolds: window / roof positions {x, z, y, yaw, high, roof?, house} ; holdsHigh[site] = those within 50 m of a site
-    nav: { ...NAV, colliders: navColliders, floorAt, storeys: storeyNav, highHolds: HOUSE_HOLDS,
+    nav: { ...NAV, colliders: navColliders, floorAt, storeys: storeyNav, tunnels: ALT?.BRIDGES, highHolds: HOUSE_HOLDS,
       holdsHigh: Object.fromEntries(ALL_SITES.map(s => [s.name, HOUSE_HOLDS.filter(h => Math.hypot(h.x - s.x, h.z - s.z) < 50)])), grid: { x0: GX0, z0: GZ0, w: GW, h: GH, cell: CELL, rows: T.g.map(r => r.join('')) } },
     sun: atm.sun, quality, post, shadows: SH, // post / shadows: debug & perf bench access
     setQuality,

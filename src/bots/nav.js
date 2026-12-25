@@ -40,6 +40,8 @@ class MinHeap {
   }
 }
 
+const length = (from, path) => { let d = 0, p = from; for (const q of path) { d += Math.hypot(q.x - p.x, q.z - p.z); p = q; } return d; };
+
 export class NavGrid {
   /**
    * @param colliders [{box:{min,max}}]
@@ -178,8 +180,35 @@ export class NavGrid {
   // houses: [{id, rect:{x0,x1,z0,z1}, floors: Map(k -> {k, y, grid, rect}), portals: [{k, bottom:{x,z}, top:{x,z}}], base}]
   // A floor k >= 1 is picked when (x, z) is inside the house and y is within [F_k - 1.2, F_k + 2.4]; floor 0 = this grid.
   setLayers(houses) { this.houses = houses && houses.length ? houses : null; }
+  // ---- passages under a deck (this grid gives the deck, the ground on both sides is on this grid too) ----
+  // tunnels: [{rect: {x0,x1,z0,z1}, y, grid (a bit longer than the rect), exits: [[{x,z}], [{x,z}]] (one list per end)}].
+  // One walks through by a one-way link per exit; somebody standing below is on the passage's own grid.
+  setTunnels(list) {
+    this.tunnels = (list || []).filter(t => t.exits[0].length && t.exits[1].length); if (!this.tunnels.length) { this.tunnels = null; return []; }
+    const links = [];
+    for (const t of this.tunnels) { t.floor = { k: 1, y: t.y, grid: t.grid, tunnel: t }; for (const s of [0, 1]) for (const a of t.exits[s]) {
+      const b = t.exits[1 - s].reduce((p, q) => (Math.abs(q.x - a.x) < Math.abs(p.x - a.x) ? q : p)), way = t.grid._findPath(a.x, a.z, b.x, b.z); if (!way) continue;
+      links.push({ ax: a.x, az: a.z, bx: b.x, bz: b.z, via: way.slice(0, -1), cost: length(a, way) / this.cell });
+    } }
+    return links;
+  }
+  tunnelPath(sx, sz, gx, gz, A, B, maxIter) {
+    if (A && B && A === B) return A.grid._findPath(sx, sz, gx, gz, 4000);
+    if (!A) { // the same way back
+      const back = this.tunnelPath(gx, gz, sx, sz, B, null, maxIter); if (!back) return null;
+      const out = back.slice(0, -1).reverse().map(({ x, z, hard, jump }) => (jump ? { x, z, hard } : { x, z, ...(hard ? { hard } : {}) })); out.push({ x: gx, z: gz }); return out;
+    }
+    let best = null, bl = Infinity;
+    for (const end of A.tunnel.exits) {
+      const e = end.reduce((p, q) => (Math.hypot(q.x - sx, q.z - sz) < Math.hypot(p.x - sx, p.z - sz) ? q : p)), a = A.grid._findPath(sx, sz, e.x, e.z, 4000), b = a && (B ? this.tunnelPath(e.x, e.z, gx, gz, null, B, maxIter) : this._findPath(e.x, e.z, gx, gz, maxIter)); if (!b) continue;
+      const l = length({ x: sx, z: sz }, a) + length(e, b); if (l < bl) { bl = l; best = [...a.slice(0, -1), { x: e.x, z: e.z, hard: true }, ...b]; }
+    }
+    return best;
+  }
   layerAt(x, z, y) {
-    if (y == null || !this.houses) return null;
+    if (y == null) return null;
+    if (this.tunnels) for (const t of this.tunnels) { const r = t.rect; if (y > t.y - 1.2 && y < t.y + 2.4 && x > r.x0 - 0.3 && x < r.x1 + 0.3 && z > r.z0 - 0.3 && z < r.z1 + 0.3) return t.floor; }
+    if (!this.houses) return null;
     for (const h of this.houses) {
       const r = h.rect; if (x < r.x0 - 0.3 || x > r.x1 + 0.3 || z < r.z0 - 0.3 || z > r.z1 + 0.3) continue;
       for (const L of h.floors.values()) if (y > L.y - 1.2 && y < L.y + 2.4) return L;
@@ -205,6 +234,7 @@ export class NavGrid {
   }
   findPath(sx, sz, gx, gz, maxIter = 40000, penalty = null, sy = null, gy = null) {
     let A = this.layerAt(sx, sz, sy); const B = this.layerAt(gx, gz, gy);
+    if (A?.tunnel || B?.tunnel) return this.tunnelPath(sx, sz, gx, gz, A?.tunnel ? A : null, B?.tunnel ? B : null, maxIter); // (no house on the maps that have tunnels)
     const st = this.stairAt(sx, sz, sy);
     if (!A && !B && !st) return this._findPath(sx, sz, gx, gz, maxIter, penalty);
     const out = []; let cx = sx, cz = sz;
@@ -250,8 +280,8 @@ export class NavGrid {
   }
   centerX(i) { return this.minX + ((i % this.w) + 0.5) * this.cell; }
   centerZ(i) { return this.minZ + (((i / this.w) | 0) + 0.5) * this.cell; }
-  isWalkable(x, z, y) { if (y != null && this.houses) { const g = this._L(x, z, y); if (g !== this) return g.isWalkable(x, z); } const i = this.index(x, z); return i >= 0 && !this.blocked[i]; }
-  clearance(x, z, y) { if (y != null && this.houses) { const g = this._L(x, z, y); if (g !== this) return g.clearance(x, z); } const i = this.index(x, z); return i < 0 ? 0 : this.clear[i]; }
+  isWalkable(x, z, y) { if (y != null && (this.houses || this.tunnels)) { const g = this._L(x, z, y); if (g !== this) return g.isWalkable(x, z); } const i = this.index(x, z); return i >= 0 && !this.blocked[i]; }
+  clearance(x, z, y) { if (y != null && (this.houses || this.tunnels)) { const g = this._L(x, z, y); if (g !== this) return g.clearance(x, z); } const i = this.index(x, z); return i < 0 ? 0 : this.clear[i]; }
 
   nearestWalkable(i, maxR = 16) {
     if (i < 0) return -1;
@@ -274,7 +304,7 @@ export class NavGrid {
   }
   /** nearest walkable point {x,z} to (x,z) (clamped into grid) */
   snap(x, z, y) {
-    if (y != null && this.houses) { const g = this._L(x, z, y); if (g !== this) return g.snap(x, z); }
+    if (y != null && (this.houses || this.tunnels)) { const g = this._L(x, z, y); if (g !== this) return g.snap(x, z); }
     const cx = Math.min(this.w - 1, Math.max(0, this.cellX(x))), cz = Math.min(this.h - 1, Math.max(0, this.cellZ(z)));
     const i = this.nearestWalkable(cz * this.w + cx, 30);
     if (i < 0) return null;
@@ -284,7 +314,7 @@ export class NavGrid {
 
   /** straight walkable segment test on the inflated grid */
   los(ax, az, bx, bz, y) {
-    if (y != null && this.houses) { const g = this._L(ax, az, y); if (g !== this) return g.los(ax, az, bx, bz); }
+    if (y != null && (this.houses || this.tunnels)) { const g = this._L(ax, az, y); if (g !== this) return g.los(ax, az, bx, bz); }
     const dx = bx - ax, dz = bz - az;
     const len = Math.hypot(dx, dz);
     const step = this.cell * 0.35;
@@ -299,7 +329,7 @@ export class NavGrid {
 
   /** random walkable point within radius r of (x,z); rand: () => [0,1) */
   randomPointNear(x, z, r, rand = Math.random, minClear = 1, tries = 24, y = null) {
-    if (y != null && this.houses) { const g = this._L(x, z, y); if (g !== this) return g.randomPointNear(x, z, r, rand, minClear, tries); }
+    if (y != null && (this.houses || this.tunnels)) { const g = this._L(x, z, y); if (g !== this) return g.randomPointNear(x, z, r, rand, minClear, tries); }
     for (let k = 0; k < tries; k++) {
       const a = rand() * Math.PI * 2, d = Math.sqrt(rand()) * r;
       const px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
@@ -389,7 +419,8 @@ export class NavGrid {
       const dx = (b % w) - (a % w), dz = ((b / w) | 0) - ((a / w) | 0);
       if (Math.abs(dx) > 1 || Math.abs(dz) > 1) { // crossed a link: both ends are mandatory
         const l = links.get(a).find(q => q.to === b);
-        pts.push({ x: l.ax, z: l.az, hard: true }, { x: l.bx, z: l.bz, hard: true, jump: l.up ? 'up' : 'down', link: l });
+        if (l.via) pts.push({ x: l.ax, z: l.az, hard: true }, ...l.via.map(v => ({ x: v.x, z: v.z, hard: true })), { x: l.bx, z: l.bz, hard: true }); // under a deck: plain walking
+        else pts.push({ x: l.ax, z: l.az, hard: true }, { x: l.bx, z: l.bz, hard: true, jump: l.up ? 'up' : 'down', link: l });
         pdx = pdz = 9; continue;
       }
       if (k > 1 && pdx !== 9 && (dx !== pdx || dz !== pdz)) pts.push({ x: this.centerX(a), z: this.centerZ(a) });

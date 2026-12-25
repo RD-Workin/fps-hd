@@ -34,7 +34,7 @@ export function wrapPathCache(nav, now = () => performance.now() / 1000) {
         if (!sameGoal && (Math.hypot(c.gx - gx, c.gz - gz) > GOAL_NEAR || !nav.los(c.gx, c.gz, gx, gz))) continue;
         const p = c.path, n = Math.min(p.length, LOOK);
         let k = -1;
-        for (let i = 0; i < n; i++) { if (nav.los(sx, sz, p[i].x, p[i].z)) k = i; if (p[i].hard) break; }
+        for (let i = 0; i < n; i++) { if (nav.los(sx, sz, p[i].x, p[i].z, sy)) k = i; if (p[i].hard) break; }
         if (k < 0) continue;
         stats.hits++;
         const out = p.slice(k);

@@ -98,7 +98,7 @@ export function menuMarkup() {
         <div class="nv-ph"><h2></h2><p></p></div>
         <div class="nv-rows">
           ${row('sd tdm dom ffa gun', 'Carte', seg('map', MAPS.map(m => [m.id, m.name])) + '<div class="nv-mapnote"></div>')}
-          ${row(TEAMS, 'Taille des équipes', seg('preset', [5, 6, 8, 10, 20, 40].map(n => [n, `${n} c ${n}`])) + '<div class="nv-perfwarn"></div>')}
+          ${row(TEAMS, 'Taille des équipes', seg('preset', [5, 6, 8, 10, 12, 16, 20, 40].map(n => [n, `${n} c ${n}`])) + '<div class="nv-perfwarn"></div>')}
           ${row('comp', 'Durée du match', seg('cformat', [[4, 'Court · 4'], [7, 'Standard · 7'], [13, 'Long · 13']]))}
           ${row('tdm', 'Score à atteindre', seg('tscore', [[3000, '3 000'], [5000, '5 000'], [7500, '7 500'], [10000, '10 000']]))}
           ${row('dom', 'Score à atteindre', seg('dscore', [[250, '250'], [500, '500'], [750, '750'], [1000, '1 000']]))}
@@ -257,7 +257,7 @@ export function createMenu(ctx, root, h) {
     { // the map chosen here may not be the one loaded: JOUER then loads it first (hud/index.js)
       const m = mapFor(mode, s.map), other = m !== MAP && state !== 'pause';
       $('.nv-play').textContent = other ? 'Charger la carte' : 'Jouer';
-      $('.nv-mapnote').textContent = m.id === 'ruines' ? 'Petite carte nerveuse : des rues barricadées autour d’une tour d’horloge.' : '';
+      $('.nv-mapnote').textContent = { ruines: 'Petite carte nerveuse : des rues barricadées autour d’une tour d’horloge.', polaire: 'Carte moyenne : deux rives reliées par trois ponts, et une crevasse où l’on passe dessous.' }[m.id] || '';
     }
     layoutRows(); picture(); weapon();
   }
