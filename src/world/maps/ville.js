@@ -44,7 +44,7 @@ const COVERS_HALF = [
   [-41.4, -36.4, 10, 12, 2.5, 3, 'van'], [-32.2, -27.8, 4.6, 6.5, 1.45, 3, 'car'], [-23, -20.6, 4, 6.6, 2.6, 3, 'tree'],                                                                     // Grand-rue
   [-17, -14.4, -4, -1.4, 2.6, 3, 'kiosk'], [-15, -12.4, 7.4, 9.8, 2.6, 3, 'tree'], [-10, -8.8, -10, -7.4, 1.1, 3, 'barrier'], [-9.6, -8.4, -1.6, 1.6, 1.1, 3, 'bench'],                     // Parvis
   [-38, -36, -9, -6.6, 1.1, 3, 'bench'], [-28, -26, -16, -13.4, 2.6, 3, 'kiosk'], [-28.5, -26, -7, -5.6, 1.1, 3, 'desk'],                                                                  // Galerie
-  [-14.6, -12, 17, 18.2, 1.1, 6, 'bench'], [-1.15, 1.15, -32.15, -29.85, 2.6, 3, 'tree'],                                                                                                 // Terrasse, north bridge
+  [-7.6, -6.4, 18.4, 21.6, 2.6, 6, 'hedge'], [-14.6, -12, 17, 18.2, 1.1, 6, 'bench'], [-1.15, 1.15, -32.15, -29.85, 2.6, 3, 'tree'],                                                                                                 // Terrasse, north bridge
   [-5.4, -3.5, -19.6, -15.2, 1.45, 0, 'car'], [-2.2, -0.2, 16.6, 21.6, 2.5, 0, 'van'], [2.8, 4.7, 5.8, 10.2, 1.45, 0, 'car'], [-1.4, 1.4, 31, 34, 2.6, 0, 'pier'],                         // expressway (the last one is under the south bridge)
 ];
 const COVERS = [...COVERS_HALF, ...COVERS_HALF.map(([a, b, p, q, h, y, k]) => [-b, -a, -q, -p, h, y, k])];
@@ -59,7 +59,7 @@ const ZONES_HALF = [[-52, 0], [-52, -20], [-41, -32], [-25, -34], [-13, -31], [-
 const ZONES = [...ZONES_HALF, ...ZONES_HALF.map(([x, z, k]) => [-x, -z, k])];
 const POSTS_HALF = [ // [x, z, x and z of the place watched, crouched]
   [-30.3, -17, -31, -30, 0], [-35.9, -5, -36, 8, 0], [-25.2, -8, -13, -10, 0],     // Galerie: north lane, Grand-rue, Parvis
-  [-13.3, 16.2, -13, 0, 0], [-7.2, 19, 4, 0, 0], [-15.4, 20.8, -14, 30, 0], [-9, 15.2, 0, 4, 0], // Terrasse: Parvis, Grand pont, south lane
+  [-13.3, 16.2, -13, 0, 0], [-15.4, 20.8, -14, 30, 0], [-18.8, 15.2, -8, 14, 1], [-10.4, 16.6, -8, 6, 1], // Terrasse: Parvis, Grand pont, south lane
   [-7.6, -2.6, 10, -4, 1], [-7.4, 11, 0, 4, 0], [-8, -28, 10, -31, 1], [-13.7, 29, 0, 31, 0], [0, -14, 0, -24, 0], // bridges, expressway
 ];
 const POSTS = [...POSTS_HALF, ...POSTS_HALF.map(([x, z, a, b, c]) => [-x, -z, -a, -b, c])].map(([x, z, tx, tz, c]) => ({ x, z, look: { x: tx, z: tz }, crouch: !!c }));
@@ -76,12 +76,12 @@ export const CITY = {
   HIGH: 5, // posts above that height overlook a site: the Terrasses, not the banks
   GX0, GZ0, GW, GH, BOUNDS, CARVES, BRIDGES, WALLS, COVERS, SPAWNS, LABELS,
   // B turns around the screen tower, on the deck of the Grand pont (y: the middle is inside the tower, without a floor)
-  DOMINATION: [{ name: 'A', x: -31, z: -7, radius: 5, zone: 'Galerie ouest' }, { name: 'B', x: 0, z: 0, y: 3, radius: 7, zone: 'Grand pont' }, { name: 'C', x: 31, z: 7, radius: 5, zone: 'Galerie est' }],
+  DOMINATION: [{ name: 'A', x: 0, z: -31, y: 3, radius: 5, zone: 'Pont nord' }, { name: 'B', x: 0, z: 0, y: 3, radius: 7, zone: 'Grand pont' }, { name: 'C', x: 0, z: 31, y: 3, radius: 5, zone: 'Pont sud' }],
   // both sites on the defenders' side: 35 and 50 m from their base, 92 and 87 m for the attackers. marks: see maps/ruins.js
   SITES: [
     { name: 'A', x: 31, z: 7, radius: 5, zone: 'Galerie est', marks: [[32.4, 3, 7.2, 2.6, 'up'], [32, 5, 10, 1.8, '-z'], [26.4, 5, 4.15, 1.6, '+z']] },
     { name: 'B', x: 13, z: -18, radius: 4.5, zone: 'Terrasse est', marks: [[10, 6, -17.6, 2.6, 'up'], [15, 4.6, -14, 2.2, '+z'], [11, 4.6, -22, 2.2, '-z']] },
   ],
-  NAV: { routes: { A: [], B: [] }, holds: { A: [], B: [] }, chokes: [[-9, -31], [9, 31], [-9, 31], [9, -31], [-9, 4], [9, -4], [-9, -22], [9, 22], [-35, -20], [35, 20], [-31, 2], [31, -2]], zones: ZONES, posts: POSTS, reach: 0.8 },
+  NAV: { routes: { A: [], B: [] }, holds: { A: [], B: [] }, second: 0.5, chokes: [[-22.5, 8], [22.5, -8], [-24, 26], [24, -26], [-20, -31], [20, 31], [-16, -10], [16, 10]], zones: ZONES, posts: POSTS, reach: 0.8 },
   CTF: { bases: { ATK: [-52, 0], DEF: [52, 0] }, lanes: [] }, // not played here, but the game modules expect the bases to exist
 };
