@@ -50,7 +50,7 @@ const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3
 let nextId = 1;
 const hdist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 // knife of the bots: m at which the arm starts, m it reaches, m of difference in height, s before it lands, s between two
-const BLOW = { start: 1.75, reach: 2, up: 1.7, delay: 0.13, every: 0.75, dmg: 400 }, INF_RUN = 6.6;
+const BLOW = { start: 1.45, reach: 1.6, up: 1.7, delay: 0.13, every: 1, dmg: 400 }, INF_RUN = 6.6;
 const STEPS = 14; // m within which somebody running up with a knife is noticed, even from behind
 
 export class Bot {
