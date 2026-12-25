@@ -1,5 +1,6 @@
 // Killcam check: a bot kills the player (weapon, distance or frag), the game is stepped by hand at 60 Hz and the replay is
-// verified: the fatal shot lands before the respawn, both soldiers are on screen, bullets are drawn for several frames.
+// verified: the fatal shot lands before the respawn, through the killer's eyes with his weapon on the point he hits (blasts: from
+// outside, both soldiers on screen), bullets are drawn for several frames.
 // node scripts/weapons/killcamshot.cjs outdir [mode=tdm] [weaponId|frag|strike] [distance]   (vite on :5199)
 const { chromium } = require('playwright');
 (async () => {
@@ -46,21 +47,22 @@ const { chromium } = require('playwright');
   if (setup !== 'ok') { console.log(name, 'SETUP', setup); await b.close(); process.exit(2); }
   await p.addStyleTag({ content: '.nv-game { display: block !important; visibility: visible !important; opacity: 1 !important; transition: none !important } .nv-kc, .nv-kc * { transition: none !important; } .nv-menu { display: none !important; }' });
   const seen = { frames: 0, foe: 0, you: 0, bullets: 0, start: null, impact: null, end: null, respawn: null };
+  await p.evaluate(() => { const c = window.__ctx, V = window.__THREE.Vector3; window.__off = q => c.camera.getWorldDirection(new V()).angleTo(q.clone().sub(c.camera.position)) * 57.3; });
   const want = ['lead', 'shot', 'flight', 'hold', 'late'], done = new Set();
   for (let i = 0; i < 60 * 9; i++) {
     const s = await p.evaluate(() => {
       window.__step(); const c = window.__ctx, K = c.hud.killcam.state, t = c.time - window.__dead, op = q => +document.querySelector('.nv-kc .mk.' + q).style.opacity > 0;
-      return { t, alive: c.player.alive, kc: !!K, phase: K?.phase, pt: K?.pt, p: K?.fatal?.p, hit: !!K?.impact, left: K ? K.t1 - K.T : 0, foe: op('foe'), you: op('you'), n: c.scene.children.find(o => o.renderOrder === 7 && o.geometry.instanceCount !== undefined)?.geometry.instanceCount || 0, mute: c.replay?.mute };
+      return { t, alive: c.player.alive, kc: !!K, phase: K?.phase, pt: K?.pt, p: K?.fatal?.p, hit: !!K?.impact, left: K ? K.t1 - K.T : 0, foe: op('foe'), you: op('you'), n: c.scene.children.find(o => o.renderOrder === 7 && o.geometry.instanceCount !== undefined)?.geometry.instanceCount || 0, mute: c.replay?.mute, eyes: !!K?.eyes, off: K?.eyes && K.phase === 'flight' ? window.__off(K.end) : null };
     });
-    if (s.kc) { seen.start ??= s.t; seen.end = s.t; seen.frames++; seen.foe += s.foe; seen.you += s.you; seen.bullets += s.n > 0; if (s.hit) seen.impact ??= s.t; }
+    if (s.kc) { seen.start ??= s.t; seen.end = s.t; seen.frames++; seen.foe += s.foe; seen.you += s.you; seen.bullets += s.n > 0; seen.eyes = (seen.eyes || 0) + s.eyes; if (s.off != null) seen.off = s.off; if (s.hit) seen.impact ??= s.t; }
     if (s.alive) { seen.respawn = s.t; break; }
     if (!s.kc && seen.start != null) { if (s.t - seen.end > 2) break; continue; }
     const tag = !s.kc ? null : s.phase === 'lead' ? (s.left < 0.5 ? 'shot' : seen.frames > 12 ? 'lead' : null) : s.phase === 'flight' ? (s.p > 0.45 ? 'flight' : null) : s.pt > 0.75 ? 'late' : s.pt > 0.15 ? 'hold' : null;
     if (out !== '-' && tag && want.includes(tag) && !done.has(tag)) { done.add(tag); await p.evaluate(() => window.__draw()); await p.screenshot({ path: `${out}/${name}_${done.size}_${tag}.png` }); }
   }
   const after = await p.evaluate(() => { const c = window.__ctx; return { replay: !!c.replay, hidden: c.bots.list.filter(b => b.alive && !b.model.root.visible).length, far: c.bots.list.filter(b => b.alive && b.model.muzzle.getWorldPosition(new window.__THREE.Vector3()).distanceTo(b.position) > 2.5).length }; });
-  const pc = k => Math.round(100 * seen[k] / Math.max(1, seen.frames)), r = x => (x == null ? null : +x.toFixed(2));
-  const ok = seen.impact != null && (seen.respawn == null || seen.impact < seen.respawn - 0.4) && pc('you') > 60 && seen.bullets > 15 && !errs.length && !after.replay && !after.hidden && !after.far; // everything is back in place
-  console.log(ok ? 'OK  ' : 'FAIL', name, JSON.stringify({ start: r(seen.start), impact: r(seen.impact), end: r(seen.end), respawn: r(seen.respawn), 'killer on screen %': pc('foe'), 'player on screen %': pc('you'), 'frames with bullets': seen.bullets, after, errors: [...new Set(errs)].slice(0, 5) }));
+  const blast = wid === 'frag' || wid === 'strike', pc = k => Math.round(100 * seen[k] / Math.max(1, seen.frames)), r = x => (x == null ? null : +x.toFixed(2));
+  const ok = seen.impact != null && (seen.respawn == null || seen.impact < seen.respawn - 0.4) && pc('you') > 60 && (blast ? !seen.eyes : pc('eyes') === 100 && (wid === 'knife' || (seen.off < 1.5 && seen.bullets > 15))) && !errs.length && !after.replay && !after.hidden && !after.far; // everything is back in place
+  console.log(ok ? 'OK  ' : 'FAIL', name, JSON.stringify({ start: r(seen.start), impact: r(seen.impact), end: r(seen.end), respawn: r(seen.respawn), 'killer\'s eyes %': pc('eyes'), 'aim off (deg)': r(seen.off), 'player on screen %': pc('you'), 'frames with bullets': seen.bullets, after, errors: [...new Set(errs)].slice(0, 5) }));
   await b.close(); process.exit(ok ? 0 : 1);
 })();

@@ -3,19 +3,22 @@
 Statut : FAIT. Fichiers : src/hud/killcam.js (enregistrement, montage, caméra), src/hud/bullets.js (balles lentes).
 Test : `node scripts/weapons/killcamshot.cjs <dossier> [mode] [arme|frag|strike] [distance]` (vite sur :5199).
 
-## Pourquoi plus à travers les yeux du tueur
-- La rediffusion durait 6,4 s après la mort ; la réapparition est à 4 s (mêlée, match à mort, course aux armes), 5 s (domination)
-  ou 3 s et plus (drapeau). Elle était coupée avant le tir fatal.
-- Dans l'axe du canon une balle est un point, et un traceur réel ne vit qu'une ou deux images.
-- Les bots tirent selon une probabilité, pas selon leur viseur : la vue FPS montrait un réticule à côté de la cible. Les ratés
-  étaient redessinés au hasard.
-- Les tirs du combat en cours (traceurs, impacts, sons) se mélangeaient à la rediffusion.
+## Par les yeux du tueur (choix de Romain)
+Première version en 1re personne illisible, remplacée un temps par une vue derrière l'épaule, puis reprise une fois ses défauts corrigés :
+- Rediffusion plus longue que la réapparition, coupée avant le tir fatal : tout est maintenant calé sur `respawnAt`.
+- Les bots tirent selon une probabilité, pas selon leur viseur : le réticule était à côté. `gaze` tourne la vue rejouée vers la
+  cible autour de chaque tir (0,5 s), et exactement sur le point touché dans les 0,3 dernières secondes.
+- Balle invisible dans l'axe du canon : balles lentes à traînée (bullets.js), parties du canon affiché à l'écran.
+- Les tirs du combat en cours se mélangeaient à la rediffusion : ils sont coupés.
+Vue extérieure seulement là où ses yeux ne montrent rien : explosions (grenade, collante, mortier, Claymore), couteau de lancer,
+survivant tombé seul.
 
 ## Montage
-- 0,6 s après la mort. Caméra derrière l'épaule du tueur (côté et hauteur choisis pour voir le point touché), joueur au centre.
+- 0,6 s après la mort. Arme, bras et lunette du tueur : `fpview.js`, le même montage que la vue spectateur. Il vise quand il tire.
 - `lead` : jusqu'à 2,6 s d'action, balles à 110 m/s avec traînée (rouge : tueur, bleu : joueur), 0,4 s finales à ×0,5.
-- `flight` : tout se fige, la balle fatale traverse (0,4 à 1 s). Au-delà de 16 m, ou si un angle cache la victime, la caméra la suit.
-- `hold` : le joueur tombe, la ligne du tir reste.
+- `flight` : tout se fige, la balle fatale traverse (0,4 à 1 s). L'arme s'abaisse (en visée mécanique elle cacherait la victime),
+  la lunette reste ; de loin, léger zoom (`SIZE`).
+- `hold` : le joueur tombe, le regard suit le corps, la ligne du tir reste. Couteau : pas de balle, le coup est rejoué.
 - Le tout est calé sur `respawnAt` du joueur : on raccourcit `lead` puis `hold`, jamais le tir fatal.
 - Grenade et mortier (`weapon` 'frag' / 'strike') : caméra près de l'explosion, trajectoire tracée, nom du tueur au bord de l'écran.
 - Étiquettes VOUS et nom du tueur ; fiche : arme, distance, balles reçues et dégâts, PV restants, autres tireurs.
@@ -38,6 +41,6 @@ Test : `node scripts/weapons/killcamshot.cjs <dossier> [mode] [arme|frag|strike]
 - L'extrait de la meilleure est gardé (images, tirs, grenades, armes, équipes) : il survit au changement de camp et aux manches.
 - `ctx.replay.final` : les vrais modèles reprennent arme, uniforme et place d'alors, tombent quand ils sont tombés, puis sont remis
   en état ; les morts restent masqués ensuite. Le joueur spectateur est un troisième soldat à part.
-- La caméra suit le tueur et se tourne vers chaque victime ; le tir figé est réservé à la dernière. Bleu : camp du joueur, rouge : ennemi.
+- Vue par les yeux du tueur, joueur compris (sa visée enregistrée) ; le tir figé est réservé à la dernière victime. Bleu : camp du joueur, rouge : ennemi.
 - Le déroulé (`updateEnding`, hud/index.js) est en temps de jeu ; Échap pendant la rediffusion ouvre directement l'écran de fin.
 - Test : `scripts/weapons/finalcam.cjs`.
