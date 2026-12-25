@@ -4,6 +4,7 @@
 import './hud.css';
 import { ICONS } from './icons.js';
 import { iconFor } from './weaponicons.js';
+import { ITEM_ICONS } from '../gear/items.js';
 import { ARSENAL } from '../weapon/arsenal.js';
 import { createMinimap } from './minimap.js';
 import { createBigMap } from './bigmap.js';
@@ -525,7 +526,7 @@ export function createHud(ctx) {
     const c = a => (isAlly(a) ? 'a' : 'e');
     const e = document.createElement('div');
     e.className = 'nv-kf-e' + (killer?.isPlayer || victim.isPlayer ? ' me' : '');
-    e.innerHTML = (killer && killer !== victim ? `<span class="${c(killer)}">${esc(killer.name)}</span>${weapon === 'frag' ? ICONS.frag : weapon === 'strike' ? ICONS.bomb : ARSENAL[weapon] || weapon === 'knife' || weapon === 'throwknife' ? iconFor(weapon) : ICONS.rifle}` : weapon === 'frag' ? ICONS.frag : ICONS.bomb) +
+    e.innerHTML = (killer && killer !== victim ? `<span class="${c(killer)}">${esc(killer.name)}</span>${weapon === 'strike' ? ICONS.bomb : ARSENAL[weapon] || weapon === 'knife' || weapon === 'throwknife' ? iconFor(weapon) : ITEM_ICONS[weapon] || ICONS.rifle}` : ITEM_ICONS[weapon] || ICONS.bomb) +
       (headshot ? ICONS.skull : '') + `<span class="${c(victim)}">${esc(victim.name)}</span>`;
     E.kf.appendChild(e);
     while (E.kf.children.length > 6) E.kf.firstChild.remove();

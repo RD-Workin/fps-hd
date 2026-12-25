@@ -165,6 +165,12 @@ export function createMinimap(ctx, canvas, zoneEl) {
       g.fillStyle = '#59e08a'; g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 1; g.beginPath(); g.rect(pt.x - 5, pt.y - 5, 10, 10); g.fill(); g.stroke();
       g.fillStyle = '#0b2415'; g.fillRect(pt.x - 1, pt.y - 3.5, 2, 7); g.fillRect(pt.x - 3.5, pt.y - 1, 7, 2);
     }
+    // Claymores (their front) and detectors (their range) of the player's side
+    for (const i of ctx.gear?.usable || []) {
+      toMini(i.pos.x, i.pos.z, pt); g.fillStyle = g.strokeStyle = '#7fe3ff'; g.lineWidth = 1;
+      if (i.kind === 'sensor') { g.globalAlpha = 0.35; g.beginPath(); g.arc(pt.x, pt.y, 14 * PPM, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1; g.fillRect(pt.x - 2.5, pt.y - 2.5, 5, 5); continue; }
+      const a = -Math.PI / 2 - (i.yaw - yaw); g.beginPath(); g.moveTo(pt.x, pt.y); g.arc(pt.x, pt.y, 8, a - 0.6, a + 0.6); g.closePath(); g.fill();
+    }
     for (const z of ctx.strike?.zones || []) {
       toMini(z.x, z.z, pt);
       g.fillStyle = z.foe ? 'rgba(255, 60, 60, .28)' : 'rgba(255, 150, 40, .22)'; g.strokeStyle = z.foe ? '#ff4646' : '#ffa028'; g.lineWidth = 2; g.beginPath(); g.arc(pt.x, pt.y, ctx.strike.radius * PPM, 0, Math.PI * 2); g.fill(); g.stroke();
@@ -172,11 +178,11 @@ export function createMinimap(ctx, canvas, zoneEl) {
     const now = ctx.time || 0;
     const actors = ctx.actors || [];
     // enemies: while recently firing, or all of them while the recon drone flies (out of range = small dot on the rim)
-    const scan = !!ctx.drone?.active;
+    const drone = !!ctx.drone?.active;
     for (const a of actors) {
       if (a === v || a === p || a.team === p.team || !a.alive) continue;
       const since = now - (a.lastShotTime ?? -1e9);
-      const heard = since >= 0 && since <= 2;
+      const heard = since >= 0 && since <= 2, scan = drone || !!ctx.gear?.seen(a);
       if (!heard && !scan) continue;
       toMini(a.position.x, a.position.z, pt);
       const dx = pt.x - C, dy = pt.y - C, d = Math.hypot(dx, dy);

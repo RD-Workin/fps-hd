@@ -13,12 +13,12 @@ Version en ligne : https://rd-workin.github.io/fps-hd/ (redéployée automatique
 par `.github/workflows/pages.yml` ; activer une fois Settings > Pages > Source = « GitHub Actions »).
 
 Contrôles : ZQSD (AZERTY) se déplacer · souris viser · clic gauche tirer · clic droit viser · R recharger · E poser/désamorcer · passer sur un cadavre = munitions ·
-Maj sprinter (endurance limitée) · W marcher sans bruit · Espace sauter · C s'accroupir · V grenade · G fumigène · T flash (selon l'équipement : V couteau de lancer, T balise tactique) · A drone, Y caisse, U frappe, I nuke (séries de kills) · 1 arme principale, 2 pistolet (ou molette) · Tab scores · B boutique (Compétitif) · X lâcher l'arme (Compétitif) / mort : maintenir X = avance rapide · H lâcher la bombe · E ramasser l'arme visée (adversaire mort, tous les modes sauf Zombies et Course aux armes) · mort : clic/Espace allié suivant, V ou clic droit vue FPS de l'allié · M couper le son · F3 compteur de perfs · Échap pause.
+Maj sprinter (endurance limitée) · W marcher sans bruit · Espace sauter · C s'accroupir · V équipement létal · G ou T équipement tactique (Compétitif et Course aux armes : V grenade, G fumigène, T flash) · A drone, Y caisse, U frappe, I nuke (séries de kills) · 1 arme principale, 2 pistolet (ou molette) · Tab scores · B boutique (Compétitif) · X lâcher l'arme (Compétitif) / mort : maintenir X = avance rapide · H lâcher la bombe · E ramasser l'arme visée (adversaire mort, tous les modes sauf Zombies et Course aux armes) · mort : clic/Espace allié suivant, V ou clic droit vue FPS de l'allié · M couper le son · F3 compteur de perfs · Échap pause.
 Toutes les touches du clavier se changent sur la page Commandes du menu.
 
 Manette (Xbox, PlayStation, la plupart des manettes USB / Bluetooth) : stick gauche se déplacer (incliner peu = marcher) · stick droit viser · RT tirer ·
-LT viser · A sauter · B s'accroupir · X recharger · Y poser/désamorcer · LB fumigène · RB flash · R3 grenade (boutique pendant l'achat) · L3 en courant sprint · croix ←/→ arme, ↑ carte, ↓ récompense de série prête, sinon (ou appui long) lampe · Vue scores · Menu pause.
-Menus : cinq pages (Jouer, Armes, Carrière, Commandes pour changer les touches, Réglages), à la souris, aux flèches + Entrée ou à la manette (A choisir, B retour). Voir [docs/decisions/menu.md](docs/decisions/menu.md). Aide à la visée et vibrations réglables.
+LT viser · A sauter · B s'accroupir · X recharger · Y poser/désamorcer · LB / RB équipement tactique · R3 équipement létal (boutique pendant l'achat) · L3 en courant sprint · croix ←/→ arme, ↑ carte, ↓ récompense de série prête, sinon (ou appui long) lampe · Vue scores · Menu pause.
+Menus : cinq pages (Jouer, Classes, Carrière, Commandes pour changer les touches, Réglages), à la souris, aux flèches + Entrée ou à la manette (A choisir, B retour). Voir [docs/decisions/menu.md](docs/decisions/menu.md). Aide à la visée et vibrations réglables.
 
 Menu RÉGLAGES : qualité graphique (basse, moyenne, haute), résolution de rendu, champ de vision, compteur d'i/s, réticule (couleur, taille, point), viser et s'accroupir en maintenant ou en basculant, sensibilité en visée, sensibilité souris
 et manette, axe vertical inversé, volume et musique. Météo au choix dans la partie : dégagé, pluie, orage, brouillard ou aléatoire
@@ -27,8 +27,9 @@ et manette, axe vertical inversé, volume et musique. Météo au choix dans la p
 Carrière : un pseudo au premier lancement, puis un niveau (50), un grade et les statistiques de combat de ce profil, page Carrière du menu. Trois défis par jour, 29 médailles à quatre paliers et un insigne qui s'embellit à chaque grade. Rien ne se débloque. Voir [docs/decisions/career.md](docs/decisions/career.md).
 Jusqu'à 8 profils par navigateur, choisis au lancement. Rien ne se débloque, les niveaux sont là pour le suivi. Voir [docs/decisions/career.md](docs/decisions/career.md).
 
-Équipement : hors Compétitif et Course aux armes, on choisit son arme principale parmi les 9 de l'arsenal (compte à rebours de début de manche ou attente de
-réapparition : molette ou ← →, à la manette croix ← →) ; le pistolet de base du camp est en deuxième arme. L'arme d'un mort reste au sol : la viser et appuyer sur E l'échange contre la sienne, jusqu'à la fin de la manche ou de la vie.
+Classes : hors Compétitif et Course aux armes, on joue avec l'une de ses cinq classes, à composer dans la page Classes : nom, arme principale, pistolet,
+un équipement létal (grenade, grenade collante, Claymore, couteau de lancer) et un tactique (fumigène, flash, détecteur, seringue, balise tactique). Elle se choisit avant la partie, pendant le compte à rebours
+ou en attendant de réapparaître (molette ou ← →). Voir [docs/decisions/classes.md](docs/decisions/classes.md). L'arme d'un mort reste au sol : la viser et appuyer sur E l'échange contre la sienne, jusqu'à la fin de la manche ou de la vie.
 
 Séries de kills (sans mourir, tous les modes sauf Zombies et Course aux armes) : 3 donnent un drone (A, ennemis sur la carte pendant 15 s), 5 une caisse de ravitaillement
 (Y, munitions, grenades et soin), 7 une frappe de mortier (U, cible à choisir sur la carte), 25 une nuke (I, gagne la partie). Les bots ont les mêmes. Voir [docs/decisions/streaks.md](docs/decisions/streaks.md).

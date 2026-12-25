@@ -1,4 +1,5 @@
 # Grenades — à fragmentation, fumigène et flash (décisions & état)
+Depuis les classes (classes.md), le joueur a un seul équipement létal (V) et un seul tactique (G / T) ; les quantités sont dans src/gear/items.js. Compétitif et Course aux armes gardent les touches ci-dessous.
 Statut : FAIT (build vert). Fichiers : `src/grenades/index.js` (inventaire, lancer, physique, détonations, cécité, overlays,
 widget d'inventaire), `src/grenades/smoke.js` (rendu des nuages). Branchements : `main.js` (création + update),
 `weapon/index.js` (arme rangée pendant un lancer, `weapon.redraw()`), `weapon/effects.js` (`flashbang`, `smokePop`),

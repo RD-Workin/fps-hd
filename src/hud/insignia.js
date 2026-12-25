@@ -2,6 +2,7 @@
 // laurels, wings, crown, rays) with the level inside and pips for the levels of the rank, and the medals (four metals).
 //   insignia(level)          full drawing, 120 x 120 units     insignia(level, true)   shield alone, for small sizes
 //   medal(glyph, tier)       tier 0 (not won) .. 4 (diamond); glyph: GLYPHS key, or a weapon id (hud/weaponicons.js)
+import { ITEM_ICONS } from '../gear/items.js';
 import { SVG as GEAR, iconFor } from './weaponicons.js';
 
 // metals: light, middle, dark
@@ -61,6 +62,7 @@ export function insignia(level, small = false) {
 
 // glyphs drawn in a 48 x 48 box, filled with currentColor
 const st = 'fill="none" stroke="currentColor" stroke-width="4"';
+const inner = svg => svg.replace(/^<svg[^>]*>|<\/svg>$/g, '');
 const GLYPHS = {
   kills: '<path fill-rule="evenodd" d="M24 5C13 5 6 12 6 22c0 6 3 10 7 12v6c0 2 1 3 3 3h16c2 0 3-1 3-3v-6c4-2 7-6 7-12C42 12 35 5 24 5ZM16 19a5 5 0 1 1 0 10 5 5 0 0 1 0-10Zm16 0a5 5 0 1 1 0 10 5 5 0 0 1 0-10Zm-8 10 3 6h-6Z"/>',
   hs: `<circle cx="24" cy="24" r="14" ${st}/><circle cx="24" cy="24" r="4.5"/><path d="M24 2v12M24 34v12M2 24h12M34 24h12" ${st}/>`,
@@ -78,6 +80,7 @@ const GLYPHS = {
   gun: '<path d="M4 44V32h10V22h10V12h10V3h10v41Z"/>',
   zombie: '<path fill-rule="evenodd" d="M12 46V31L4 20l5-3 6 7V7h5v13h2V2h5v18h2V5h5v17l4-7 5 2-6 15v14Z"/>',
   frag: `<g transform="translate(-49.5 -9) scale(1.5)">${GEAR.frag}</g>`,
+  sticky: `<g transform="translate(8 2) scale(1.8)">${inner(ITEM_ICONS.sticky)}</g>`, claymore: `<g transform="translate(8 2) scale(1.8)">${inner(ITEM_ICONS.claymore)}</g>`,
   strike: `<circle cx="24" cy="29" r="15" ${st}/><path d="M24 2 31 14H27V31H21V14H17Z"/>`,
 };
 const TIERS = [null, METAL.bronze, METAL.silver, METAL.gold, METAL.ice];

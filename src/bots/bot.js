@@ -1,5 +1,6 @@
 // Bot actor: implements the Actor interface + combat AI (perception, human-like aim, bursts, strafing, cover,
 // hunting) and executes the objective goal given by the team brain (brain.js).
+import { considerGear } from '../gear/bots.js';
 import * as THREE from 'three';
 import { SoldierModel, DIM } from '../soldiers/index.js';
 import { SKILLS } from './skill.js';
@@ -129,10 +130,11 @@ export class Bot {
       return;
     }
     // frag: an enemy dug in behind something, a few seconds after losing sight of him, no teammate around
-    if (!engaged && inv.frag && this.lastKnown && t - this.lastKnownT < 4 && G.teamReady(this.team, 'frag', 5) && Math.random() < 0.35) {
+    const nade = inv.frag ? 'frag' : 'sticky';
+    if (!engaged && inv[nade] && this.lastKnown && t - this.lastKnownT < 4 && G.teamReady(this.team, 'frag', 5) && Math.random() < 0.35) {
       const lk = this.lastKnown, d = Math.hypot(lk.x - this.position.x, lk.z - this.position.z);
       if (d > 11 && d < 28 && !this.ctx.physics.lineOfSight(this.getEyePosition(_a), _b.set(lk.x, (lk.y || 0) + 1.5, lk.z)) &&
-        !this.ctx.actors.some(a => a.alive && friends(this, a) && a.position.distanceTo(lk) < 9) && this.requestThrow('frag', lk)) return;
+        !this.ctx.actors.some(a => a.alive && friends(this, a) && a.position.distanceTo(lk) < 9) && this.requestThrow(nade, lk)) return;
     }
     if (!engaged && inv.flash && this.lastKnown && t - this.lastKnownT < 3 && G.teamReady(this.team, 'flash', 4) && Math.random() < 0.3) {
       const lk = this.lastKnown, d = Math.hypot(lk.x - this.position.x, lk.z - this.position.z);
@@ -304,7 +306,7 @@ export class Bot {
     const locked = !live || (this.frozen && !this.using) || this.using;
     const blind = t < this.blindUntil, plan = this.throwPlan;
     if (plan && (t > plan.expire || !live)) this.throwPlan = null;
-    if (live && !locked && !blind && (this.nadeT -= dt) <= 0) { this.nadeT = rand(0.5, 0.8); this.considerGrenades(engaged, goal); }
+    if (live && !locked && !blind && (this.nadeT -= dt) <= 0) { this.nadeT = rand(0.5, 0.8); this.considerGrenades(engaged, goal); considerGear(ctx, this, engaged); }
     if (!this.using && this.mag < D.mag && this.reloadT < 0 && (this.mag === 0 || (!engaged && this.mag < D.mag / 2 && t - this.targetSeenAt > 2))) this.reloadT = 0;
 
     if (!locked && blind) {
