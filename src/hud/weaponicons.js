@@ -13,6 +13,9 @@ export const SVG = {
   defuser: '<rect x="26" y="10" width="38" height="22" rx="3"/><path d="M34 32v6M56 32v6M38 6h14v4H38z"/>',
   flash: '<rect x="38" y="10" width="14" height="26" rx="4"/><rect x="41" y="5" width="8" height="5"/><path d="M52 12l6-4"/>',
   frag: '<ellipse cx="49" cy="26" rx="10" ry="12"/><rect x="45" y="8" width="8" height="7"/><path d="M53 10h7l3 14-3 1-2-11h-5z"/>',
+  knife: '<path d="M36 17h46c8 0 13 3 16 7-5 3-12 4-20 4H36z"/><rect x="32" y="13" width="4" height="19" rx="1.5"/><path d="M4 18c8-2 18-2 28-1v11c-9 1-18 2-26 1-3-3-4-7-2-11z"/>',
+  throwknife: '<path d="M44 16h30c10 0 17 2 24 5-7 3-14 5-24 5H44z"/><path d="M18 18h27v6H18z"/><path d="M12 14a7 7 0 1 0 .1 0zm0 4a3 3 0 1 1-.1 0z" fill-rule="evenodd"/>',
+  beacon: '<path d="M36 28h28l4 9H32z"/><circle cx="50" cy="15" r="4"/><path d="M48.5 18h3v10h-3z"/><path d="M41 7a12 12 0 0 0 0 16M59 7a12 12 0 0 1 0 16M35 3a19 19 0 0 0 0 24M65 3a19 19 0 0 1 0 24" fill="none" stroke="currentColor" stroke-width="2.6"/>',
   smoke: '<rect x="37" y="9" width="16" height="28" rx="2"/><rect x="41" y="4" width="8" height="5"/><path d="M53 11l6-4"/>',
 };
 export const iconFor = (id, cls = '') => {

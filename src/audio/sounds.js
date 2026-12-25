@@ -334,6 +334,25 @@ function grenadePin(sr, rng) { // pin pulled + spoon spring
   addRing(out, sr, 0.08, [[2350, 1, 0.09], [3720, 0.6, 0.06], [5100, 0.3, 0.04]], 0.18, rng);
   return finish(out, sr, 0.6);
 }
+function slash(sr, rng) { // blade through the air: short, bright, falling
+  const L = N(sr, 0.32), out = new Float32Array(L), n = noise(L, rng);
+  biquad(n, sr, 'bandpass', t => 3800 - 2600 * Math.min(1, t / 0.22), 1.6); envBell(n, sr, 0, 0.06, 0.14); mix(out, n, 1);
+  const c = noise(L, rng); bp(c, sr, 700, 0.8); envBell(c, sr, 0, 0.05, 0.12); mix(out, c, 0.35);
+  return finish(out, sr, 0.6);
+}
+function stab(sr, rng) { // dull hit, then the blade in the cloth
+  const L = N(sr, 0.4), out = new Float32Array(L);
+  thump(out, sr, 0, 110, 0.8, 0.05);
+  mix(out, lp(envExp(noise(L, rng), sr, 0.045, 0.001), sr, 1500), 0.8);
+  const s = noise(L, rng); bp(s, sr, 2600, 1.2); envBell(s, sr, 0.03, 0.03, 0.12); mix(out, s, 0.45);
+  return finish(out, sr, 0.75);
+}
+function knifeStick(sr, rng) { // point into something hard: click and a thin steel ring
+  const L = N(sr, 0.5), out = new Float32Array(L);
+  thump(out, sr, 0, 240, 0.5, 0.015); click(out, sr, rng, 0.002, 3800, 0.9, 0.02);
+  const f = rng.range(2300, 2900); addRing(out, sr, 0.003, [[f, 1, 0.12], [f * 1.73, 0.6, 0.08], [f * 2.9, 0.35, 0.05]], 0.35, rng);
+  return finish(out, sr, 0.65);
+}
 function grenadeThrow(sr, rng) { // arm swing + cloth
   const L = N(sr, 0.4), out = new Float32Array(L);
   const sw = noise(L, rng); biquad(sw, sr, 'bandpass', t => 300 + 1800 * Math.sin(Math.min(1, t / 0.3) * Math.PI), 0.9); envBell(sw, sr, 0, 0.14, 0.2); mix(out, sw, 0.9);
@@ -518,6 +537,9 @@ export function buildSfx(sr) {
     uiClick: [uiClick(sr, rng)],
     pickup: [pickup(sr, rng)],
     grenadePin: v(2, () => grenadePin(sr, rng)),
+    slash: v(3, () => slash(sr, rng)),
+    stab: v(3, () => stab(sr, rng)),
+    knifeStick: v(3, () => knifeStick(sr, rng)),
     grenadeThrow: v(2, () => grenadeThrow(sr, rng)),
     grenadeBounce: v(3, () => grenadeBounce(sr, rng, false)),
     smokeBounce: v(3, () => grenadeBounce(sr, rng, true)),
