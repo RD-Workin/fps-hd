@@ -50,6 +50,29 @@ const { chromium } = require('playwright'), fs = require('fs');
     key('KeyV'); step(12); key('KeyV', false); step(40); off?.(); return { L, alive: f.alive, w, rest: c.grenades.knives.map(k => +(k.pos.distanceTo(f.position)).toFixed(2)), y: c.grenades.knives[0]?.pos.y - f.position.y };
   });
   ok('one hit kills, the knife lies beside the body', !r.alive && r.w === 'throwknife' && r.rest[0] < 3, r); await shot('3_tue');
+  // hit rate, high above the map (nothing in the way): crosshair on the chest, 0 / 15 / 30 cm off to each side
+  r = await ev(() => {
+    const c = __ctx, P = c.player, G = c.grenades, home = P.position.clone(), x = c.bots.list.find(q => q.alive && q.team !== P.team), out = {}, y = 90, dt = 1 / 60;
+    const tick = () => { c.time += dt; G.update(dt); }, put = (px, D, v = 0) => { x.position.set(px, y, -D); x.velocity.set(v, 0, 0); x.model.pose(x.poseState(0)); c.scene.updateMatrixWorld(); x.updateHitboxes(); };
+    const cases = { still: [0, 0, 0], strafing: [4.5, 0, 0], crossing: [0, 3, 0], led: [0, 4.5, 1] }; // speed of the player, of the target; does he aim ahead?
+    for (const n in cases) for (const D of [1.5, 4, 8, 12, 16, 20]) {
+      const [mine, his, lead] = cases[n]; let hits = 0; const off = [-0.3, -0.15, 0, 0.15, 0.3];
+      for (const e of off) {
+        G.reset(); kit(); P.position.set(0, y, 0); P.velocity.set(0, 0, 0); let px = 0, hit = false; put(0, D, his);
+        const h0 = c.combat.applyDamage; c.combat.applyDamage = a => { if (a === x) hit = true; return false; };
+        key('KeyV'); for (let i = 0; i < 20; i++) tick(); key('KeyV', false);
+        const o = P.getEyePosition(V3()), ax = e + (lead ? his * D / G.knifeSpeed : 0), dy = y + 1.2 - o.y; P.yaw = Math.atan2(-ax, D); P.pitch = Math.atan2(dy, Math.hypot(ax, D)); P.velocity.set(mine, 0, 0);
+        for (let i = 0; i < 70 && !hit; i++) { px += his * dt * (G.projectiles.length ? 1 : 0); put(px, D, his); tick(); }
+        c.combat.applyDamage = h0; if (hit) hits++;
+      }
+      (out[n] ||= []).push(hits + '/' + off.length);
+    }
+    G.reset(); kit(); x.position.set(0, -50, 0); P.position.copy(home); P.velocity.set(0, 0, 0); P.pitch = 0; step(3); return out;
+  });
+  console.log('     hits at 1.5, 4, 8, 12, 16, 20 m:', JSON.stringify(r));
+  const sum = (n, k = 6) => r[n].slice(0, k).reduce((a, q) => a + +q[0], 0);
+  ok('the knife goes to the crosshair, still or strafing, up to 20 m', sum('still') === 30 && sum('strafing') === 30, r);
+  ok('a runner is hit, crosshair on him or ahead of him', sum('crossing') >= 28 && sum('led') >= 28, r);
   // beacon
   r = await ev(() => { const c = __ctx; key('KeyT'); step(12); return c.grenades.holding; }); ok('T takes the beacon', r === 'beacon', r); await shot('4_balise_main');
   r = await ev(() => { const c = __ctx; key('KeyT', false); step(12); const k = c.beacons.of(c.player); window.__at = c.player.position.clone(); return { k: !!k, n: c.grenades.inventory(c.player).beacon }; });

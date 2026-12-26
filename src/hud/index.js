@@ -120,7 +120,7 @@ export function createHud(ctx) {
     sbEnd: $('.nv-sb-end'), sbEndMeta: $('.nv-sb-end .meta'), sbEndTb: $('.nv-sb-end .tb'),
     result: $('.nv-result'), statgrid: $('.nv-statgrid'),
     mutes: $$('.nv-mute'), sens: $('[data-set="sens"]'), vol: $('[data-set="vol"]'), quality: $('[data-set="quality"]'), fps: $('[data-set="fps"]'), side: $('[data-set="side"]'), skill: $('[data-set="skill"]'), night: $('[data-set="night"]'), lamp: $('.nv-lamp'), allies: $('[data-set="allies"]'), enemies: $('[data-set="enemies"]'), perfwarn: $('.nv-perfwarn'), preset: $('[data-set="preset"]'), rtime: $('[data-set="rtime"]'), btime: $('[data-set="btime"]'),
-    mode: $('[data-set="mode"]'), map: $('[data-set="map"]'), tscore: $('[data-set="tscore"]'), dscore: $('[data-set="dscore"]'), cformat: $('[data-set="cformat"]'), zprog: $('[data-set="zprog"]'), ccaps: $('[data-set="ccaps"]'), cmin: $('[data-set="cmin"]'), cstep: $('[data-set="cstep"]'), clives: $('[data-set="clives"]'), fbots: $('[data-set="fbots"]'), infN: $('[data-set="infN"]'), infMin: $('[data-set="infMin"]'), fscore: $('[data-set="fscore"]'),
+    mode: $('[data-set="mode"]'), map: $('[data-set="map"]'), tscore: $('[data-set="tscore"]'), dscore: $('[data-set="dscore"]'), cformat: $('[data-set="cformat"]'), zprog: $('[data-set="zprog"]'), ccaps: $('[data-set="ccaps"]'), cmin: $('[data-set="cmin"]'), cstep: $('[data-set="cstep"]'), clives: $('[data-set="clives"]'), fbots: $('[data-set="fbots"]'), infN: $('[data-set="infN"]'), infK: $('[data-set="infK"]'), infMin: $('[data-set="infMin"]'), fscore: $('[data-set="fscore"]'),
     flags: $('.nv-flags'), flagUs: $('.nv-flags .us'), flagThem: $('.nv-flags .them'), deathK: $('.nv-death .k'), deathR: $('.nv-death .r'),
     weather: $('[data-set="weather"]'), rscale: $('[data-set="rscale"]'), fov: $('[data-set="fov"]'), invY: $('[data-set="invY"]'), padSens: $('[data-set="padSens"]'),
     assist: $('[data-set="assist"]'), vib: $('[data-set="vib"]'), music: $('[data-set="music"]'), opts: $('.nv-opts'), padSt: $('.nv-padst'),
@@ -145,6 +145,7 @@ export function createHud(ctx) {
   const mapNow = () => mapFor(settings.mode, settings.map), size = () => (settings[mapNow().teams?.key] || settings);
   const MAXT = () => mapNow().teams?.max ?? 40, MAXF = () => mapNow().ffaMax ?? 39;
   const infN = () => Math.min(MAXF(), size().infN ?? 11); // Infecté: survivors, kept per map like the team sizes
+  const infKMax = () => Math.max(1, Math.min(10, MAXF() + 1 - infN())), infK = () => Math.min(infKMax(), size().infK ?? 1); // infected at the start: what the map still has room for
   let lastSpec = '';
   const tally = new Map(); // actor -> {kills, deaths}  (fallback when actor.stats missing)
   const me = { shots: 0, hits: 0, hs: 0, kills: 0, deaths: 0, roundKills: 0 };
@@ -280,7 +281,7 @@ export function createHud(ctx) {
     const g = ctx.game, auto = { step: Math.round(2 * n / 5 * 10) / 10, lives: Math.max(3, Math.round(9.5 - 0.27 * n)) };
     const rows = [[E.ccaps, settings.ccaps, 1, 7, v => String(v)], [E.cmin, settings.cmin, 3, 20, v => v + ' min'],
       [E.cstep, settings.cstep, 0, 12, v => (v ? `+${v} s` : `Auto +${auto.step} s`)], [E.clives, settings.clives, 0, 15, v => (v ? String(v) : `Auto ${auto.lives}`)]];
-    for (const [el, v, mn, mx, f] of rows) { el.value = v; el.nextElementSibling.value = f(v); el.style.setProperty('--p', ((v - mn) / (mx - mn) * 100) + '%'); }
+    for (const [el, v, mn, mx, f] of rows) { el.value = v; el.nextElementSibling.value = f(v); el.style.setProperty('--p', ((v - mn) / Math.max(1, mx - mn) * 100) + '%'); }
     // Zombies: wave progression
     for (const b of E.zprog.children) b.classList.toggle('on', b.dataset.v === settings.zprog);
     // Mêlée générale
@@ -288,10 +289,10 @@ export function createHud(ctx) {
     E.fbots.max = MAXF(); E.fbots.value = E.fbots.nextElementSibling.value = size().fbots; E.fbots.style.setProperty('--p', ((size().fbots - 1) / (MAXF() - 1) * 100) + '%');
     for (const b of E.fscore.children) b.classList.toggle('on', +b.dataset.v === settings.fscore);
     // Infecté
-    settings.infN = infN(); // for the menu text
-    try { ctx.game?.setInfSettings?.({ survivors: infN(), minutes: settings.infMin }); } catch (e) { console.warn('[hud] inf', e); }
-    E.infN.max = MAXF();
-    for (const [el, v, mn, mx, f] of [[E.infN, infN(), 1, MAXF(), v => v], [E.infMin, settings.infMin, 1, 20, v => v + ' min']]) { el.value = v; el.nextElementSibling.value = f(v); el.style.setProperty('--p', ((v - mn) / (mx - mn) * 100) + '%'); }
+    settings.infN = infN(); settings.infK = infK(); // for the menu text
+    try { ctx.game?.setInfSettings?.({ survivors: infN(), infected: infK(), minutes: settings.infMin }); } catch (e) { console.warn('[hud] inf', e); }
+    E.infN.max = MAXF(); E.infK.max = infKMax();
+    for (const [el, v, mn, mx, f] of [[E.infN, infN(), 1, MAXF(), v => v], [E.infK, infK(), 1, infKMax(), v => v], [E.infMin, settings.infMin, 1, 20, v => v + ' min']]) { el.value = v; el.nextElementSibling.value = f(v); el.style.setProperty('--p', ((v - mn) / (mx - mn) * 100) + '%'); }
     // Compétitif: format · Match à mort: target score
     try { ctx.game?.setCompFormat?.(settings.cformat); } catch (e) { console.warn('[hud] comp', e); }
     for (const b of E.cformat.children) b.classList.toggle('on', +b.dataset.v === settings.cformat);
@@ -356,8 +357,9 @@ export function createHud(ctx) {
   }
   E.fbots.addEventListener('input', () => { size().fbots = +E.fbots.value; save(settings); E.fbots.nextElementSibling.value = E.fbots.value; });
   E.infN.addEventListener('input', () => { size().infN = settings.infN = +E.infN.value; save(settings); E.infN.nextElementSibling.value = E.infN.value; });
+  E.infK.addEventListener('input', () => { size().infK = settings.infK = +E.infK.value; save(settings); E.infK.nextElementSibling.value = E.infK.value; });
   E.infMin.addEventListener('input', () => { settings.infMin = +E.infMin.value; save(settings); applyMode(); });
-  for (const k of ['infN', 'infMin']) E[k].addEventListener('change', () => { applyMode(); if (ctx.game?.started) systemToast('Réglage appliqué à la prochaine partie'); });
+  for (const k of ['infN', 'infK', 'infMin']) E[k].addEventListener('change', () => { applyMode(); if (ctx.game?.started) systemToast('Réglage appliqué à la prochaine partie'); });
   E.fbots.addEventListener('change', applyMode); // rebuilds the roster: once, when the slider is released
   for (const b of E.mutes) b.addEventListener('click', () => { ctx.audio?.toggleMute?.(); reflectAudio(); });
   ev.on('audio:muted', ({ muted } = {}) => { reflectAudio(); if (!ctx.paused) systemToast(muted ? 'Son coupé' : 'Son activé', muted ? 'warn' : ''); });
@@ -604,9 +606,7 @@ export function createHud(ctx) {
     if (mode === 'dom') { banner('gold', 'DOMINATION', `PREMIER À ${g.scoreToWin}`, 'Restez dans les zones <b>A</b>, <b>B</b> et <b>C</b> pour les prendre · <b>1</b> point par seconde et par zone', 3.4); return; }
     if (mode === 'gun') { banner('gold', 'COURSE AUX ARMES', `${g.scoreToWin} ARMES À FINIR`, `<b>${(ctx.actors || []).length}</b> joueurs, chacun pour soi · une élimination = l'arme suivante`, 3); return; }
     if (mode === 'inf') {
-      const gun = esc(ARSENAL[g.gun]?.name || ''), min = settings.infMin;
-      if (atk) banner('gold', 'INFECTÉ', 'SURVIVEZ', `Tenez <b>${min} min</b> · tous les survivants ont l'arme <b>${gun}</b> · un infecté parmi vous`, 3.4);
-      else banner('alert', 'INFECTÉ', 'VOUS ÊTES LE PREMIER INFECTÉ', `Vous gardez l'arme <b>${gun}</b> jusqu'à votre première victime, ensuite le couteau`, 3.8);
+      banner('gold', 'INFECTÉ', `${g.settings.infected > 1 ? g.settings.infected + ' INFECTÉS' : 'UN INFECTÉ'} DANS ${g.rules.PICK} S`, `Trouvez des alliés, puis tenez <b>${settings.infMin} min</b> · tout le monde a l'arme <b>${esc(ARSENAL[g.gun]?.name || '')}</b>`, 4);
       return;
     }
     if (mode === 'tdm') { const n = t => (ctx.actors || []).filter(a => isAlly(a) === t).length; banner('gold', 'MATCH À MORT PAR ÉQUIPE', `PREMIER À ${g.scoreToWin}`, `<b>${n(true)}</b> contre <b>${n(false)}</b> · <b>${g.rules.KILL}</b> points par élimination`, 3); return; }
@@ -622,6 +622,11 @@ export function createHud(ctx) {
         return atk ? `Posez la charge sur le site ${l ? l + ' ou ' : ''}${last}` : `Protégez ${l ? 'les sites ' + l + ' et ' : 'le site '}${last}`; })() + mp, 2.8);
   });
   // ---------------------------------------------------------------- infecté
+  ev.on('inf:first', ({ actor, count = 1 } = {}) => {
+    if (actor?.isPlayer) banner('alert', 'PREMIER INFECTÉ', 'VOUS ÊTES INFECTÉ', `Vous gardez votre arme jusqu'à votre première victime, ensuite le couteau · <b>${esc(keyL('KeyV'))}</b> : lancer un couteau`, 3.8, true);
+    else if (!watching()) banner('alert', count > 1 ? 'PREMIERS INFECTÉS' : 'PREMIER INFECTÉ', count > 1 ? `${count} INFECTÉS` : esc(actor?.name || '').toUpperCase(), `Survivez <b>${settings.infMin} min</b>`, 2.8, true);
+  });
+  ev.on('inf:bonus', ({ points } = {}) => { if (!watching()) showPoints(points, 'SURVIVANT'); });
   ev.on('inf:turned', ({ actor } = {}) => { if (actor?.isPlayer) banner('alert', 'INFECTÉ', 'VOUS ÊTES INFECTÉ', `Clic : couteau · <b>${esc(keyL('KeyV'))}</b> : lancer un couteau · <b>${esc(keyL('KeyG'))}</b> : balise de retour`, 3.4, true); });
   ev.on('inf:knife', ({ actor } = {}) => { if (actor?.isPlayer) banner('alert', 'PREMIÈRE VICTIME', 'COUTEAU SEULEMENT', `Clic : couteau · <b>${esc(keyL('KeyV'))}</b> : lancer un couteau · <b>${esc(keyL('KeyG'))}</b> : balise de retour`, 3.4, true); });
   ev.on('inf:last', ({ actor } = {}) => {
@@ -846,7 +851,8 @@ export function createHud(ctx) {
     scoreBar(E.us, sick ? 'INFECTÉS' : 'SURVIVANTS', S.us, n); scoreBar(E.them, sick ? 'SURVIVANTS' : 'INFECTÉS', S.them, n);
     if (aliveSig !== 'i') { aliveSig = 'i'; for (const el of [E.us, E.them]) el.querySelector('.nv-alive').innerHTML = ''; }
     scoreClock(g, 'INFECTÉ', g.last ? 'DERNIER SURVIVANT' : watching() ? 'TEMPS RESTANT' : sick ? 'ÉLIMINEZ-LES TOUS' : 'TENEZ BON');
-    if (g.phase !== 'freeze') { text(E.tm, fmtTime(g.roundTimeLeft)); cls(E.tm, 'low', g.phase === 'live' && g.roundTimeLeft < 30); }
+    if (g.phase === 'live' && !g.first) { text(E.tm, String(Math.ceil(g.pickLeft))); cls(E.tm, 'low', g.pickLeft < 4); text(E.ph, 'AVANT L\'INFECTION'); }
+    else if (g.phase !== 'freeze') { text(E.tm, fmtTime(g.roundTimeLeft)); cls(E.tm, 'low', g.phase === 'live' && g.roundTimeLeft < 30); }
   }
 
   // CTF: state of both flags + lives left per team, under the score
