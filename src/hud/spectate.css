@@ -16,6 +16,13 @@
 .nv-spect .st .rl { color: var(--gold); } .nv-spect .st svg, .nv-spect .st .wpn-ico { width: 42px; height: 16px; color: #fff; }
 .nv-spect dl { display: grid; grid-template-columns: 62px 1fr; gap: 3px 10px; margin: 8px 0 0; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, .18); font-size: 16px; line-height: 1.25; }
 .nv-spect dt { color: #a9b9c5; } .nv-spect dd { margin: 0; color: #fff; font-weight: 600; }
+/* broadcast view (director.js) */
+.nv-spect .cine { position: absolute; left: 50%; bottom: 54px; transform: translateX(-50%); min-width: 400px; padding: 9px 20px 10px; background: rgba(6, 12, 20, .8); display: none; }
+.nv-spect .cine.on { display: block; }
+.nv-spect .cine .why { position: absolute; left: 0; bottom: 100%; padding: 3px 14px 4px 20px; background: var(--gold); color: #1a1205; font-size: 18px; font-weight: 700; white-space: nowrap; text-shadow: none; }
+.nv-spect .cine .who { display: flex; align-items: baseline; justify-content: space-between; gap: 24px; } .nv-spect .cine .who b { font-size: 32px; font-weight: 800; line-height: 1.1; } .nv-spect .cine .who span { font-size: 17px; color: #cfdbe4; }
+.nv-spect .cine .st { gap: 24px; font-size: 17px; }
+.nv-spect .keys { transition: opacity .5s; } .nv-spect .keys.hush { opacity: 0; }
 .nv-spect .list { position: absolute; right: 20px; top: 190px; width: 270px; padding: 10px 0; background: rgba(6, 12, 20, .88); display: none; }
 .nv-spect .list.on { display: block; }
 .nv-spect .list .h { display: flex; justify-content: space-between; padding: 0 14px 6px; font-size: 16px; font-weight: 700; }
