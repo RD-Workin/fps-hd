@@ -8,6 +8,7 @@ import { createWorld } from './world/index.js';
 import { createWeapon } from './weapon/index.js';
 import { createBots } from './bots/index.js';
 import { createGame } from './game/index.js';
+import { createSpectator } from './spectator/index.js';
 import { createStreaks } from './game/streaks.js';
 import { createCareer } from './career/index.js';
 import { createHud } from './hud/index.js';
@@ -60,6 +61,7 @@ ctx.world = createWorld(ctx);     // map, lights, sky, post-processing, collider
 ctx.worldChunks = chunkStatics(scene, { bounds: ctx.world.bounds, noAO: ctx.world.noAO, ...ctx.world.chunks }); // perf: map-wide static meshes split into 96 m tiles so frustum culling works (core/chunks.js)
 ctx.weapon = createWeapon(ctx);   // viewmodel, shooting, recoil, reload, effects
 ctx.bots = createBots(ctx);       // AI actors
+ctx.spectator = createSpectator(ctx); // match between bots only: free camera or one bot followed
 ctx.game = createGame(ctx);       // Search & Destroy rules
 createStreaks(ctx);               // kill streak rewards: ctx.streaks, ctx.drone, ctx.supply, ctx.strike, ctx.nuke
 ctx.gear = createPlaced(ctx);     // Claymores and detectors laid on the ground
@@ -69,7 +71,7 @@ ctx.audio = createAudio(ctx);     // Web Audio: weapon, steps, bomb, UI (mute: M
 ctx.career = createCareer(ctx);   // profiles, XP and levels, combat statistics (after the game: reads its results)
 ctx.hud = createHud(ctx);         // DOM HUD, minimap, hitmarkers, menus
 
-ctx.refreshActors = () => { ctx.actors = [ctx.player, ...ctx.bots.list]; };
+ctx.refreshActors = () => { ctx.actors = ctx.spectator.on ? [...ctx.bots.list] : [ctx.player, ...ctx.bots.list]; };
 ctx.refreshActors();
 ctx.game.init?.();
 window.__ctx = ctx; window.__THREE = THREE; // debug
@@ -149,9 +151,10 @@ function frame() {
   if (ctx.loading) return;
   ctx.gamepad.update(dt);
   // fast-forward (hud/fastforward.js): while the player is dead, holding X runs the simulation FF_STEPS times per frame
-  const steps = !ctx.paused && ctx.fastForward?.active ? ctx.fastForward.steps : 1;
+  // spectator: the match can be frozen while the camera moves
+  const steps = !ctx.paused && ctx.fastForward?.active ? ctx.fastForward.steps : 1, still = ctx.spectator.on && ctx.spectator.frozen, simDt = still ? 0 : dt;
   for (let i = 0; i < steps; i++) {
-    if (!ctx.paused) {
+    if (!ctx.paused && !still) {
       ctx.time += dt;
       ctx.player.update(dt);
       const tb = performance.now(); ctx.bots.update(dt); var botsMs = performance.now() - tb;
@@ -162,10 +165,11 @@ function frame() {
     }
     if (i < steps - 1) { ctx.grenades.update(dt); ctx.beacons.update(dt); ctx.effects?.update?.(dt); }
   }
+  ctx.spectator.update(dt);
   ctx.world.update?.(dt);
-  ctx.grenades.update(dt);
-  ctx.beacons.update(ctx.paused ? 0 : dt);
-  ctx.effects?.update?.(dt);
+  ctx.grenades.update(simDt);
+  ctx.beacons.update(ctx.paused ? 0 : simDt);
+  ctx.effects?.update?.(simDt);
   ctx.audio.update?.(dt);
   ctx.hud.update(dt);
   ctx.input.endFrame();

@@ -42,6 +42,7 @@ export function createZonesHud(ctx, root, { toast, points }) {
   }
   function order(z) {
     if (z.contested) return 'DISPUTÉE';
+    if (ctx.spectator?.on) return '';
     if (z.owner === mine()) return z.pull ? 'DÉFENDRE' : '';
     return 'PRENDRE';
   }

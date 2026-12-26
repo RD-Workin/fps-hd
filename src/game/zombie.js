@@ -5,6 +5,7 @@
 import { armHorde } from '../bots/arms.js';
 import * as THREE from 'three';
 import { createHorde } from '../zombies/index.js';
+import { seat } from '../core/teams.js';
 
 export const ZRULES = {
   FREEZE: 4,          // weapon choice at the start
@@ -89,7 +90,7 @@ export function createZombieMode(ctx, game, { names }) {
   }
   Z.init = () => {
     attach();
-    const roster = names.slice(0, Z.allies).map(name => ({ name, team: 'ATK', ally: true }));
+    const roster = names.slice(0, Z.allies + seat(ctx)).map(name => ({ name, team: 'ATK', ally: true }));
     ctx.player.team = 'ATK';
     ctx.bots?.setup?.(roster);
     ctx.refreshActors?.();
@@ -292,7 +293,7 @@ export function createZombieMode(ctx, game, { names }) {
     const PL = horde().layerOf(P.x, P.z, P.y);
     if (lastP) { const v = (hd(P, lastP) + Math.abs(P.y - lastP.y)) / Math.max(0.05, dt); still = v < 1.2 ? still + dt : 0; }
     lastP = { x: P.x, z: P.z, y: P.y };
-    const away = !Z.anchor || hd(P, Z.anchor.ref) > 10 || Z.anchor.pl !== PL; // moved off, or went up / down a floor
+    const away = !Z.anchor || !ctx.spectator?.on && (hd(P, Z.anchor.ref) > 10 || Z.anchor.pl !== PL); // moved off, or went up / down a floor (nobody to follow in spectator mode: they stay)
     if (away && (still > 0.9 || !Z.anchor)) Z.anchor = computeAnchor(P, PL, list.length);
     const A = Z.anchor; if (!A) return;
     const follow = p?.alive && (hd(P, A.ref) > 10 || (A.pl !== PL && still <= 0.9));

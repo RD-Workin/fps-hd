@@ -6,6 +6,7 @@
 import { armSolo } from '../bots/arms.js';
 import { createRespawnRules } from './respawn.js';
 import { createQuietSpawns } from './quietSpawns.js';
+import { seat } from '../core/teams.js';
 
 export const FFA_RULES = { FREEZE: 4, RESPAWN: 4, BOTS: 11, MAX_BOTS: 39, KILL: 100, SCORE: 2000, MIN_SCORE: 500, MAX_SCORE: 20000 };
 
@@ -47,8 +48,9 @@ export function createFfa(ctx, sd, options = {}, V = {}) {
     scoreOf(a) { return Math.min(this.scoreToWin, (a?.stats?.kills || 0) * R.KILL); }, // capped: one grenade can kill several at the finish
     standings() { return this.phase === 'over' ? this.ranking : rank(); },
     placeOf(a) { return this.standings().indexOf(a) + 1 || null; }, // 1 = first
-    get rival() { return this.standings().find(a => a !== ctx.player) || null; }, // best of the others
-    get score() { return { us: this.scoreOf(ctx.player), them: this.scoreOf(this.rival) }; },
+    get lead() { return ctx.spectator?.on ? this.standings()[0] || null : ctx.player; }, // whose score is `us`: the player, or the first one when he only watches
+    get rival() { const me = this.lead; return this.standings().find(a => a !== me) || null; }, // best of the others
+    get score() { return { us: this.scoreOf(this.lead), them: this.scoreOf(this.rival) }; },
 
     enter() { world().setObjectives?.('AB'); sd.phase = 'menu'; this.init(); },
     leave() {
@@ -58,7 +60,7 @@ export function createFfa(ctx, sd, options = {}, V = {}) {
       this.started = false; this.phase = 'menu';
     },
     init() {
-      const names = shuffle([...ENEMY_POOL]).slice(0, this.settings.bots);
+      const names = shuffle([...ENEMY_POOL]).slice(0, this.settings.bots + seat(ctx));
       ctx.player.team = 'ATK';
       ctx.bots?.setup?.(names.map(name => ({ name, team: 'DEF', ally: false })));
       ctx.refreshActors?.();
@@ -72,7 +74,7 @@ export function createFfa(ctx, sd, options = {}, V = {}) {
     start() {
       if (this.started) return;
       this.started = true; sd.phase = 'off'; // stops the S&D menu camera orbit
-      if ((ctx.bots?.list?.length ?? 0) !== this.settings.bots) this.init();
+      if ((ctx.bots?.list?.length ?? 0) !== this.settings.bots + seat(ctx)) this.init();
       this.winner = null; this.ranking = []; this.lastResult = null; this.history = [];
       spots.reset();
       this.elapsed = 0; this.scoreToWin = this.settings.score;
@@ -148,7 +150,7 @@ export function createFfa(ctx, sd, options = {}, V = {}) {
   }
   function finish(reason = 'Score atteint') {
     game.ranking = rank();
-    const winner = game.winner, p = ctx.player, weWon = winner === p;
+    const winner = game.winner, p = ctx.spectator?.on ? winner : ctx.player, weWon = winner === p;
     game.phase = 'over'; game.phaseTimeLeft = 0;
     game.ranking.forEach((a, i) => { a.frozen = true; if (a.ffa) { a.ffa.respawnAt = null; a.ffa.place = i + 1; } });
     winner.stats.mvps = (winner.stats.mvps || 0) + 1;

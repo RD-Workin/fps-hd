@@ -178,7 +178,7 @@ export function createMinimap(ctx, canvas, zoneEl) {
     const now = ctx.time || 0, last = ctx.game?.revealed?.(ctx.game.last) ? ctx.game.last : null; // Infecté: the last survivor, seen by the infected
     const actors = ctx.actors || [];
     // enemies: while recently firing, or all of them while the recon drone flies (out of range = small dot on the rim)
-    const drone = !!ctx.drone?.active;
+    const drone = !!ctx.drone?.active || !!ctx.spectator?.on; // spectator: everybody
     for (const a of actors) {
       if (a === v || a === p || a.team === p.team || !a.alive) continue;
       const since = now - (a.lastShotTime ?? -1e9);
@@ -236,9 +236,9 @@ export function createMinimap(ctx, canvas, zoneEl) {
     const bomb = ctx.game?.bomb;
     if (bomb) {
       let pos = null;
-      if ((bomb.state === 'dropped' && (!bomb.opening || p.team === 'ATK') || bomb.state === 'planted') && bomb.position) pos = bomb.position;
+      if ((bomb.state === 'dropped' && (!bomb.opening || p.team === 'ATK' || ctx.spectator?.on) || bomb.state === 'planted') && bomb.position) pos = bomb.position;
       else if (bomb.state === 'planted' && bomb.site) pos = ctx.world?.bombSites?.find(s => s.name === bomb.site)?.center;
-      else if (bomb.state === 'carried' && bomb.carrier && bomb.carrier !== p && bomb.carrier.team === p.team) pos = bomb.carrier.position;
+      else if (bomb.state === 'carried' && bomb.carrier && bomb.carrier !== p && (bomb.carrier.team === p.team || ctx.spectator?.on)) pos = bomb.carrier.position;
       if (pos) {
         toMini(pos.x, pos.z, pt);
         const dx = pt.x - C, dy = pt.y - C, d = Math.hypot(dx, dy), lim = R - 10;

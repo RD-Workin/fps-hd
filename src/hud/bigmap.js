@@ -2,6 +2,7 @@
 // fitted in a panel at the minimap's place. Static layer (walls, props, floor) is rendered
 // once per collider set into an offscreen canvas; the dynamic layer (sites, allies, bomb, smokes, flags, enemies heard
 // firing) is redrawn at ~20 Hz while the map is open. Only what the player's team knows is shown.
+import { modeName } from './menu.js';
 import { viewActor } from './viewactor.js';
 import { drawZone } from './zones.js';
 import { drawBeacon } from './minimap.js';
@@ -66,7 +67,7 @@ export function createBigMap(ctx, root) {
   let X = x => x, Y = z => z, scale = 1; // world -> panel px, set by draw()
   function draw() {
     const p = ctx.player; if (!p || !off) return;
-    const v = viewActor(ctx), me = v === p ? 'Vous' : v.name || 'Joueur observé'; // arrow: the player, or the actor he spectates once dead
+    const v = viewActor(ctx), me = v === p ? (ctx.spectator?.on ? 'Caméra' : 'Vous') : v.name || 'Joueur observé'; // arrow: the player, or the actor he spectates once dead
     if (meEl.textContent !== me) meEl.textContent = me;
     if (cv.width !== Math.round(cv.getBoundingClientRect().width * dpr)) resize();
     const bw = bb.maxX - bb.minX, bh = bb.maxZ - bb.minZ, k = Math.min(W / bw, H / bh);
@@ -112,7 +113,7 @@ export function createBigMap(ctx, root) {
     }
     const now = ctx.time || 0, actors = ctx.actors || [];
     // enemies heard firing in the last 3 s, or all of them while the recon drone flies
-    const drone = !!ctx.drone?.active;
+    const drone = !!ctx.drone?.active || !!ctx.spectator?.on; // spectator: everybody
     for (const a of actors) {
       if (a === v || a === p || a.team === p.team || !a.alive) continue;
       const last = !!ctx.game?.revealed?.(a), scan = drone || !!ctx.gear?.seen(a), since = now - (a.lastShotTime ?? -1e9); if (!scan && !last && (since < 0 || since > 3)) continue;
@@ -141,9 +142,9 @@ export function createBigMap(ctx, root) {
     const bomb = ctx.game?.bomb;
     if (bomb && !['ctf', 'zombie', 'ffa', 'gun', 'tdm', 'dom', 'inf'].includes(ctx.game?.mode)) {
       let pos = null;
-      if ((bomb.state === 'dropped' && (!bomb.opening || p.team === 'ATK') || bomb.state === 'planted') && bomb.position) pos = bomb.position;
+      if ((bomb.state === 'dropped' && (!bomb.opening || p.team === 'ATK' || ctx.spectator?.on) || bomb.state === 'planted') && bomb.position) pos = bomb.position;
       else if (bomb.state === 'planted' && bomb.site) pos = ctx.world?.bombSites?.find(s => s.name === bomb.site)?.center;
-      else if (bomb.state === 'carried' && bomb.carrier && bomb.carrier.team === p.team) pos = bomb.carrier.position;
+      else if (bomb.state === 'carried' && bomb.carrier && (bomb.carrier.team === p.team || ctx.spectator?.on)) pos = bomb.carrier.position;
       if (pos) {
         const x = X(pos.x) + (bomb.state === 'carried' ? 9 : 0), y = Y(pos.z) - (bomb.state === 'carried' ? 9 : 0), planted = bomb.state === 'planted';
         if (planted) { const q = 0.5 + 0.5 * Math.sin(performance.now() / 120); g.fillStyle = `rgba(255, 40, 60, ${0.25 + 0.3 * q})`; g.beginPath(); g.arc(x, y, 12 + 5 * q, 0, Math.PI * 2); g.fill(); }
@@ -187,6 +188,7 @@ export function createBigMap(ctx, root) {
   function objectiveText() {
     if (ctx.strike?.aiming) return ctx.input?.padLocked ? 'Frappe de mortier · stick droit : viser · RT : tirer · LT : annuler' : 'Frappe de mortier · souris : viser · clic gauche : tirer · clic droit : annuler';
     const p = ctx.player, mode = ctx.game?.mode;
+    if (ctx.spectator?.on) return `Spectateur — ${modeName(mode)}`;
     if (mode === 'ctf') return 'Capture du drapeau';
     if (mode === 'zombie') return 'Survie';
     if (mode === 'ffa') return 'Mêlée générale — chacun pour soi';

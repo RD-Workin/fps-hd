@@ -346,7 +346,7 @@ export function createAudio(ctx) {
       let cut = 20000;
       if (ctx.paused && g?.started) cut = 900;
       if (p?.alive && p.health < 30) cut = Math.min(cut, 1500 + p.health * 40);
-      if (deathMuffle) cut = Math.min(cut, 500);
+      if (deathMuffle && !ctx.spectator?.on) cut = Math.min(cut, 500);
       if (blastMuffle) cut = Math.min(cut, 600 + (1 - blastMuffle) * 8000);
       if (flashMuffle) cut = Math.min(cut, 450 + Math.pow(1 - flashMuffle, 2) * 9000);
       if (Math.abs(cut - lastCut) / lastCut > 0.04) { buses.muffle.frequency.setTargetAtTime(cut, now, 0.12); lastCut = cut; }

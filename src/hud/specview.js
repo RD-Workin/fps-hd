@@ -59,17 +59,17 @@ export function createSpecView(ctx, hudRoot, { esc, ICONS }) {
     get active() { return !!cur; },
     get target() { return cur; },
     get mode() { return mode; },
-    update(dt, { killcam = false } = {}) {
+    update(dt, { killcam = false, view = null } = {}) { // view: imposed by the spectator mode, which has its own keys
       if (ctx.paused) return; // camera keeps its last frame
       const p = ctx.player, input = ctx.input;
       const aim = !!input?.aimDown, aimPressed = aim && !aimHeld; aimHeld = aim;
       const a = p && !p.alive ? p.spectating : null;
-      if ((toggle || aimPressed) && a && !killcam) {
+      if ((toggle || aimPressed) && a && !killcam && !view) {
         mode = mode === 'fps' ? 'tps' : 'fps';
         try { localStorage.setItem(STORE, mode); } catch { /* storage blocked */ }
       }
       toggle = false;
-      const on = !!a && a.alive && mode === 'fps' && !killcam && ctx.game?.phase !== 'over';
+      const on = !!a && a.alive && (view || mode) === 'fps' && !killcam && ctx.game?.phase !== 'over';
       if (!on) { release(); return; }
       if (a !== cur) { release(); acquire(a); }
       const wid = rig.widOf(a);

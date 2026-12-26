@@ -338,6 +338,7 @@ export class Bot {
       this.useProgress = game.actorUse?.(this, dt) ?? 0; this.using = this.useProgress > 0;
     } else { this.using = false; this.useProgress = 0; }
 
+    this.act = this.using ? 'use' : 'wait'; // what he is doing, for the spectator (spectator/describe.js)
     const locked = !live || (this.frozen && !this.using) || this.using;
     const blind = t < this.blindUntil, plan = this.throwPlan;
     if (plan && (t > plan.expire || !live)) this.throwPlan = null;
@@ -345,6 +346,7 @@ export class Bot {
     if (!this.using && !this.melee && this.mag < D.mag && this.reloadT < 0 && (this.mag === 0 || (!engaged && this.mag < D.mag / 2 && t - this.targetSeenAt > 2))) this.reloadT = 0;
 
     if (!locked && blind) {
+      this.act = 'blind';
       // flashed: back away from the last threat, crouched, firing blind at where it was
       const lk = this.lastKnown;
       if (lk) {
@@ -355,13 +357,14 @@ export class Bot {
       }
       crouch = this.blindAmt > 0.5;
     } else if (!locked && t < this.fleeUntil && this.fleeTo) {
-      dest = this.fleeTo; speed = D.run; if (engaged) faceMove = false;
+      this.act = 'flee'; dest = this.fleeTo; speed = D.run; if (engaged) faceMove = false;
     } else if (!locked && this.melee) {
-      const c = this.chase(t); dest = c.dest; look = c.look; faceMove = !look; speed = INF_RUN; weave = c.weave;
+      this.act = 'chase'; const c = this.chase(t); dest = c.dest; look = c.look; faceMove = !look; speed = INF_RUN; weave = c.weave;
     } else if (!locked && this.throwPlan) {
-      dest = null; faceMove = false; // stand and throw
+      this.act = 'throw'; dest = null; faceMove = false; // stand and throw
     } else if (!locked) {
       if (engaged) {
+        this.act = 'fight';
         const tp = this.target.position, dist = tp.distanceTo(this.position), reach = ctx.world?.nav?.reach ?? 1; // small map: the same moves, closer
         look = tp;
         const needCover = (this.health < S.coverHp || (S.coverOnReload && this.reloadT >= 0)) && !goal?.noCover;
@@ -373,8 +376,8 @@ export class Bot {
         const full = !pushing && !needCover && goal && dist > (goal.spread ? 16 : 30 * reach) && this.weapon !== 'sniper' && this.crowdedSpot(t) && Math.hypot(goal.x - this.position.x, goal.z - this.position.z) > (goal.tol ?? 1) + 1;
         if (full) { dest = goal; speed = D.tac; faceMove = false; }
         const back = !pushing && this.target.melee && dist < 11 ? this.backOff(tp) : null; // a knife is coming: give ground while firing
-        if (back) { dest = back; speed = D.run; faceMove = false; } else if (pushing || full) { /* keep moving */ } else if (needCover && this.cover) {
-          dest = this.cover; speed = D.run; faceMove = false;
+        if (back) { this.act = 'back'; dest = back; speed = D.run; faceMove = false; } else if (pushing || full) { /* keep moving */ } else if (needCover && this.cover) {
+          this.act = 'dive'; dest = this.cover; speed = D.run; faceMove = false;
           if (Math.hypot(this.cover.x - this.position.x, this.cover.z - this.position.z) < 0.6) { dest = null; crouch = true; this.coverUntil = Math.min(this.coverUntil, t + 0.8); } // still seen there: another one
         } else {
           // strafe (A-D) with random switching, crouch-spray at range
@@ -390,29 +393,33 @@ export class Bot {
           }
         }
       } else if (this.lastKnown && t < this.pushUntil) {
+        this.act = 'push';
         // our flash just popped: rush the flashed spot
         dest = this.lastKnown; speed = D.run; look = this.lastKnown; faceMove = false;
         if (this.lastKnown.distanceTo(this.position) < 1.5) this.pushUntil = 0;
       } else if (this.trade && t < this.trade.until && this.trade.who.alive && this.reloadT < 0 && !goal?.noHunt) {
+        this.act = 'trade';
         // a team-mate has just fallen (roles.js): straight at his killer, weapon on the spot he fired from
         const k = this.trade, d = Math.hypot(k.x - this.position.x, k.z - this.position.z);
         dest = k; speed = d > 9 ? D.run : D.tac; look = k; faceMove = false;
         if (d < 1.5) this.trade = null;
       } else if (this.holdsCover(goal, S, t)) {
+        this.act = 'cover';
         // out of sight, reloading or hurt: stay down behind the cover, weapon on the spot the enemy will come from
         const c = this.cover, d = Math.hypot(c.x - this.position.x, c.z - this.position.z);
         if (d > 0.6) { dest = c; speed = D.run; } else crouch = true;
         if (this.lastKnown) { look = this.lastKnown; faceMove = false; }
       } else if (this.target && this.lastKnown && t - this.lastKnownT < S.hunt && !goal?.noHunt && this.lastKnown.distanceTo(goal?.anchor || this.position) < (goal?.huntRange ?? 25)) {
         // hunt: pre-aim and walk to the last known position
-        const side = this.flankSpot(S);
+        const side = this.flankSpot(S); this.act = side ? 'flank' : 'hunt';
         dest = side || this.lastKnown; speed = side ? D.tac : D.walk; look = this.lastKnown; faceMove = false;
         if (this.lastKnown.distanceTo(this.position) < 1.5) { this.target = null; }
       } else if (goal) {
+        this.act = 'go';
         if (!(goal.use && this.inUseRange(goal))) { dest = goal; speed = goal.speed === 'walk' ? D.walk : goal.speed === 'tac' ? D.tac : goal.speed === 'sprint' && t - this.alertT > 3 ? D.sprint : D.run; }
         if (goal.watch) { look = goal.watch; faceMove = false; } // fire-team sector: weapon up toward it while moving
         const arrived = Math.hypot(goal.x - this.position.x, goal.z - this.position.z) < (goal.tol ?? 1.0) && (goal.y == null || Math.abs(goal.y - this.position.y) < 1.5); // storeys: same xz, other floor
-        if (arrived) { dest = null; crouch = !!goal.crouch; if (goal.look) { look = goal.look; faceMove = false; } }
+        if (arrived) { this.act = 'hold'; dest = null; crouch = !!goal.crouch; if (goal.look) { look = goal.look; faceMove = false; } }
         if (!arrived && goal.look && Math.hypot(goal.x - this.position.x, goal.z - this.position.z) < 6) { look = goal.look; faceMove = false; }
         if (t - this.alertT < 3 && this.lastKnown) { look = this.lastKnown; faceMove = false; }
       }

@@ -37,7 +37,7 @@ export function createNukeHud(ctx, root) {
       const mine = a.isPlayer || friends(a, ctx.player), left = Math.ceil(ctx.nuke.timeLeft), s = `${mine}${a.name}${left}`;
       if (s === sig) return; sig = s;
       box.classList.toggle('foe', !mine);
-      who.textContent = a.isPlayer ? 'VOTRE NUKE' : mine ? `NUKE ALLIÉE · ${a.name}` : `NUKE ENNEMIE · ${a.name}`; num.textContent = left;
+      who.textContent = ctx.spectator?.on ? `NUKE · ${a.name}` : a.isPlayer ? 'VOTRE NUKE' : mine ? `NUKE ALLIÉE · ${a.name}` : `NUKE ENNEMIE · ${a.name}`; num.textContent = left;
       num.animate([{ transform: 'scale(1.35)' }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
     },
   };

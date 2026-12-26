@@ -83,6 +83,7 @@ export class Player {
   addRecoil(pitch, yaw) { this.recoilPitch += pitch; this.recoilYaw += yaw; }
   update(dt) {
     const { input, physics, camera } = this.ctx;
+    if (this.ctx.spectator?.on) return; // not in the match: the camera is spectator/index.js's
     if (this.alive) {
       const sens = input.sensitivity * (this.ctx.weapon?.sensScale ?? (1 - 0.3 * (this.ctx.weapon?.adsK || 0))); // ADS x0.7, sniper scope x0.24
       if (!this.ctx.shop?.open && !this.ctx.strike?.aiming) { // buy menu or strike map open: the mouse drives its cursor

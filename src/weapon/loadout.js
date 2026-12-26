@@ -99,7 +99,7 @@ export function createLoadout(ctx, defs, weapon, onPick) {
     get primary() { return classes[index].primary; },
     setPrimary(id) { if (PRIMARIES.includes(id)) api.edit(index, { primary: id }); },
     update() {
-      const g = ctx.game, p = ctx.player, play = !!g?.started && !ctx.paused && api.on;
+      const g = ctx.game, p = ctx.player, play = !!g?.started && !ctx.paused && api.on && !ctx.spectator?.on;
       const life = g?.mode === 'ctf' ? p.ctf : null; // the only one with a limited number of lives
       const wait = play && !p.alive && g.phase === 'live' && g.mode !== 'sd' && !life?.out; // modes with respawns
       const want = wait || (play && p.alive && g.phase === 'freeze');
