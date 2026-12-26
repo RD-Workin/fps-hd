@@ -16,12 +16,13 @@ export function createSpectate(ctx, root, h) {
   const cv = document.createElement('canvas'); cv.className = 'nv-spo'; game.prepend(cv);
   const g = cv.getContext('2d');
   const el = document.createElement('div'); el.className = 'nv-spect nv-shadow';
-  el.innerHTML = '<i class="dot"></i><div class="still">PARTIE FIGÉE</div><div class="bot"></div><div class="list"></div><div class="keys"></div>';
+  el.innerHTML = '<i class="dot"></i><div class="still">PARTIE FIGÉE</div><div class="bot"></div><div class="cine"></div><div class="list"></div><div class="keys"></div>';
   game.insertBefore(el, game.querySelector('.nv-sb'));
-  const $ = s => el.querySelector(s), botEl = $('.bot'), listEl = $('.list'), keysEl = $('.keys'), stillEl = $('.still'), dotEl = $('.dot');
+  const $ = s => el.querySelector(s), botEl = $('.bot'), listEl = $('.list'), keysEl = $('.keys'), cineEl = $('.cine'), stillEl = $('.still'), dotEl = $('.dot');
   const put = (e, v) => { if (e._v !== v) { e._v = v; e.innerHTML = v; } };
   const blue = a => (ctx.game.mode === 'inf' ? !ctx.game.isInfected(a) : a.team === ctx.player.team && !a.ffa), colour = a => (blue(a) ? BLUE : ORANGE);
   const face = getComputedStyle(root).fontFamily || 'sans-serif';
+  const inSight = new Map(); let sightT = 0, sightFor = null, quiet = 0, wasCine = false; // broadcast view: names of those the camera sees; s since the keys were shown
   let W = 0, H = 0, dpr = 1, acc = 1, on = null;
 
   // ---------------------------------------------------------------- drawing in the world
@@ -64,9 +65,13 @@ export function createSpectate(ctx, root, h) {
       }
     }
   }
+  function look() { // (rays: five times a second)
+    if (sightT < 0.2 && sightFor === S.shot) return; sightT = 0; sightFor = S.shot; inSight.clear();
+    for (const o of S.actors) if (o.alive && o.position.distanceTo(ctx.camera.position) < 60) inSight.set(o, ctx.physics.lineOfSight(ctx.camera.position, a.copy(o.position).setY(o.position.y + (o.height || 1.8) - 0.2)));
+  }
   function drawNames(t) {
-    const cam = ctx.camera.position, fps = !S.free && S.view === 'fps', used = [];
-    const all = S.actors.filter(o => o.alive && !(fps && o === t)).map(o => ({ o, d: o.position.distanceTo(cam) })).sort((p, q) => (q.o === t) - (p.o === t) || p.d - q.d);
+    const cam = ctx.camera.position, fps = !S.free && S.view === 'fps', used = []; if (S.cine) look();
+    const all = S.actors.filter(o => o.alive && !(fps && o === t) && (!S.cine || inSight.get(o))).map(o => ({ o, d: o.position.distanceTo(cam) })).sort((p, q) => (q.o === t) - (p.o === t) || p.d - q.d);
     for (const { o, d } of all) {
       const q = point(o.position.x, o.position.y + (o.height || 1.8) + 0.3, o.position.z); if (!q || q.x < -60 || q.x > W + 60 || q.y < -30 || q.y > H + 30) continue;
       const col = colour(o), mine = o === t, x = q.x, y = q.y;
@@ -74,7 +79,7 @@ export function createSpectate(ctx, root, h) {
       if (hidden) { g.fillStyle = col; g.globalAlpha = 0.7; g.beginPath(); g.arc(x, y, 2.5, 0, 7); g.fill(); g.globalAlpha = 1; continue; }
       used.push([x, y]);
       const size = mine ? 18 : d < 25 ? 16 : 14, w = d < 40 || mine ? 40 : 26;
-      if (S.analysis && (mine || d < RANGE.act)) text(actionOf(ctx, o), x, y - 10 - size, mine ? '#fff' : 'rgba(230, 238, 244, .85)', 13, 500);
+      if (S.analysis && !S.cine && (mine || d < RANGE.act)) text(actionOf(ctx, o), x, y - 10 - size, mine ? '#fff' : 'rgba(230, 238, 244, .85)', 13, 500);
       text(`${o.hasBomb ? '● ' : ''}${o.hasFlag ? '⚑ ' : ''}${o.name}`, x, y - 8, mine ? '#fff' : col, size, 700);
       g.fillStyle = 'rgba(0, 8, 14, .7)'; g.fillRect(x - w / 2 - 1, y, w + 2, 5); g.fillStyle = o.health < 35 ? '#ff4b55' : col; g.fillRect(x - w / 2, y + 1, w * Math.max(0, Math.min(1, o.health / 100)), 3);
     }
@@ -86,7 +91,7 @@ export function createSpectate(ctx, root, h) {
     if (ctx.replay || ctx.nuke?.viewing || !S.analysis || root.classList.contains('is-bigmap')) return;
     ctx.camera.updateMatrixWorld(); inv.copy(ctx.camera.matrixWorld).invert(); pr.copy(ctx.camera.projectionMatrix);
     g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round';
-    if (t?.alive && !S.free) drawPlan(t);
+    if (t?.alive && !S.free && !S.cine) drawPlan(t);
     drawNames(S.free ? null : t);
   }
 
@@ -115,6 +120,12 @@ export function createSpectate(ctx, root, h) {
       + `<div class="st"><span><b>${s.kills}</b> élim.</span><span><b>${s.deaths}</b> morts</span><span><b>${extra(t).assists}</b> assist.</span><span><b>${Math.round(s.damage || 0)}</b> dégâts</span></div>`
       + `<dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
   }
+  // broadcast view: one line for the bot on the screen, and why he is there
+  function strip(t) {
+    const s = stat(t), W0 = WEAPONS[t.weaponId], hp = t.alive ? Math.max(0, Math.round(t.health)) : 0, w = S.shot?.why, tm = team(t);
+    return `${w ? `<div class="why">${esc(w)}</div>` : ''}<div class="who"><b style="color:${colour(t)}">${esc(t.name)}</b>${tm ? `<span>${tm}</span>` : ''}</div><div class="hp"><i style="width:${hp}%;background:${hp < 35 ? '#ff4b55' : colour(t)}"></i></div>`
+      + `<div class="st"><span><b>${hp}</b> PV</span><span>${iconFor(t.weaponId, 'sm')}<b>${esc(W0?.name || (t.melee ? 'Couteau' : ''))}</b></span><span><b>${s.kills}</b> élim.</span><span><b>${s.deaths}</b> morts</span></div>`;
+  }
   function list(all) {
     const n = all.length, room = Math.max(6, Math.floor((innerHeight - 330) / 27)), i = S.list.index, from = Math.max(0, Math.min(i - (room >> 1), n - room));
     return `<div class="h">BOTS<span>${n}</span></div>${from > 0 ? '<div class="more">…</div>' : ''}` + all.slice(from, from + room).map((o, k) => {
@@ -123,10 +134,11 @@ export function createSpectate(ctx, root, h) {
   }
   function keys() {
     const pad = ctx.input.padLocked, K = (k, l) => `<span><kbd>${k}</kbd>${l}</span>`, L = c => esc(h.keyLabel(c));
+    if (S.cine) return K(pad ? 'RT' : 'Clic', 'plan suivant') + K(pad ? 'LT' : 'Clic D', 'suivre ce bot') + (pad ? '' : K('K', 'quitter la vue cinématique')) + K(pad ? 'X' : 'P', S.frozen ? 'reprendre' : 'figer') + K(pad ? 'LB' : L('KeyG'), S.analysis ? 'masquer les noms' : 'afficher les noms');
     if (S.list.open) return K(pad ? 'Stick D' : 'Molette', 'choisir') + K(pad ? 'RT' : 'Clic', 'suivre') + K(pad ? 'RB' : 'L', 'fermer');
     const more = K(pad ? 'RB' : 'L', 'liste') + K(pad ? 'X' : 'P', S.frozen ? 'reprendre' : 'figer') + K(pad ? 'L3' : L('KeyX'), 'accélérer') + K(pad ? 'LB' : L('KeyG'), S.analysis ? 'masquer l’analyse' : 'afficher l’analyse');
-    if (S.free) return (pad ? K('Sticks', 'voler') + K('A / B', 'monter / descendre') : K(['KeyW', 'KeyA', 'KeyS', 'KeyD'].map(L).join(''), 'voler') + K(`${L('Space')} / ${L('KeyC')}`, 'monter / descendre') + K('Molette', `vitesse ${Math.round(S.speed)} m/s`)) + K(pad ? 'RT' : 'Clic', 'suivre le bot visé') + K(pad ? '↓' : L('KeyF'), 'revenir au bot') + more;
-    return K(pad ? 'RT / LT' : 'Clic G / D', 'bot suivant / précédent') + K(pad ? 'Y' : L('KeyV'), S.view === 'fps' ? 'vue extérieure' : 'vue de ses yeux') + K(pad ? '↓' : L('KeyF'), 'caméra libre') + more;
+    if (S.free) return (pad ? K('Sticks', 'voler') + K('A / B', 'monter / descendre') : K(['KeyW', 'KeyA', 'KeyS', 'KeyD'].map(L).join(''), 'voler') + K(`${L('Space')} / ${L('KeyC')}`, 'monter / descendre') + K('Molette', `vitesse ${Math.round(S.speed)} m/s`)) + K(pad ? 'RT' : 'Clic', 'suivre le bot visé') + (pad ? K('↓', 'vue cinématique') : K(L('KeyF'), 'revenir au bot') + K('K', 'vue cinématique')) + more;
+    return K(pad ? 'RT / LT' : 'Clic G / D', 'bot suivant / précédent') + K(pad ? 'Y' : L('KeyV'), S.view === 'fps' ? 'vue extérieure' : 'vue de ses yeux') + K(pad ? '↓' : L('KeyF'), 'caméra libre') + (pad ? '' : K('K', 'vue cinématique')) + more;
   }
 
   // ---------------------------------------------------------------- messages: same events as the player's, without « vous »
@@ -168,12 +180,15 @@ export function createSpectate(ctx, root, h) {
   return {
     update(dt) {
       const show = S.on && !!ctx.game?.started;
-      if (show !== on) { on = show; root.classList.toggle('is-spectate', on); if (!on) g.clearRect(0, 0, W, H); }
+      if (show !== on) { on = show; root.classList.toggle('is-spectate', on); if (!on) { g.clearRect(0, 0, W, H); root.classList.remove('is-cine'); } }
       if (!on) return;
-      const t = S.target, over = ctx.game.phase === 'over', replay = !!ctx.replay || ctx.nuke?.viewing; draw(t);
+      const t = S.target, over = ctx.game.phase === 'over', replay = !!ctx.replay || ctx.nuke?.viewing; sightT += dt; draw(t);
       el.classList.toggle('off', !!replay || over || ctx.paused);
       if ((acc += dt) < 0.1) return; acc = 0;
-      botEl.classList.toggle('on', !!t && !S.free); if (t && !S.free) put(botEl, card(t));
+      const cine = S.cine && !!t; quiet = cine && wasCine && !S.frozen ? quiet + 0.1 : 0; wasCine = cine; root.classList.toggle('is-cine', cine);
+      cineEl.classList.toggle('on', cine && !(S.shot?.kind === 'aerial')); if (cine) put(cineEl, strip(t));
+      botEl.classList.toggle('on', !!t && !S.free && !cine); if (t && !S.free && !cine) put(botEl, card(t));
+      keysEl.classList.toggle('hush', quiet > 6);
       listEl.classList.toggle('on', S.list.open); if (S.list.open) put(listEl, list(S.actors));
       put(keysEl, keys()); stillEl.classList.toggle('on', S.frozen); dotEl.classList.toggle('on', S.free);
     },

@@ -21,10 +21,20 @@
 - Cartes : tout le monde y est visible.
 - `toast()` et `banner()` du HUD parlent au joueur : muets en spectateur. `spectate.js` écoute les mêmes événements avec des textes neutres ;
   un nouveau mode doit y ajouter les siens.
+## Vue cinématique (src/spectator/director.js)
+- Romain (26 déc. 2026) : une vue comme l'écran d'une compétition, plans sur les actions importantes, plans larges et vues de joueurs en alternance.
+- Tous les 0,2 s, chaque bot reçoit une note (`interest`) : pose ou désamorçage, duel, série, drapeau, bombe, dernier en vie, ennemi proche.
+  `foresee` ajoute ceux qui vont se trouver face à face dans la seconde : un duel est trop court pour y arriver après son début.
+- Plans (`KINDS`) : `aerial` (début de manche), `wide`, `duel` (de côté), `over` (par-dessus l'épaule), `track` (la caméra court avec lui), `fixed`, `eyes`
+  (`hud/specview.js`). Celui qui n'a pas servi depuis le plus longtemps passe d'abord, un plan large après trois plans serrés.
+- Une caméra n'est posée que là où elle voit son sujet (essais au hasard + `lineOfSight`). Sujet caché : on coupe. La fin d'une action reste à l'écran.
+- À l'écran : noms des bots que la caméra voit, bandeau du bot filmé avec la raison du plan, touches effacées après 6 s. Pas de chemins ni d'actions.
 ## Touches
+- K : vue cinématique. Dedans, clic gauche : plan suivant ; clic droit ou V : suivre le bot filmé ; F : caméra libre depuis ce plan.
 - Clic gauche / droit (ou 1 / 2) : bot suivant / précédent. V : vue extérieure ou de ses yeux. F : caméra libre. L : liste. P : figer. X : accélérer (×4).
   G : analyse. Souris et molette : tourner autour du bot, distance. Caméra libre : ZQSD, Espace / C, Maj ×3, molette = vitesse, clic = suivre le bot visé.
-- Manette : RT / LT, Y, ↓, RB (liste), X (figer), L3, LB.
+- Manette : RT / LT, Y, ↓, RB (liste), X (figer), L3, LB. ↓ passe du bot suivi à la caméra libre, puis à la vue cinématique.
 - Cible morte : on attend son retour ; sans réapparition, on passe au suivant après 3 s.
 ## Test
 - `node scripts/game/spectest.cjs [dossier|-] [port|ruines|ville]` (serveur vite sur :5199) : tous les modes, caméras, fin de partie, retour au jeu.
+- `node scripts/game/cinetest.cjs [dossier|-] [port|ruines|ville] [secondes] [modes]` : rythme et variété des plans, sujet bien à l'image, touches.

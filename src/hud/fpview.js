@@ -80,7 +80,7 @@ export function createFpView(ctx, hudRoot) {
     if (S?.kit) { S.kit.vm.rifle.visible = false; S.kit.vm.flash.visible = false; }
     vmRoot.visible = arms.group.visible = false; scope?.setK(0);
     const cam = ctx.camera;
-    const F = ctx.fovHip || FOV; if (cam.fov !== F) { cam.fov = F; cam.updateProjectionMatrix(); } // weapon.update owns the fov again from the next frame
+    const F = ctx.spectator?.shot?.fov ?? ctx.fovHip ?? FOV; if (cam.fov !== F) { cam.fov = F; cam.updateProjectionMatrix(); } // weapon.update owns the fov again from the next frame
   }
 
   // k: {x, y, z (feet), yaw, pitch, h (height), spd}; engaged: aiming target 0/1; reload: -1 or 0..1 (gun lowered)
