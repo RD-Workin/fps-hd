@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { PRIMARIES } from '../weapon/loadout.js';
 import { createRespawnRules } from './respawn.js';
 import { createQuietSpawns } from './quietSpawns.js';
+import { seat } from '../core/teams.js';
 
 export const INF_RULES = { FREEZE: 5, RESPAWN: 4, SURVIVORS: 11, MAX_SURVIVORS: 39, MINUTES: 5, MIN_MINUTES: 1, MAX_MINUTES: 20, COME_BACK: 38, DRAW: 0.5 };
 const KNIFE = 'knife';
@@ -67,7 +68,7 @@ export function createInfected(ctx, sd, options = {}) {
     },
     init() {
       ctx.player.team = 'ATK';
-      ctx.bots?.setup?.(shuffle(NAMES).slice(0, this.settings.survivors).map(name => ({ name, team: 'ATK', ally: true })));
+      ctx.bots?.setup?.(shuffle(NAMES).slice(0, this.settings.survivors + seat(ctx)).map(name => ({ name, team: 'ATK', ally: true })));
       ctx.refreshActors?.();
       for (const a of actors()) { a.stats = null; ensureStats(a); a.inf = null; }
       this.phase = 'menu'; this.last = this.winner = null; spots.reset();
@@ -76,7 +77,7 @@ export function createInfected(ctx, sd, options = {}) {
     start() {
       if (this.started) return;
       this.started = true; sd.phase = 'off'; // stops the S&D menu camera orbit
-      if ((ctx.bots?.list?.length ?? 0) !== this.settings.survivors) this.init();
+      if ((ctx.bots?.list?.length ?? 0) !== this.settings.survivors + seat(ctx)) this.init();
       this.lastResult = null; this.history = []; this.winner = this.last = lastFallen = null; this.elapsed = 0; this.roundTimeLeft = this.settings.minutes * 60;
       this.gun = options.infGun || PRIMARIES[Math.random() * PRIMARIES.length | 0];
       this.first = this.forceFirst || actors()[Math.random() * actors().length | 0]; // forceFirst: tests

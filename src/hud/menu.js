@@ -127,6 +127,7 @@ export function menuMarkup() {
         <p class="nv-shopnote"></p>
         <div class="nv-go">
           <button class="nv-play" data-act="play">Jouer</button>
+          <button class="nv-watch" data-act="watch">Regarder les bots jouer</button>
           <button class="nv-back" data-act="resume">Reprendre la partie en cours</button>
         </div>
       </aside>
@@ -252,7 +253,7 @@ export function createMenu(ctx, root, h) {
     el.classList.toggle('night', s.night === 'night');
     { // the map chosen here may not be the one loaded: JOUER then loads it first (hud/index.js)
       const m = mapFor(mode, s.map), other = m !== MAP && state !== 'pause';
-      $('.nv-play').textContent = other ? 'Charger la carte' : 'Jouer';
+      $('.nv-play').textContent = other ? 'Charger la carte' : 'Jouer'; $('.nv-watch').hidden = other;
       $('.nv-mapnote').textContent = { ruines: 'Petite carte nerveuse : des rues barricadées autour d’une tour d’horloge.', ville: 'Carte moyenne : un centre-ville au coucher du soleil, trois passerelles et une voie rapide où l’on passe dessous.' }[m.id] || '';
     }
     layoutRows(); picture(); weapon();
@@ -265,7 +266,7 @@ export function createMenu(ctx, root, h) {
     const comp = mode === 'comp', gun = mode === 'gun', inf = mode === 'inf', own = !comp && !gun && !inf;
     $('.nv-cpick').hidden = !classes || !own || state === 'pause'; $('.nv-shopnote').hidden = own || state === 'pause';
     $('.nv-shopnote').textContent = inf ? 'L\'arme des survivants est tirée au hasard à chaque partie, la même pour tous.' : gun ? 'Les armes sont imposées, dans le même ordre pour tout le monde. Munitions illimitées.' : 'Les armes s\'achètent en jeu, à la boutique (touche B).';
-    $('.nv-acts [data-page="arms"]').hidden = !classes || !own;
+    $('.nv-acts [data-page="arms"]').hidden = !classes || !own || !!ctx.spectator?.on;
   }
   const pad = () => el.classList.toggle('pad', !!ctx.gamepad?.connected);
   ctx.events.on('gamepad:connected', pad); ctx.events.on('gamepad:disconnected', pad); pad();

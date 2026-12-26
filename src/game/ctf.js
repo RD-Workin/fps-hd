@@ -11,6 +11,7 @@
 //   team resets when that team captures. Each player has a number of lives per round (auto from the team size); out of
 //   lives = out for the round. A team with every member out loses the round.
 import { createRespawnRules } from './respawn.js';
+import { seat, swapTeams } from '../core/teams.js';
 import * as THREE from 'three';
 import { createFlagVisuals } from './flagModel.js';
 
@@ -104,7 +105,7 @@ export function createCtf(ctx, sd, options = {}) {
     },
     restart() {
       this.started = false;
-      const want = sd.allyCount + sd.enemyCount;
+      const want = sd.allyCount + sd.enemyCount + seat(ctx);
       if ((ctx.bots?.list?.length ?? want) !== want) { sd.init(); }
       this.start();
     },
@@ -141,7 +142,7 @@ export function createCtf(ctx, sd, options = {}) {
   // ---------------------------------------------------------------- sides / spawns
   function applySide(side) {
     if (ctx.player.team === side) return;
-    for (const a of actors()) a.team = other(a.team);
+    swapTeams(ctx);
     ctx.bots?.list?.forEach(b => b.model?.setTeam?.(b.team));
   }
   function spawnPoint(team, taken) {
@@ -194,7 +195,7 @@ export function createCtf(ctx, sd, options = {}) {
     // BO3: each squad plays each side once, the decider is drawn at random
     let swap = game.round === 2 || (game.round === 3 && Math.random() < 0.5);
     if (swap) {
-      for (const a of actors()) a.team = other(a.team);
+      swapTeams(ctx);
       ev('sides:swap', { playerTeam: ctx.player.team, mode: 'ctf' });
       toast(`Changement de camp — vous êtes côté ${ctx.player.team === 'ATK' ? 'port' : 'citadelle'}`);
     }

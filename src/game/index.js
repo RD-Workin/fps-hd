@@ -12,7 +12,7 @@ import { createInfected } from './infected.js';
 import { createCompetitive } from './comp.js';
 import { createDrops } from './drops.js';
 import { createRespawnRules } from './respawn.js';
-import { foes } from '../core/teams.js';
+import { foes, seat, swapTeams } from '../core/teams.js';
 
 export const RULES = {
   FREEZE: 4, ROUND: 105, POST: 5, PLANT: 3, DEFUSE: 6, BOMB: 40,
@@ -25,13 +25,12 @@ export const MAX_ALLIES = 39, MAX_ENEMIES = 40;
 export const ALLY_NAMES = ['Faucon', 'Vipère', 'Loup', 'Corbeau', 'Aigle', 'Renard', 'Panthère', 'Bison', 'Héron', 'Cerf',
   'Milan', 'Ours', 'Castor', 'Lièvre', 'Hibou', 'Martin', 'Sanglier', 'Busard', 'Chamois',
   'Blaireau', 'Gerfaut', 'Isard', 'Puma', 'Tétras', 'Lynx des neiges', 'Albatros', 'Bouquetin', 'Élan', 'Fennec',
-  'Grizzly', 'Jaguar', 'Loutre', 'Mouflon', 'Orque', 'Pélican', 'Rorqual', 'Tigre', 'Vison', 'Zèbre'];
+  'Grizzly', 'Jaguar', 'Loutre', 'Mouflon', 'Orque', 'Pélican', 'Rorqual', 'Tigre', 'Vison', 'Zèbre', 'Yack']; // one more than MAX_ALLIES: the player's place in spectator mode
 export const ENEMY_NAMES = ['Spectre', 'Cobra', 'Orage', 'Lynx', 'Mistral', 'Scorpion', 'Chacal', 'Tonnerre', 'Fantôme', 'Vautour',
   'Mamba', 'Typhon', 'Hyène', 'Furie', 'Brasier', 'Crotale', 'Sirocco', 'Goule', 'Cyclone', 'Kraken',
   'Aspic', 'Blizzard', 'Cendre', 'Dague', 'Éclipse', 'Foudre', 'Grêle', 'Harpie', 'Iceberg', 'Javelot',
   'Lame', 'Magma', 'Nuée', 'Ouragan', 'Piranha', 'Rafale', 'Silex', 'Tarentule', 'Venin', 'Zénith'];
 
-const other = t => (t === 'ATK' ? 'DEF' : 'ATK');
 const hdist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const shuffle = arr => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
@@ -60,13 +59,16 @@ export function createGame(ctx, options = {}) {
       if (active.started) { this.pendingMode = m === this.mode ? null : m; return; }
       switchTo(m);
     },
+    start() { reseat(); active.start(); },
     restart() {
       if (this.pendingMode) { const m = this.pendingMode; this.pendingMode = null; active.started = false; switchTo(m); }
-      active.restart();
+      reseat(); active.restart();
     },
     update(dt) { active.update(dt); drops.update(dt); },
     get drops() { return drops; }, // weapons on the ground (drops.js)
   };
+  // the player left or took back his place since the last match (spectator/): new roster
+  function reseat() { if (ctx.spectator?.takeDirty()) { active.started = false; active.init(); } }
   function switchTo(m) {
     drops.clear();
     const next = modes[m];
@@ -222,7 +224,7 @@ function createSearchDestroy(ctx, options = {}) {
         zombie.init(); this.phase = 'menu'; placeMenuCamera(0); return;
       }
       const roster = [
-        ...ALLY_NAMES.slice(0, this.allyCount).map(name => ({ name, team: 'ATK', ally: true })),
+        ...ALLY_NAMES.slice(0, this.allyCount + seat(ctx)).map(name => ({ name, team: 'ATK', ally: true })),
         ...ENEMY_NAMES.slice(0, this.enemyCount).map(name => ({ name, team: 'DEF', ally: false })),
       ];
       ctx.player.team = 'ATK';
@@ -230,7 +232,7 @@ function createSearchDestroy(ctx, options = {}) {
       ctx.refreshActors?.();
       for (const a of actors()) ensureStats(a);
       this.phase = 'menu';
-      if (this.preferredSide === 'DEF') for (const a of actors()) a.team = other(a.team);
+      if (this.preferredSide === 'DEF') swapTeams(ctx);
       // place everyone for the menu background
       spawnAll(false);
       for (const a of actors()) a.frozen = true;
@@ -252,7 +254,7 @@ function createSearchDestroy(ctx, options = {}) {
     restart() {
       this.started = false; // start() puts the squad back on the preferred side
       if (this.zmode) this.init();
-      const want = this.allyCount + this.enemyCount;
+      const want = this.allyCount + this.enemyCount + seat(ctx);
       if ((ctx.bots?.list?.length ?? want) !== want) this.init(); // team sizes changed in the pause menu
       this.start();
     },
@@ -324,7 +326,7 @@ function createSearchDestroy(ctx, options = {}) {
   // Put the player's squad on `side` (swaps every actor's team if needed).
   function applySide(side) {
     if (ctx.player.team === side) return;
-    for (const a of actors()) a.team = other(a.team);
+    swapTeams(ctx);
     ctx.bots?.list?.forEach(b => b.model?.setTeam?.(b.team));
     if (game.phase === 'menu') { spawnAll(false); for (const a of actors()) a.frozen = true; }
   }
@@ -356,7 +358,7 @@ function createSearchDestroy(ctx, options = {}) {
     game.round++;
     if (game.round === R.SWAP_AFTER + 1 && !game.halftimeDone) {
       game.halftimeDone = true;
-      for (const a of actors()) a.team = other(a.team);
+      swapTeams(ctx);
       if (game.cmode) comp.halftime(); // money back to the start amount, kits reset
       ev('sides:swap', { playerTeam: ctx.player.team });
       toast(`Changement de camp — vous êtes en ${ctx.player.team === 'ATK' ? 'attaque' : 'défense'}`);

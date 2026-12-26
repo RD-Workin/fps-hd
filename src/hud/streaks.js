@@ -26,7 +26,7 @@ export function createStreaksHud(ctx, root, { toast, keyLabel }) {
     if (actor.isPlayer) toast(`Drone en vol : ennemis visibles sur la carte pendant ${duration} s`, 'gold');
     else if (ally(actor)) toast(`Drone allié (${actor.name}) : ennemis visibles sur la carte pendant ${duration} s`, 'gold');
     else toast(`Drone ennemi (${actor.name}) : votre position est connue`, 'warn');
-    sound(actor.isPlayer || ally(actor) ? 1.6 : 0.5);
+    sound(actor.isPlayer || ally(actor) || ctx.spectator?.on ? 1.6 : 0.5);
   });
   ev.on('drone:end', ({ actor }) => { if (actor.isPlayer || ally(actor)) sound(0.7); });
   ev.on('supply:drop', ({ actor }) => { if (ally(actor)) toast(`${actor.name} a posé une caisse de ravitaillement`, 'gold'); });

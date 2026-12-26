@@ -66,7 +66,7 @@ export function createCareer(ctx) {
   }
 
   ev.on('round:start', ({ round } = {}) => {
-    hurt.clear(); if (round !== 1) return;
+    hurt.clear(); if (ctx.spectator?.on) { match = null; return; } if (round !== 1) return; // watching bots earns nothing
     match = { mode: mode(), xp: 0, gains: {}, from: profile?.xp || 0, earned: [], deaths: 0, kills: 0, over: false }; streak = 0; timeAt = ctx.time; seen = null; syncStats();
   });
   ev.on('weapon:fire', () => count('shots'));
@@ -87,8 +87,8 @@ export function createCareer(ctx) {
   const objective = xp => { count('obj'); gain('Objectifs', xp); progress({ type: 'obj' }); };
   for (const [name, xp] of [['bomb:planted', XP.BOMB], ['bomb:defused', XP.BOMB], ['flag:captured', XP.FLAG], ['flag:returned', XP.FLAG_BACK]]) ev.on(name, ({ actor } = {}) => { if (actor === me) objective(xp); });
   ev.on('zone:captured', () => { const n = syncStats()?.captures || 0; if (n > seenCaptures) objective(XP.ZONE); seenCaptures = n; });
-  ev.on('zombie:cleared', () => gain('Vagues', XP.WAVE));
-  ev.on('zombie:wave', ({ wave } = {}) => { if (wave) { count('wave', wave); progress({ type: 'wave', n: wave }); } });
+  ev.on('zombie:cleared', () => { if (match) gain('Vagues', XP.WAVE); });
+  ev.on('zombie:wave', ({ wave } = {}) => { if (wave && match) { count('wave', wave); progress({ type: 'wave', n: wave }); } });
   ev.on('match:end', ({ weWon, place, wave, score } = {}) => {
     if (!match || match.over || !profile) return;
     const c = counters(), z = mode() === 'zombie', p = me.stats || {};

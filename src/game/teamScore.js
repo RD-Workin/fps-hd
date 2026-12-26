@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { createRespawnRules } from './respawn.js';
 import { createQuietSpawns } from './quietSpawns.js';
-import { foes } from '../core/teams.js';
+import { foes, seat, swapTeams } from '../core/teams.js';
 
 const other = t => (t === 'ATK' ? 'DEF' : 'ATK');
 const shuffle = arr => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -65,7 +65,7 @@ export function createTeamScore(ctx, sd, spec) {
       this.lastResult = null; this.history = [];
       const side = sd.resolveSide();
       if (ctx.player.team !== side) {
-        for (const a of actors()) a.team = other(a.team);
+        swapTeams(ctx);
         ctx.bots?.list?.forEach(b => b.model?.setTeam?.(b.team));
       }
       this.phase = 'freeze'; this.phaseTimeLeft = R.FREEZE;
@@ -78,7 +78,7 @@ export function createTeamScore(ctx, sd, spec) {
     },
     restart() {
       this.started = false;
-      const want = sd.allyCount + sd.enemyCount;
+      const want = sd.allyCount + sd.enemyCount + seat(ctx);
       if ((ctx.bots?.list?.length ?? want) !== want) sd.init(); // team sizes changed in the pause menu
       this.start();
     },

@@ -12,10 +12,10 @@ export function createFastForward(ctx) {
   document.body.appendChild(el);
   const ff = {
     steps: STEPS, active: false,
-    // available: player dead during a round of a team mode (live or the post-round pause)
+    // available: player dead during a round of a team mode (live or the post-round pause), always in spectator mode
     get available() {
       const g = ctx.game, p = ctx.player;
-      return !!g?.started && !!p && !p.alive && (g.phase === 'live' || g.phase === 'post') && !ctx.paused;
+      return !!g?.started && !!p && !p.alive && (g.phase === 'live' || g.phase === 'post' || (g.phase === 'freeze' && !!ctx.spectator?.on)) && !ctx.paused;
     },
     update() {
       const on = ff.available && !!ctx.input?.keys?.has('KeyX');
