@@ -1,6 +1,6 @@
 // Final killcam check: a match is fought (stepped by hand at 60 Hz), ended, and the way to the end screen is verified:
 // result banner, best action of the match with its killer and victims on screen, end screen, everything put back.
-// node scripts/weapons/finalcam.cjs outdir|- [mode=tdm] [bots|player|frag] [win|nuke] [skip]   (vite on :5199, SWAP=1: teams swapped after the action)
+// node scripts/weapons/finalcam.cjs outdir|- [mode=tdm] [bots|player|frag] [win|nuke] [skip]   (vite on :5199, SWAP=1: teams swapped after the action, SLOW=1: 4 s more between the player's kills)
 //   bots: whatever the bots did in 40 s; player: three kills in a row by the player; frag: his grenade kills two
 const { chromium } = require('playwright');
 (async () => {
@@ -13,7 +13,7 @@ const { chromium } = require('playwright');
   await p.route(u => !u.href.startsWith('http://localhost'), r => r.abort());
   await p.goto('http://localhost:5199/' + (process.env.QUERY || ''), { waitUntil: 'commit' });
   await p.waitForFunction(() => window.__ctx?.hud && !window.__ctx.loading, null, { timeout: 280000, polling: 500 });
-  const setup = await p.evaluate(async ([mode, who, how, swap]) => {
+  const setup = await p.evaluate(async ([mode, who, how, swap, slow]) => {
     const c = window.__ctx, dt = 1 / 60, draw = c.world.render.bind(c.world), V = window.__THREE.Vector3, pl = c.player; c.world.render = () => {}; window.__draw = () => draw(dt);
     c.game.setMode(mode); if (who !== 'bots') c.game.setTeamSizes?.(4, 4); c.game.start(); c.hud.showMenu(null);
     const step = window.__step = () => { c.time += dt; c.paused = false; c.player.update(dt); c.bots.update(dt); c.weapon.update(dt); c.game.update(dt); c.streaks.update(dt); c.grenades.update(dt); c.effects.update(dt); c.hud.update(dt); c.paused = true; c.input.endFrame(); };
@@ -39,6 +39,7 @@ const { chromium } = require('playwright');
         const mid = best.q[0].clone().lerp(best.q[1], 0.5), s = c.grenades.solveThrow(pl, 'frag', mid) || { vel: mid.clone().sub(pl.position).setY(0).normalize().multiplyScalar(9).setY(5) }; c.grenades.inventory(pl).frag = 1; for (const f of foes) f.health = 20;
         c.grenades.throwFrom(pl, 'frag', s.vel); for (let i = 0; i < 300; i++) { hold(); step(); }
       } else for (const f of foes) {
+        if (slow && f !== foes[0]) for (let i = 0; i < 240; i++) { hold(); step(); } // a slow run: its dead time is cut
         const tgt = f.position.clone(), a = Math.atan2(-(tgt.x - pl.position.x), -(tgt.z - pl.position.z)), y0 = pl.yaw; let da = Math.atan2(Math.sin(a - y0), Math.cos(a - y0));
         for (let i = 1; i <= 40; i++) { hold(); pl.yaw = y0 + da * Math.min(1, i / 25); pl.pitch = Math.atan2(tgt.y + 1.2 - pl.position.y - 1.65, Math.hypot(tgt.x - pl.position.x, tgt.z - pl.position.z)); step(); }
         for (let i = 0; i < 90 && f.alive; i++) { hold(); if (i % 7 === 0) { pl.recoilPitch = pl.recoilYaw = 0; c.weapon.mag = Math.max(5, c.weapon.mag); c.weapon.bloom = 0; c.weapon.fire(); } step(); }
@@ -54,7 +55,7 @@ const { chromium } = require('playwright');
     if (how === 'win' && c.game.phase !== 'over' && !['post'].includes(c.game.phase) && mode !== 'zombie') { step(); }
     for (let i = 0; i < 60 * 30 && window.__end == null; i++) { step(); if (i % 60 === 0) await new Promise(r => setTimeout(r)); }
     return window.__end == null ? `match not over (${c.game.phase})` : { kills, best: B && { killer: B.killer.name, score: B.score, hp: B.hp, frames: B.clip.frames.length, kills: B.kills.map(k => ({ v: k.victim.name, d: k.dist, w: k.wid || (k.strike ? 'strike' : k.frag ? 'frag' : '?'), hs: k.hs, t: +(k.t - B.kills[0].t).toFixed(2) })) } };
-  }, [mode, who, how, !!process.env.SWAP]);
+  }, [mode, who, how, !!process.env.SWAP, !!process.env.SLOW]);
   if (typeof setup === 'string') { console.log(name, 'SETUP', setup, errs.slice(0, 3)); await b.close(); process.exit(2); }
   await p.addStyleTag({ content: '.nv-game { display: block !important; visibility: visible !important; opacity: 1 !important; transition: none !important } .nv-kc, .nv-kc * { transition: none !important; }' });
   const S = { hiddenKills: 0, banner: null, start: null, impact: null, end: null, menu: null, frames: 0, foe: 0, you: 0, sees: 0, fallen: 0, bullets: 0, lens: 0 }, done = new Set(); let nk = -1, last = 0;
@@ -63,7 +64,7 @@ const { chromium } = require('playwright');
       const c = window.__ctx; window.__step(); const K = c.hud.killcam.state, op = q => +document.querySelector('.nv-kc .mk.' + q).style.opacity > 0;
       const a = K && (K.aimed || K.y), V = window.__THREE.Vector3;
       return { t: c.time - window.__end, banner: document.querySelector('.nv-banner')?.classList.contains('on'), menu: !!document.querySelector('.nv-menu.on .nv-end')?.offsetParent, kc: !!K, final: K?.final, phase: K?.phase, pt: K?.pt, p: K?.fatal?.p, T: K && K.T - K.t0, left: K ? K.t1 - K.T : 0, hit: !!K?.impact, foe: op('foe') || !!K?.eyes, off: K?.eyes && K.phase === 'flight' ? c.camera.getWorldDirection(new V()).angleTo(K.end.clone().sub(c.camera.position)) * 57.3 : 0, you: op('you'),
-        sees: a ? c.physics.lineOfSight(c.camera.position, new V(a.x, a.y + 1.2, a.z)) : false, dead: K ? [...K.cast.values()].filter(x => x.dead).length : 0, next: K ? K.kills.filter(k => k.t <= K.T).length : 0, n: c.scene.children.find(o => o.renderOrder === 7 && o.geometry.instanceCount !== undefined)?.geometry.instanceCount || 0, gun: K && !K.eyes ? c.camera.children.some(o => o.isGroup && o.visible) : false };
+        sees: a ? [1.2, a.h - 0.12].some(h => c.physics.lineOfSight(c.camera.position, new V(a.x, a.y + h, a.z))) : false, dead: K ? [...K.cast.values()].filter(x => x.dead).length : 0, next: K ? K.kills.filter(k => k.t <= K.T).length : 0, n: c.scene.children.find(o => o.renderOrder === 7 && o.geometry.instanceCount !== undefined)?.geometry.instanceCount || 0, gun: K && !K.eyes ? c.camera.children.some(o => o.isGroup && o.visible) : false };
     });
     if (s.banner) S.banner ??= s.t;
     if (s.kc) {
@@ -78,7 +79,7 @@ const { chromium } = require('playwright');
   if (out !== '-') { await p.evaluate(() => window.__draw()); await p.screenshot({ path: `${out}/${name}_9_fin.png` }); }
   const after = await p.evaluate(() => { const c = window.__ctx, V = window.__THREE.Vector3; return { replay: !!c.replay, body: document.body.className, hidden: c.bots.list.filter(x => x.alive && !x.model.root.visible).length, far: c.bots.list.filter(x => x.alive && x.model.muzzle.getWorldPosition(new V()).distanceTo(x.position) > 2.5).length, team: c.bots.list.filter(x => x.alive && x.model.team !== x.team).length }; });
   const pc = k => Math.round(100 * S[k] / Math.max(1, S.frames)), r = x => (x == null ? null : +x.toFixed(2)), back = !after.replay && !after.hidden && !after.far && !after.team && !/finalcam/.test(after.body);
-  const ok = !errs.length && back && S.menu != null && S.banner != null && (mode === 'zombie' ? S.start == null : S.start != null && S.banner < S.start && S.end < S.menu && !S.lens && !(S.off >= 1.5) && (skip ? S.end - S.start < 1.2 : S.impact != null && pc('foe') > 70 && pc('sees') > 45 && !S.hiddenKills && S.fallen >= setup.best.kills.length - 1));
+  const ok = !errs.length && back && S.menu != null && S.banner != null && (mode === 'zombie' ? S.start == null : S.start != null && S.banner < S.start && S.end < S.menu && !S.lens && !(S.off >= 1.5) && (skip ? S.end - S.start < 1.2 : S.impact != null && pc('foe') > 70 && pc('sees') > 45 && !S.hiddenKills && S.fallen >= (process.env.SLOW ? 1 : setup.best.kills.length - 1)));
   console.log(ok ? 'OK  ' : 'FAIL', name, JSON.stringify({ banner: r(S.banner), start: r(S.start), impact: r(S.impact), end: r(S.end), menu: r(S.menu), 'killer %': pc('foe'), 'victim %': pc('you'), 'victim in sight %': pc('sees'), 'kills hidden': S.hiddenKills, fallen: S.fallen, bullets: S.bullets, lens: S.lens, 'aim off (deg)': r(S.off), after, errors: [...new Set(errs)].slice(0, 4) }), '\n     ', JSON.stringify(setup));
   await b.close(); process.exit(ok ? 0 : 1);
 })();

@@ -24,7 +24,7 @@ survivant tombé seul.
 - Étiquettes VOUS et nom du tueur ; fiche : arme, distance, balles reçues et dégâts, PV restants, autres tireurs.
 
 ## Technique
-- `bot:fire` porte `end` (point d'arrivée réel). Tampon 30 Hz × 9,5 s, 100 acteurs, avec rechargement et posture.
+- `bot:fire` porte `end` (point d'arrivée réel). Tampon 30 Hz × 21,5 s, 100 acteurs, avec rechargement et posture.
 - Une rediffusion lit un extrait copié (`clipFrom`), jamais le tampon : l'enregistrement continue derrière elle.
 - Le tueur et le joueur sont deux soldats à part : le vrai tueur peut être mort ou réapparu.
 - `ctx.replay` est posé pendant la rediffusion : les bots ne posent plus leur modèle, `ctx.effects` et les sons de tir du combat
@@ -36,8 +36,10 @@ survivant tombé seul.
 - Fin de partie : (explosion de la nuke) → bannière du résultat → action → écran de fin. Espace ou clic pour passer, pris en compte
   après 0,5 s (les derniers tirs du match ne doivent pas la couper). Tous les modes sauf Zombies. Aucune élimination : pas de rediffusion.
 - N'importe qui sur n'importe qui, joueur compris. Note à chaque élimination (`scoreAction`, réglages `BEST`) : série du même tueur
-  (3,5 s d'écart au plus, 6 s en tout, pèse le plus), tête, distance au-delà de 15 m, tueur sous 30 PV, petit bonus au joueur,
+  (6 s d'écart au plus, 18 s en tout, pèse le plus), tête, distance au-delà de 15 m, tueur sous 30 PV, bonus au joueur (15, 60 pour une série),
   malus au mortier. À égalité la première reste. Ne comptent pas : tirs alliés, tueur déjà mort, victimes de la nuke.
+- Le délai était de 3,5 s / 6 s : les doublés et triplés d'un joueur, souvent à 4 ou 5 s d'écart, comptaient comme des éliminations
+  simples et perdaient contre un tir à la tête de bot. Les temps morts d'une série lente sont coupés (`K.cuts`). Test : `besttest.cjs`.
 - L'extrait de la meilleure est gardé (images, tirs, grenades, armes, équipes) : il survit au changement de camp et aux manches.
 - `ctx.replay.final` : les vrais modèles reprennent arme, uniforme et place d'alors, tombent quand ils sont tombés, puis sont remis
   en état ; les morts restent masqués ensuite. Le joueur spectateur est un troisième soldat à part.
