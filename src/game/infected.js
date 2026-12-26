@@ -1,6 +1,6 @@
-// Infecté: X survivors against 1 infected. Whoever dies joins the infected, who come back for ever with a knife, a throwing
+// Infecté: X survivors against N infected (1 by default). Whoever dies joins the infected, who come back for ever with a knife, a throwing
 // knife and a tactical beacon. The infected win when nobody is left, the survivors when somebody holds out for Y minutes.
-// - The survivors all carry the same weapon, drawn at the start of the match. The first infected has it too, until his first kill.
+// - The survivors all carry the same weapon, drawn at the start of the match. The first infected have it too, until their first kill.
 // - Teams: survivors 'ATK', infected 'DEF'. A survivor changes side when he comes back, not when he falls (corpse, killcam).
 // - Last survivor: the infected see him on their maps (`revealed`, hud/minimap.js, hud/bigmap.js).
 // Same contract as the S&D object so the HUD, bots, weapon and audio keep working. See docs/decisions/infected.md.
@@ -10,7 +10,7 @@ import { createRespawnRules } from './respawn.js';
 import { createQuietSpawns, openGround } from './quietSpawns.js';
 import { seat } from '../core/teams.js';
 
-export const INF_RULES = { FREEZE: 3, PICK: 10, BONUS: 50, RESPAWN: 4, SURVIVORS: 11, MAX_SURVIVORS: 39, MINUTES: 5, MIN_MINUTES: 1, MAX_MINUTES: 20, COME_BACK: 38, DRAW: 0.5 };
+export const INF_RULES = { FREEZE: 3, PICK: 10, BONUS: 50, RESPAWN: 4, SURVIVORS: 11, MAX_SURVIVORS: 39, INFECTED: 1, MAX_INFECTED: 10, MINUTES: 5, MIN_MINUTES: 1, MAX_MINUTES: 20, COME_BACK: 38, DRAW: 0.5 };
 const KNIFE = 'knife';
 const shuffle = arr => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const hd = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -31,14 +31,17 @@ export function createInfected(ctx, sd, options = {}) {
     useProgress: 0, useLabel: '', useAction: null, lastResult: null, history: [], siteAt: () => null, isMatchPoint: false,
     rewardFor: (id, a) => id === 'nuke' && a?.team === 'ATK', // no kill streaks but the nuke, a way for the survivors to win
     beaconStays: true, // the beacon keeps working until it is moved or destroyed
-    settings: { survivors: R.SURVIVORS, minutes: R.MINUTES }, // during a match both apply to the next one
+    settings: { survivors: R.SURVIVORS, infected: R.INFECTED, minutes: R.MINUTES }, // during a match they apply to the next one
     setInfSettings(s = {}) {
-      const S = this.settings, was = S.survivors;
+      const S = this.settings, was = this.botCount;
       if (s.survivors != null) S.survivors = Math.max(1, Math.min(R.MAX_SURVIVORS, s.survivors | 0));
+      if (s.infected != null) S.infected = Math.min(R.MAX_INFECTED, s.infected | 0);
+      S.infected = Math.max(1, Math.min(S.infected, R.MAX_SURVIVORS + 1 - S.survivors)); // 40 soldiers at most
       if (+s.minutes > 0) S.minutes = Math.max(R.MIN_MINUTES, Math.min(R.MAX_MINUTES, +s.minutes));
       if (!this.started) this.roundTimeLeft = S.minutes * 60;
-      if (S.survivors !== was && !this.started && ctx.game?.mode === 'inf') this.init();
+      if (this.botCount !== was && !this.started && ctx.game?.mode === 'inf') this.init();
     },
+    get botCount() { return this.settings.survivors + this.settings.infected - 1 + seat(ctx); }, // the player is one of them
     // shared menu settings stay on the S&D object, never rebuild its roster from here
     setTeamSizes(a, e) { sd.allyCount = Math.max(0, a | 0); sd.enemyCount = Math.max(1, e | 0); sd.applyTimings?.(); },
     setTimings(r, b) { sd.setTimings(r, b); }, autoTimings() { return sd.autoTimings(); }, setObjectiveMode(m) { sd.setObjectiveMode(m); },
@@ -68,7 +71,7 @@ export function createInfected(ctx, sd, options = {}) {
     },
     init() {
       ctx.player.team = 'ATK';
-      ctx.bots?.setup?.(shuffle(NAMES).slice(0, this.settings.survivors + seat(ctx)).map(name => ({ name, team: 'ATK', ally: true })));
+      ctx.bots?.setup?.(shuffle(NAMES).slice(0, this.botCount).map(name => ({ name, team: 'ATK', ally: true })));
       ctx.refreshActors?.();
       for (const a of actors()) { a.stats = null; ensureStats(a); a.inf = null; }
       this.phase = 'menu'; this.last = this.winner = null; spots.reset();
@@ -77,7 +80,7 @@ export function createInfected(ctx, sd, options = {}) {
     start() {
       if (this.started) return;
       this.started = true; sd.phase = 'off'; // stops the S&D menu camera orbit
-      if ((ctx.bots?.list?.length ?? 0) !== this.settings.survivors + seat(ctx)) this.init();
+      if ((ctx.bots?.list?.length ?? 0) !== this.botCount) this.init();
       this.lastResult = null; this.history = []; this.winner = this.last = lastFallen = null; this.elapsed = 0; this.roundTimeLeft = this.settings.minutes * 60;
       this.gun = options.infGun || PRIMARIES[Math.random() * PRIMARIES.length | 0];
       this.first = null; this.pickLeft = R.PICK; forced = this.forceFirst || null; // forceFirst: tests
@@ -100,7 +103,7 @@ export function createInfected(ctx, sd, options = {}) {
         for (const a of actors()) a.frozen = true;
         if (this.phaseTimeLeft <= 0) { this.phase = 'live'; this.phaseTimeLeft = 0; for (const a of actors()) a.frozen = false; ev('round:live', { round: 1 }); }
       } else if (this.phase === 'live') {
-        if (!this.first) { // everybody is a survivor until one of them turns; the time to hold starts then
+        if (!this.first) { // everybody is a survivor until the first ones turn; the time to hold starts then
           this.pickLeft = Math.max(0, this.pickLeft - dt); respawns(); hands(); rules.update(dt); if (this.pickLeft <= 0) infect(); return;
         }
         this.elapsed += dt; this.roundTimeLeft = Math.max(0, this.roundTimeLeft - dt);
@@ -130,13 +133,18 @@ export function createInfected(ctx, sd, options = {}) {
       place(a, pos, Math.atan2(pos.x - (b.minX + b.maxX) / 2, pos.z - (b.minZ + b.maxZ) / 2));
     }
   }
-  // the first infected: one of the players, turned where he stands, still holding his weapon
+  // the first infected: some of the players, turned where they stand, still holding their weapon
   function infect() {
-    const list = actors().filter(a => a.alive), a = forced?.alive ? forced : list[Math.random() * list.length | 0]; if (!a) return;
-    game.first = a; a.team = 'DEF'; Object.assign(a.inf, { armed: true, from: a.stats.kills, kit: true }); // kit: his knife and beacon as soon as his hands are free
-    if (!a.isPlayer) { a.model.setTeam('DEF'); a.resetAI(); }
+    const list = shuffle(actors().filter(a => a.alive)); if (!list.length) return;
+    if (forced?.alive) list.unshift(...list.splice(list.indexOf(forced), 1));
+    const all = list.slice(0, Math.max(1, Math.min(game.settings.infected, list.length - 1)));
+    for (const a of all) {
+      a.team = 'DEF'; Object.assign(a.inf, { armed: true, from: a.stats.kills, kit: true }); // kit: his knife and beacon as soon as his hands are free
+      if (!a.isPlayer) { a.model.setTeam('DEF'); a.resetAI(); }
+    }
+    game.first = all[0];
     for (const b of ctx.bots?.list || []) if (b.target) b.target = null;
-    ev('inf:first', { actor: a });
+    ev('inf:first', { actor: all.find(a => a.isPlayer) || all[0], count: all.length });
   }
   const rules = createRespawnRules(ctx, () => ctx.game?.mode === 'inf');
   function respawns() {

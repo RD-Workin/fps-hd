@@ -125,7 +125,7 @@ export function createBots(ctx) {
         const hb = b.hb;
         // broad phase: sphere around the body
         _oc.copy(b.position); _oc.y += 0.9;
-        if (raySphere(origin, dir, bt, _oc.clone(), 1.3) < 0) continue;
+        if (raySphere(origin, dir, bt, _oc.clone(), 1.3 + pad) < 0) continue;
         let t = raySphere(origin, dir, bt, hb.head, 0.14 + pad), head = t >= 0, part = 'head';
         if (!head) t = Infinity;
         hb.segs.forEach((s, i) => { const ts = rayCapsule(origin, dir, bt, s.a, s.b, s.r + pad); if (ts >= 0 && ts < t - 0.02) { t = ts; head = false; part = SEG_PART[i]; } });

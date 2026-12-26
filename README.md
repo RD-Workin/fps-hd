@@ -50,7 +50,7 @@ Modes (au choix dans le menu). La santé remonte après 6 s sans dégât, sauf e
   joueur au score cible gagne (2000 par défaut). Voir [docs/decisions/ffa.md](docs/decisions/ffa.md).
 - Course aux armes : chacun pour soi, tout le monde commence avec la même arme et chaque élimination donne la suivante ; le premier à
   réussir une élimination avec chacune des 12 armes gagne. Voir [docs/decisions/gungame.md](docs/decisions/gungame.md).
-- Infecté : un infecté contre X survivants (nombre et durée au menu). Chaque mort passe chez les infectés : couteau, couteau à lancer et balise. Un survivant
+- Infecté : un infecté ou plus contre X survivants (nombres et durée au menu). Chaque mort passe chez les infectés : couteau, couteau à lancer et balise. Un survivant
   encore debout à la fin du temps suffit pour gagner. Voir [docs/decisions/infected.md](docs/decisions/infected.md).
 - Match à mort par équipe : deux équipes, réapparitions illimitées, 100 points par élimination ; la première équipe au score cible gagne
   (5000 par défaut), sans manches ni limite de temps. Voir [docs/decisions/tdm.md](docs/decisions/tdm.md).

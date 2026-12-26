@@ -30,7 +30,7 @@ export const MODES = [
   { id: 'gun', name: 'Course aux armes', tag: 'Chaque élimination vous donne l\'arme suivante.',
     text: () => 'Chacun pour soi, bots compris. Tout le monde commence avec la même arme et chaque élimination donne la suivante. Mourir ne fait rien perdre. Le premier à réussir une élimination avec chacune des 12 armes gagne.' },
   { id: 'inf', name: 'Infecté', tag: 'Survivez, ou rejoignez-les.',
-    text: s => `Tout le monde commence survivant, dispersé sur la carte. Après 10 secondes, l'un de vous devient infecté, contre ${s.infN} survivant${s.infN > 1 ? 's' : ''}. Chaque mort passe chez les infectés, qui n'ont qu'un couteau, un couteau à lancer et une balise. Un seul survivant encore debout après ${s.infMin} min suffit pour gagner.` },
+    text: s => `Tout le monde commence survivant. Après 10 secondes, ${s.infK > 1 ? s.infK + ' joueurs deviennent infectés' : "l'un de vous devient infecté"}, contre ${s.infN} survivant${s.infN > 1 ? 's' : ''}. Chaque mort passe chez les infectés, avec couteau, couteau à lancer et balise. Un seul survivant encore debout après ${s.infMin} min suffit pour gagner.` },
   { id: 'zombie', name: 'Zombies', tag: 'Tenez le plus de vagues possible.',
     text: () => 'Les morts sortent de la mer par vagues de plus en plus dures. Munitions illimitées, et vos alliés tiennent la position avec vous.' },
 ];
@@ -107,6 +107,7 @@ export function menuMarkup() {
           ${row('ctf', 'Captures pour gagner', range('ccaps', 1, 7, 1))}
           ${row('ffa gun', 'Adversaires', range('fbots', 1, 39, 1))}
           ${row('inf', 'Survivants au départ', range('infN', 1, 39, 1))}
+          ${row('inf', 'Infectés au départ', range('infK', 1, 10, 1))}
           ${row('inf', 'Tenir pendant', range('infMin', 1, 20, 1))}
           ${row('ffa', 'Score à atteindre', seg('fscore', [[1000, '1 000'], [2000, '2 000'], [3000, '3 000'], [5000, '5 000']]))}
           ${row('zombie', 'La difficulté monte par', seg('zprog', [['count', 'Nombre'], ['speed', 'Vitesse'], ['both', 'Les deux']]))}

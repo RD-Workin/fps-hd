@@ -17,8 +17,11 @@ un type absent n'a ni case ni touche. Deux types sur la même touche : celui qui
 - Événements : `beacon:placed`, `beacon:used`, `beacon:destroyed`.
 
 ## Couteau de lancer
-- 25 m/s (clic droit : 12), même gravité que les grenades (9,8), trajectoire prévue tant que la touche est tenue. Un coup tue ;
+- 42 m/s pour le joueur (clic droit : 12), 25 pour les bots, même gravité que les grenades (9,8), trajectoire prévue tant que la touche est tenue. Un coup tue ;
   il traverse les alliés sans les blesser. Cause de la mort : `throwknife` (icône dans les annonces, killcam avec l'arc du lancer).
 - Reste planté dans ce qu'il touche ; trop haut (> 1,7 m) ou sur un corps, il tombe au sol. 24 au plus, 120 s.
+- Lancer du joueur (Romain, 26 déc. 2026 : « j'ai pas l'impression de toucher ») : `knifeVel` calcule l'arc qui passe par le point sous le viseur, sans
+  ajouter la vitesse de course, et donne l'avance qu'il faut si le viseur est sur un ennemi qui bouge. Il touche à 22 cm du corps (5 pour les bots).
+  Avant : 25 m/s, tir relevé et dévié par la course ; en courant de côté aucun lancer ne touchait. Mesuré par `geartest.cjs` de 1,5 à 20 m.
 - Ramassé en passant dessus par quiconque a le type `knife` dans son kit et la main libre ; un reflet montre au joueur le plus proche.
 - Bots : `solveThrow(actor, 'knife', point du corps)` puis `throwFrom` (chemin vérifié contre les murs).

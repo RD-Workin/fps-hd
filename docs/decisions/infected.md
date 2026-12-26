@@ -9,6 +9,8 @@
 - Départ (Romain, 26 déc. 2026) : tout le monde survivant, dispersé au hasard sur la carte ; après 10 s l'un d'eux est infecté sur place. Repris de MW3
   (wiki Call of Duty, mp1st) : il garde son arme mais reçoit tout de suite couteau à lancer et balise ; 50 points à chaque survivant quand un autre tombe.
   La durée à tenir ne commence qu'à ce moment. Un tir ami avant l'infection fait revenir survivant.
+- Nombre d'infectés au départ réglable au menu (Romain, 26 déc. 2026) : 1 à 10, 1 par défaut, en plus des survivants, dans la limite de la carte
+  (40 soldats au plus). Tous gardent leur arme jusqu'à leur première victime. Gardé par carte, comme le nombre de survivants.
 - Choisi par Claude : 11 survivants et 5 min par défaut, retour en 4 s, un chargeur rendu par élimination (les bots n'en manquent jamais),
   une grenade et une flash par survivant. Une nuke lancée explose même si son auteur est tué, sauf si tous les survivants tombent avant.
   La balise reste en place après usage (`beaconStays`) jusqu'à être déplacée ou détruite. Le joueur peut être tiré comme premier infecté.
