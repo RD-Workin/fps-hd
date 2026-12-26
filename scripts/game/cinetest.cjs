@@ -36,7 +36,7 @@ const MODES = only ? only.split(',') : carte === 'port' ? ['sd', 'comp', 'tdm', 
   for (const mode of MODES) {
     await p.evaluate(mode => { const c = window.__ctx, S = c.spectator; c.game.setMode(mode); S.set(true); S.direct(false); c.game.restart(); c.input.requestLock(); if (mode === 'zombie') { c.game.zombie.timer = 0; window.step(1800); } window.step(5); window.key('KeyK'); }, mode);
     const s = await p.evaluate(n => {
-      const c = window.__ctx, S = c.spectator, v = c.camera.position.clone(), R = { shots: [], seen: 0, n: 0, close: 0, bad: 0, kills: 0, shown: 0, why: {}, in: 0 }; let cur = null;
+      const c = window.__ctx, S = c.spectator, v = c.camera.position.clone(), R = { shots: [], seen: 0, n: 0, close: 0, wall: 0, bad: 0, kills: 0, shown: 0, why: {}, in: 0 }; let cur = null;
       const inFrame = o => { if (!o?.position) return false; v.copy(o.position).setY(o.position.y + 1.2); if (v.distanceTo(c.camera.position) > 50 || !c.physics.lineOfSight(c.camera.position, v)) return false; v.project(c.camera); return v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1; };
       const off = ({ killer, victim }) => { R.kills++; if (S.shot && ([killer, victim].includes(S.shot.actor) || inFrame(killer) || inFrame(victim))) R.shown++; }; c.events.on('actor:killed', off);
       window.step(n, () => {
@@ -44,7 +44,7 @@ const MODES = only ? only.split(',') : carte === 'port' ? ['sd', 'comp', 'tdm', 
         if (s !== cur) { cur = s; R.shots.push({ k: s.kind, who: s.actor.name, t: 0 }); } R.shots.at(-1).t += 1 / 30;
         if (!Number.isFinite(c.camera.position.x + c.camera.fov + c.camera.rotation.x)) R.bad++; if (s.why) R.why[s.why.replace(/\d+|contre .*/g, '#')] = 1;
         if (s.kind === 'eyes') return; R.n++; c.camera.updateMatrixWorld(); const o = s.actor;
-        v.copy(o.position).setY(o.position.y + (o.alive ? 1.2 : 0.4)); const sight = c.physics.lineOfSight(c.camera.position, v); if (c.camera.position.distanceTo(v) < 1.2) R.close++;
+        v.copy(o.position).setY(o.position.y + (o.alive ? 1.2 : 0.4)); const sight = c.physics.lineOfSight(c.camera.position, v); if (c.camera.position.distanceTo(v) < 1.2) R.close++; { const m = Math.min(c.camera.position.distanceTo(v), 1) - 0.05, d = c.camera.getWorldDirection(v.clone()); if (m > 0.2 && c.physics.raycast(c.camera.position, d, m)) R.wall++; }
         v.project(c.camera); if (v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1) { R.in++; if (sight) R.seen++; }
       });
       R.phase = c.game.phase; return R;
@@ -53,7 +53,7 @@ const MODES = only ? only.split(',') : carte === 'port' ? ['sd', 'comp', 'tdm', 
     const mean = t.reduce((a, x) => a + x, 0) / t.length, short = t.filter(x => x < 1).length, pc = (a, b) => Math.round(100 * a / Math.max(1, b));
     ok(!s.bad && s.shots.length > 4 && mean > 2 && mean < 9 && !short && Math.max(...t) < 14, `${mode}: ${s.shots.length} shots, ${mean.toFixed(1)} s on average (${Math.min(...t).toFixed(1)} to ${Math.max(...t).toFixed(1)})`, s);
     ok(Object.keys(kinds).length >= 4, `${mode}: ${JSON.stringify(kinds)}`, kinds);
-    ok(pc(s.seen, s.n) >= 80, `${mode}: bot in the picture ${pc(s.in, s.n)} %, in plain sight ${pc(s.seen, s.n)} %, camera on him ${pc(s.close, s.n)} % · kills on the screen ${s.shown} of ${s.kills}`, [s.seen, s.n]);
+    ok(pc(s.seen, s.n) >= 80, `${mode}: bot in the picture ${pc(s.in, s.n)} %, in plain sight ${pc(s.seen, s.n)} %, camera on him ${pc(s.close, s.n)} %, wall against the lens ${pc(s.wall, s.n)} % · kills on the screen ${s.shown} of ${s.kills}`, [s.seen, s.n]);
     console.log('     ', Object.keys(s.why).join(' · '));
   }
   console.log('all shots', JSON.stringify(total));

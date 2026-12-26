@@ -227,6 +227,9 @@ export function createDirector(ctx) {
       }
       const fov = KINDS[shot.kind].move(shot, dt);
       if (snap) { camera.position.copy(pos); aim.copy(look); } else { camera.position.lerp(pos, 1 - Math.exp(-dt * (shot.kind === 'over' ? 9 : 6))); aim.lerp(look, 1 - Math.exp(-dt * 7)); }
+      if ((shot.kind === 'over' || shot.kind === 'track') && shot.actor.alive) { // moving late behind him must not put the camera in a wall
+        side.copy(shot.actor.position).y += 1.4; dir.subVectors(camera.position, side); const m = dir.length(); if (m > 0.1) camera.position.copy(side).addScaledVector(dir.divideScalar(m), Math.max(0.4, reach(side, dir, m)));
+      }
       camera.up.set(0, 1, 0); camera.lookAt(aim);
       shot.fov = snap ? fov : shot.fov + (fov - shot.fov) * (1 - Math.exp(-dt * 2.5)); snap = false;
       if (Math.abs(camera.fov - shot.fov) > 0.01) { camera.fov = shot.fov; camera.updateProjectionMatrix(); }
