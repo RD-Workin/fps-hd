@@ -604,9 +604,7 @@ export function createHud(ctx) {
     if (mode === 'dom') { banner('gold', 'DOMINATION', `PREMIER À ${g.scoreToWin}`, 'Restez dans les zones <b>A</b>, <b>B</b> et <b>C</b> pour les prendre · <b>1</b> point par seconde et par zone', 3.4); return; }
     if (mode === 'gun') { banner('gold', 'COURSE AUX ARMES', `${g.scoreToWin} ARMES À FINIR`, `<b>${(ctx.actors || []).length}</b> joueurs, chacun pour soi · une élimination = l'arme suivante`, 3); return; }
     if (mode === 'inf') {
-      const gun = esc(ARSENAL[g.gun]?.name || ''), min = settings.infMin;
-      if (atk) banner('gold', 'INFECTÉ', 'SURVIVEZ', `Tenez <b>${min} min</b> · tous les survivants ont l'arme <b>${gun}</b> · un infecté parmi vous`, 3.4);
-      else banner('alert', 'INFECTÉ', 'VOUS ÊTES LE PREMIER INFECTÉ', `Vous gardez l'arme <b>${gun}</b> jusqu'à votre première victime, ensuite le couteau`, 3.8);
+      banner('gold', 'INFECTÉ', `UN INFECTÉ DANS ${g.rules.PICK} S`, `Trouvez des alliés, puis tenez <b>${settings.infMin} min</b> · tout le monde a l'arme <b>${esc(ARSENAL[g.gun]?.name || '')}</b>`, 4);
       return;
     }
     if (mode === 'tdm') { const n = t => (ctx.actors || []).filter(a => isAlly(a) === t).length; banner('gold', 'MATCH À MORT PAR ÉQUIPE', `PREMIER À ${g.scoreToWin}`, `<b>${n(true)}</b> contre <b>${n(false)}</b> · <b>${g.rules.KILL}</b> points par élimination`, 3); return; }
@@ -622,6 +620,11 @@ export function createHud(ctx) {
         return atk ? `Posez la charge sur le site ${l ? l + ' ou ' : ''}${last}` : `Protégez ${l ? 'les sites ' + l + ' et ' : 'le site '}${last}`; })() + mp, 2.8);
   });
   // ---------------------------------------------------------------- infecté
+  ev.on('inf:first', ({ actor } = {}) => {
+    if (actor?.isPlayer) banner('alert', 'PREMIER INFECTÉ', 'VOUS ÊTES INFECTÉ', `Vous gardez votre arme jusqu'à votre première victime, ensuite le couteau · <b>${esc(keyL('KeyV'))}</b> : lancer un couteau`, 3.8, true);
+    else if (!watching()) banner('alert', 'PREMIER INFECTÉ', esc(actor?.name || '').toUpperCase(), `Survivez <b>${settings.infMin} min</b>`, 2.8, true);
+  });
+  ev.on('inf:bonus', ({ points } = {}) => { if (!watching()) showPoints(points, 'SURVIVANT'); });
   ev.on('inf:turned', ({ actor } = {}) => { if (actor?.isPlayer) banner('alert', 'INFECTÉ', 'VOUS ÊTES INFECTÉ', `Clic : couteau · <b>${esc(keyL('KeyV'))}</b> : lancer un couteau · <b>${esc(keyL('KeyG'))}</b> : balise de retour`, 3.4, true); });
   ev.on('inf:knife', ({ actor } = {}) => { if (actor?.isPlayer) banner('alert', 'PREMIÈRE VICTIME', 'COUTEAU SEULEMENT', `Clic : couteau · <b>${esc(keyL('KeyV'))}</b> : lancer un couteau · <b>${esc(keyL('KeyG'))}</b> : balise de retour`, 3.4, true); });
   ev.on('inf:last', ({ actor } = {}) => {
@@ -846,7 +849,8 @@ export function createHud(ctx) {
     scoreBar(E.us, sick ? 'INFECTÉS' : 'SURVIVANTS', S.us, n); scoreBar(E.them, sick ? 'SURVIVANTS' : 'INFECTÉS', S.them, n);
     if (aliveSig !== 'i') { aliveSig = 'i'; for (const el of [E.us, E.them]) el.querySelector('.nv-alive').innerHTML = ''; }
     scoreClock(g, 'INFECTÉ', g.last ? 'DERNIER SURVIVANT' : watching() ? 'TEMPS RESTANT' : sick ? 'ÉLIMINEZ-LES TOUS' : 'TENEZ BON');
-    if (g.phase !== 'freeze') { text(E.tm, fmtTime(g.roundTimeLeft)); cls(E.tm, 'low', g.phase === 'live' && g.roundTimeLeft < 30); }
+    if (g.phase === 'live' && !g.first) { text(E.tm, String(Math.ceil(g.pickLeft))); cls(E.tm, 'low', g.pickLeft < 4); text(E.ph, 'AVANT L\'INFECTION'); }
+    else if (g.phase !== 'freeze') { text(E.tm, fmtTime(g.roundTimeLeft)); cls(E.tm, 'low', g.phase === 'live' && g.roundTimeLeft < 30); }
   }
 
   // CTF: state of both flags + lives left per team, under the score

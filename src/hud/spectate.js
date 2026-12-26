@@ -148,7 +148,7 @@ export function createSpectate(ctx, root, h) {
     const G = ctx.game, n = S.actors.length, both = (t, sub = '') => say('gold', 'SPECTATEUR', t, sub || `${B(S.actors.filter(blue).length)} contre ${B(S.actors.filter(o => !blue(o)).length)}`, 2.8);
     if (mode === 'ffa' || mode === 'gun') both(mode === 'gun' ? 'COURSE AUX ARMES' : 'MÊLÉE GÉNÉRALE', `${B(n)} bots, chacun pour soi`);
     else if (mode === 'tdm') both('MATCH À MORT'); else if (mode === 'dom') both('DOMINATION'); else if (mode === 'zombie') both('ZOMBIES', `${B(n)} bots contre la horde`);
-    else if (mode === 'inf') both('INFECTÉ', `Premier infecté : ${B(esc(G.first?.name || '?'))} · arme des survivants : ${B(esc(WEAPONS[G.gun]?.name || ''))}`);
+    else if (mode === 'inf') both('INFECTÉ', `Un infecté dans ${B(G.rules.PICK)} s · arme des survivants : ${B(esc(WEAPONS[G.gun]?.name || ''))}`);
     else say('gold', `MANCHE ${round ?? G.round}`, `BLEUS : ${sideName(ctx.player.team).toUpperCase()}`, mode === 'ctf' || G.mode === 'ctf' ? `Premier à ${B(G.capsToWin)} captures` : `Sites en jeu : ${B(esc(sites()))}`, 2.8);
   });
   ev('round:end', ({ weWon, reason, mvp, matchOver }) => { if (!matchOver) say(weWon ? 'win' : 'lose', esc(reason || '').toUpperCase(), weWon ? 'MANCHE AUX BLEUS' : 'MANCHE AUX ORANGE', mvp ? `Meilleur bot : ${B(esc(mvp.name))}` : '', 3, true); });
@@ -162,6 +162,7 @@ export function createSpectate(ctx, root, h) {
   ev('ctf:overtime', () => say('gold', 'TEMPS ÉCOULÉ', 'PROLONGATION', 'La prochaine capture l’emporte', 2.6, true)); ev('ctf:out', ({ actor }) => note(`${actor?.name} n’a plus de vie`));
   ev('zone:captured', ({ zone, team: t }) => note(`Zone ${zone.name} prise par les ${sideName(t)}`, 'gold')); ev('zone:neutral', ({ zone, from }) => note(`Zone ${zone.name} perdue par les ${sideName(from)}`));
   ev('zombie:wave', ({ wave, count }) => say('alert', `VAGUE ${wave}`, 'ILS ARRIVENT', `${B(count)} zombies`, 2.4, true)); ev('zombie:cleared', ({ wave, next }) => say('win', `VAGUE ${wave} REPOUSSÉE`, 'RÉPIT', `Prochaine vague dans ${B(next)} s`, 2.6, true));
+  ev('inf:first', ({ actor }) => say('alert', 'PREMIER INFECTÉ', esc(actor?.name || '').toUpperCase(), 'Il garde son arme jusqu’à sa première victime', 3, true));
   ev('inf:turned', ({ actor }) => note(`${actor?.name} rejoint les infectés`, 'warn')); ev('inf:last', ({ actor }) => say('gold', 'DERNIER SURVIVANT', esc(actor?.name || '').toUpperCase(), 'Les infectés le voient sur leur carte', 3, true));
   ev('gun:level', ({ actor, last }) => { if (last) note(`${actor.name} est à la dernière arme`, 'gold'); });
   for (const [e, t] of [['drone:launch', 'lance un drone'], ['supply:drop', 'pose une caisse de ravitaillement'], ['strike:call', 'demande une frappe de mortier'], ['nuke:launch', 'lance une nuke']]) ev(e, ({ actor }) => note(`${actor?.name} ${t}`, 'gold'));

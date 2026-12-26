@@ -30,7 +30,7 @@ export const MODES = [
   { id: 'gun', name: 'Course aux armes', tag: 'Chaque élimination vous donne l\'arme suivante.',
     text: () => 'Chacun pour soi, bots compris. Tout le monde commence avec la même arme et chaque élimination donne la suivante. Mourir ne fait rien perdre. Le premier à réussir une élimination avec chacune des 12 armes gagne.' },
   { id: 'inf', name: 'Infecté', tag: 'Survivez, ou rejoignez-les.',
-    text: s => `Un infecté contre ${s.infN} survivant${s.infN > 1 ? 's' : ''}. Chaque mort passe chez les infectés, qui n'ont qu'un couteau, un couteau à lancer et une balise. Un seul survivant encore debout après ${s.infMin} min suffit pour gagner.` },
+    text: s => `Tout le monde commence survivant, dispersé sur la carte. Après 10 secondes, l'un de vous devient infecté, contre ${s.infN} survivant${s.infN > 1 ? 's' : ''}. Chaque mort passe chez les infectés, qui n'ont qu'un couteau, un couteau à lancer et une balise. Un seul survivant encore debout après ${s.infMin} min suffit pour gagner.` },
   { id: 'zombie', name: 'Zombies', tag: 'Tenez le plus de vagues possible.',
     text: () => 'Les morts sortent de la mer par vagues de plus en plus dures. Munitions illimitées, et vos alliés tiennent la position avec vous.' },
 ];

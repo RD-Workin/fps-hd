@@ -6,6 +6,9 @@
   (un coup = un mort), couteau à lancer ramassable, balise. Tout mort passe chez les infectés. Arme des survivants au hasard, la même pour tous. Dernier
   survivant visible sur la carte des infectés. Si les infectés gagnent, la killcam de fin est toujours celle du dernier survivant tué.
 - Romain ensuite : pas de séries de kills sauf la nuke (25 de suite, survivants seulement, elle leur donne la victoire) ; chaque élimination rend des munitions.
+- Départ (Romain, 26 déc. 2026) : tout le monde survivant, dispersé au hasard sur la carte ; après 10 s l'un d'eux est infecté sur place. Repris de MW3
+  (wiki Call of Duty, mp1st) : il garde son arme mais reçoit tout de suite couteau à lancer et balise ; 50 points à chaque survivant quand un autre tombe.
+  La durée à tenir ne commence qu'à ce moment. Un tir ami avant l'infection fait revenir survivant.
 - Choisi par Claude : 11 survivants et 5 min par défaut, retour en 4 s, un chargeur rendu par élimination (les bots n'en manquent jamais),
   une grenade et une flash par survivant. Une nuke lancée explose même si son auteur est tué, sauf si tous les survivants tombent avant.
   La balise reste en place après usage (`beaconStays`) jusqu'à être déplacée ou détruite. Le joueur peut être tiré comme premier infecté.
@@ -13,7 +16,7 @@
 ## Technique
 - Un survivant tué compte tout de suite comme infecté (`inf.fallen`, `isInfected`) mais ne change d'équipe qu'à son retour : corps et killcam gardent
   son camp. L'arme change dans `hands()`, à l'image suivante, jamais dans `actor:killed`.
-- `weaponFor`, `grenadeKit`, `revealed(a, viewer)` (cartes), `last`, `gun`, `first`. Événements `inf:turned`, `inf:knife`, `inf:last`.
+- `weaponFor`, `grenadeKit`, `revealed(a, viewer)` (cartes), `last`, `gun`, `first`. Événements `inf:first`, `inf:turned`, `inf:bonus`, `inf:knife`, `inf:last`.
 - Retour : la balise d'abord, sinon hors de vue et à environ 38 m d'un survivant (`COME_BACK`).
 - Couteau : `MELEE` (weapon/index.js) pour le joueur, `BLOW` (bots/bot.js) pour les bots. `actor.melee` = couteau en main.
   Portée 1,6 m d'un corps à l'autre, sans bond en avant, et 1 s entre deux coups, touché ou non (Romain), pour le joueur comme pour les bots.

@@ -68,7 +68,11 @@ export class Infection {
       const g = this.groups.reduce((a, b) => (size(b) < size(a) ? b : a)), at = g.members[0].position; this.groups.splice(this.groups.indexOf(g), 1);
       this.groups.reduce((a, b) => (hd(b.members[0].position, at) < hd(a.members[0].position, at) ? b : a)).members.push(...g.members);
     }
-    for (let n = Math.max(1, most - this.groups.length); n > 0 && free.length; n--) this.groups.push({ members: free.splice(0, Math.ceil(free.length / n)), at: null, until: 0, posts: new Map() });
+    // everybody starts scattered: each group is made of people who are already close to each other
+    for (let n = Math.max(1, most - this.groups.length); n > 0 && free.length; n--) {
+      const at = free[0].position, k = Math.ceil(free.length / n); free.sort((a, b) => hd(a.position, at) - hd(b.position, at));
+      this.groups.push({ members: free.splice(0, k), at: null, until: 0, posts: new Map() });
+    }
     this.groups = this.groups.filter(g => g.members.length);
     this.groups.forEach((g, i) => {
       const withPlayer = mate && i === 0, c = g.members[0].position;
