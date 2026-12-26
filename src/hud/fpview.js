@@ -1,11 +1,11 @@
-// First-person "through someone else's eyes" rig of the spectator FPS view (live view through a living teammate's eyes).
+// First-person "through someone else's eyes" rig of the spectator FPS view (live view through a living teammate's eyes) and the killcam.
 // The rig drives the camera (position, aim, FOV, bob, recoil) and a viewmodel of the actor's weapon (NV-4 / SR-8,
 // same HD models and fit as the player's, weapon/hdskin.js) with ADS / sniper scope while it engages.
 import { buildViewmodel } from '../weapon/viewmodel.js';
 import { buildSniper } from '../weapon/sniper.js';
 import { buildModel } from '../weapon/models/index.js';
 import { ARSENAL } from '../weapon/arsenal.js';
-import { WEAPONS } from '../weapon/index.js';
+import { WEAPONS, MELEE } from '../weapon/index.js';
 import { createScope } from '../weapon/scope.js';
 import { hdWeapons, skinViewmodel, aimFit } from '../weapon/hdskin.js';
 import { createArms, armHolds, hideKitHands } from '../weapon/arms.js';
@@ -41,7 +41,7 @@ export function createFpView(ctx, hudRoot) {
         kits[id] = skin(id, { vm, def: WEAPONS[id], ads: WEAPONS[id].ads, adsR: 0, holds: armHolds(id, WEAPONS[id], new THREE.Vector3(...WEAPONS[id].palm)) });
       } catch (e) { console.warn('[fpview] viewmodel', id, e); }
     }
-    try { scope = createScope(); scope.el.style.zIndex = 'auto'; hudRoot.parentNode?.insertBefore(scope.el, hudRoot); } catch { scope = null; }
+    try { scope = createScope(); scope.el.style.zIndex = 'auto'; scope.el.classList.add('nv-fpscope'); hudRoot.parentNode?.insertBefore(scope.el, hudRoot); } catch { scope = null; }
     return kits;
   }
 
@@ -73,7 +73,8 @@ export function createFpView(ctx, hudRoot) {
   }
 
   // per-view state (killcam replay or one spectated teammate)
-  const newState = (wid, team = 'ATK') => ({ wid, team, kit: kitFor(wid) || getKits()[wid] || null, ads: 0, kick: 0, kickYaw: 0, vmKick: 0, flashF: 0, bob: 0, bobAmp: 0, dip: 0, scoped: false });
+  const newState = (wid, team = 'ATK') => ({ wid, team, kit: kitFor(wid) || getKits()[wid] || null, ads: 0, kick: 0, kickYaw: 0, vmKick: 0, flashF: 0, bob: 0, bobAmp: 0, dip: 0, swing: -1, scoped: false });
+  const swing = S => { S.swing = 0; };
   function show(S) { if (S?.kit) { S.kit.vm.rifle.visible = true; S.kit.vm.flash.visible = false; vmRoot.visible = true; } }
   function hide(S) {
     if (S?.kit) { S.kit.vm.rifle.visible = false; S.kit.vm.flash.visible = false; }
@@ -108,6 +109,13 @@ export function createFpView(ctx, hudRoot) {
       const bx = Math.sin(S.bob) * 0.011 * S.bobAmp * m, by = -Math.abs(Math.cos(S.bob)) * 0.009 * S.bobAmp * m;
       vmRoot.position.set(B[0] + (A[0] - B[0]) * a + bx, B[1] + (A[1] - B[1]) * a + by - d * 0.09, B[2] + (A[2] - B[2]) * a + S.vmKick * 0.035);
       vmRoot.rotation.set(R[0] * m + (S.kit.adsR || 0) * a + S.vmKick * 0.05 * m - d * 0.35, R[1] * m + Math.sin(S.bob * 0.5) * 0.008 * S.bobAmp * m, R[2] * m + d * 0.5);
+      if (S.swing >= 0) { // blow of the knife, as the player's (weapon/index.js)
+        const sm = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+        const u = (S.swing += dt) / MELEE.swing, back = sm(0, 0.14, u) * (1 - sm(0.14, 0.34, u)), c = sm(0.12, 0.42, u) * (1 - sm(0.55, 1, u)), reach = Math.sin(Math.min(1, u / 0.6) * Math.PI);
+        vmRoot.position.x += 0.07 * back - 0.34 * c; vmRoot.position.y += 0.07 * back + 0.03 * reach - 0.05 * c; vmRoot.position.z -= 0.17 * reach;
+        vmRoot.rotation.x += 0.3 * back - 0.55 * c; vmRoot.rotation.y += 0.95 * c - 0.4 * back; vmRoot.rotation.z += 1.15 * c - 0.35 * back;
+        if (u >= 1) S.swing = -1;
+      }
       if (vm.flash.visible && --S.flashF < 0) vm.flash.visible = false;
       if (arms.ready(S.team)) { // reload seen by a spectator: the left hand goes down to the belt and back
         if (!vm.armed) { vm.armed = true; hideKitHands(vm); }
@@ -127,5 +135,5 @@ export function createFpView(ctx, hudRoot) {
     S.kick += sniper ? 0.05 : 0.012; S.kickYaw += (Math.random() - 0.5) * (sniper ? 0.01 : 0.006); S.vmKick = Math.min(1.5, S.vmKick + (sniper ? 1.4 : 0.8));
   }
 
-  return { vmRoot, getKits, widOf, isScoped, vmWorld, newState, show, hide, drive, fire, get scope() { return scope; } };
+  return { vmRoot, getKits, widOf, isScoped, vmWorld, newState, show, hide, drive, fire, swing, get scope() { return scope; } };
 }
