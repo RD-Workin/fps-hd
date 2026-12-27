@@ -20,7 +20,7 @@ export function createStreaksHud(ctx, root, { toast, keyLabel }) {
   const sound = rate => ctx.audio?.play?.('keypad', { bus: 'ui', send: 0, prio: 5, rate });
   const keyName = r => (ctx.input?.padLocked ? '↓' : keyLabel(r.code));
 
-  ev.on('streak:ready', ({ id, streak }) => { const r = S.list.find(x => x.id === id); toast(`${streak} éliminations d'affilée : ${LOOK[id].name} (${keyName(r)})`, 'gold'); sound(1.3); });
+  ev.on('streak:ready', ({ id, streak }) => { const r = S.list.find(x => x.id === id); toast(`${streak ? `${streak} éliminations d'affilée` : 'Dans le colis'} : ${LOOK[id].name} (${keyName(r)})`, 'gold'); sound(1.3); });
   const ally = a => friends(a, ctx.player);
   ev.on('drone:launch', ({ actor, duration }) => {
     if (actor.isPlayer) toast(`Drone en vol : ennemis visibles sur la carte pendant ${duration} s`, 'gold');
@@ -49,7 +49,7 @@ export function createStreaksHud(ctx, root, { toast, keyLabel }) {
       if (ctx.drone.active !== fly) root.classList.toggle('is-drone', fly = ctx.drone.active);
       if (!on) return;
       for (const t of tiles) {
-        const off = !S.possible(t.r); if (off !== t.off) t.el.style.display = (t.off = off) ? 'none' : '';
+        const off = !S.possible(t.r) || (g.noKillRewards && !S.stock[t.r.id] && !ctx[t.r.id].active); if (off !== t.off) t.el.style.display = (t.off = off) ? 'none' : '';
         if (off) continue;
         const m = ctx[t.r.id], n = S.stock[t.r.id], act = m.active, ready = !act && n > 0;
         const v = act ? `${Math.ceil(m.timeLeft)} s` : ready ? `<kbd>${keyName(t.r).replace(/[&<]/g, c => (c === '&' ? '&amp;' : '&lt;'))}</kbd>${n > 1 ? `×${n}` : ''}` : `${S.count % t.r.kills} / ${t.r.kills}`;

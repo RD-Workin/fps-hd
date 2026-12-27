@@ -11,15 +11,16 @@ const other = t => (t === 'ATK' ? 'DEF' : 'ATK');
 const shuffle = arr => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 // spec: { mode, rules: { FREEZE, RESPAWN, SCORE, MIN_SCORE, MAX_SCORE, STEP }, spawnBias?(actor, cell) -> score added to a respawn
-// spot, starts?() -> { ATK, DEF } start points (default: world.spawns), onStart?(), onKill?(killer, victim) (enemies only), tick?(dt) while live, onLeave?(), after?(dt) every frame }
-// The mode gives points with game.addPoints(team, n). Actors carry actor[mode] = { respawnAt } during the match.
+// spot, spawnArea?(actor, cells) -> the cells he may come back on, respawnAt?(victim) -> time of his return or null (default: RESPAWN s later),
+// score?(team) -> number shown for a team (default: its points), starts?() -> { ATK, DEF } start points (default: world.spawns), onStart?(), onKill?(killer, victim) (enemies only), tick?(dt) while live, onLeave?(), after?(dt) every frame }
+// The mode gives points with game.addPoints(team, n), or ends the match itself with game.win(team, reason). Actors carry actor[mode] = { respawnAt } during the match.
 export function createTeamScore(ctx, sd, spec) {
   const R = spec.rules, MODE = spec.mode;
   const ev = (n, p) => ctx.events?.emit?.(n, p);
   const actors = () => ctx.actors || [];
   const world = () => ctx.world || {};
   const ensureStats = a => { if (a && !a.stats) a.stats = { kills: 0, deaths: 0, score: 0, plants: 0, defuses: 0 }; return a?.stats; };
-  const spots = createQuietSpawns(ctx, { nearMates: true, bias: spec.spawnBias });
+  const spots = createQuietSpawns(ctx, { nearMates: true, bias: spec.spawnBias, area: spec.spawnArea });
   let points = { ATK: 0, DEF: 0 }, winner = null; // winner: the match ends on the next update
 
   const game = {
@@ -28,7 +29,7 @@ export function createTeamScore(ctx, sd, spec) {
     bomb: { state: 'none', carrier: null, position: null, site: null, timeLeft: 0, planter: null, defuser: null },
     useProgress: 0, useLabel: '', useAction: null, lastResult: null, history: [],
     siteAt: () => null, isMatchPoint: false,
-    get score() { const me = ctx.player?.team || 'ATK'; return { us: Math.floor(points[me]), them: Math.floor(points[other(me)]) }; },
+    get score() { const me = ctx.player?.team || 'ATK', of = spec.score || (t => Math.floor(points[t])); return { us: of(me), them: of(other(me)) }; },
     // target score, in points; during a match it applies to the next one
     settings: { score: R.SCORE },
     setTarget(score) {
@@ -83,7 +84,8 @@ export function createTeamScore(ctx, sd, spec) {
       this.start();
     },
     actorUse() { return 0; },
-    forceWin(actor, reason) { if (this.phase !== 'live' || winner) return false; winner = actor.team; finish(reason); return true; }, // nuke: see index.js
+    win(team, reason) { if (this.phase !== 'live' || winner) return false; winner = team; finish(reason); return true; },
+    forceWin(actor, reason) { return this.win(actor.team, reason); }, // nuke: see index.js
 
     update(dt) {
       for (const a of actors()) ensureStats(a);
@@ -98,7 +100,7 @@ export function createTeamScore(ctx, sd, spec) {
       } else if (this.phase === 'live') {
         this.elapsed += dt;
         respawns(); rules.update(dt); spec.tick?.(dt);
-        checkScore(); if (winner) finish();
+        if (this.phase === 'live') { checkScore(); if (winner) finish(); }
       }
       spec.after?.(dt);
     },
@@ -140,7 +142,7 @@ export function createTeamScore(ctx, sd, spec) {
   // ---------------------------------------------------------------- score (individual stats are counted by S&D's listener)
   ctx.events?.on?.('actor:killed', ({ killer, victim } = {}) => {
     if (ctx.game?.mode !== MODE || !game.started || game.phase !== 'live' || !victim) return;
-    if (victim[MODE]) victim[MODE].respawnAt = ctx.time + R.RESPAWN;
+    if (victim[MODE]) victim[MODE].respawnAt = spec.respawnAt ? spec.respawnAt(victim) : ctx.time + R.RESPAWN;
     if (killer && foes(killer, victim)) spec.onKill?.(killer, victim); // suicides and team kills are worth nothing
   });
   // both teams over the line in the same frame: the higher score wins, a perfect tie goes on

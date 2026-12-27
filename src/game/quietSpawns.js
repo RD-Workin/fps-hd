@@ -33,8 +33,9 @@ export function openGround(ctx) {
   return out;
 }
 
-export function createQuietSpawns(ctx, { nearMates = false, bias = null } = {}) {
+export function createQuietSpawns(ctx, { nearMates = false, bias = null, area = null } = {}) {
   let pool = null; // computed once per match
+  // area(actor, cells): the part of the ground he may come back on (Escouade: around his team's relay)
   const world = () => ctx.world || {}, actors = () => ctx.actors || [];
   const eye = new THREE.Vector3(), at = new THREE.Vector3();
 
@@ -49,13 +50,14 @@ export function createQuietSpawns(ctx, { nearMates = false, bias = null } = {}) 
       const beacon = ctx.beacons?.take(a); if (beacon) return beacon; // his tactical beacon first (gear/beacon.js)
       if (!pool?.length) pool = openGround(ctx); // the nav grid exists once the bots ran a frame (or on round:start)
       if (!pool.length) return fallback();
+      const cells = area?.(a, pool) || pool;
       const floorAt = world().nav?.floorAt;
       const alive = actors().filter(o => o !== a && o.alive), against = alive.filter(o => foes(a, o) || !nearMates);
       const threats = against.map(o => o.position).concat(nearMates ? [] : taken);
       const mates = nearMates ? alive.filter(o => !foes(a, o)).map(o => o.position).concat(taken) : [];
       let best = null, bs = -Infinity;
       for (let k = 0; k < DRAWS; k++) {
-        const c = pool[Math.random() * pool.length | 0];
+        const c = cells[Math.random() * cells.length | 0];
         let dmin = 80; for (const o of threats) dmin = Math.min(dmin, hd(o, c));
         let sc = Math.min(dmin, SAFE) + Math.random() * 6;
         if (mates.length) {

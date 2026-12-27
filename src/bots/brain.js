@@ -5,16 +5,17 @@ import { SH } from '../world/storeys.js';
 import { foes } from '../core/teams.js';
 import { Lanes } from './lanes.js';
 import { ZonePlay } from './domination.js';
+import { RelayPlay } from './escouade.js';
 import { Roles } from './roles.js';
 import { Infection } from './infect.js';
 const rand = (a, b) => a + Math.random() * (b - a);
 const hd = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export class Brain {
-  constructor(ctx, mgr) { this.ctx = ctx; this.mgr = mgr; this.t = 0; this.squads = new Squads(this); this.lanes = new Lanes(this); this.zonePlay = new ZonePlay(this); this.roles = new Roles(this); this.infection = new Infection(this); this.spotCache = new Map(); this.roundStart(); }
+  constructor(ctx, mgr) { this.ctx = ctx; this.mgr = mgr; this.t = 0; this.squads = new Squads(this); this.lanes = new Lanes(this); this.zonePlay = new ZonePlay(this); this.relayPlay = new RelayPlay(this); this.roles = new Roles(this); this.infection = new Infection(this); this.spotCache = new Map(); this.roundStart(); }
 
   roundStart() {
-    this.lanes.reset(); this.zonePlay.reset(); this.roles.reset(); this.infection.reset();
+    this.lanes.reset(); this.zonePlay.reset(); this.relayPlay.reset(); this.roles.reset(); this.infection.reset();
     const sites = this.sites();
     this.plan = { liveAt: null, squads: null, member: new Map(), site: sites.length ? sites[Math.random() * sites.length | 0].name : null, via: new Map(), viaDone: new Set(), plantPt: null, roles: null, crouch: new Map() };
     this.threat = {}; for (const s of sites) this.threat[s.name] = -100; this.guardCache = new Map();
@@ -46,6 +47,7 @@ export class Brain {
       for (const team of ['ATK', 'DEF']) this.zonePlay.assign(this.mgr.list.filter(b => b.alive && b.team === team), team);
       return;
     }
+    if (game?.mode === 'esc') { if (nav) game.phase === 'live' ? this.relayPlay.assign(this.mgr.list.filter(b => b.alive)) : this.lanes.build(); return; } // Escouade
     if (!game || !nav || !this.sites().length) return;
     const bots = this.mgr.list.filter(b => b.alive);
     this.updateThreat();

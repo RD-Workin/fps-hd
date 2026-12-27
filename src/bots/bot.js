@@ -336,7 +336,7 @@ export class Bot {
     let wantUse = live && goal?.use && this.inUseRange(goal);
     if (wantUse && engaged) {
       const prog = this.useProgress || 0, bomb = game.bomb;
-      const commit = goal.kind === 'plant' ? prog > 0.55 : (bomb?.timeLeft ?? 99) < (game.rules?.DEFUSE ?? 6) + 1.2 || prog > 0.6;
+      const commit = goal.kind === 'plant' || goal.kind === 'parcel' ? prog > 0.55 : (bomb?.timeLeft ?? 99) < (game.rules?.DEFUSE ?? 6) + 1.2 || prog > 0.6;
       if (!commit && this.target.position.distanceTo(this.position) < 30) wantUse = false;
     }
     if (wantUse) {
@@ -348,7 +348,10 @@ export class Bot {
     const blind = t < this.blindUntil, plan = this.throwPlan;
     if (plan && (t > plan.expire || !live)) this.throwPlan = null;
     if (live && !locked && !blind && !this.melee && (this.nadeT -= dt) <= 0) { this.nadeT = rand(0.5, 0.8); this.considerGrenades(engaged, goal); considerGear(ctx, this, engaged); }
-    if (!this.using && !this.melee && this.mag < D.mag && this.reloadT < 0 && (this.mag === 0 || (!engaged && this.mag < D.mag / 2 && t - this.targetSeenAt > 2))) this.reloadT = 0;
+    if (!this.using && !this.melee && this.mag < D.mag && this.reloadT < 0 && (this.mag === 0 || (!engaged && !this.sieging && this.mag < D.mag / 2 && t - this.targetSeenAt > 2))) this.reloadT = 0;
+
+    const siege = live && !locked && !blind && !engaged && !this.melee && goal?.shoot && game.canHurt?.(this, goal.shoot) && this.reloadT < 0 ? goal.shoot : null; // Escouade: an enemy relay within range
+    this.sieging = false;
 
     if (!locked && blind) {
       this.act = 'blind';
@@ -426,7 +429,8 @@ export class Bot {
         const arrived = Math.hypot(goal.x - this.position.x, goal.z - this.position.z) < (goal.tol ?? 1.0) && (goal.y == null || Math.abs(goal.y - this.position.y) < 1.5); // storeys: same xz, other floor
         if (arrived) { this.act = 'hold'; dest = null; crouch = !!goal.crouch; if (goal.look) { look = goal.look; faceMove = false; } }
         if (!arrived && goal.look && Math.hypot(goal.x - this.position.x, goal.z - this.position.z) < 6) { look = goal.look; faceMove = false; }
-        if (t - this.alertT < 3 && this.lastKnown) { look = this.lastKnown; faceMove = false; }
+        if (siege) { this.act = 'siege'; this.sieging = true; look = siege.aim; faceMove = false; }
+        else if (t - this.alertT < 3 && this.lastKnown) { look = this.lastKnown; faceMove = false; }
       }
     }
     if (locked && this.using) crouch = true;
@@ -488,7 +492,7 @@ export class Bot {
     } else if (engaged || look) {
       const p = engaged ? this.aimPoint(_b) : _b.set(look.x, (look.y ?? 0) + 1.3, look.z);
       wantYaw = yawTo(p.x - eye.x, p.z - eye.z); wantPitch = Math.atan2(p.y - eye.y, Math.hypot(p.x - eye.x, p.z - eye.z));
-      if (!engaged && !dest && !this.using) wantYaw += scan * 0.8; // hold an angle: scan around it
+      if (!engaged && !dest && !this.using && !this.sieging) wantYaw += scan * 0.8; // hold an angle: scan around it
     } else if (faceMove && this.moveSpeed > 0.5) {
       wantYaw = yawTo(this.velocity.x, this.velocity.z); this.lookYaw = wantYaw;
     } else if (!locked) wantYaw = this.lookYaw + scan;
@@ -513,6 +517,7 @@ export class Bot {
     }
     // --- fire (a flashed bot sprays blind for a moment at where its target was)
     if (this.melee) { /* chase() */ } else if (engaged && !locked && this.reloadT < 0 && !this.throwPlan) this.tryFire(Math.abs(dy), eye);
+    else if (this.sieging && !this.throwPlan) this.fireAt(siege, Math.abs(dy), eye);
     else if (blind && !locked && this.reloadT < 0 && this.target?.alive && t - this.targetSeenAt < 1.2) this.tryFire(0, eye, true);
 
     if (!this.ctx.replay) this.model.pose(this.poseState(dt)); // killcam on screen: it poses the soldiers at their recorded place
@@ -530,6 +535,7 @@ export class Bot {
 
   inUseRange(goal) {
     const game = this.ctx.game, b = game?.bomb; if (!b) return false;
+    if (goal.kind === 'parcel') return !!game.parcelFor?.(this); // Escouade
     if (goal.kind === 'plant') return this.hasBomb && !!game.siteAt?.(this.position) && Math.hypot(goal.x - this.position.x, goal.z - this.position.z) < 1.2;
     if (goal.kind === 'defuse') return b.state === 'planted' && b.position && Math.hypot(b.position.x - this.position.x, b.position.z - this.position.z) < 1.2;
     return false;
@@ -615,6 +621,23 @@ export class Bot {
     this.ctx.events.emit('bot:fire', { bot: this, origin: muzzle.clone(), hit, target: tg, end: end.clone() });
     this.mag--; this.lastShotTime = t; this.fired = true; this.shotIdx++; this.burstLeft--;
     this.nextShot = t + D.shotInterval * rand(0.95, 1.15) + (this.burstLeft <= 0 ? rand(...D.pause) * S.pause * (dist < 10 ? 0.5 : 1) : 0);
+  }
+
+  // Escouade: long bursts at the middle of a relay (o.collider). It does not move, so there is nobody to track: the bullets go
+  // where the weapon points, and what they do is up to the mode (game/escouade.js).
+  fireAt(o, aimErr, eye) {
+    const D = this.wstats, S = this.skill, t = this.ctx.time, fx = this.ctx.effects;
+    if (t < this.nextShot || this.mag <= 0 || aimErr > 0.12) return;
+    const to = o.collider.box.getCenter(_b); if (this.allyInLine(eye, to)) { this.nextShot = t + 0.25; return; }
+    if (this.burstLeft <= 0) this.burstLeft = Math.round(rand(...D.burst) * 1.5);
+    const dir = _c.subVectors(to, eye), L = dir.length(), miss = 0.5 / Math.max(3, L) / Math.max(0.5, S.accuracy);
+    dir.divideScalar(L); dir.x += rand(-miss, miss); dir.y += rand(-miss, miss); dir.z += rand(-miss, miss); dir.normalize();
+    const muzzle = this.model.muzzle.getWorldPosition(_d), w = this.ctx.physics.raycast(eye, dir, 60), end = w ? w.point.clone() : eye.clone().addScaledVector(dir, 60);
+    if (w) { fx?.impact?.(w.point, w.normal, w.collider?.material || 'concrete'); this.ctx.events.emit('weapon:impact', { collider: w.collider, point: w.point, dmg: D.dmgAt ? D.dmgAt(L, false) / 2 : D.damage, by: this }); } // (shotgun: like the player's pellets on a wall)
+    fx?.tracer?.(muzzle.clone(), end.clone()); fx?.muzzleFlash?.(muzzle.clone(), _c.subVectors(end, muzzle).normalize().clone());
+    this.ctx.events.emit('bot:fire', { bot: this, origin: muzzle.clone(), hit: false, target: null, end });
+    this.mag--; this.lastShotTime = t; this.fired = true; this.burstLeft--;
+    this.nextShot = t + D.shotInterval * rand(0.95, 1.15) + (this.burstLeft <= 0 ? rand(...D.pause) * S.pause : 0);
   }
 
   // follow an A* path toward dest; returns the next waypoint {x,z}
