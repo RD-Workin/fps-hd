@@ -24,3 +24,10 @@ Demande de Romain (déc. 2026) : un mode jouable sur mobile, boutons placés com
   utilisé sur Android non plus : Chrome abandonne alors les 1100 px de large.
 ## Tests et limites
 - `scripts/touch/touchtest.cjs play|menu` : iPhone simulé (Chromium), plusieurs doigts. Pas encore mesuré sur un vrai téléphone : i/s, mémoire, Safari.
+
+## Mémoire du chargement (iPhone fermé par Safari vers 80 %)
+
+- Mesuré sur un iPhone simulé (Chromium, `scripts/touch/memtest.cjs`) : la page montait à 1,9 Go et WebGL à 446 Mo. Après : 0,9 Go et 205 Mo sur Port-Cassis. Ruine et Centre-ville restent vers 1,1 Go. Aucun chiffre d'un vrai iPhone.
+- Le build fabrique des copies légères des modèles et textures (`scripts/build/phone.mjs`, dossiers `dist/phone` et `dist/lite`). Rien à faire pour un nouveau modèle, et rien de plus dans le dépôt. `src/core/device.js` choisit la copie ; `src/core/assets.js` doit rester importé avant les modules qui chargent un fichier dès leur lecture.
+- Sur téléphone : camouflages préparés à la demande, sons à demi-fréquence, son 3D simple au lieu de HRTF, textures générées deux fois plus petites, moitié moins de débris.
+- Si la page est tuée pendant qu'elle est à l'écran, le chargement suivant prend `lite`, deux fois plus petit (`nova.lite` dans localStorage, ou `?lite`).

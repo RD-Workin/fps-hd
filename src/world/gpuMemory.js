@@ -30,13 +30,13 @@ export function releaseHidden(scene, hiddenRoots) {
     if (o.customDepthMaterial) texturesOf(o.customDepthMaterial, keepT);
     if (o.geometry) (hid ? dropG : keepG).add(o.geometry);
   });
-  let tex = 0, texels = 0, geos = 0;
+  let tex = 0, texels = 0, geos = 0; const kept = new Set([...keepT].map(t => t.image));
   for (const t of dropT) {
     if (keepT.has(t)) continue;
     // another texture object may share the same image (clones with their own repeat): three only frees the GPU copy
     // once no texture uses that image any more
     const im = t.image; texels += (im?.width || 0) * (im?.height || 0);
-    t.dispose(); tex++;
+    t.dispose(); tex++; if (PHONE && im?.getContext && !kept.has(im)) im.width = im.height = 0; // a canvas: its memory comes back at once
   }
   for (const g of dropG) if (!keepG.has(g)) { g.dispose(); geos++; }
   return { textures: tex, mb: Math.round(texels * 4 * 4 / 3 / 1048576), geometries: geos };
