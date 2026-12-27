@@ -2,6 +2,7 @@
 // projected on the weapon from its three sides in the model's own space, so that a pattern runs across the parts and needs no UV.
 // The weapon keeps its relief, its worn edges and the light and dark of its own texture. Lenses, scopes and magazines stay bare.
 //  setCamo(vm, id)      first person kit already dressed by hdskin.js (null = bare again)
+//  setBlade(group, id)  either knife (BLADE: its painted materials) · camoFor(ctx, actor, weapon): what an actor wears on it
 //  camoModel(L, w, id)  whole HD model for the menu preview · camo3p(t, id) template of weapons3p.js · swatch(id) small picture
 import * as THREE from 'three';
 
@@ -162,12 +163,12 @@ export function camoMaterial(base, id) {
         camoC = camoAt(vec2(0.0));
         ${L.facet ? 'diffuseColor.rgb = vec3(0.62, 0.86, 1.0) * (0.55 + 0.6 * camoC.r) * det;' : L.drift ? 'camoC = max(camoC * 0.6, camoAt(vec2(uCamoT * 0.012, uCamoT * 0.007)));\n diffuseColor.rgb = camoC * det;' : 'diffuseColor.rgb = camoC * det;'} }`)
       .replace('#include <lights_physical_fragment>', `{ float keep = clamp((roughnessFactor - 0.5) * 0.3, -0.08, 0.12);
-        metalnessFactor = max(uCamoK.y, metalnessFactor * ${L.metal ? '1.0' : '0.25'}); roughnessFactor = clamp(uCamoK.z + keep, 0.05, 1.0);
+        metalnessFactor = max(uCamoK.y, metalnessFactor * (uCamoK.y > 0.0 ? 1.0 : 0.25)); roughnessFactor = clamp(uCamoK.z + keep, 0.05, 1.0);
         ${L.facet ? 'normal = normalize(normal + (camoC - 0.5) * 0.85);' : ''}
-        ${L.glow ? 'float sat = max(camoC.r, max(camoC.g, camoC.b)) - min(camoC.r, min(camoC.g, camoC.b)); totalEmissiveRadiance += camoC * smoothstep(0.18, 0.7, sat) * uCamoK.w * (0.8 + 0.2 * sin(uCamoT * 2.0));' : ''} }
+        float sat = max(camoC.r, max(camoC.g, camoC.b)) - min(camoC.r, min(camoC.g, camoC.b)); totalEmissiveRadiance += camoC * smoothstep(0.18, 0.7, sat) * uCamoK.w * (0.8 + 0.2 * sin(uCamoT * 2.0)); }
       #include <lights_physical_fragment>`);
   };
-  m.customProgramCacheKey = () => `${key}|camo${L.facet ? 'f' : ''}${L.drift ? 'd' : ''}${L.glow ? 'g' : ''}${L.metal ? 'm' : ''}`;
+  m.customProgramCacheKey = () => `${key}|camo${L.facet ? 'f' : ''}${L.drift ? 'd' : ''}`;
   return m;
 }
 
@@ -183,8 +184,17 @@ const SHELL = new Set(['anod', 'tan', 'green', 'matte']); // materials of the at
 const BARE = /glass|scope|bullet|accessor|gear|wrap/i;
 const bare = o => BARE.test(o.name) || BARE.test(o.material.name) && !/^tx_.*_gear$/.test(o.material.name);
 
+// every mesh of root whose bare material is taken, the pattern in the space of root scaled by k
+function paint(root, id, takes, k) {
+  root.updateWorldMatrix(true, true); const inv = new THREE.Matrix4().makeScale(k, k, k).multiply(new THREE.Matrix4().copy(root.matrixWorld).invert());
+  root.traverse(o => { if (!o.isMesh) return; const b = o.userData.bare ||= o.material; if (!takes(b)) return; if (id) place(o.geometry, new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); o.material = id ? camoMaterial(b, id) : b; });
+}
+const BLADE = new Set(['alloy', 'blued', 'steel', 'polymer', 'blade', 'bladegrip']), BLADE_K = 2; // a knife is small: finer pattern
+export const setBlade = (g, id) => paint(g, id, b => BLADE.has(b.name), BLADE_K);
+export const camoFor = (ctx, a, w) => (a?.isPlayer ? ctx.career?.camoOf(w) : a?.camo) || null; // bots: bots/bot.js
+
 export function setCamo(vm, id) {
-  if (!vm?.hd) return;
+  if (vm?.blade) return setBlade(vm.rifle, id); if (!vm?.hd) return;
   vm.rifle.traverse(o => {
     const at = o.userData.local || (o.parent === vm.hd ? o.matrix : null); if (!o.isMesh || !o.userData.hd || !at) return;
     for (let p = o.parent; p && p !== vm.rifle; p = p.parent) if (p === vm.mag || p === vm.magFresh) return;
@@ -192,10 +202,7 @@ export function setCamo(vm, id) {
     if (id) place(o.geometry, at); o.material = id ? camoMaterial(b, id) : b;
   });
   // attachments (attachparts.js): the shells only, each with the pattern in its own space (kits are drawn 14 % larger than life)
-  for (const part of Object.values(vm.dress?.parts || {})) {
-    const root = part.g || part; root.updateWorldMatrix(true, true); const inv = new THREE.Matrix4().makeScale(0.88, 0.88, 0.88).multiply(new THREE.Matrix4().copy(root.matrixWorld).invert());
-    root.traverse(o => { if (!o.isMesh) return; const b = o.userData.bare ||= o.material; if (!SHELL.has(b.name)) return; if (id) place(o.geometry, new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); o.material = id ? camoMaterial(b, id) : b; });
-  }
+  for (const part of Object.values(vm.dress?.parts || {})) paint(part.g || part, id, b => SHELL.has(b.name), 0.88);
 }
 // parts: splitMag(src), the magazine of a model made in one piece
 export function camoModel(src, id, frame, parts) {
@@ -209,11 +216,23 @@ export function camoModel(src, id, frame, parts) {
 }
 const seen3p = new WeakMap(); // template -> { camo id: template }
 export function camo3p(t, id) {
-  if (!t?.hd || !LOOK[id]) return t;
+  if (!(t?.hd || t?.melee) || !LOOK[id]) return t;
   const own = seen3p.get(t) || seen3p.set(t, {}).get(t); if (own[id]) return own[id];
   const c = canvas(id).getContext('2d').getImageData(0, 0, N, N).data, avg = [0, 0, 0]; for (let i = 0; i < c.length; i += 4 * 64) for (let k = 0; k < 3; k++) avg[k] += c[i + k];
   const col = LOOK[id].facet ? new THREE.Color(0.6, 0.85, 1) : new THREE.Color().setRGB(...avg.map(v => v / (c.length / 256) / 255), THREE.SRGBColorSpace);
-  const low = t.low.clone(), C = low.attributes.color; for (let i = 0; i < C.count; i++) C.setXYZ(i, col.r, col.g, col.b); // far away: its average colour
-  const body = t.body.map(([g, m]) => { if (m.transparent || BARE.test(m.name) && !/^tx_/.test(m.name)) return [g, m]; place(g, new THREE.Matrix4().makeScale(0.88, 0.88, 0.88)); return [g, camoMaterial(m, id)]; });
-  return own[id] = { ...t, body, low };
+  // far away: its average colour. The shape is shared; the crowd (soldiers/crowd.js) draws every camouflage of a weapon in one call, tinted
+  const low = new THREE.BufferGeometry(), C = t.low.attributes.color, a = new Float32Array(C.count * 3), mean = [0, 0, 0];
+  for (let i = 0; i < C.count; i++) { a.set([col.r, col.g, col.b], i * 3); mean[0] += C.getX(i) / C.count; mean[1] += C.getY(i) / C.count; mean[2] += C.getZ(i) / C.count; }
+  for (const k in t.low.attributes) low.setAttribute(k, t.low.attributes[k]); low.setAttribute('color', new THREE.BufferAttribute(a, 3)); low.setIndex(t.low.index); low.boundingSphere = t.low.boundingSphere;
+  const tint = new THREE.Color(...['r', 'g', 'b'].map((k, i) => Math.min(6, col[k] / Math.max(0.01, mean[i]))));
+  const body = t.body.map(([g, m]) => { if (m.transparent || (t.melee ? !BLADE.has(m.name.replace('w3p-', '')) : BARE.test(m.name) && !/^tx_/.test(m.name))) return [g, m]; const k = t.melee ? BLADE_K : 0.88; place(g, new THREE.Matrix4().makeScale(k, k, k)); return [g, camoMaterial(m, id)]; });
+  return own[id] = { ...t, body, low, far: t.low, tint };
+}
+// the bots wear any of them: patterns painted and sent to the graphics card, and one hidden mesh per kind of shader (three), all
+// during the loading (world/gpuMemory.js compiles hidden objects too). templates: weapons3p.js
+export function preloadCamos(renderer, scene, templates) {
+  const g = new THREE.Group(), geo = new THREE.BoxGeometry(0.001, 0.001, 0.001); g.name = 'camo_preload'; g.visible = false; place(geo, new THREE.Matrix4());
+  for (const id in LOOK) renderer.initTexture(texture(id));
+  for (const t of templates) for (const id of ['desert', 'diamant', 'nova']) for (const [, m] of camo3p(t, id)?.body || []) if (/\+/.test(m.name)) { const o = new THREE.Mesh(geo, m); o.receiveShadow = true; g.add(o); }
+  scene.add(g); return g;
 }

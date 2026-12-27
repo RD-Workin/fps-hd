@@ -231,6 +231,7 @@ function makeMaterials() {
   }), { color: 0xd0d2d4, amount: 0.6, metal: 1.0, width: 0.0014 });
   const hull = patchViewmodel(new THREE.MeshStandardMaterial({ color: 0x9a1c16, roughness: 0.55, metalness: 0.0 }));
   const sightDot = patchDepthOnly(new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 1.6, 0.45), toneMapped: false }));
+  for (const [m, name] of [[alloy, 'alloy'], [blued, 'blued'], [steel, 'steel'], [polymer, 'polymer']]) m.name = name; // painted on the knife (camoskin.js)
   return { cerakote, steel, polymer, dark, brass, glass, reticle, glove, gloveDark, sleeve, lens, wood, olive, blued, alloy, hull, sightDot };
 }
 

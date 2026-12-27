@@ -53,9 +53,9 @@ export function createCrowd(assets, scene) {
     scene.add(m); meshes.push(m); return m;
   };
   for (const t of teams) setup(t.mesh);
-  const gunMesh = t => {
-    if (!guns.has(t.low)) guns.set(t.low, setup(new THREE.InstancedMesh(t.low, lowMaterial(), MAX)));
-    return guns.get(t.low);
+  const gunMesh = t => { // a camouflaged weapon (weapon/camoskin.js) shares the mesh of the bare one: only its tint changes
+    const g = t.far || t.low; if (!guns.has(g)) { const m = setup(new THREE.InstancedMesh(g, lowMaterial(), MAX)); m.setColorAt(0, WHITE); guns.set(g, m); }
+    return guns.get(g);
   };
   let hidden = false;
 
@@ -74,11 +74,11 @@ export function createCrowd(assets, scene) {
       if (!s.inCrowd || !s.root.visible || !s.root.parent.visible || t.n >= MAX) continue;
       const bones = s.crowdBones, base = t.n * t.NB * 16;
       for (let i = 0; i < t.NB; i++) _m.multiplyMatrices(bones[i].matrixWorld, t.boneInv[i]).toArray(t.data, base + i * 16);
-      if (s.wt && s.holder.visible) { const gm = gunMesh(s.wt); gm.setMatrixAt(gm.count++, s.holder.matrixWorld); }
+      if (s.wt && s.holder.visible) { const gm = gunMesh(s.wt); gm.setColorAt(gm.count, s.wt.tint || WHITE); gm.setMatrixAt(gm.count++, s.holder.matrixWorld); }
       t.n++;
     }
     for (const t of teams) { t.mesh.count = t.n; t.mesh.visible = !hidden && t.n > 0; if (t.n) t.tex.needsUpdate = true; }
-    for (const m of guns.values()) { m.visible = !hidden && m.count > 0; if (m.count) m.instanceMatrix.needsUpdate = true; }
+    for (const m of guns.values()) { m.visible = !hidden && m.count > 0; if (m.count) m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; }
   };
   return {
     add(s) { members.add(s); },
@@ -88,4 +88,4 @@ export function createCrowd(assets, scene) {
     meshes,
   };
 }
-const _m = new THREE.Matrix4();
+const _m = new THREE.Matrix4(), WHITE = new THREE.Color(1, 1, 1);

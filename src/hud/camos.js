@@ -3,11 +3,11 @@
 import './camos.css';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { WEAPONS } from '../weapon/index.js';
 import { ARSENAL } from '../weapon/arsenal.js';
 import { hdWeapons, frameInv, splitMag } from '../weapon/hdskin.js';
 import { camoModel, swatch } from '../weapon/camoskin.js';
-import { CAMO_WEAPONS, CAMOS, CATS } from '../career/camos.js';
+import { bladeModel } from '../weapon/blades.js';
+import { CAMO_WEAPONS, CAMOS, CATS, BLADES, camoCat, camoName } from '../career/camos.js';
 
 const pic = id => `${import.meta.env?.BASE_URL ?? './'}assets/ui/weapons/${id}.webp`;
 export const camosPage = `<section class="nv-page nv-camos" data-page="camos">
@@ -20,7 +20,7 @@ export function createCamosUi(ctx, el) {
   const C = ctx.career, view = preview(page.querySelector('canvas'));
   let weapon = null, looked = null; // camouflage shown: null = bare weapon
 
-  arms.innerHTML = Object.entries(CATS).map(([c, n]) => { const l = CAMO_WEAPONS.filter(w => WEAPONS[w].cat === c); return l.length ? `<h3>${n}</h3>${l.map(w => `<button data-w="${w}"><img alt="" src="${pic(w)}"><b>${WEAPONS[w].name}</b><small></small></button>`).join('')}` : ''; }).join('');
+  arms.innerHTML = Object.entries(CATS).map(([c, n]) => { const l = CAMO_WEAPONS.filter(w => camoCat(w) === c); return l.length ? `<h3>${n}</h3>${l.map(w => `<button data-w="${w}"><img alt="" src="${pic(w)}"><b>${camoName(w)}</b><small></small></button>`).join('')}` : ''; }).join('');
   grid.innerHTML = `<button data-c=""><span class="sw none"></span><b>Aucun</b><small></small></button>${CAMOS.map(c => `<button data-c="${c.id}" class="${c.on ? 'rare' : ''}"><span class="sw"></span><b>${c.name}</b><small></small><i></i></button>`).join('')}`;
   const mark = (b, on) => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); };
 
@@ -36,7 +36,7 @@ export function createCamosUi(ctx, el) {
       if (c) { const s = b.firstChild; if (!s.style.backgroundImage) s.style.backgroundImage = `url(${swatch(c.id)})`; b.querySelector('i').style.setProperty('--k', `${won ? 100 : c.n / c.need * 100}%`); }
     }
     const c = list.find(c => c.id === looked), on = looked === worn;
-    text.innerHTML = `<div><h2>${WEAPONS[weapon].name}</h2><p class="n">${c ? c.name : 'Sans camouflage'}</p></div><div>${c ? `<p>${c.won ? 'Défi réussi : ' : 'Défi : '}${c.text}${c.won ? '' : ` (${c.n} sur ${c.need})`}</p>` : ''}<p class="st">${on ? (c ? 'Équipé sur cette arme' : '') : c && !c.won ? 'Pas encore débloqué' : ''}</p></div>`;
+    text.innerHTML = `<div><h2>${camoName(weapon)}</h2><p class="n">${c ? c.name : 'Sans camouflage'}</p></div><div>${c ? `<p>${c.won ? 'Défi réussi : ' : 'Défi : '}${c.text}${c.won ? '' : ` (${c.n} sur ${c.need})`}</p>` : ''}<p class="st">${on ? (c ? 'Équipé sur cette arme' : '') : c && !c.won ? 'Pas encore débloqué' : ''}</p></div>`;
     view.show(weapon, looked);
   }
   const pick = w => { weapon = w; looked = C.camoOf(w); render(); };
@@ -58,8 +58,8 @@ function preview(canvas) {
     const cam = new THREE.PerspectiveCamera(24, 1, 0.05, 20); R = { r, scene, cam };
   }
   function build(L) {
-    gun?.removeFromParent(); gun = null; const src = L?.[ARSENAL[want[0]]?.model || want[0]]?.w; if (!src || !R) return;
-    const m = camoModel(src, want[1], frameInv(src), splitMag(src, ARSENAL[want[0]]?.model || want[0])), b = new THREE.Box3().setFromObject(m), s = b.getSize(new THREE.Vector3());
+    gun?.removeFromParent(); gun = null; const blade = !!BLADES[want[0]], src = !blade && L?.[ARSENAL[want[0]]?.model || want[0]]?.w; if (!(src || blade) || !R) return;
+    const m = blade ? bladeModel(want[0], want[1]) : camoModel(src, want[1], frameInv(src), splitMag(src, ARSENAL[want[0]]?.model || want[0])), b = new THREE.Box3().setFromObject(m), s = b.getSize(new THREE.Vector3());
     m.position.copy(b.getCenter(new THREE.Vector3())).negate(); gun = new THREE.Group(); gun.add(m); gun.userData.size = s; R.scene.add(gun);
   }
   const size = () => { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; const s = R.r.getSize(new THREE.Vector2()); if (s.x !== w || s.y !== h) { R.r.setSize(w, h, false); R.cam.aspect = w / h; R.cam.updateProjectionMatrix(); } };

@@ -26,8 +26,9 @@ export function bladeGeo(L = 0.17, H = 0.032, W = 0.0042, clip = 0.3) {
 }
 
 /** throwing knife, all steel: 24 cm, balanced around the origin */
+let mats = null; // shared by every one: each camouflage has one copy of them (weapon/camoskin.js)
 export function buildThrowKnife() {
-  const g = new THREE.Group(), steel = new THREE.MeshStandardMaterial({ color: 0xb4b9be, roughness: 0.28, metalness: 0.95, side: THREE.DoubleSide }), grip = new THREE.MeshStandardMaterial({ color: 0x26292c, roughness: 0.55, metalness: 0.6 });
+  const g = new THREE.Group(), [steel, grip] = mats ||= [new THREE.MeshStandardMaterial({ name: 'blade', color: 0xb4b9be, roughness: 0.28, metalness: 0.95, side: THREE.DoubleSide }), new THREE.MeshStandardMaterial({ name: 'bladegrip', color: 0x26292c, roughness: 0.55, metalness: 0.6 })];
   const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
   add(bladeGeo(0.125, 0.026, 0.004, 0.45), steel, 0, 0, -0.01);
   add(new THREE.BoxGeometry(0.0045, 0.018, 0.1), grip, 0, 0, 0.04);

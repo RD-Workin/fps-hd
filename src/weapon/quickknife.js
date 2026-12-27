@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { buildModel } from './models/index.js';
 import { hideKitHands } from './arms.js';
+import { setCamo } from './camoskin.js';
 
 // s from the key press: window in which the blow lands, moment the gun can fire again, end of the movement, time between two blows
 export const QUICK = { hitAt: 0.1, wall: 0.18, hitEnd: 0.27, busy: 0.5, end: 0.62, every: 1 };
@@ -18,9 +19,11 @@ export function gunAside(t, root) {
 
 /** parent: the camera. The model is built by prepare() or at the first blow (materials shared with the guns) */
 export function createQuickKnife(parent) {
-  let vm = null; const at = new THREE.Group(); at.visible = false; parent.add(at);
+  let vm = null, camo = null; const at = new THREE.Group(); at.visible = false; parent.add(at);
   return {
-    prepare() { if (!vm) { vm = buildModel('knife'); at.add(vm.rifle); } },
+    prepare() { if (!vm) { vm = buildModel('knife'); at.add(vm.rifle); setCamo(vm, camo); } },
+    /** camouflage of the blade (weapon/camoskin.js), null = bare */
+    wear(id) { camo = id; if (vm) setCamo(vm, id); },
     hide() { at.visible = false; },
     /** after arms.pose(): blade across the view from left to right, left hand from the gun to the handle and back.
      *  kit: armHolds() of the gun, root / gun: its groups; hands: false while the soldiers' arms are not loaded */

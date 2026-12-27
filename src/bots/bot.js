@@ -1,5 +1,6 @@
 // Bot actor: implements the Actor interface + combat AI (perception, human-like aim, bursts, strafing, cover,
 // hunting) and executes the objective goal given by the team brain (brain.js).
+import { botCamo } from './camos.js';
 import { considerGear } from '../gear/bots.js';
 import * as THREE from 'three';
 import { SoldierModel, DIM } from '../soldiers/index.js';
@@ -64,6 +65,7 @@ export class Bot {
     this.model = new SoldierModel(team, ctx); ctx.scene.add(this.model.root);
     this.hb = { head: new THREE.Vector3(), hips: new THREE.Vector3(), neck: new THREE.Vector3(), segs: [] };
     for (let i = 0; i < 9; i++) this.hb.segs.push({ a: new THREE.Vector3(), b: new THREE.Vector3(), r: 0.08 });
+    this.luck = [Math.random(), Math.random()]; this.camo = null;
     this.percT = Math.random() * 0.12; this.resetAI();
   }
   get skill() { return this.mgr.skillFor?.(this) ?? NORMAL; }
@@ -76,7 +78,8 @@ export class Bot {
     this.weapon = d ? (d.cat === 'sniper' ? 'sniper' : 'rifle') : id === 'sniper' ? 'sniper' : 'rifle';
     this.weaponDef = d || null;
     this.ws = d?.model ? botWeaponStats(id) : null;
-    this.model.setWeapon?.(this.weaponId); this.mag = this.wstats.mag; this.reloadT = -1;
+    this.camo = botCamo(this.skill.camos, ...this.luck);
+    this.model.setWeapon?.(this.weaponId, this.camo); this.mag = this.wstats.mag; this.reloadT = -1;
   }
   get eyeHeight() { return this.height - 0.15; }
   getEyePosition(out = new THREE.Vector3()) { return out.copy(this.position).setY(this.position.y + this.eyeHeight); }

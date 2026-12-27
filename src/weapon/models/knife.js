@@ -23,5 +23,5 @@ export function buildKnife() {
   b.build(gun, { receiveShadow: true });
   const none = () => new THREE.Group(), mag = none(), leftHand = none(), eject = new THREE.Object3D(); gun.add(mag, leftHand, eject);
   const { muzzle, flash, star } = makeMuzzle(gun, 0.13, -0.03, 0.01);
-  return { rifle: gun, mag, magFresh: none(), noMag: true, leftHand, muzzle, flash, star, eject, materials: M, sightY: 0 };
+  return { rifle: gun, mag, magFresh: none(), noMag: true, leftHand, blade: true, muzzle, flash, star, eject, materials: M, sightY: 0 };
 }

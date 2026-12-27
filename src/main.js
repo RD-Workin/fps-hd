@@ -19,6 +19,8 @@ import { createBeacons } from './gear/beacon.js';
 import { preloadSoldiers } from './soldiers/index.js';
 import { chunkStatics } from './core/chunks.js';
 import { createGamepad } from './core/gamepad.js';
+import { preloadCamos } from './weapon/camoskin.js';
+import { weapon3p } from './soldiers/weapons3p.js';
 import { loading } from './core/loading.js';
 import { bombReady } from './game/bombModel.js';
 import { hdWeapons } from './weapon/hdskin.js';
@@ -188,6 +190,7 @@ async function start() {
   const next = () => new Promise(r => { requestAnimationFrame(r); setTimeout(r, 1000); }); // the timeout: tab in the background
   await loading.wait(Promise.all([ctx.world.ready, preloadSoldiers(renderer), hdWeapons, bombReady, ctx.zombiesReady]));
   await next(); // skins and soldiers swapped in by their own callbacks
+  try { preloadCamos(renderer, scene, Object.keys(ctx.weapon.defs).map(id => weapon3p(id)).filter(Boolean)); } catch (e) { console.warn('[main] camouflages', e); }
   loading.step(0.05, 'Préparation des textures');
   const r = await Promise.race([
     ctx.world.prewarm({ budget: 40, onProgress: k => loading.step(0.05 + 0.35 * k, k < 1 ? 'Préparation des textures' : 'Préparation des lumières et des matériaux') }),

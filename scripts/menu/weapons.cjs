@@ -1,23 +1,22 @@
 // Menu pictures of the weapons (public/assets/ui/weapons/<id>.webp, transparent, barrel to the left).
 // Needs the vite dev server on :5199, then: node scripts/menu/weapons.cjs [ids...]
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
-const IDS = ['rifle', 'kr7', 'c2', 'sr3', 'sniper', 'frelon', 'vega', 'brisant', 'enclume', 'm50', 'p9', 'g45'];
+const IDS = ['rifle', 'kr7', 'c2', 'sr3', 'sniper', 'frelon', 'vega', 'brisant', 'enclume', 'm50', 'p9', 'g45', 'knife', 'throwknife'];
 (async () => {
   const out = path.join(__dirname, '../../public/assets/ui/weapons'); fs.mkdirSync(out, { recursive: true });
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await b.newPage({ viewport: { width: 200, height: 120 } });
   p.on('pageerror', e => console.log('error', e.message));
-  await p.goto('http://localhost:5199/scripts/weapons/lab/index.html');
+  await p.goto((process.env.GAME_URL || 'http://localhost:5199/') + 'scripts/weapons/lab/index.html');
   await p.waitForFunction(() => window.lab?.ready, null, { timeout: 60000 });
   for (const id of process.argv.length > 2 ? process.argv.slice(2) : IDS) {
     const url = await p.evaluate(async id => {
       const { hdLib, frameInv } = await import('/src/weapon/hdskin.js');
-      const T = await import('/node_modules/.vite/deps/three.js').catch(() => null) || window.__THREE;
-      const src = hdLib()[id]?.w; if (!src) return null;
+      const T = window.__THREE, RoomEnvironment = window.__Room;
+      const blade = /knife/.test(id) && (await import('/src/weapon/blades.js')).bladeModel(id), src = blade || hdLib()[id]?.w; if (!src) return null;
       const r = window.__r ||= new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
       r.setSize(1200, 460, false); r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.25; r.setClearColor(0, 0);
-      const s = new T.Scene(), g = src.clone(true); g.matrixAutoUpdate = false; g.matrix.copy(src.matrixWorld).premultiply(frameInv(src)); s.add(g); g.updateMatrixWorld(true);
-      const { RoomEnvironment } = await import('/node_modules/three/examples/jsm/environments/RoomEnvironment.js');
+      const s = new T.Scene(), g = blade || src.clone(true); if (!blade) { g.matrixAutoUpdate = false; g.matrix.copy(src.matrixWorld).premultiply(frameInv(src)); } s.add(g); g.updateMatrixWorld(true);
       s.environment = new T.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture; s.environmentIntensity = 0.75;
       const key = new T.DirectionalLight(0xfff0dc, 3.2); key.position.set(-2.5, 3, -1); s.add(key);
       const rim = new T.DirectionalLight(0x9fd8ff, 2.2); rim.position.set(1.5, 2.5, 2); s.add(rim);
