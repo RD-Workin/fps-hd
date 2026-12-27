@@ -1,4 +1,4 @@
-// Procedural first-person heavy weapons (competitive mode). Conventions: see viewmodel.js.
+// Procedural first-person heavy weapons. Conventions: see viewmodel.js.
 // 'brisant' — Brisant 12-gauge pump shotgun: steel receiver, tube magazine, ribbed pump (returned as `pump`, the left hand
 //             rides it), side saddle with spare shells, ghost-ring sights. Reloads shell by shell (`shell` = the shell in hand).
 // 'enclume' — Enclume belt-fed light machine gun: box magazine (100) + belt into the feed tray, heat shield, carry handle,

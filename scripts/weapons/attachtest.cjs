@@ -13,7 +13,7 @@ const out = process.argv[2]; if (out) require('fs').mkdirSync(out, { recursive: 
   await p.waitForFunction(() => window.__ctx && __ctx.hud && !__ctx.loading, null, { timeout: 240000 });
   await p.evaluate(() => { const c = __ctx; window.requestAnimationFrame = () => 0; Object.defineProperty(c.input, 'locked', { get: () => true, configurable: true }); c.world.setQuality('low');
     window.step = (n, bots) => { for (let i = 0; i < n; i++) { const dt = 1 / 30; c.paused = false; c.time += dt; c.player.update(dt); if (bots) c.bots.update(dt); c.weapon.update(dt); c.game.update(dt); c.hud.update(dt); c.input.endFrame(); } };
-    window.start = m => { if (c.game.started) c.game.stop?.(); c.game.setMode(m); if (m === 'sd' || m === 'comp') c.game.setTeamSizes?.(3, 3); if (c.game.started) c.game.restart(); else c.game.start(); document.querySelector('.nv-menu')?.classList.remove('on'); step(3); };
+    window.start = m => { if (c.game.started) c.game.stop?.(); c.game.setMode(m); if (m === 'sd') c.game.setTeamSizes?.(3, 3); if (c.game.started) c.game.restart(); else c.game.start(); document.querySelector('.nv-menu')?.classList.remove('on'); step(3); };
     window.live = () => { c.game.phaseTimeLeft = 0.01; for (let k = 0; k < 20 && c.game.phase !== 'live'; k++) step(30); step(25); };
     window.shoot = () => { c.player.frozen = false; c.input.firePressed = true; step(1); };
     window.st = () => { const w = c.weapon; return { cur: w.current, mag: w.mag, size: w.magSize, res: w.reserve, att: w.def.att || null, last: c.player.lastShotTime, quiet: c.player.quietShotTime, t: c.time }; }; });
@@ -51,7 +51,7 @@ const out = process.argv[2]; if (out) require('fs').mkdirSync(out, { recursive: 
     const seen = c.hud.killcam.playBest(), dt = 1 / 30; await new Promise(r => setTimeout(r, 100)); /* HD model of the replay's own kit */ let worn = 0; for (let k = 0; k < 40; k++) { c.hud.update(dt); c.camera.traverseVisible(o => { if (o.name === 'NV-4' && o.parent !== w.viewmodel.rifle.parent) o.traverseVisible(q => { if (q.isMesh && /^holo_/.test(q.name)) worn++; }); }); }
     for (let k = 0; k < 200 && c.hud.killcam.state; k++) c.hud.update(dt); c.audio.play = pl; return { dead: !e.alive, seen, worn: worn > 0, sounds: [...new Set(sounds)] }; });
   ok(s.dead && s.seen && s.worn && s.sounds.includes('silenced') && !s.sounds.includes('rifle'), 'action of the match: own rifle replayed with its attachments and its sound', s);
-  for (const m of ['gun', 'comp', 'zombie', 'dom', 'ffa', 'ctf', 'sd']) { s = await p.evaluate(m => { start(m); return st(); }, m); ok(['gun', 'comp'].includes(m) ? !s.att : s.size === 45 && s.att, `mode ${m}: ${['gun', 'comp'].includes(m) ? 'none' : 'worn'}`, s); }
+  for (const m of ['gun', 'zombie', 'dom', 'ffa', 'ctf', 'sd']) { s = await p.evaluate(m => { start(m); return st(); }, m); ok(m === 'gun' ? !s.att : s.size === 45 && s.att, `mode ${m}: ${m === 'gun' ? 'none' : 'worn'}`, s); }
   if (out) { await ev(() => { const L = __ctx.weapon.loadout; start('tdm'); L.edit(0, { attach: { muzzle: 'silencer', optic: 'scope3', grip: 'grip', mag: 'bigmag' } }); }); await shot('jeu_choix'); await ev(() => { live(); __ctx.input.aimDown = true; step(30); }); await shot('jeu_visee_x3'); }
   await b.close(); console.log(bad ? `${bad} FAILED` : 'all good'); process.exit(bad ? 1 : 0);
 })();

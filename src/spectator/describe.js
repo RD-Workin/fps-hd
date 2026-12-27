@@ -31,7 +31,7 @@ export function actionOf(ctx, b) {
 export function orderOf(ctx, b) {
   const g = ctx.game, brain = ctx.bots?.brain, P = brain?.plan; if (!P) return '';
   switch (g.mode) {
-    case 'sd': case 'comp': {
+    case 'sd': {
       const bomb = g.bomb, planted = bomb?.state === 'planted';
       if (b.team === 'ATK') {
         if (planted) return `Garder la bombe, site ${bomb.site}`;

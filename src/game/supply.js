@@ -1,6 +1,5 @@
 // Supply crate (kill streak reward, game/streaks.js): put down in front of its owner, the player or a bot. Whoever of his side
 // comes close gets it once: full ammo and grenades for the player. Around it wounds heal, for the player and his teammates.
-// Compétitif has no healing and grenades are bought there: ammo, vest and helmet instead.
 import * as THREE from 'three';
 import { friends } from '../core/teams.js';
 
@@ -33,7 +32,6 @@ export function createSupply(ctx) {
     ctx.scene.add(root); return { root, ring, position: root.position, owner: null, until: 0, served: new Set() };
   });
   const eye = new THREE.Vector3(), dir = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0);
-  const comp = () => ctx.game?.mode === 'comp';
   const serves = (c, a) => a === c.owner || friends(a, c.owner);
   const of = a => crates.find(c => c.owner === a) || null;
 
@@ -50,11 +48,10 @@ export function createSupply(ctx) {
   }
   function serve(c, a) {
     c.served.add(a);
-    if (comp()) { a.armor = 100; a.helmet = true; }
     if (!a.isPlayer) return;
     ctx.weapon?.resupply?.();
-    if (!comp()) ctx.grenades?.restock?.(a);
-    ctx.events.emit('supply:taken', { comp: comp() });
+    ctx.grenades?.restock?.(a);
+    ctx.events.emit('supply:taken');
   }
   function remove(c) { c.owner = null; c.until = 0; c.root.visible = false; }
   return {
@@ -83,7 +80,7 @@ export function createSupply(ctx) {
           if (!a.alive || !serves(c, a)) continue;
           if (Math.hypot(a.position.x - c.position.x, a.position.z - c.position.z) > SUPPLY.RADIUS || Math.abs(a.position.y - c.position.y) > 1.5) continue;
           if (!c.served.has(a)) serve(c, a);
-          if (!comp() && a.health < 100) a.health = Math.min(100, a.health + SUPPLY.HEAL * dt);
+          if (a.health < 100) a.health = Math.min(100, a.health + SUPPLY.HEAL * dt);
         }
       }
     },

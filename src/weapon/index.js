@@ -37,7 +37,7 @@ WEAPONS.knife = {
   base: [0.2, -0.13, -0.42], brot: [-0.62, 0.32, 0.28], palm: [0, -0.045, -0.2], magHand: [0, -0.1, 0.1], adsFov: 75, run: 1.1,
   spread: { base: 0.004, move: 0, air: 0, bloom: 0, recover: 1, ads: 0 }, feel: { draw: 0.32, bob: 1.5, sway: 1.3, tilt: 1.6 },
 };
-// competitive arsenal (arsenal.js): weapons with a model are added here, NV-4 / SR-8 only take their shop data
+// arsenal (arsenal.js): weapons with a model are added here, NV-4 / SR-8 only take their category and slot
 for (const [id, d] of Object.entries(ARSENAL)) if (d.model) WEAPONS[id] = d; else if (WEAPONS[id]) Object.assign(WEAPONS[id], { cat: d.cat, slot: d.slot, price: d.price, reward: d.reward, pen: d.pen, speed: d.speed });
 // every weapon can carry at least LOOTS corpses' worth of ammo on top of what it starts with (the arsenal starts full)
 const LOOTS = 3;
@@ -227,7 +227,7 @@ export function createWeapon(ctx) {
     k.vm.mag.position.copy(k.MAG_REST); k.vm.mag.rotation.copy(k.MAG_ROT); // the HD magazine is fitted on the rest pose, even mid-reload
     const f = skinViewmodel(k.vm, id, L); if (!f) return; fitKit(k, f); k.fit = f; k.aim0 = { ads: k.ADS.toArray(), pitch: k.ADSR }; dressKit(k, k.att); }); return k; };
   const kits = { rifle: skin('rifle', mkKit(WEAPONS.rifle, buildViewmodel())), sniper: skin('sniper', mkKit(WEAPONS.sniper, buildSniper())) };
-  // competitive arsenal: viewmodels built on first use (shared materials: no shader compile, only geometry upload)
+  // arsenal: viewmodels built on first use (shared materials: no shader compile, only geometry upload)
   const kitFor = id => kits[id] || (WEAPONS[id]?.model ? (kits[id] = skin(WEAPONS[id].model, mkKit(WEAPONS[id], buildModel(WEAPONS[id].model)))) : kits.rifle);
   let K = kits.rifle, vm = K.vm;
   // optic reads too dark: tiny emissive lift on viewmodel materials so the gun keeps detail in shade (shared materials)
@@ -279,15 +279,14 @@ export function createWeapon(ctx) {
     name: 'NV-4', current: 'rifle', mag: 30, magSize: 30, reserve: 90, reloading: false, reloadProgress: 0, spread: 0.004, aiming: false, adsK: 0,
     scoped: false, sensScale: 1, bloom: 0, shotIndex: 0, cycling: false, defs: WEAPONS,
     ammo: {}, // ammo left in the weapon that is not in hand {id: {mag, reserve}}
-    get comp() { return ctx.game?.mode === 'comp'; },
-    // weapons carried: bought kit in Compétitif, else the two weapons of the chosen class (loadout.js)
+    // weapons carried: the two weapons of the chosen class (loadout.js)
     carried: { primary: 'rifle', secondary: 'p9' },
     // attachments of the class of this life: they stay with its primary weapon, not with one of the same kind found elsewhere
-    mine: null, attOf(id) { return !this.comp && this.mine?.id === id ? this.mine.attach : null; },
-    get slots() { return this.comp ? player.kit : this.carried; },
+    mine: null, attOf(id) { return this.mine?.id === id ? this.mine.attach : null; },
+    get slots() { return this.carried; },
     get loadout() { return loadout; },
-    // competitive: movement speed of the weapon in hand (rifle = 1)
-    get moveMul() { return this.comp ? (WEAPONS[this.current]?.speed ?? 225) / 225 : K.def.run ?? 1; },
+    // movement speed of the weapon in hand (rifle = 1)
+    get moveMul() { return K.def.run ?? 1; },
     get def() { return K.def; },
     get viewmodel() { return vm; }, effects, flashlight, emptyReload: false, get _base() { return K.BASE; }, get _brot() { return K.BROT; },
     // switch weapon (full ammo, draw animation). Used by the loadout picker during the freeze and at round reset / respawn.
@@ -311,20 +310,18 @@ export function createWeapon(ctx) {
     resetForRound() {
       quickT = -1; quickCd = 0; blade.prepare();
       const only = ctx.game?.weaponFor?.(player); if (only) { this.arm(only, false); return; }
-      if (this.comp) { const kit = player.kit; this.ammo = {}; this.equip(kit?.primary || kit?.secondary || 'p9'); return; }
       this.ammo = {}; const c = loadout.begin(); this.carried = { primary: c.primary, secondary: c.secondary }; this.mine = { id: c.primary, attach: c.attach };
       this.equip(this.carried.primary);
     },
-    // competitive shop: a new weapon goes in hand with a full load (the one it replaces is gone)
+    // this weapon in hand with a full load, whatever is carried (scripts/weapons)
     give(id) {
       if (!WEAPONS[id]) return;
       if (this.current !== id) this.ammo[this.current] = { mag: this.mag, reserve: this.reserve };
       this.ammo[id] = null; this.equip(id, true);
     },
-    // competitive: a weapon picked up from the ground with the ammo it had (null = full); inHand = draw it now
-    take(id, ammo, inHand = true) {
+    // a weapon picked up from the ground, drawn at once with the ammo it had (null = full)
+    take(id, ammo) {
       if (!WEAPONS[id]) return;
-      if (!inHand) { this.ammo[id] = ammo ? { ...ammo } : null; return; }
       if (this.current !== id) this.ammo[this.current] = { mag: this.mag, reserve: this.reserve };
       this.ammo[id] = ammo ? { mag: ammo.mag ?? WEAPONS[id].magSize, reserve: ammo.reserve ?? WEAPONS[id].reserve } : null;
       this.equip(id, true, true);
@@ -357,7 +354,7 @@ export function createWeapon(ctx) {
     },
     canFire() {
       const ph = ctx.game?.phase;
-      return player.alive && !player.frozen && !ctx.grenades?.busy && !ctx.shop?.open && !ctx.strike?.blocksFire && (ph === undefined || ph === 'live');
+      return player.alive && !player.frozen && !ctx.grenades?.busy && !ctx.strike?.blocksFire && (ph === undefined || ph === 'live');
     },
     // quick knife (key `<`, side buttons of the mouse, R3): a blow with the other hand, the gun stays out. Interrupts a reload.
     get knifing() { return quickT >= 0 && quickT < QUICK.busy; },
@@ -466,7 +463,7 @@ export function createWeapon(ctx) {
       syncProj();
       loadout.update();
       // 1 / 2 or the mouse wheel switch between the primary and the pistol
-      if (switchTo && !this.knifing) { const sl = switchTo; switchTo = null; if (!ctx.shop?.open) this.selectSlot(sl === 'toggle' ? (this.slots?.primary === this.current ? 'secondary' : 'primary') : sl); }
+      if (switchTo && !this.knifing) { const sl = switchTo; switchTo = null; this.selectSlot(sl === 'toggle' ? (this.slots?.primary === this.current ? 'secondary' : 'primary') : sl); }
       // bolt / pump cycle
       if (boltT > -1 && this.cycling && !this.knifing) { // the bolt waits for the hand
         const prev = boltT; boltT += dt / (def.bolt || def.pump);
@@ -692,7 +689,7 @@ export function createWeapon(ctx) {
     if ((e.button !== 3 && e.button !== 4) || !ctx.input.locked) return;
     e.preventDefault(); if (type === 'mousedown' && slotKeys()) quickKey = 0.16; // no « previous page »
   });
-  addEventListener('wheel', e => { if (slotKeys() && !loadout.open && !ctx.shop?.open && Math.abs(e.deltaY) > 0) switchTo = 'toggle'; }, { passive: true });
+  addEventListener('wheel', e => { if (slotKeys() && !loadout.open && Math.abs(e.deltaY) > 0) switchTo = 'toggle'; }, { passive: true });
   const loadout = createLoadout(ctx, WEAPONS, w, () => {
     const c = loadout.current; kitFor(c.primary); kitFor(c.secondary); // built now, not at the respawn
     if (!loadout.on || !ctx.game?.started || ctx.game.phase !== 'freeze' || !player.alive) return; // next round / respawn

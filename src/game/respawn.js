@@ -1,5 +1,5 @@
-// Health that recovers out of combat, so a won fight is not a death sentence against the next enemy: every mode except
-// Compétitif (zombies have their own values, zombie.js). Modes with respawns (Capture du drapeau, Mêlée générale, Match à
+// Health that recovers out of combat, so a won fight is not a death sentence against the next enemy: every mode
+// (zombies have their own values, zombie.js). Modes with respawns (Capture du drapeau, Mêlée générale, Match à
 // mort par équipe) also get a short protection when coming back. Same rules for the bots.
 export const RESPAWN = { protect: 2, regenDelay: 6, regen: 14 }; // s, s without damage, HP/s
 

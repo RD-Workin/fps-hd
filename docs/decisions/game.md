@@ -50,5 +50,8 @@ TODO / prochain responsable :
 - Événements : 'flag:taken' {team, actor, from}, 'flag:dropped', 'flag:returned' {team, actor, auto}, 'flag:captured'
   {team, actor, weScored, caps}, 'ctf:overtime', 'ctf:out' {actor}, 'player:respawn' / 'actor:respawn' {actor}.
   round:start / round:end portent mode: 'ctf' (+ caps). stats.captures / stats.returns.
-- `game/respawn.js` : +14 PV/s après 6 s sans dégât, joueur et bots, dans tous les modes sauf le compétitif (zombies : valeurs propres dans
+- `game/respawn.js` : +14 PV/s après 6 s sans dégât, joueur et bots, dans tous les modes (zombies : valeurs propres dans
   zombie.js). CTF, FFA et TDM ont aussi 2 s de protection à la réapparition, perdue en tirant ou en lançant.
+- Avance rapide (hud/fastforward.js, tous les modes en équipe) : joueur mort, X maintenu = 4 pas de simulation par
+  image (main.js) jusqu'à la fin de la manche, pastille « AVANCE RAPIDE ×4 ». Manette : L3.
+- Bombe en R&D : H la pose 1,5 m devant soi (pas à travers un mur), son lanceur ne la reprend pas pendant 1,5 s.

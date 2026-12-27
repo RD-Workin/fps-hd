@@ -57,7 +57,7 @@ export function createDirector(ctx) {
     if (clock - (shown.get(a) ?? -99) < 9 && a !== shot?.actor) s -= 1.5; // others too
     return s;
   }
-  const alone = a => ['sd', 'comp', 'inf'].includes(ctx.game.mode) && ctx.game.phase === 'live' && !(ctx.game.mode === 'inf' && a.team === 'DEF') && !mates(a);
+  const alone = a => ['sd', 'inf'].includes(ctx.game.mode) && ctx.game.phase === 'live' && !(ctx.game.mode === 'inf' && a.team === 'DEF') && !mates(a);
   // the reason on the screen
   function why(a) {
     const g = ctx.game, n = series(a), e = a.target;

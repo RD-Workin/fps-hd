@@ -1,4 +1,4 @@
-// Procedural first-person pistols for the competitive mode (see docs/decisions/weapon.md, "Arsenal"). Same conventions as
+// Procedural first-person pistols (see docs/decisions/weapon.md, "Arsenal"). Same conventions as
 // viewmodel.js: barrel along -Z, grip at (0,-0.1,0.1) tilted -0.32 so addRightHand() fits, merged per material.
 // The slide is a separate group returned as `charger` (recoils on each shot, locks back on an empty magazine, racked on reload).
 // Variants: 'p9' (P9 Vesna, compact 9 mm, polymer), 'g45' (G45 Garde, full-size .45, OD frame, threaded barrel),

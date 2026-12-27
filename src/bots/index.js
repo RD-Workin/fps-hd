@@ -14,7 +14,6 @@ const _oc = new THREE.Vector3();
 // hitbox segment index -> body part (see Bot.updateHitboxes: torso, 2x(thigh, shin), 2x(upper arm, forearm))
 const SEG_PART = ['torso', 'thigh', 'shin', 'thigh', 'shin', 'upperArm', 'foreArm', 'upperArm', 'foreArm'];
 function assignWeapons(list, ctx) {
-  if (ctx?.game?.mode === 'comp') return; // competitive: weapons come from the bots' purchases (game/comp.js)
   armTeams(list);
 }
 
@@ -84,7 +83,7 @@ export function createBots(ctx) {
   }
 
   ctx.events?.on?.('round:start', () => { ensureNav(); assignWeapons(mgr.list, ctx); brain.roundStart(); mgr.intel.ATK.clear(); mgr.intel.DEF.clear(); });
-  ctx.events?.on?.('actor:killed', e => { if (['sd', 'comp'].includes(ctx.game?.mode) && ctx.game.phase === 'live') brain.roles.onKill(e?.killer, e?.victim); });
+  ctx.events?.on?.('actor:killed', e => { if (ctx.game?.mode === 'sd' && ctx.game.phase === 'live') brain.roles.onKill(e?.killer, e?.victim); });
   ctx.events?.on?.('weapon:hit', e => e?.actor?.isBot && e.actor.onHit(ctx.player));
   ctx.events?.on?.('sides:swap', () => { brain.spotCache.clear(); });
   ctx.events?.on?.('world:objectives', () => { brain.spotCache.clear(); }); // grand map: active sites / spawns changed
