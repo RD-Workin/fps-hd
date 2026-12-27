@@ -229,7 +229,7 @@ export function createWeapon(ctx) {
     const f = skinViewmodel(k.vm, id, L); if (!f) return; fitKit(k, f); k.fit = f; k.aim0 = { ads: k.ADS.toArray(), pitch: k.ADSR }; dressKit(k, k.att); paintKit(k); }); return k; };
   // camouflage chosen for each weapon (career/camos.js), in every mode
   const paintKit = k => setCamo(k.vm, ctx.career?.camoOf(k.def.id));
-  for (const n of ['career:profile', 'career:camos']) events.on(n, () => { for (const id in kits) paintKit(kits[id]); });
+  for (const n of ['career:profile', 'career:camos']) events.on(n, () => { for (const id in kits) paintKit(kits[id]); blade.wear(ctx.career?.camoOf('knife')); });
   const kits = { rifle: skin('rifle', mkKit(WEAPONS.rifle, buildViewmodel())), sniper: skin('sniper', mkKit(WEAPONS.sniper, buildSniper())) };
   // arsenal: viewmodels built on first use (shared materials: no shader compile, only geometry upload)
   const kitFor = id => kits[id] || (WEAPONS[id]?.model ? (kits[id] = skin(WEAPONS[id].model, mkKit(WEAPONS[id], buildModel(WEAPONS[id].model)))) : kits.rifle);

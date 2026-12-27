@@ -83,10 +83,10 @@ export function createFpView(ctx, hudRoot) {
     return out.applyMatrix4(cam.matrixWorld);
   }
 
-  // the player's own actions replayed: his attachments and his camouflage; anyone else has a bare weapon. Kits are shared: set at each new view
-  const dressed = (wid, att, mine) => { const K = kitFor(wid) || getKits()[wid] || null; if (K) { K.camo = mine ? ctx.career?.camoOf(wid) : null; setCamo(K.vm, null); wear(wid, K, att); setCamo(K.vm, K.camo); } return K; };
+  // the player has his attachments, everyone his camouflage. Kits are shared: set at each new view
+  const dressed = (wid, att, camo) => { const K = kitFor(wid) || getKits()[wid] || null; if (K) { K.camo = camo; setCamo(K.vm, null); wear(wid, K, att); setCamo(K.vm, K.camo); } return K; };
   // per-view state (killcam replay or one spectated teammate)
-  const newState = (wid, team = 'ATK', att = null, mine = false) => ({ wid, team, kit: dressed(wid, att, mine), ads: 0, kick: 0, kickYaw: 0, vmKick: 0, flashF: 0, bob: 0, bobAmp: 0, dip: 0, swing: -1, scoped: false });
+  const newState = (wid, team = 'ATK', att = null, camo = null, knife = camo) => { blade.wear(knife); return { wid, team, kit: dressed(wid, att, camo), ads: 0, kick: 0, kickYaw: 0, vmKick: 0, flashF: 0, bob: 0, bobAmp: 0, dip: 0, swing: -1, scoped: false }; };
   const swing = S => { S.swing = 0; };
   function show(S) { if (S?.kit) { S.kit.vm.rifle.visible = true; S.kit.vm.flash.visible = false; vmRoot.visible = true; } }
   function hide(S) {

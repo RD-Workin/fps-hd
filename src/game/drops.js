@@ -4,6 +4,7 @@
 // Models: soldiers/weapons3p.js (same as the third-person weapons). See docs/decisions/weapon.md, « Weapons on the ground ».
 import * as THREE from 'three';
 import { ARSENAL } from '../weapon/arsenal.js';
+import { camoFor } from '../weapon/camoskin.js';
 import { weapon3p, makeWeapon3p } from '../soldiers/weapons3p.js';
 
 const SWAP_R = 2.6;      // m: E on a weapon in the crosshair (horizontal)
@@ -23,7 +24,7 @@ export function createDrops(ctx, game) {
   const prompt = makePrompt(() => ctx.input?.binds?.label('KeyE') ?? 'E');
 
   function spawn(id, pos, vel, ammo, yaw, from) {
-    const t = weapon3p(id, from?.isPlayer ? ctx.career?.camoOf(id) : null); if (!t || !ctx.scene) return null;
+    const t = weapon3p(id, camoFor(ctx, from, id)); if (!t || !ctx.scene) return null;
     const w = makeWeapon3p(t); w.showLod(true);
     const g = new THREE.Group(); g.add(w.group); ctx.scene.add(g);
     g.position.copy(pos); g.rotation.set(0, yaw, 0);

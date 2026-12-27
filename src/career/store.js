@@ -1,5 +1,5 @@
 // Player profiles kept in this browser: localStorage 'nova.profiles' = { v, last: id, list: [profile] }.
-// profile = { id, name, created, played, xp, modes: { <mode>: counters }, weapons: { <id>: { kills, hs, streak, doubles } }, recent: [match],
+// profile = { id, name, created, played, xp, modes: { <mode>: counters }, weapons: { <id>: { kills, hs, streak, doubles, back } }, recent: [match],
 //   camos: { <weapon>: { won: [camouflage], on: the one worn or null } } (career/camos.js),
 //   medals: { <id>: tier already paid }, daily: { day, done: [n, n, n], paid, level that morning } } (career/challenges.js)
 const LS = 'nova.profiles';
@@ -15,7 +15,7 @@ function clean(p) {
   if (!p || typeof p.id !== 'string' || typeof p.name !== 'string') return null;
   const modes = {}, weapons = {};
   for (const [m, c] of Object.entries(obj(p.modes))) modes[m] = Object.fromEntries(COUNTERS.map(k => [k, num(c?.[k])]));
-  for (const [w, c] of Object.entries(obj(p.weapons))) weapons[w] = Object.fromEntries(['kills', 'hs', 'streak', 'doubles'].map(k => [k, num(c?.[k])]));
+  for (const [w, c] of Object.entries(obj(p.weapons))) weapons[w] = Object.fromEntries(['kills', 'hs', 'streak', 'doubles', 'back'].map(k => [k, num(c?.[k])]));
   const camos = {}; for (const [w, c] of Object.entries(obj(p.camos))) { const won = (Array.isArray(c?.won) ? c.won : []).filter(x => typeof x === 'string'); camos[w] = { won, on: won.includes(c?.on) ? c.on : null }; }
   const medals = {}, d = obj(p.daily); for (const [k, v] of Object.entries(obj(p.medals))) medals[k] = Math.min(4, Math.floor(num(v)));
   return { camos, medals, daily: { day: String(d.day || ''), done: [0, 1, 2].map(i => num(d.done?.[i])), paid: !!d.paid, level: num(d.level) }, id: p.id, name: p.name.slice(0, NAME_MAX), created: num(p.created), played: num(p.played), xp: num(p.xp), modes, weapons, recent: Array.isArray(p.recent) ? p.recent.filter(r => r && typeof r === 'object').slice(0, 10) : [] };

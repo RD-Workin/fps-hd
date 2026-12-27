@@ -9,6 +9,7 @@
 // While it plays, ctx.replay is set: live bots do not pose their model, live shots make no effect or sound.
 // Final killcam (playBest, after the end banner): the best action of the match, by anybody on anybody. Every kill is scored
 // with the ones the same killer made just before; the best one so far is kept as a clip, a copy of the recorder's last seconds.
+import { camoFor } from '../weapon/camoskin.js';
 import { ITEMS, ITEM_ICONS } from '../gear/items.js';
 import { ARSENAL } from '../weapon/arsenal.js';
 import { iconFor } from './weaponicons.js';
@@ -69,7 +70,7 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
       const s = stands[key] ||= Object.assign(new SoldierModel(team, ctx), {});
       if (!s.root.parent) ctx.scene.add(s.root);
       s.variant = who?.model?.variant ?? 0; // same zombie as the actor he plays (mode Infecté); the player is the first one, like his arms
-      s.setTeam(team); s.reset(); s.setWeapon?.(weapon, who?.isPlayer ? ctx.career?.camoOf(weapon) : null); s.root.visible = false;
+      s.setTeam(team); s.reset(); s.setWeapon?.(weapon, camoFor(ctx, who, weapon)); s.root.visible = false;
       return s;
     } catch (e) { console.warn('[killcam] soldier', e); return null; }
   };
@@ -302,7 +303,7 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
     let c = K.cast.get(a); if (c) return c;
     const { wids, teams } = K.clip, m = a.isPlayer ? stand('extra', teams.get(a), wids.get(a) || 'rifle', a) : a.model;
     K.cast.set(a, c = { m, r: null, dead: false, own: a.isPlayer ? null : { team: a.team, wid: a.weaponId }, st: {} });
-    if (m && !a.isPlayer) { if (teams.get(a) && teams.get(a) !== m.team) m.setTeam(teams.get(a)); if (wids.get(a) && wids.get(a) !== m.weaponId) m.setWeapon?.(wids.get(a)); m.reset(); }
+    if (m && !a.isPlayer) { if (teams.get(a) && teams.get(a) !== m.team) m.setTeam(teams.get(a)); if (wids.get(a) && wids.get(a) !== m.weaponId) m.setWeapon?.(wids.get(a), a.camo); m.reset(); }
     return c;
   }
   const fallFrom = (r, p) => { v1.set(r.x - p.x, 0, r.z - p.z); if (v1.lengthSq() < 1e-4) v1.set(0, 0, 1); v1.normalize().applyAxisAngle(UP, -r.yaw); return Math.atan2(v1.x, v1.z); };
@@ -326,7 +327,7 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
     for (const [a, c] of K.cast) {
       if (!c.own || !c.m) continue;
       if (!a.alive) { c.m.root.visible = false; continue; } // his corpse is not where he fell in the replay
-      if (c.m.team !== c.own.team) c.m.setTeam(c.own.team); if (c.m.weaponId !== c.own.wid) c.m.setWeapon?.(c.own.wid); if (c.dead) c.m.reset();
+      if (c.m.team !== c.own.team) c.m.setTeam(c.own.team); if (c.m.weaponId !== c.own.wid) c.m.setWeapon?.(c.own.wid, a.camo); if (c.dead) c.m.reset();
     }
     for (const [o, v] of K.hidden) o.visible = v;
     hudRoot.classList.remove('is-finalcam'); document.body.classList.remove('nv-finalcam');
@@ -440,7 +441,7 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
   function eyesOf(K) {
     const wid = K.gun?.wid || (K.frag || K.melee ? /* melee: the knife, or the gun he kept in hand (weapon/quickknife.js) */ K.clip.wids.get(K.killer) : K.wid);
     K.mine = K.shots.filter(s => s.shooter === K.killer); K.vy = K.k.yaw; K.vp = K.k.pitch;
-    return rig.newState(rig.widOf({ weaponId: wid }), K.team, K.mine.findLast(s => s.wid === wid)?.att ?? null, K.killer.isPlayer);
+    return rig.newState(rig.widOf({ weaponId: wid }), K.team, K.mine.findLast(s => s.wid === wid)?.att ?? null, camoFor(ctx, K.killer, wid), camoFor(ctx, K.killer, 'knife'));
   }
   const barrel = (K, out) => { // muzzle on screen; through the scope the bullet leaves from just under the eye
     const m = K.fp.kit?.vm?.muzzle; if (m && !K.fp.scoped) return rig.vmWorld(m, out);
