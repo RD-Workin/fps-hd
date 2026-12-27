@@ -41,7 +41,7 @@ export function buildAtmosphere(ctx) {
   // Sky dome
   const sky = new Sky(); sky.scale.setScalar(900);
   const u = sky.material.uniforms;
-  u.turbidity.value = HD_LOOK ? 7.5 : 5.5; u.rayleigh.value = HD_LOOK ? 1.2 : 1.5; u.mieCoefficient.value = HD_LOOK ? 0.009 : 0.006; u.mieDirectionalG.value = 0.86; u.sunPosition.value.copy(sunDir);
+  u.turbidity.value = LIGHT?.turbidity ?? (HD_LOOK ? 7.5 : 5.5); u.rayleigh.value = LIGHT?.rayleigh ?? (HD_LOOK ? 1.2 : 1.5); u.mieCoefficient.value = HD_LOOK ? 0.009 : 0.006; u.mieDirectionalG.value = 0.86; u.sunPosition.value.copy(sunDir);
   scene.add(sky);
   // Environment lighting from the sky
   const pm = new THREE.PMREMGenerator(renderer);
@@ -50,7 +50,8 @@ export function buildAtmosphere(ctx) {
   // Real-world reflections: CC0 Poly Haven HDRI (vendored from the three.js repo). Falls back to the sky PMREM.
   let hdrSrc = null; // kept (CPU copy) to rebuild the PMREM after a WebGL context loss (render targets are lost)
   let envReady; const ready = new Promise(r => { envReady = r; }); // the final reflections are in (another PMREM = other shaders)
-  new RGBELoader().load('./assets/world/venice_sunset_1k.hdr', (hdr) => {
+  if (LIGHT?.env === 'sky') { pm.dispose(); envReady(); } else new RGBELoader().load( // 'sky': a map at noon keeps the reflections of its own sky
+    './assets/world/venice_sunset_1k.hdr', (hdr) => {
     hdr.mapping = THREE.EquirectangularReflectionMapping; hdrSrc = hdr;
     const env = pm.fromEquirectangular(hdr).texture; hdr.dispose(); pm.dispose();
     scene.environment = env; scene.environmentRotation = new THREE.Euler(0, THREE.MathUtils.degToRad(-SUN_AZ + 90), 0); envReady();

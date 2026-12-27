@@ -29,8 +29,9 @@ import { ALT, MAP } from './maps/index.js';
 import { buildRuins } from './maps/ruinslook.js';
 import { buildSiteMarks } from './maps/sitemarks.js';
 import { buildCity } from './maps/villelook.js';
+import { buildArchipel } from './maps/archipellook.js';
 
-const LOOKS = { ruines: buildRuins, ville: buildCity };
+const LOOKS = { ruines: buildRuins, ville: buildCity, archipel: buildArchipel };
 
 export function createWorld(ctx) {
   const { scene, physics, renderer } = ctx;

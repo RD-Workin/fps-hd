@@ -43,6 +43,7 @@ const MAP_TEXT = {
   port: ['Grande carte', 'Un port de pêche, ses ruelles et sa citadelle. Des combats longs, jusqu’à 40 contre 40.'],
   ruines: ['Petite carte', 'Des rues barricadées autour d’une tour d’horloge. Ça se joue vite et de près, jusqu’à 10 contre 10.'],
   ville: ['Carte moyenne', 'Un centre-ville au coucher du soleil, trois passerelles et une voie rapide où l’on passe dessous. Jusqu’à 20 contre 20.'],
+  archipel: ['Très grande carte', 'Huit îles autour d’un lagon, des pontons, des bancs de sable et un phare au milieu. Jusqu’à 20 contre 20.'],
 };
 const GONE = { comp: 'Compétitif' }; // removed modes, still in the results of the profiles
 export const modeName = id => MODES.find(m => m.id === id)?.name || GONE[id] || '';
