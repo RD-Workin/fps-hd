@@ -3,7 +3,7 @@
 import { GRAND_CARVES, ROOMS, ROOM_WALLS, GRAND_LABELS, GRAND_CHOKES } from './grand.js';
 import { HOUSES, HCHAR, HOUSE_WALLS } from './storeys.js';
 import { ALT } from './maps/index.js'; // the small map: its data replaces Port-Cassis' below
-export const CELL = 2, GX0 = ALT?.GX0 ?? -80, GZ0 = ALT?.GZ0 ?? -64, GW = ALT?.GW ?? 80, GH = ALT?.GH ?? 64; // x[-80,80] z[-64,64] (the Citadelle)
+export const CELL = ALT?.CELL ?? 2, GX0 = ALT?.GX0 ?? -80, GZ0 = ALT?.GZ0 ?? -64, GW = ALT?.GW ?? 80, GH = ALT?.GH ?? 64; // x[-80,80] z[-64,64] (the Citadelle)
 // Cell codes: '#' building, '.' floor 0, ';' +1.5, ',' +3, '=' +4.5, ':' +6, covered floors (room / passage under a
 // building mass): 'c' 0, 'e' +1.5, 'C' +3. Stairs '^' 'v' '>' '<' rise toward -z / +z / +x / -x. 'w' sea.
 // A 1.5 m drop between two floors has no railing: players can jump up it (jump apex ~1.2 m + 0.45 step-up), bots can't.

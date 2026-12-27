@@ -182,8 +182,8 @@ export function createHDProps() {
     }
   }
 
-  // file / port: another map's own models, without the port's gulls and distant fires · tile / near: size of the culling tiles, distance at which small clutter goes (m)
-  function load({ scene, renderer, file = BASE + 'props.glb', port = true, tile = 48, near = 45 }) {
+  // fade: [pattern, m]: models that keep their shadow and also go beyond m metres · file / port: another map's own models, without the port's gulls and distant fires · tile / near: size of the culling tiles, distance at which small clutter goes (m)
+  function load({ scene, renderer, file = BASE + 'props.glb', port = true, tile = 48, near = 45, fade = null }) {
     // textures are KTX2 / UASTC (scripts/gfx/ktx2/compress.mjs): kept compressed on the GPU (BC7 / ASTC / ETC2), 4x less
     // video memory than the WebP they replace; the transcoder is the one shipped with the soldiers
     const ktx2 = new KTX2Loader().setTranscoderPath((import.meta.env?.BASE_URL ?? '/') + 'assets/soldiers/basis/').setWorkerLimit(2).detectSupport(renderer);
@@ -210,7 +210,7 @@ export function createHDProps() {
       // the GPU draws a few thousand triangles off screen, the CPU saves ~300 draw calls per frame (docs/PERF.md).
       const total = {};
       for (const r of req) { const L = lib[r.n]; if (L) total[r.n] = (total[r.n] || 0) + L.parts.reduce((t, p) => t + (p.g.index ? p.g.index.count : p.g.attributes.position.count) / 3, 0); }
-      const tiled = n => lib[n].size[1] < 0.8 || total[n] > 80000;
+      const tiled = n => lib[n].size[1] < 0.8 || total[n] > 80000 || fade?.[0].test(n);
       for (const r of req) {
         const L = lib[r.n]; if (!L) continue;
         const [w, h, d] = L.size;
@@ -238,14 +238,15 @@ export function createHDProps() {
           im.computeBoundingSphere(); im.name = 'hdprop_' + n; group.add(im);
           if (L.size[1] < 0.8) { im.userData.small = true; im.castShadow = false; } // clutter: no shadow caster, out of the AO pre-pass
           tris += (p.g.index ? p.g.index.count : p.g.attributes.position.count) / 3 * mats.length;
+          if (fade?.[0].test(n)) im.userData.fade = fade[1];
         }
       }
       group.userData.tris = Math.round(tris); group.userData.count = req.length; group.userData.feet = feet;
       // small clutter tiles fade out of the draw list beyond 45 m (checked a few times a second)
-      const small = group.children.filter(m => m.userData.small).map(m => ({ m, c: m.boundingSphere.center.clone(), r: m.boundingSphere.radius }));
+      const small = group.children.filter(m => m.userData.small || m.userData.fade).map(m => ({ m, far: m.userData.fade ?? near, c: m.boundingSphere.center.clone(), r: m.boundingSphere.radius }));
       let acc = 0;
       const life = createLife({ lines, smokes, port }); group.add(life);
-      group.userData.update = (cam, dt) => { life.userData.update(dt, renderer, cam); if ((acc += dt) < 0.25) return; acc = 0; for (const s of small) s.m.visible = cam.distanceTo(s.c) - s.r < near; };
+      group.userData.update = (cam, dt) => { life.userData.update(dt, renderer, cam); if ((acc += dt) < 0.25) return; acc = 0; for (const s of small) s.m.visible = cam.distanceTo(s.c) - s.r < s.far; };
       scene.add(group); resolve(group);
     }, track('props.glb'), reject));
   }

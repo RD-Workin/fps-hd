@@ -41,7 +41,7 @@ export function buildAtmosphere(ctx) {
   // Sky dome
   const sky = new Sky(); sky.scale.setScalar(900);
   const u = sky.material.uniforms;
-  u.turbidity.value = HD_LOOK ? 7.5 : 5.5; u.rayleigh.value = HD_LOOK ? 1.2 : 1.5; u.mieCoefficient.value = HD_LOOK ? 0.009 : 0.006; u.mieDirectionalG.value = 0.86; u.sunPosition.value.copy(sunDir);
+  u.turbidity.value = LIGHT?.turbidity ?? (HD_LOOK ? 7.5 : 5.5); u.rayleigh.value = LIGHT?.rayleigh ?? (HD_LOOK ? 1.2 : 1.5); u.mieCoefficient.value = HD_LOOK ? 0.009 : 0.006; u.mieDirectionalG.value = 0.86; u.sunPosition.value.copy(sunDir);
   scene.add(sky);
   // Environment lighting from the sky
   const pm = new THREE.PMREMGenerator(renderer);
@@ -50,7 +50,8 @@ export function buildAtmosphere(ctx) {
   // Real-world reflections: CC0 Poly Haven HDRI (vendored from the three.js repo). Falls back to the sky PMREM.
   let hdrSrc = null; // kept (CPU copy) to rebuild the PMREM after a WebGL context loss (render targets are lost)
   let envReady; const ready = new Promise(r => { envReady = r; }); // the final reflections are in (another PMREM = other shaders)
-  new RGBELoader().load('./assets/world/venice_sunset_1k.hdr', (hdr) => {
+  if (LIGHT?.env === 'sky') { pm.dispose(); envReady(); } else new RGBELoader().load( // 'sky': a map at noon keeps the reflections of its own sky
+    './assets/world/venice_sunset_1k.hdr', (hdr) => {
     hdr.mapping = THREE.EquirectangularReflectionMapping; hdrSrc = hdr;
     const env = pm.fromEquirectangular(hdr).texture; hdr.dispose(); pm.dispose();
     scene.environment = env; scene.environmentRotation = new THREE.Euler(0, THREE.MathUtils.degToRad(-SUN_AZ + 90), 0); envReady();
@@ -139,18 +140,18 @@ export function buildDust(scene, uTime) {
 }
 
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVig: { value: 0.2 }, uNight: { value: 0 }, uHD: { value: HD_LOOK ? 1 : 0 } },
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVig: { value: 0.2 }, uNight: { value: 0 }, uHD: { value: HD_LOOK ? 1 : 0 }, uSat: { value: LIGHT?.sat ?? (HD_LOOK ? 0.94 : 1.1) }, uCon: { value: LIGHT?.contrast ?? (HD_LOOK ? 1.12 : 1.05) } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime, uVig, uNight, uHD; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime, uVig, uNight, uHD, uSat, uCon; varying vec2 vUv;
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb;
       float l = dot(c, vec3(0.299, 0.587, 0.114));
-      c = mix(vec3(l), c, mix(1.1, 0.94, uHD));                   // saturation (HD: photographic, less candy)
+      c = mix(vec3(l), c, mix(uSat, min(uSat, 1.0), uNight));                   // saturation (HD: photographic, less candy)
       c = mix(c, c * vec3(1.04, 1.0, 0.94), smoothstep(0.4, 1.0, l)); // warm highlights
       c = mix(c, c * mix(vec3(0.97, 0.99, 1.03), vec3(0.97, 0.985, 1.02), uHD), 1.0 - smoothstep(0.0, 0.35, l)); // cool shadows (barely in HD: the shade is lit by the sunlit walls)
       c = mix(c, c * vec3(0.8, 0.92, 1.25), uNight * (1.0 - smoothstep(0.0, 0.45, l))); // night: moonlit blue darks
       c = c + (1.0 - c) * (0.025 - 0.013 * uNight - 0.012 * uHD); // shadow lift for readability (less at night: keep the blacks)
-      c = (c - 0.5) * (1.05 + 0.07 * uHD) + 0.5;
+      c = (c - 0.5) * mix(uCon, min(uCon, 1.12), uNight) + 0.5;
       vec2 q = vUv - 0.5; c *= 1.0 - (uVig + uNight * 0.3 + uHD * 0.12) * dot(q, q) * 1.6;
       c += (h(vUv * 1000.0 + fract(uTime)) - 0.5) * (0.018 + 0.012 * uNight); // a touch more grain at night
       gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0); }`,

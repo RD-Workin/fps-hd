@@ -30,8 +30,9 @@ import { ALT, MAP } from './maps/index.js';
 import { buildRuins } from './maps/ruinslook.js';
 import { buildSiteMarks } from './maps/sitemarks.js';
 import { buildCity } from './maps/villelook.js';
+import { buildArchipel } from './maps/archipellook.js';
 
-const LOOKS = { ruines: buildRuins, ville: buildCity };
+const LOOKS = { ruines: buildRuins, ville: buildCity, archipel: buildArchipel };
 
 export function createWorld(ctx) {
   const { scene, physics, renderer } = ctx;
@@ -72,7 +73,7 @@ export function createWorld(ctx) {
   const T = createTerrain();
   const navColliders = [];
   function addSolid(box, material, o = {}) {
-    if (!o.navOnly) { const c = physics.add(box, material, null); if (o.floor || o.invisible) physics.addBase(c, o.invisible); }
+    if (!o.navOnly) { const c = physics.add(box, material, null); if (o.floor || (o.invisible && !o.open)) physics.addBase(c, o.invisible); } // open: stops the feet only, a grenade flies through
     if (o.floor || o.noNav) return;
     const cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2;
     const f = T.floorAt(cx, cz);
@@ -208,6 +209,8 @@ export function createWorld(ctx) {
     const material = hdMaterials(renderer, { puddles: other.puddles ?? 0.25 }), P = other.props ? createHDProps() : null; // no props: a look made of its own geometry only; no decals: no grass or marks on the ground
     if (P) { for (const [n, x, y, z, o] of other.props) P.add(n, x, y, z, o); P.scatter(other.lines || []); P.smokes.push(...(other.smokes || [])); }
     const [props, mats] = await Promise.all([P?.load({ scene, renderer, file: other.propsFile || './assets/world/ruins/props.glb', port: false, ...other.culling }), Promise.all(Object.keys(other.bare).map(async n => [other.bare[n], await material(n)]))]);
+    const late = await other.load?.(material); // the part of the map built offline (maps/archipellook.js)
+    if (late) { scene.add(...late); noAO.push(...late.filter(o => o.userData.clear)); chunkStatics(scene, { noAO, ...other.chunks, only: new Set(late) }); }
     const swap = new Map(mats); for (const [, m] of mats) m.vertexColors = true;
     scene.traverse(o => { if (o.isMesh && swap.has(o.material)) o.material = swap.get(o.material); });
     if (P) { other.dress?.(props); hdProps = props; scene.add(props); noAO.push(props); }
@@ -326,6 +329,7 @@ export function createWorld(ctx) {
     noAO, // transparent / fake-volume meshes other modules add (flashlight beams) must stay out of the AO pre-pass
     setNight(on) { const was = night.on; night.set(on, quality); dust.visible = night.dustVisible(quality === 'high'); if (night.on !== was) weather.onNight(dust.visible); return night.on; },
     litAt: (p) => night.litAt(p),
+    seaAt: (x, z) => other?.seaAt?.(x, z) ?? null, // level of the water under (x, z), null on dry land
     // material under the feet for the footsteps: the collider stood on, sand / rubble at the foot of the walls
     surfaceAt(p) {
       _sp.set(p.x, p.y + 0.3, p.z); const m = physics.raycast(_sp, _down, 0.7)?.collider?.material;
@@ -339,7 +343,7 @@ export function createWorld(ctx) {
       hdProps?.userData.update?.(ctx.camera.position, dt);
       hdDetail?.update(ctx.camera.position, dt);
       debris.update(dt);
-      uTime.value += dt;
+      uTime.value += dt; other?.update?.(uTime.value);
       if (waterMat?.normalMap) waterMat.normalMap.offset.set(uTime.value * 0.02, uTime.value * 0.013);
       seaMat.normalMap.offset.set(uTime.value * 0.004, uTime.value * 0.006);
       post.grade.uniforms.uTime.value = uTime.value;
