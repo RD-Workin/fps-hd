@@ -7,6 +7,7 @@ import { SKILLS } from './skill.js';
 import { nightSight, NIGHT_SIGHT } from './lamps.js';
 import { foes, friends } from '../core/teams.js';
 import { ARSENAL } from '../weapon/arsenal.js';
+import { QUIET } from '../weapon/attachments.js';
 const NORMAL = SKILLS.normal;
 
 export const DIFFICULTY = {
@@ -207,8 +208,9 @@ export class Bot {
       const dx = e.position.x - this.position.x, dz = e.position.z - this.position.z, d = Math.hypot(dx, dz);
       // hearing: gunshots + running footsteps
       const shotAgo = t - (e.lastShotTime ?? -100);
+      const quiet = t - (e.quietShotTime ?? -100) < 0.25 && d < QUIET.hear * S.hearing; // silencer (weapon/attachments.js)
       const spd = e.moveSpeed ?? Math.hypot(e.velocity?.x || 0, e.velocity?.z || 0);
-      if ((shotAgo < 0.25 && d < D.hearing * S.hearing) || (spd > 4 && d < D.stepHearing * S.hearing * (spd > 6.3 ? 1.5 : 1))) {
+      if (quiet || (shotAgo < 0.25 && d < D.hearing * S.hearing) || (spd > 4 && d < D.stepHearing * S.hearing * (spd > 6.3 ? 1.5 : 1))) {
         if (!this.target || !this.isVisible(this.target)) {
           this.lastKnown = e.position.clone().add(_d.set(rand(-2, 2), 0, rand(-2, 2)).multiplyScalar(Math.min(1, d / 15)));
           this.lastKnownT = t; this.alertT = t;

@@ -12,7 +12,10 @@ import { HANDS } from './handdata.js';
 const NOWEAR = 500, BIG = 1000;
 // Viewmodel projection (own FOV, less fisheye than the 75° world camera). Shared uniform, updated by index.js.
 export const VM_PROJ = { value: new THREE.Matrix4() };
-export const VM_POS = '#include <project_vertex>\ngl_Position = uVmProj * mvPosition;\ngl_Position.z = gl_Position.z * 0.04 - 0.96 * gl_Position.w;';
+// Element [0][3], always 0 in a projection, carries the « lens » slope of the x3 scope (setLens): what is further than its eyepiece
+// slides down, so that the zoomed gun does not fill the lens.
+export const setLens = k => { VM_PROJ.value.elements[3] = 0.44 * k; };
+export const VM_POS = '#include <project_vertex>\n{ mat4 vmP = uVmProj; vec4 vmQ = mvPosition; vmQ.y -= vmP[0][3] * max(0.0, -vmQ.z - 0.062); vmP[0][3] = 0.0; gl_Position = vmP * vmQ; }\ngl_Position.z = gl_Position.z * 0.04 - 0.96 * gl_Position.w;';
 const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
 const _s = new THREE.Vector3(), _p = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 

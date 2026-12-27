@@ -109,9 +109,9 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
   ctx.events.on('bot:fire', ({ bot, hit, target, origin, end } = {}) => { if (bot) pushShot({ t: ctx.time, shooter: bot, hit: !!hit, target, origin, end }); });
   let mine = null; // the player's hits come just before his shot
   ctx.events.on('weapon:hit', ({ actor, point, killed, weapon } = {}) => { if (WEAPONS[weapon] && point && (killed || mine?.t !== ctx.time || !mine.killed)) mine = { t: ctx.time, actor, point: point.clone(), killed }; });
-  ctx.events.on('weapon:fire', ({ origin, dir } = {}) => {
+  ctx.events.on('weapon:fire', ({ origin, dir, att, weapon } = {}) => {
     if (!dir) return; const h = mine?.t === ctx.time ? mine : null; mine = null;
-    pushShot({ t: ctx.time, shooter: ctx.player, hit: !!h, target: h?.actor, origin: origin?.clone(), end: h?.point, dir: dir.clone() });
+    pushShot({ t: ctx.time, shooter: ctx.player, hit: !!h, target: h?.actor, origin: origin?.clone(), end: h?.point, dir: dir.clone(), att, wid: weapon }); // att: attachments of his class (weapon/attachments.js)
   });
   ctx.events.on('grenade:throw', ({ actor, kind, pos } = {}) => {
     const g = (kind === 'frag' || kind === 'sticky' || kind === 'knife') && ctx.grenades?.projectiles.at(-1); if (!g) return;
@@ -254,7 +254,7 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
       clip, shots, col: { foe: COL.killer, you: COL.player },
       fp: null, blast: null, snap: true, k: k1, y: y1, foeFired: false, youFired: false, fatal: null,
     };
-    if (!p.frag) K.fp = eyesOf(K);
+    K.att = shot?.att; if (!p.frag) K.fp = eyesOf(K);
     if (p.frag) K.blast = pickBlast(nade ? nade.pts.at(-1).p : chest, chest, eyeK);
     ctx.replay = { mute: true, final: !!p.final };
     if (p.final) startFinal(K, ally);
@@ -347,9 +347,9 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
   // ---------------------------------------------------------------- replayed shots
   const fx = fn => { const r = ctx.replay; if (!r || !ctx.effects) return; r.mute = false; try { fn(ctx.effects); } finally { r.mute = true; } };
   const muzzleOf = (st, r, out) => (st?.muzzle?.getWorldPosition ? st.muzzle.getWorldPosition(out) : out.set(r.x, r.y + 1.4, r.z));
-  function sound(K, pos, slow) {
+  function sound(K, pos, slow, att) {
     const snd = WEAPONS[K.wid]?.sound;
-    try { ctx.audio?.play?.(snd?.name || (K.wid === 'sniper' ? 'sniper' : 'rifle'), { pos, occlude: false, gain: 0.9 * (snd?.gain ?? 1), prio: 4, max: 4, send: 0.3, pitchVar: 0.03, rate: (snd?.rate ?? 1) * (slow ? 0.75 : 1) }); } catch { /* audio not ready */ }
+    try { ctx.audio?.play?.(att?.muzzle ? 'silenced' : snd?.name || (K.wid === 'sniper' ? 'sniper' : 'rifle'), { pos, occlude: false, gain: 0.9 * (snd?.gain ?? 1), prio: 4, max: 4, send: 0.3, pitchVar: 0.03, rate: (snd?.rate ?? 1) * (slow ? 0.75 : 1) }); } catch { /* audio not ready */ }
   }
   function boom(p, strike) {
     fx(e => (strike ? e.shell : e.frag)?.(p)); try { ctx.audio?.play?.('explosion', { pos: p, gain: 0.7, prio: 5 }); } catch { /* audio not ready */ }
@@ -362,13 +362,13 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
   }
   function fire(K, s) {
     const mine = s.shooter === K.victim, foe = s.shooter === K.killer, from = V();
-    if (foe) { if (K.eyes) barrel(K, from); else muzzleOf(K.foe, K.k, from); K.foeFired = true; sound(K, from.clone(), false); }
+    if (foe) { if (K.eyes) barrel(K, from); else muzzleOf(K.foe, K.k, from); K.foeFired = true; sound(K, from.clone(), false, s.att); }
     else if (mine) { muzzleOf(K.you, K.y, from); K.youFired = true; }
     else if (s.origin) { from.copy(s.origin); const c = K.cast?.get(s.shooter); if (c) { c.fired = true; if (s.shooter.isPlayer && c.r) muzzleOf(c.m, c.r, from); } } else return;
     const to = s.end ? s.end : (d => ctx.physics?.raycast?.(from, d, 120)?.point || V().copy(from).addScaledVector(d, 120))(s.dir);
     const L = from.distanceTo(to);
     bullets.spawn({ from, to, dur: Math.max(0.05, L / KC.SPEED), color: foe ? K.col.foe : mine ? K.col.you : COL.other, width: foe ? 5 : mine ? 3.5 : 2.2, life: foe ? 0.9 : 0.35, onHit: b => splash(b, s.hit) });
-    if (foe && K.eyes) rig.fire(K.fp); else if (foe || mine) fx(e => e.muzzleFlash?.(from.clone(), V().subVectors(to, from).normalize()));
+    if (foe && K.eyes) rig.fire(K.fp); else if ((foe || mine) && !s.att?.muzzle) fx(e => e.muzzleFlash?.(from.clone(), V().subVectors(to, from).normalize()));
   }
 
   // ---------------------------------------------------------------- one frame
@@ -414,8 +414,8 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
     if (frozen && !K.frag && !K.melee && !K.fatal) {
       const from = K.eyes ? barrel(K, V()) : muzzleOf(foe, K.k, V());
       K.fatal = bullets.spawn({ from, to: K.end, color: K.col.foe, width: 7, keep: true, onHit: b => splash(b, true) });
-      if (K.eyes) rig.fire(K.fp); else fx(e => e.muzzleFlash?.(from.clone(), V().subVectors(K.end, from).normalize()));
-      sound(K, from.clone(), true);
+      if (K.eyes) rig.fire(K.fp); else if (!K.att?.muzzle) fx(e => e.muzzleFlash?.(from.clone(), V().subVectors(K.end, from).normalize()));
+      sound(K, from.clone(), true, K.att);
     }
     if (K.phase === 'flight') { K.fatal.p = Math.min(1, K.pt / K.flight); if (K.fatal.p >= 1) { K.phase = 'hold'; K.pt = 0; } }
     if (K.phase === 'hold' && !K.impact) {
@@ -438,7 +438,7 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
   function eyesOf(K) {
     const wid = K.gun?.wid || (K.frag ? K.clip.wids.get(K.killer) : K.wid);
     K.mine = K.shots.filter(s => s.shooter === K.killer); K.vy = K.k.yaw; K.vp = K.k.pitch;
-    return rig.newState(rig.widOf({ weaponId: wid }), K.team);
+    return rig.newState(rig.widOf({ weaponId: wid }), K.team, K.mine.findLast(s => s.wid === wid)?.att ?? null);
   }
   const barrel = (K, out) => { // muzzle on screen; through the scope the bullet leaves from just under the eye
     const m = K.fp.kit?.vm?.muzzle; if (m && !K.fp.scoped) return rig.vmWorld(m, out);
