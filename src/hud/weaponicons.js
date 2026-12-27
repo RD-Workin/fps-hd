@@ -17,6 +17,6 @@ export const SVG = {
 };
 export const iconFor = (id, cls = '') => {
   const W = ARSENAL[id];
-  const k = W ? (W.cat === 'pistol' ? 'pistol' : W.cat === 'smg' ? 'smg' : id === 'brisant' ? 'shotgun' : id === 'enclume' ? 'lmg' : W.cat === 'sniper' ? 'sniper' : 'rifle') : id;
+  const k = W ? (W.cat === 'pistol' ? 'pistol' : W.cat === 'smg' ? 'smg' : id === 'brisant' || id === 'tonnerre' ? 'shotgun' : id === 'enclume' || id === 'rempart' ? 'lmg' : W.cat === 'sniper' ? 'sniper' : 'rifle') : id;
   return `<svg class="wpn-ico ${cls}" viewBox="0 0 100 42" fill="currentColor">${SVG[k] || ''}</svg>`;
 };

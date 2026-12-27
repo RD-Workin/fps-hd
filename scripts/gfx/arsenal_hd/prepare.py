@@ -7,7 +7,7 @@
 import bpy, bmesh, sys, math, os, random
 import numpy as np
 from mathutils import Matrix, Vector
-SRC, OUT, IDS = sys.argv[1], sys.argv[2], sys.argv[3:]
+SRC, OUT, IDS = (sys.argv[1], sys.argv[2], sys.argv[3:]) if __name__ == '__main__' else ('', '', []) # imported by models.py for its helpers
 SIZE = int(os.environ.get('BAKE', 1024))
 sc = lambda: bpy.context.scene
 
@@ -97,6 +97,7 @@ FIN = { # base colour, metallic, roughness, wear amount, wear colour
     'sand':    ((0.235, 0.180, 0.110), 0.0, 0.60, 0.55, (0.10, 0.09, 0.075)),
     'olive':   ((0.075, 0.080, 0.045), 0.05, 0.62, 0.6, (0.30, 0.29, 0.27)),
 }
+PLASTIC = {'sand', 'polymer', 'grey'} # worn edges stay plastic, no bare metal
 def finish(kind):
     n = 'fin_' + kind
     if n in bpy.data.materials: return bpy.data.materials[n]
@@ -138,7 +139,7 @@ def finish(kind):
     c = mix(math_('ADD', math_('MULTIPLY', occ, 0.62), 0.38, True), (0.004, 0.004, 0.004), c)
     r = math_('ADD', math_('ADD', math_('MULTIPLY', math_('SUBTRACT', big, 0.5), 0.35), math_('MULTIPLY', math_('SUBTRACT', fine, 0.5), 0.22)), rou)
     r = math_('ADD', math_('SUBTRACT', r, math_('MULTIPLY', w, 0.12)), math_('MULTIPLY', math_('SUBTRACT', 1.0, occ), 0.25), True)
-    k = math_('MAXIMUM', math_('MULTIPLY', w, 0.0 if kind == 'sand' or kind == 'polymer' or kind == 'grey' else 0.95), met)
+    k = math_('MAXIMUM', math_('MULTIPLY', w, 0.0 if kind in PLASTIC else 0.95), met)
     arm = add('ShaderNodeCombineColor'); arm.inputs[0].default_value = 1; L.new(r, arm.inputs[1]); L.new(k, arm.inputs[2])
     bump = add('ShaderNodeBump'); bump.inputs['Strength'].default_value = 0.16 if met < 0.3 else 0.08; bump.inputs['Distance'].default_value = 0.0006
     L.new(fine, bump.inputs['Height']); L.new(bev.outputs[0], bump.inputs['Normal'])
@@ -153,9 +154,9 @@ def paint(o, rule):
     names = sorted(set(kinds)); me.materials.clear()
     for k in names: me.materials.append(finish(k))
     for p, k in zip(me.polygons, kinds): p.material_index = names.index(k)
-def bake(objs, name, size=SIZE):
+def bake(objs, name, size=SIZE, margin=6):
     """one texture set for all the objects: unwrap together, bake colour / ORM / normal, plain textured material"""
-    s = sc(); s.render.engine = 'CYCLES'; s.cycles.device = 'CPU'; s.cycles.samples = 12; s.cycles.use_denoising = False; s.render.bake.margin = 6; s.render.bake.use_clear = False
+    s = sc(); s.render.engine = 'CYCLES'; s.cycles.device = 'CPU'; s.cycles.samples = 12; s.cycles.use_denoising = False; s.render.bake.margin = margin; s.render.bake.use_clear = False
     for o in objs:
         while o.data.uv_layers: o.data.uv_layers.remove(o.data.uv_layers[0])
         o.data.uv_layers.new(name='UVMap')
@@ -312,5 +313,4 @@ def c2():
     mat = textured('m4', image('m4_col', c, True), n, image('m4_arm', np.concatenate([np.ones_like(r), np.clip(r + 0.08 * (1 - w), 0, 1), m * (1 - w)], -1), False))
     mag = F.pop('Magazine'); mag.name = 'mag'; body = join([*F.values(), grip, guard], 'body'); dress([body, mag], mat); return [body, mag]
 
-for wid in IDS:
-    export(wid, globals()[wid]())
+for wid in IDS: export(wid, globals()[wid]())

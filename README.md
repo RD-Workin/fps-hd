@@ -32,6 +32,8 @@ Jusqu'à 8 profils par navigateur, choisis au lancement, chacun avec ses niveaux
 
 Camouflages : 15 par arme et par couteau, à gagner avec des défis propres à chacune (éliminations, tirs à la tête, séries sans mourir, éliminations enchaînées), puis l'or, le diamant et Nova. Ils se choisissent page Camouflages du menu. Les bots en portent aussi, plus rares quand ils sont plus forts. Voir [docs/decisions/camos.md](docs/decisions/camos.md).
 
+Armes : 23, de cinq familles (fusils d'assaut, mitraillettes, lourdes, précision, pistolets). Elles s'ouvrent avec le niveau du joueur, jusqu'à la Vipère au niveau 50.
+
 Classes : hors Course aux armes et Infecté, on joue avec l'une de ses cinq classes, à composer dans la page Classes : nom, arme principale et ses accessoires (silencieux, viseur, poignée, grand chargeur, voir [docs/decisions/attachments.md](docs/decisions/attachments.md)), pistolet,
 un équipement létal (grenade, grenade collante, Claymore, couteau de lancer) et un tactique (fumigène, flash, détecteur, seringue, balise tactique). Elle se choisit avant la partie, pendant le compte à rebours
 ou en attendant de réapparaître (molette ou ← →). Voir [docs/decisions/classes.md](docs/decisions/classes.md). L'arme d'un mort reste au sol : la viser et appuyer sur E l'échange contre la sienne, jusqu'à la fin de la manche ou de la vie.
