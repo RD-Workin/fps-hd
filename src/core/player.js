@@ -15,6 +15,7 @@ export class Player {
     this.id = 'player'; this.name = 'Vous'; this.isPlayer = true;
     this.team = 'ATK';
     this.health = 100; this.alive = true;
+    this.shield = 0;                       // points of ballistic vest left (game/vest.js)
     this.position = new THREE.Vector3();   // feet
     this.velocity = new THREE.Vector3();
     this.yaw = 0; this.pitch = 0;          // radians; yaw 0 looks toward -Z
@@ -37,7 +38,7 @@ export class Player {
   }
   spawn(pos, yaw, team) {
     this.position.copy(pos); this.velocity.set(0, 0, 0); this.yaw = yaw; this.pitch = 0;
-    this.recoilPitch = this.recoilYaw = 0; this.health = 100; this.alive = true; if (team) this.team = team;
+    this.recoilPitch = this.recoilYaw = 0; this.health = 100; this.shield = 0; this.alive = true; if (team) this.team = team;
     this.deadTime = 0; this.spectating = null;
     this.height = this.standHeight;
     this.sprinting = false; this.stamina = 1; this._winded = false; this.stepOffset = 0; this._jumped = false; this._jumpBuf = 0;
@@ -86,7 +87,7 @@ export class Player {
     if (this.ctx.spectator?.on) return; // not in the match: the camera is spectator/index.js's
     if (this.alive) {
       const sens = input.sensitivity * (this.ctx.weapon?.sensScale ?? (1 - 0.3 * (this.ctx.weapon?.adsK || 0))); // ADS x0.7, sniper scope x0.24
-      if (!this.ctx.strike?.aiming) { // strike map open: the mouse drives its cursor
+      if (!this.ctx.strike?.aiming && !this.ctx.rcxd?.driving) { // strike map open: the mouse drives its cursor, or the RC-XD
         // pulling against the recoil eats the kick itself: the view does not dip below the target once the burst is over
         let dy = -input.mouseDX * sens, dp = -input.mouseDY * sens;
         if (dp * this.recoilPitch < 0) { const k = Math.sign(dp) * Math.min(Math.abs(dp), Math.abs(this.recoilPitch)); this.recoilPitch += k; dp -= k; }

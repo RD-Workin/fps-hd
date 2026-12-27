@@ -183,6 +183,9 @@ body.nv-menuopen .nv-game, body.nv-menuopen > .nv-scope, body.nv-menuopen > div:
 .nv-menu .nv-cards button:hover, .nv-menu .nv-cards .nv-pf { background: rgba(224, 234, 244, .22); } .nv-cards button:is(:hover, .nv-pf) img { transform: scale(1.07); }
 .nv-menu .nv-cards button.on { background: var(--sel); color: var(--ink); } .nv-cards .on img { filter: brightness(.95); }
 .nv-menu .nv-cards .locked { cursor: default; } .nv-cards .locked :is(img, svg.nv-ico, svg.nv-aico) { filter: grayscale(1) brightness(.7); opacity: .6; } .nv-cards .locked b { color: var(--soft); }
+.nv-rwi { display: inline-flex; } .nv-rwi svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; } /* kill streak rewards */
+.nv-menu .nv-cslots [data-slot=streaks] { grid-column: 1 / -1; display: flex; align-items: center; gap: 22px; } .nv-cslots [data-slot=streaks] .pic { height: 38px; margin: 0; gap: 12px; } .nv-cslots .nv-rwi { width: 38px; height: 38px; }
+.nv-cards .nv-rwi { display: flex; width: clamp(44px, 9vh, 80px); height: clamp(44px, 9vh, 80px); margin: 2px auto; } .nv-cards small { display: block; font-size: 16px; opacity: .8; } .nv-wview .big .nv-rwi { width: 90px; height: 90px; }
 .nv-lock { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 17px; font-weight: 600; color: var(--gold); } .nv-wview p.nv-lock { color: var(--gold); }
 .nv-wlvl { display: grid; grid-template-columns: 1fr auto; font-size: 18px; margin-top: 14px; } .nv-wlvl i { grid-column: 1 / -1; height: 4px; margin: 5px 0 4px; background: linear-gradient(90deg, var(--gold) var(--k), rgba(224, 234, 244, .2) 0); } .nv-wlvl small { grid-column: 1 / -1; font-size: 16px; color: var(--soft); }
  .nv-lock svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; }

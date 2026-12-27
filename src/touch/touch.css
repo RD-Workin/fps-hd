@@ -89,3 +89,6 @@ html.phone .nv-page, html.phone .nv-page * { touch-action: pan-y; } html.phone .
 html.phone body.nv-tab .nv-menu.main[data-page=home]::after { content: 'Plein écran : menu du navigateur, puis « Ajouter à l’écran d’accueil »'; }
 html.phone body.nv-ios-tab .nv-menu.main[data-page=home]::after { content: 'Plein écran : Partager, puis « Sur l’écran d’accueil »'; }
 html.phone .nv-menu.main[data-page=home]::after { position: absolute; right: var(--sr); bottom: 10px; font-size: 16px; color: #ecf3f9; text-shadow: 0 1px 4px #000; pointer-events: none; }
+/* new kill streaks: vest just over the health, RC-XD under the thumb without the soldier's own things */
+body.nv-touching .nv-vest { left: var(--sl); bottom: calc(var(--sb) + 48px); width: 224px; height: 20px; padding: 0 12px; } body.nv-touching .nv-vest b { font-size: 14px; } body.nv-touching .nv-vest svg { width: 14px; height: 14px; }
+body.nv-touching.nv-rcview .gr-inv { display: none; } body.nv-touching .nv-rc { bottom: calc(var(--sb) + 16px); }

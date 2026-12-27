@@ -4,6 +4,7 @@ import { WEAPONS } from '../weapon/index.js';
 import { PISTOLS, NAME_MAX } from '../weapon/loadout.js';
 import { namesOf, withAttach, ATTACH } from '../weapon/attachments.js';
 import { ITEMS, ITEM_ICONS, LETHALS, TACTICALS, countFor } from '../gear/items.js';
+import { REWARDS, REWARD, PICKS } from '../game/streakInfo.js';
 import { BLADES } from '../career/camos.js';
 import { createPreview } from './armory/preview.js';
 import { TABS, lockOf, lockTag, lockLine } from './armory/index.js';
@@ -13,7 +14,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const cap = t => t.charAt(0) + t.slice(1).toLowerCase();
 // categories of the main weapons, in the order of their tabs; one without a weapon is not shown
 export const CATS = { rifle: 'Fusils', sniper: 'Précision', smg: 'Pistolets-mitrailleurs', heavy: 'Lourdes' };
-const SLOTS = { primary: 'Arme principale', secondary: 'Pistolet', lethal: 'Équipement létal', tactical: 'Équipement tactique' };
+const SLOTS = { primary: 'Arme principale', secondary: 'Pistolet', lethal: 'Équipement létal', tactical: 'Équipement tactique', streaks: 'Séries d\'éliminations' };
+const byPrice = ids => REWARDS.filter(r => ids.includes(r.id));
 const back = '<button class="nv-bk" data-act="back">Retour</button>';
 
 export const classesPages = `<section class="nv-page nv-arms" data-page="arms">
@@ -21,7 +23,7 @@ export const classesPages = `<section class="nv-page nv-arms" data-page="arms">
   <div class="nv-cls">
     <label class="nv-cname"><small>Nom de la classe</small><input type="text" maxlength="${NAME_MAX}" spellcheck="false" autocomplete="off"></label>
     <button class="nv-cmain" data-slot="primary"><img alt=""><span><small>${SLOTS.primary}</small><b></b><em></em></span></button>
-    <div class="nv-cslots">${['secondary', 'lethal', 'tactical'].map(s => `<button data-slot="${s}"><span class="pic"></span><small>${SLOTS[s]}</small><b></b></button>`).join('')}<button data-slot="knife"><span class="pic"><img alt="" src="${pic('knife')}"></span><small>Couteau</small><b></b></button></div>
+    <div class="nv-cslots">${['secondary', 'lethal', 'tactical'].map(s => `<button data-slot="${s}"><span class="pic"></span><small>${SLOTS[s]}</small><b></b></button>`).join('')}<button data-slot="knife"><span class="pic"><img alt="" src="${pic('knife')}"></span><small>Couteau</small><b></b></button><button data-slot="streaks"><span class="pic"></span><span><small>${SLOTS.streaks}</small><b></b></span></button></div>
   </div>
 </section>
 <section class="nv-page nv-slot" data-page="slot">
@@ -43,7 +45,7 @@ export function createClassesUi(ctx, el, menu) {
   const tabs = $('.nv-ctabs'), name = $('.nv-cname input'), list = $('.nv-slot .nv-cards'), cats = $('.nv-slot .nv-cats'), view = $('.nv-slot .nv-wview'), box = $('.nv-gtabs .box'), gtabs = $('.nv-gtabs .nv-cats');
   let held = 'primary', slot = 'primary', cat = 'rifle', look = null, tab = 'attach', page = ''; // held: slot of the weapon on its page; look: card under the mouse or the focus, described before it is chosen
 
-  const isItem = s => s === 'lethal' || s === 'tactical';
+  const isItem = s => s === 'lethal' || s === 'tactical', isGun = s => s === 'primary' || s === 'secondary' || !!BLADES[s];
   const nameOf = (s, id) => (isItem(s) ? ITEMS[id].name : WEAPONS[id].name), picOf = (s, id) => (isItem(s) ? ITEM_ICONS[id] : `<img alt="" src="${pic(id)}">`);
   const stats = (id, att) => { // SR-8: damage by body part, 150 in the chest
     const d = withAttach(WEAPONS[id], att), dmg = id === 'sniper' ? 150 : (d.dmg || 0) * (d.pellets || 1), rpm = Math.round(60 / d.interval), load = d.reloadTac || (d.shell ? d.shell.start + d.shell.per * d.magSize + d.shell.end : 0);
@@ -63,7 +65,8 @@ export function createClassesUi(ctx, el, menu) {
     const m = $('.nv-cmain'); if (m.dataset.id !== `${i}${c.primary}`) { m.dataset.id = `${i}${c.primary}`; const im = m.querySelector('img'); im.src = pic(c.primary); im.classList.remove('in'); void im.offsetWidth; im.classList.add('in'); }
     m.querySelector('b').textContent = WEAPONS[c.primary].name; m.querySelector('em').textContent = worn.join(', ') || 'Sans accessoire';
     const k = ctx.career?.camos?.('knife').find(c => c.on); $('.nv-cslots [data-slot=knife] b').textContent = k ? k.name : 'Sans camouflage'; // the same knife for every class: only its look changes
-    for (const b of $$('.nv-cslots button:not([data-slot=knife])')) { const s = b.dataset.slot; b.querySelector('.pic').innerHTML = picOf(s, c[s]); b.querySelector('b').textContent = nameOf(s, c[s]); b.querySelector('small').textContent = SLOTS[s] + waits(s); }
+    for (const b of $$('.nv-cslots button:not([data-slot=knife], [data-slot=streaks])')) { const s = b.dataset.slot; b.querySelector('.pic').innerHTML = picOf(s, c[s]); b.querySelector('b').textContent = nameOf(s, c[s]); b.querySelector('small').textContent = SLOTS[s] + waits(s); }
+    const f = byPrice(c.streaks), w = $('.nv-cslots [data-slot=streaks]'); w.querySelector('.pic').innerHTML = f.map(r => `<span class="nv-rwi">${r.icon}</span>`).join(''); w.querySelector('b').textContent = f.map(r => r.short || r.name).join(', ');
     m.querySelector('small').textContent = SLOTS.primary + waits('primary');
   }
   // the class keeps what it asks for: a locked weapon is replaced by a close one until the level is reached
@@ -76,12 +79,19 @@ export function createClassesUi(ctx, el, menu) {
     $('.nv-slot h2').textContent = SLOTS[slot]; $('.nv-slot .nv-hd p').textContent = c.name;
     cats.hidden = slot !== 'primary'; cats.innerHTML = used.map(k => `<button data-cat="${k}" class="${k === cat ? 'on' : ''}" aria-pressed="${k === cat}">${CATS[k]}</button>`).join('');
     list.classList.toggle('items', isItem(slot));
+    if (slot === 'streaks') { // several at once, so the page stays open; the nuke is not a choice: shown last, always on
+      list.innerHTML = REWARDS.map(r => { const on = r.id === 'nuke' || c.streaks.includes(r.id); return `<button data-w="${r.id}" class="${on ? 'on' : ''}" aria-pressed="${on}"><span class="nv-rwi">${r.icon}</span><b>${r.name}</b><small>${r.kills} éliminations${r.id === 'nuke' ? ', toujours disponible' : ''}</small></button>`; }).join('');
+      look = REWARD[look] ? look : byPrice(c.streaks)[0].id; describe(look); return;
+    }
     list.innerHTML = inSlot().map(id => { const lock = lockOf(ctx, isItem(slot) ? 'item' : 'weapon', id); return `<button data-w="${id}" class="${id === c[slot] ? 'on' : ''}${lock ? ' locked' : ''}" aria-pressed="${id === c[slot]}">${picOf(slot, id)}<b>${nameOf(slot, id)}</b>${lockTag(lock)}</button>`; }).join('');
     look = inSlot().includes(c[slot]) ? c[slot] : inSlot()[0]; describe(look);
   }
   function describe(id) {
     if (!id) { view.innerHTML = ''; return; }
-    if (isItem(slot)) {
+    if (slot === 'streaks') {
+      const r = REWARD[id], key = ctx.input.binds?.label(r.code) ?? '';
+      view.innerHTML = `<div class="big"><span class="nv-rwi">${r.icon}</span></div><h3>${r.name}</h3><p>${r.text}</p><p class="k">Toutes les ${r.kills} éliminations sans mourir. Touche <kbd>${esc(key)}</kbd></p><p class="k">${PICKS} séries par classe : une nouvelle prend la place de la plus ancienne choisie. La nuke est toujours disponible.</p>`;
+    } else if (isItem(slot)) {
       const I = ITEMS[id], n = I.n, sd = countFor(id, 'sd'), key = ctx.input.binds?.label(slot === 'lethal' ? 'KeyV' : 'KeyG') ?? '';
       view.innerHTML = `<div class="big">${ITEM_ICONS[id]}</div><h3>${I.name}</h3><p>${I.text}</p><p class="k">${n} par vie${sd !== n ? `, ${sd} en Recherche & Destruction` : ''}. Touche <kbd>${esc(key)}</kbd></p>`;
     } else {
@@ -111,9 +121,10 @@ export function createClassesUi(ctx, el, menu) {
     const b = e.target.closest('button'); if (!b) return;
     if (b.parentElement === tabs) L().select(+b.dataset.i);
     else if (b.dataset.slot) { const s = b.dataset.slot; // a weapon has a page of its own, an item is chosen at once
-      if (BLADES[s] && page === 'gun') { held = s; drawGun(); } else if (!isItem(s) && !b.classList.contains('nv-swap')) { held = s; menu.goto('gun'); } else { slot = s; if (s === 'primary') cat = L().items.find(d => d.id === L().current.primary)?.cat || cat; menu.goto('slot'); } }
+      if (BLADES[s] && page === 'gun') { held = s; drawGun(); } else if (isGun(s) && !b.classList.contains('nv-swap')) { held = s; menu.goto('gun'); } else { slot = s; if (s === 'primary') cat = L().items.find(d => d.id === L().current.primary)?.cat || cat; menu.goto('slot'); } }
     else if (b.dataset.cat) { cat = b.dataset.cat; drawSlot(); cats.querySelector('.on')?.focus({ preventScroll: true }); }
     else if (b.dataset.tabGun) { tab = b.dataset.tabGun; drawGun(); gtabs.querySelector('.on')?.focus({ preventScroll: true }); }
+    else if (b.parentElement === list && slot === 'streaks') { const id = look = b.dataset.w; if (id !== 'nuke') L().edit(L().index, { streaks: [...L().current.streaks.filter(x => x !== id), id].slice(-PICKS) }); drawSlot(); list.querySelector(`[data-w=${id}]`)?.focus({ preventScroll: true }); }
     else if (b.parentElement === list && !b.classList.contains('locked')) { L().edit(L().index, { [slot]: b.dataset.w }); menu.back(); }
   });
   const peek = e => { const id = e.target.closest?.('[data-w]')?.dataset.w; if (id && id !== look) { look = id; describe(id); } };

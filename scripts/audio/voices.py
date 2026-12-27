@@ -3,7 +3,7 @@
 
   pip install sherpa-onnx faster-whisper numpy soundfile scipy pyworld "setuptools<80"        (ffmpeg too)
   python voices.py say  <model dir> <whisper dir> <work dir> [voice ...]   one .wav per line, each one checked by ear (Whisper)
-  python voices.py pack <work dir>                                         -> public/assets/audio/voices/*.mp3 + src/audio/voiceSprites.json
+  python voices.py pack <work dir> [voice ...]                               -> public/assets/audio/voices/*.mp3 + src/audio/voiceSprites.json
 
 Texts: lines.json. Model dir: unpack.mjs. The synthesis is random: a line that Whisper does not understand is said again.
 """
@@ -18,7 +18,7 @@ LINES = json.loads((HERE / 'lines.json').read_text())
 # voice -> (lines, speaker of the model, speed, pitch of the shout in Hz, effort 0..1). The announcer is a deep voice on the radio,
 # the soldiers shout higher. The model only speaks calmly: shout() turns its voice into the one of a man under fire.
 VOICES = {
-    'announcer': ('announcer', 9, 1.18, 165, 0.85),
+    'announcer': ('announcer', 9, 1.18, 165, 0.85), 'announcer2': ('announcer2', 9, 1.18, 165, 0.85),  # 2: added later, in a file of its own
     'soldier0': ('soldier', 5, 1.2, 255, 1.0), 'soldier1': ('soldier', 6, 1.15, 215, 1.0), 'soldier2': ('soldier', 8, 1.2, 228, 1.0),
     'soldier3': ('soldier', 7, 1.12, 190, 1.0), 'soldier4': ('soldier', 9, 1.2, 178, 1.0),
 }
@@ -127,32 +127,34 @@ def treat(x, rate, radio):
     return x / np.abs(x).max() * 0.89
 
 
-def pack(work):
+def pack(work, names):
     dest = ROOT / 'public/assets/audio/voices'
     dest.mkdir(parents=True, exist_ok=True)
-    sprites = {}
+    table = ROOT / 'src/audio/voiceSprites.json'
+    sprites = json.loads(table.read_text()) if table.exists() else {}  # the voices not asked for stay as they are
     lead, tail = 0.03, 0.08  # s kept around each line: the MP3 decoders of the browsers do not all start at the same sample
-    for name, (kind, *_) in VOICES.items():
+    for name in names:
+        kind = VOICES[name][0]
         track, at, clips = [np.zeros(int(0.2 * RATE))], 0.2, {}
         for key, texts in LINES[kind].items():
             for i in range(len(texts)):
                 x, rate = sf.read(Path(work) / name / f'{key}.{i}.wav')
-                x = treat(x, rate, kind == 'announcer')
+                x = treat(x, rate, kind.startswith('announcer'))
                 clips.setdefault(key, []).append([round(at - lead, 3), round(len(x) / RATE + lead + tail, 3)])
                 gap = np.zeros(int(0.2 * RATE))
                 track += [x, gap]; at += (len(x) + len(gap)) / RATE
         pcm = (np.concatenate(track) * 32767).astype('<i2').tobytes()
-        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', str(RATE), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '56k' if kind == 'announcer' else '48k',
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', str(RATE), '-ac', '1', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '56k' if kind.startswith('announcer') else '48k',
                         '-map_metadata', '-1', str(dest / f'{name}.mp3')], input=pcm, check=True)
         sprites[name] = clips
         print(name, f'{at:.0f}s', (dest / f'{name}.mp3').stat().st_size // 1024, 'KB')
-    (ROOT / 'src/audio/voiceSprites.json').write_text('{\n' + ',\n'.join(f'  "{n}": ' + json.dumps(c, separators=(',', ':')) for n, c in sprites.items()) + '\n}\n')
+    table.write_text('{\n' + ',\n'.join(f'  "{n}": ' + json.dumps(c, separators=(',', ':')) for n, c in sprites.items()) + '\n}\n')
 
 
 if __name__ == '__main__':
     if len(sys.argv) > 4 and sys.argv[1] == 'say':
         say(*sys.argv[2:5], sys.argv[5:] or list(VOICES))
-    elif len(sys.argv) == 3 and sys.argv[1] == 'pack':
-        pack(sys.argv[2])
+    elif len(sys.argv) > 2 and sys.argv[1] == 'pack':
+        pack(sys.argv[2], sys.argv[3:] or list(VOICES))
     else:
         sys.exit(__doc__)

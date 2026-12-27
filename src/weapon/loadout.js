@@ -1,5 +1,5 @@
 // Player's classes, outside the modes that impose their weapon: five of them, each with a name, a primary
-// weapon and its attachments (attachments.js), a pistol, a lethal and a tactical item (gear/items.js). Edited in the menu (hud/classes.js), chosen there or in the
+// weapon and its attachments (attachments.js), a pistol, a lethal and a tactical item (gear/items.js), three kill streak rewards (game/streakInfo.js). Edited in the menu (hud/classes.js), chosen there or in the
 // in-game picker (round countdown, and while waiting to respawn: wheel, ← → , left click during the countdown, D-pad).
 // Remembered in localStorage 'nova.classes'. The choice applies at every round start / respawn.
 // Locked by the level of the player and of each weapon (career/unlocks.js): a class asking for a locked weapon carries a stand-in until then. `classes`,
@@ -12,6 +12,7 @@ import { DEFAULT_PISTOL } from './arsenal.js';
 import { iconFor } from '../hud/weaponicons.js';
 import { ATTACH, SLOTS, cleanAttach, fitAttach } from './attachments.js';
 import { classAt, playerLevel, weaponLevel, attachLevel, gunOf } from '../career/unlocks.js';
+import { cleanPicks } from '../game/streakInfo.js';
 import { ITEMS, LETHALS, TACTICALS, ITEM_ICONS } from '../gear/items.js';
 
 const KEY = 'nova.classes', OLD = 'nova.weapon'; // OLD: the single weapon chosen before the classes existed
@@ -19,17 +20,17 @@ export const PRIMARIES = ['rifle', 'kr7', 'c2', 'faucon', 'mistral', 'frelon', '
 export const PISTOLS = ['p9', 'g45', 'm50', 'lynx', 'guepe'];
 export const NAME_MAX = 16;
 export const DEFAULTS = [
-  { name: 'Assaut', primary: 'rifle', secondary: 'p9', lethal: 'frag', tactical: 'flash' },
-  { name: 'Éclaireur', primary: 'frelon', secondary: 'g45', lethal: 'sticky', tactical: 'stim' },
-  { name: 'Tireur', primary: 'sniper', secondary: 'm50', lethal: 'claymore', tactical: 'sensor' },
-  { name: 'Défense', primary: 'enclume', secondary: 'p9', lethal: 'claymore', tactical: 'smoke' },
-  { name: 'Rupture', primary: 'brisant', secondary: 'g45', lethal: 'knife', tactical: 'beacon' },
+  { name: 'Assaut', primary: 'rifle', secondary: 'p9', lethal: 'frag', tactical: 'flash', streaks: ['drone', 'supply', 'strike'] },
+  { name: 'Éclaireur', primary: 'frelon', secondary: 'g45', lethal: 'sticky', tactical: 'stim', streaks: ['drone', 'rcxd', 'lightning'] },
+  { name: 'Tireur', primary: 'sniper', secondary: 'm50', lethal: 'claymore', tactical: 'sensor', streaks: ['drone', 'strike', 'heli'] },
+  { name: 'Défense', primary: 'enclume', secondary: 'p9', lethal: 'claymore', tactical: 'smoke', streaks: ['supply', 'vest', 'heli'] },
+  { name: 'Rupture', primary: 'brisant', secondary: 'g45', lethal: 'knife', tactical: 'beacon', streaks: ['rcxd', 'vest', 'pack'] },
 ];
 export const pistolFor = team => DEFAULT_PISTOL[team] || 'p9';
 const FIELDS = { primary: PRIMARIES, secondary: PISTOLS, lethal: LETHALS, tactical: TACTICALS };
 const cleanName = v => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
 // a saved class with an unknown item (other version of the game) falls back on the default one, field by field
-const clean = (c, d) => { const o = { name: cleanName(c?.name) || d.name }; for (const f in FIELDS) o[f] = FIELDS[f].includes(c?.[f]) ? c[f] : d[f]; o.attach = cleanAttach(c?.attach); return o; };
+const clean = (c, d) => { const o = { name: cleanName(c?.name) || d.name }; for (const f in FIELDS) o[f] = FIELDS[f].includes(c?.[f]) ? c[f] : d[f]; o.attach = cleanAttach(c?.attach); o.streaks = cleanPicks(c?.streaks, d.streaks); return o; };
 function load() {
   let s = null, old = null;
   try { s = JSON.parse(localStorage.getItem(KEY)); old = localStorage.getItem(OLD); } catch { /* private mode or damaged */ }

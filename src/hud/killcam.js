@@ -18,9 +18,12 @@ import { WEAPONS } from '../weapon/index.js';
 import { createBullets } from './bullets.js';
 import { createFpView } from './fpview.js';
 import { SoldierModel } from '../soldiers/index.js';
+import { REWARD } from '../game/streakInfo.js';
 import { friends, foes } from '../core/teams.js';
 
 const HZ = 30, SPAN = 21.5, SLOTS = Math.ceil(HZ * SPAN) + 2, MAXA = 100, F = 9; // x y z yaw pitch height(0 = dead) reload ready ads(player, -1: bot)
+const falls = w => w === 'strike' || w === 'lightning'; // comes from the sky
+const far = w => w === 'heli' || w === 'pack';           // done by a machine or a zombie away from its owner: nothing to show from his side
 export const KC = {
   DELAY: 0.6,                // s between the death and the replay
   LEAD: 2.6, LEAD_FRAG: 3,   // s of history shown at most
@@ -128,8 +131,8 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
   for (const e of ['knife:hit', 'knife:stick']) ctx.events.on(e, ({ pos } = {}) => { const n = nades.findLast(n => n.blade && n.t1 == null && n.g.pos.distanceTo(pos) < 1.5); if (n) { n.t1 = ctx.time; n.pts.push({ t: ctx.time, p: pos.clone() }); } });
 
   // mortar shell (game/strike.js, before its damage): kept as a throw that falls from the sky
-  ctx.events.on('strike:impact', ({ pos } = {}) => {
-    if (!pos) return; const t = ctx.time, N = 12, pts = [];
+  ctx.events.on('strike:impact', ({ pos, weapon } = {}) => {
+    if (!pos || !falls(weapon)) return; const t = ctx.time, N = 12, pts = [];
     for (let i = 0; i <= N; i++) { const k = 1 - i / N; pts.push({ t: t - k * 0.5, p: V().set(pos.x + 14 * k, pos.y + 45 * k, pos.z + 9 * k) }); }
     nades = nades.filter(n => t - n.t0 < SPAN + 2); nades.push({ strike: true, t0: t - 0.5, t1: t, pts });
   });
@@ -144,12 +147,12 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
   });
   // sent just before 'player:died'
   ctx.events.on('actor:killed', ({ killer, victim, headshot, weapon } = {}) => { 
-    const blade = weapon === 'throwknife', how = { hs: !!headshot, strike: weapon === 'strike', blade, frag: blade || (weapon !== 'knife' && !!ITEMS[weapon]) || weapon === 'strike', wid: weapon }; // frag: any blast, or anything thrown (blade: throwing knife)
+    const blade = weapon === 'throwknife', how = { hs: !!headshot, strike: falls(weapon), blade, frag: blade || (weapon !== 'knife' && !!ITEMS[weapon]) || falls(weapon) || weapon === 'rcxd', wid: weapon }; // frag: any blast, or anything thrown (blade: throwing knife)
     how.melee = weapon === 'knife'; if (victim?.isPlayer) lastHit = how;
     noteKill(killer, victim, how); noteLast(killer, victim, how);
   });
   ctx.events.on('player:died', ({ killer } = {}) => {
-    if (!killer || killer.isPlayer || killer.isZombie || !killer.position || ctx.game?.phase === 'over') return;
+    if (!killer || killer.isPlayer || killer.isZombie || !killer.position || ctx.game?.phase === 'over' || far(lastHit.wid)) return;
     pending = { killer, victim: ctx.player, kills: [], team: killer.team, at: ctx.time, wait: KC.DELAY, dist: Math.round(killer.position.distanceTo(ctx.player.position)), hp: Math.max(0, Math.round(killer.health ?? 100)), ...lastHit, hurt };
     if (!pending.frag) rig.newState(rig.widOf({ weaponId: WEAPONS[pending.wid] ? pending.wid : killer.weaponId })); // built before the replay starts
     record(); // the exact moment of the shot
@@ -160,10 +163,10 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
   let best = null, cand = null; // cand: kept at the end of the frame, once its shot is recorded
   function noteKill(killer, victim, how) {
     runs.delete(victim);
-    if (ctx.game?.phase !== 'live' || !killer?.alive || !foes(killer, victim) || victim.isZombie || killer.isZombie) return;
+    if (ctx.game?.phase !== 'live' || !killer?.alive || !foes(killer, victim) || victim.isZombie || killer.isZombie || far(how.wid)) return;
     const t = ctx.time; let run = runs.get(killer);
     if (!run || t - run.at(-1).t > BEST.GAP) runs.set(killer, run = []);
-    run.push({ t, victim, dist: Math.round(killer.position.distanceTo(victim.position)), ...how, wid: WEAPONS[how.wid] ? how.wid : null });
+    run.push({ t, victim, dist: Math.round(killer.position.distanceTo(victim.position)), ...how, wid: WEAPONS[how.wid] || REWARD[how.wid] ? how.wid : null });
     while (t - run[0].t > BEST.SPAN) run.shift();
     const hp = Math.max(0, Math.round(killer.health ?? 100)), score = scoreAction(run, hp, !!killer.isPlayer);
     if (score > Math.max(best?.score ?? 0, cand?.score ?? 0)) cand = { killer, hp, score, kills: run.slice() };
@@ -171,7 +174,7 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
   // Infecté won by the infected: the replay is always the death of the last survivor, whoever or whatever killed him
   function noteLast(killer, victim, how) {
     if (ctx.game?.mode !== 'inf' || ctx.game.phase !== 'live' || victim?.team !== 'ATK' || (ctx.actors || []).some(a => a.alive && a.team === 'ATK')) return;
-    const by = killer?.position && killer !== victim ? killer : null, k = { t: ctx.time, victim, ...how, wid: WEAPONS[how.wid] ? how.wid : null, dist: by ? Math.round(by.position.distanceTo(victim.position)) : 0, ...(by ? null : { frag: true, melee: false, fell: !how.frag }) };
+    const by = killer?.position && killer !== victim ? killer : null, k = { t: ctx.time, victim, ...how, wid: WEAPONS[how.wid] || REWARD[how.wid] ? how.wid : null, dist: by ? Math.round(by.position.distanceTo(victim.position)) : 0, ...(by ? null : { frag: true, melee: false, fell: !how.frag }) };
     cand = { last: true, self: !by, killer: by || victim, hp: Math.max(0, Math.round(by?.health ?? 0)), score: Infinity, kills: [k] };
   }
   function keepBest() {
@@ -266,8 +269,8 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
     kEl.textContent = p.self ? 'TOMBÉ SEUL' : !p.final || p.last ? 'ÉLIMINÉ PAR' : p.kills.length === 1 && p.hs ? 'TIR À LA TÊTE' : TITLE[p.kills.length] || `${p.kills.length} ÉLIMINATIONS D'AFFILÉE`;
     whoEl.textContent = foeEl.firstChild.textContent = nameOf(killer); youEl.firstChild.textContent = nameOf(vic); foeEl.children[1].textContent = `à ${p.dist} m`;
     const W = WEAPONS[wid] || {}, A = ARSENAL[wid] || {}, me = p.hurt.get(killer), also = [...p.hurt].filter(([a]) => a !== killer).sort((a, b) => b[1].dmg - a[1].dmg);
-    nadeEl.firstChild.textContent = p.strike ? 'OBUS' : p.blade ? 'COUTEAU' : ITEMS[p.wid]?.label || 'GRENADE';
-    wpnEl.innerHTML = p.strike ? `${ICONS.bomb}<div><b>Frappe de mortier</b><small>tir indirect</small></div>` : p.blade ? `${iconFor('throwknife')}<div><b>Couteau de lancer</b><small>lancé à la main</small></div>` : p.frag ? `${ITEM_ICONS[p.wid] || ICONS.frag}<div><b>${ITEMS[p.wid]?.name || 'Grenade'}</b><small>${p.wid === 'claymore' ? 'mine posée au sol' : 'explosion'}</small></div>`
+    nadeEl.firstChild.textContent = p.wid === 'lightning' ? 'BOMBE' : p.strike ? 'OBUS' : p.wid === 'rcxd' ? 'RC-XD' : p.blade ? 'COUTEAU' : ITEMS[p.wid]?.label || 'GRENADE';
+    wpnEl.innerHTML = REWARD[p.wid] ? `${REWARD[p.wid].icon}<div><b>${REWARD[p.wid].name}</b><small>${p.wid === 'strike' ? 'tir indirect' : p.wid === 'lightning' ? 'bombes d\'avion' : 'voiture piégée'}</small></div>` : p.blade ? `${iconFor('throwknife')}<div><b>Couteau de lancer</b><small>lancé à la main</small></div>` : p.frag ? `${ITEM_ICONS[p.wid] || ICONS.frag}<div><b>${ITEMS[p.wid]?.name || 'Grenade'}</b><small>${p.wid === 'claymore' ? 'mine posée au sol' : 'explosion'}</small></div>`
       : `${iconFor(wid)}<div><b>${esc(W.name || A.name || 'NV-4')}</b><small>${esc(A.label || W.label || '')}</small></div>`;
     rowEl.innerHTML = `<span><b>${p.dist}</b> m</span>` + (me ? `<span>${p.frag || p.melee ? '' : `<b>${me.n}</b> balle${me.n > 1 ? 's' : ''} · `}<b>${Math.round(me.dmg)}</b> dégâts</span>` : '') +
       `<span>${ICONS.cross}<b>${p.hp}</b> PV restants</span>${p.hs ? `<span class="hs">${ICONS.skull}<b>TÊTE</b></span>` : ''}`;

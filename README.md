@@ -13,7 +13,7 @@ Version en ligne : https://rd-workin.github.io/fps-hd/ (redéployée automatique
 par `.github/workflows/pages.yml` ; activer une fois Settings > Pages > Source = « GitHub Actions »).
 
 Contrôles : ZQSD (AZERTY) se déplacer · souris viser · clic gauche tirer · clic droit viser · R recharger · E poser/désamorcer · passer sur un cadavre = munitions ·
-Maj sprinter (endurance limitée) · W marcher sans bruit · Espace sauter · C s'accroupir · V équipement létal · G ou T équipement tactique (Course aux armes : V grenade, G fumigène, T flash) · A drone, Y caisse, U frappe, I nuke (séries de kills) · 1 arme principale, 2 pistolet (ou molette) · Tab scores · mort : maintenir X = avance rapide · H lâcher la bombe · E ramasser l'arme visée (adversaire mort, tous les modes sauf Zombies et Course aux armes) · mort : clic/Espace allié suivant, V ou clic droit vue FPS de l'allié · M couper le son · F3 compteur de perfs · Échap pause.
+Maj sprinter (endurance limitée) · W marcher sans bruit · Espace sauter · C s'accroupir · V équipement létal · G ou T équipement tactique (Course aux armes : V grenade, G fumigène, T flash) · A drone, J RC-XD, Y caisse, B veste, U frappe, K foudroiement, O meute, L hélicoptère, I nuke (séries de kills) · 1 arme principale, 2 pistolet (ou molette) · Tab scores · mort : maintenir X = avance rapide · H lâcher la bombe · E ramasser l'arme visée (adversaire mort, tous les modes sauf Zombies et Course aux armes) · mort : clic/Espace allié suivant, V ou clic droit vue FPS de l'allié · M couper le son · F3 compteur de perfs · Échap pause.
 Toutes les touches du clavier se changent dans Réglages, onglet Commandes.
 
 Manette (Xbox, PlayStation, la plupart des manettes USB / Bluetooth) : stick gauche se déplacer (incliner peu = marcher) · stick droit viser · RT tirer ·
@@ -41,8 +41,10 @@ Classes : hors Course aux armes et Infecté, on joue avec l'une de ses cinq clas
 un équipement létal (grenade, grenade collante, Claymore, couteau de lancer) et un tactique (fumigène, flash, détecteur, seringue, balise tactique). Elle se choisit avant la partie, pendant le compte à rebours
 ou en attendant de réapparaître (molette ou ← →). Voir [docs/decisions/classes.md](docs/decisions/classes.md). L'arme d'un mort reste au sol : la viser et appuyer sur E l'échange contre la sienne, jusqu'à la fin de la manche ou de la vie.
 
-Séries de kills (sans mourir, tous les modes sauf Zombies, Course aux armes ; en Infecté, seulement la nuke, pour les survivants) : 3 donnent un drone (A, ennemis sur la carte pendant 15 s), 5 une caisse de ravitaillement
-(Y, munitions, grenades et soin), 7 une frappe de mortier (U, cible à choisir sur la carte), 25 une nuke (I, gagne la partie). Les bots ont les mêmes. Voir [docs/decisions/streaks.md](docs/decisions/streaks.md).
+Séries de kills (sans mourir, tous les modes sauf Zombies, Course aux armes ; en Infecté, seulement la nuke, pour les survivants). Chaque classe en choisit trois, la nuke s'y ajoute toujours :
+3 drone (A, ennemis sur la carte pendant 15 s), 4 RC-XD (J, voiture piégée à conduire), 5 caisse de ravitaillement (Y, munitions, grenades et soin), 6 veste balistique (B, 100 points de bouclier),
+7 frappe de mortier (U, cible à choisir sur la carte), 9 foudroiement (K, trois cibles bombardées par des avions), 10 meute de zombies (O, dix zombies chassent vos ennemis), 12 hélicoptère de combat (L, peut être abattu),
+25 nuke (I, gagne la partie). Les bots ont les mêmes. Voir [docs/decisions/streaks.md](docs/decisions/streaks.md).
 
 Modes (au choix dans le menu). La santé remonte après 6 s sans dégât :
 - Recherche & Destruction : 10 contre 10, tir allié activé, camp de départ et difficulté des ennemis (Recrue, Normal, Vétéran) au choix, changement de camp à la mi-temps.

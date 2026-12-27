@@ -3,6 +3,7 @@
 import { createArms } from '../weapon/arms.js';
 import { hold as holdOf, copyHold, blendHold, CURL } from '../soldiers/hands.js';
 import { friends, foes } from '../core/teams.js';
+import { wound } from '../game/targets.js';
 import { ITEMS, ITEM_ICONS, LETHALS, TACTICALS, countFor, kitOf, botKit } from '../gear/items.js';
 import { gearMesh } from '../gear/placed.js';
 // ctx.grenades = {
@@ -321,7 +322,7 @@ export function createGrenades(ctx) {
   }
   // flight of one frame. A knife that hits somebody, or something too high to be reached, falls and lies on the ground.
   function flyKnife(g, dt) {
-    const p = g.pos, v = g.vel, mine = a => a === g.owner || friends(a, g.owner);
+    const p = g.pos, v = g.vel, mine = a => a === g.owner || friends(a, g.owner) || a.owner === g.owner || friends(a.owner, g.owner);
     v.y -= G * dt; const L = v.length() * dt; if (L < 1e-6) return false; const d = new THREE.Vector3().copy(v).normalize();
     const w = physics.throwcast(p, d, L);
     if (!g.spent) {
@@ -329,7 +330,7 @@ export function createGrenades(ctx) {
       const at = b && (s < 0 || b.distance < s) ? b.distance : s, who = b && at === b.distance ? b.actor : s >= 0 ? ctx.player : null;
       if (who) {
         const pt = p.clone().addScaledVector(d, at), head = !!b?.headshot && who === b.actor, killed = ctx.combat.applyDamage(who, KNIFE.dmg, g.owner, { headshot: head, fromPos: g.from.clone(), weapon: 'throwknife', pen: 1 });
-        ctx.effects?.blood?.(pt, d); events.emit('knife:hit', { pos: pt, actor: who });
+        wound(ctx, who, pt, d); events.emit('knife:hit', { pos: pt, actor: who });
         if (g.owner?.isPlayer) events.emit('weapon:hit', { actor: who, headshot: head, killed, point: pt, weapon: 'throwknife' }); else if (!killed) who.onHit?.(g.owner);
         p.copy(pt); g.spent = true; v.set(d.x * 0.6, 0.6, d.z * 0.6); return false;
       }
@@ -474,7 +475,7 @@ export function createGrenades(ctx) {
     // crates, jars, boards around it break first (they do not shield)
     for (const c of physics.colliders.filter(c => (c.breakable || c.debris) && c.box.distanceToPoint(p) < 3.5)) events.emit('weapon:impact', { collider: c, point: p.clone(), dmg: 200, by: null });
     const chest = new THREE.Vector3(), head = new THREE.Vector3(), zombies = ctx.game?.mode === 'zombie' ? ctx.game.zombie?.horde?.dots?.() || [] : [];
-    for (const a of [...ctx.actors, ...zombies]) {
+    for (const a of [...ctx.actors, ...zombies, ...ctx.targets.against(g.owner)]) {
       if (!a.alive) continue;
       chest.copy(a.position); chest.y += (a.height || 1.8) * 0.55;
       const d = chest.distanceTo(p); if (d > B.radius) continue;
@@ -484,7 +485,7 @@ export function createGrenades(ctx) {
       const killed = ctx.combat.applyDamage(a, dmg, g.owner, { fromPos: p.clone(), weapon: g.mk, pen: 0.6 });
       if (g.owner?.isPlayer && a !== g.owner && !friends(a, g.owner)) events.emit('weapon:hit', { actor: a, headshot: false, killed, point: chest.clone(), weapon: g.mk });
       else if (!killed && a !== g.owner) a.onHit?.(g.owner);
-      ctx.effects?.blood?.(chest.clone(), chest.clone().sub(p).normalize());
+      wound(ctx, a, chest.clone(), chest.clone().sub(p).normalize());
     }
     const dp = ctx.player.getEyePosition(_c).distanceTo(p);
     ctx.effects?.shake?.(Math.max(0, 0.9 - dp / 28), 0.5);

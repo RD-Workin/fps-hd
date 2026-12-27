@@ -1,4 +1,4 @@
-// Touch test: node scripts/touch/touchtest.cjs [play|menu] [outdir]   (npx vite build && npx vite preview --port 4173, or GAME_URL=…)
+// Touch test: node scripts/touch/touchtest.cjs [play|menu|streaks] [outdir]   (npx vite build && npx vite preview --port 4173, or GAME_URL=…)
 // An emulated iPhone held sideways, real touch events with several fingers (CDP). Exit code 1 on failure.
 const { chromium } = require('playwright');
 (async () => {
@@ -38,6 +38,19 @@ const { chromium } = require('playwright');
     await p.setViewportSize({ width: 390, height: 700 }); await wait(1200); ok('upright: paused, asked to turn the phone', await st(() => __ctx.paused && getComputedStyle(document.querySelector('.nv-turn')).display === 'flex' && getComputedStyle(document.querySelector('.nv-turn')).visibility === 'visible')); await shot('13_vertical');
     await p.setViewportSize({ width: 844, height: 342 }); await wait(800);
     await done();
+  }
+  if (part === 'streaks') { // the ones driven or aimed: RC-XD, lightning; the vest over the health
+    await st(() => __ctx.weapon.loadout.edit(0, { streaks: ['rcxd', 'vest', 'lightning'] })); await tap('.nv-nav [data-page=arms]'); await wait(400); await tap('.nv-cslots [data-slot=streaks]'); await wait(500); await shot('17_series'); await tap('.nv-nav [data-page=home]'); await wait(400);
+    await tap('.nv-play'); await st(() => { __ctx.bots.list.forEach(b => { b.update = () => {}; }); setInterval(() => { __ctx.player.health = 100; }, 50); });
+    await p.waitForFunction(() => __ctx.game.phase === 'live', null, { timeout: 60000 });
+    await st(() => { const s = __ctx.streaks.of(__ctx.player); for (const id of ['rcxd', 'vest', 'lightning']) s.stock[id] = 1; window.__booms = 0; __ctx.events.on('strike:impact', () => __booms++); }); await frames(3);
+    await tap('.nv-streaks .t[data-id=vest]'); await frames(3); ok('vest from its tile', await st(() => __ctx.player.shield > 0));
+    const mag = () => st(() => __ctx.weapon.mag), m0 = await mag(); await tap('.nv-streaks .t[data-id=rcxd]'); await frames(3); ok('driving the RC-XD', await st(() => __ctx.rcxd.driving)); ok('only its buttons', !(await at('#nv-touch [data-b=aim].on')) && !!(await at('#nv-touch [data-b=fire].on')));
+    const car = () => st(() => __ctx.rcxd.car?.position.toArray()), c0 = await car(); await down(1, 170, 300); await move(1, 170, 240); await frames(6); const c1 = await car(); ok('the stick drives it', c1 && Math.hypot(c1[0] - c0[0], c1[2] - c0[2]) > 0.5); await shot('18_rcxd'); await up(1);
+    await tap('[data-b=fire]'); await frames(3); ok('fire sets it off, the weapon stays silent', (await st(() => !__ctx.rcxd.driving && __booms === 1)) && (await mag()) === m0);
+    await frames(3); await tap('.nv-streaks .t[data-id=lightning]'); await frames(3); ok('lightning map open', await st(() => __ctx.strike.aimingId === 'lightning'));
+    for (let i = 1; i <= 3; i++) { await down(5, 500, 200); await move(5, 530, 200 + i * 5); await frames(2); await up(5); await tap('[data-b=fire]'); await frames(3); if (i === 2) { ok('two targets picked', await st(() => __ctx.strike.marks.length === 2)); await shot('19_foudroiement'); } }
+    ok('lightning called', await st(() => !__ctx.strike.aiming && __ctx.lightning.active)); await done();
   }
   await tap('.nv-play'); await frames(4);
   ok('JOUER starts touch play', await st(() => __ctx.input.touchLocked && __ctx.game.started && !__ctx.paused));

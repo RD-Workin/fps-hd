@@ -16,6 +16,7 @@ const SPRINT_AT = 1.45;   // stick pushed this far past the ring, forward: sprin
 const WALK_BELOW = 0.5;   // slower than this: silent walk
 const LOOK = 2.5;         // mouse px per finger px: 0.0055 rad/px at the default sensitivity
 const FAST = 0.7;         // a quick swipe turns up to this much further
+const NO_CAR = ['aim', 'reload', 'knife', 'use']; // nothing to do with them while the RC-XD is driven
 const TAP = { ms: 350, px: 14 };
 
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -178,9 +179,9 @@ export function createTouch(ctx) {
       const g = ctx.game, p = ctx.player, spec = !!ctx.spectator?.on, alive = !!p?.alive && !spec && !ctx.replay;
       const use = alive && (!!g?.useAction || /^Maintenir/.test(g?.useLabel || '') || pickup());
       const state = { always: true, alive, use, spec, dead: !spec && !p?.alive && !!p?.spectating && !ctx.replay, ff: !!ctx.fastForward?.available && !ctx.replay };
-      for (const id in btn) show(btn[id], btn[id].on.split(' ').some(k => state[k]));
-      const fly = spec && ctx.spectator.free;
-      show(btn.jump, alive || fly); show(btn.crouch, alive || fly);
+      const fly = spec && ctx.spectator.free, car = alive && !!ctx.rcxd?.driving; // the RC-XD: stick, look, fire, jump
+      for (const id in btn) if (id !== 'jump' && id !== 'crouch') show(btn[id], !(car && NO_CAR.includes(id)) && btn[id].on.split(' ').some(k => state[k]));
+      show(btn.jump, alive || fly); show(btn.crouch, (alive && !car) || fly);
       stickEl.classList.toggle('off', !(alive || fly) || !!ctx.strike?.aiming);
       mark(btn.aim, input.aimDown); mark(btn.crouch, input.crouch); mark(btn.freeze, spec && !!ctx.spectator.frozen);
       slow = alive && ctx.gamepad.aimAssist && fingers.size && onEnemy(ctx) ? 0.55 : 1;

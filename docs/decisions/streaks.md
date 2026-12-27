@@ -1,12 +1,32 @@
-# Décisions — Séries de kills (src/game/streaks.js, drone.js, supply.js, strike.js, nuke.js, botStreaks.js, src/hud/streaks.js, nuke.js)
+# Décisions — Séries de kills (src/game/streakInfo.js, streaks.js, un fichier par série, targets.js, blast.js, streakModels.js, botStreaks.js, src/hud/streaks.js, marks.js, nuke.js)
 
 Demandes de Romain (déc. 2026) : un drone tous les 3 kills d'affilée sans mourir, puis « plus de séries de kills : un ravitaillement à 5
 et une frappe à 7, à la suite du drone ». Ensuite : « la Nuke quand on fait 25 kills sans mourir, une explosion qui fait gagner la partie »,
 et « s'assurer que les bots utilisent bien leur killstreak » (jusque-là, seul le joueur avait des séries). Les réglages ci-dessous ont été choisis par Claude, il n'a pas donné de détails.
+
+27 déc. 2026, Romain : plus de séries à la Call of Duty (« RC XD, unité canine qui serait des zombies, foudroiement, hélicoptère de combat qu'on peut détruire en tirant
+dessus »), une veste balistique « pour ajouter du shield », et « un nombre de kill à atteindre pour les débloquer (selon leur efficacité) ».
+Il a choisi **trois séries par classe, plus la nuke toujours disponible** : l'écran de jeu garde quatre pastilles.
 ## Règles communes
-- `REWARDS` dans `src/game/streaks.js` : drone tous les 3 kills (`KeyQ`, A en AZERTY), caisse tous les 5 (`KeyY`), frappe tous les 7 (`KeyU`), nuke à 25 (`KeyI`).
-  3 / 4 / 5 étaient déjà pris par les grenades.
-- Mêmes règles pour le joueur et pour chaque bot (`streaks.of(actor)`). Tir allié, suicide et kills de la frappe ne comptent pas (une frappe ne paie pas la suivante).
+- `REWARDS` dans `src/game/streakInfo.js` (prix, touche, noms, texte, icône : la seule liste, lue par le HUD, les classes, les touches, la carrière et la killcam).
+
+| Série | Kills | Touche | Kills par usage (bots, MME 10c10 et Domination 14c14) |
+|---|---|---|---|
+| Drone | 3 | A | renseignement |
+| RC-XD | 4 | J | 0,6 |
+| Caisse | 5 | Y | soin et munitions |
+| Veste | 6 | B | une deuxième vie |
+| Mortier | 7 | U | 1,5 |
+| Foudroiement | 9 | K | 2,0 |
+| Meute | 10 | O | 1,4, et elle occupe tout le camp d'en face |
+| Hélicoptère | 12 | L | 2,2 |
+| Nuke | 25 | I | la partie |
+
+  Mesure : `node scripts/bots/streaks.cjs tdm 10 640 11 give` et `dom 14 640 13 give` (une série offerte toutes les 8 s). 10 à 17 usages de chaque par partie : un ordre de grandeur, pas plus.
+- Choix par classe : `streaks` dans `src/weapon/loadout.js` (page Classes). Une nouvelle prend la place de la plus ancienne choisie. Seules les séries choisies se gagnent ; une série en stock reste utilisable
+  quelle que soit la classe. Chaque bot en tire trois au début de la partie.
+- `ctx.streaks.give(actor, id)` donne une série hors kills (prévu pour les colis d'Escouade) : sa pastille et sa touche apparaissent même si la classe ne l'a pas.
+- Mêmes règles pour le joueur et pour chaque bot (`streaks.of(actor)`). Tir allié, suicide et kills d'une série ne comptent pas (`isStreakKill` : une frappe ne paie pas la suivante).
 - Mourir remet la série à zéro mais garde les récompenses gagnées ; elles se cumulent. Survivre à la manche garde la série ; tout repart à
   zéro à la manche 1. Un début de manche arrête ce qui est en cours.
 - Utilisable vivant, en phase `live`. Tous les modes sauf Zombies (horde déjà visible, kills trop faciles) et Course aux armes (`game.noStreaks`).
@@ -22,6 +42,27 @@ Tous les ennemis vivants en direct sur la minimap (petit point au bord si hors d
 - Alliés épargnés, joueur non. Les bots ennemis proches fuient par `bot.dodge(pos, left)`, le réflexe des grenades (`src/bots/bot.js`) : à garder compatible.
 - Effets sans nouvelle lumière (celle de la bombe est réutilisée) ni nouvelle texture (`effects.shell`). Au rendu logiciel, sans carte graphique : environ +10 à 25 % en moyenne
   par rapport au repos, avec des images isolées jusqu'à deux fois plus longues. Non mesuré sur un vrai Mac.
+## Cibles des séries — `src/game/targets.js`
+RC-XD, hélicoptère et zombies de la meute ne sont pas des acteurs (ni score ni réapparition) : `ctx.targets` les ajoute aux balles, au couteau, aux explosions et aux yeux des bots.
+`core/combat.js` leur passe les dégâts par `takeHit`. Les balles d'un camp traversent ce qui est à lui. Chaque dégât porte l'identifiant de la série dans `opts.weapon` (`rcxd`, `strike`, `lightning`, `heli`, `pack`).
+## RC-XD — `RCXD` dans `src/game/rcxd.js`
+- Le joueur conduit (mêmes touches que la marche, la souris tourne la voiture, Espace saute), son soldat reste debout sans défense. Clic ou J fait exploser ; fin de batterie (25 s) ou mort du soldat aussi.
+- Une balle la détruit sans explosion mortelle. Celle d'un bot suit la navigation vers l'ennemi le plus proche.
+- Que des entrées de `ctx.input` : souris, manette et tactile.
+## Veste — `VEST = { SHIELD: 100 }`
+Usée avant la santé, sur toutes les sources de dégâts. Perdue à la mort et au changement de manche.
+## Foudroiement — `LIGHTNING` dans `src/game/strike.js`
+Même carte de visée que le mortier, trois clics ; clic droit reprend la dernière cible. Trois avions en formation, trois bombes chacun en ligne. Un toit protège.
+## Meute — `PACK` dans `src/game/pack.js`
+Horde du mode Zombies (`src/zombies`), dix zombies qui sortent du sol près du lanceur, 35 s. Les 50 Mo de modèles ne sont chargés que 5 kills avant le prix, par le joueur ou un bot qui a choisi la meute.
+## Hélicoptère — `HELI` dans `src/game/heli.js`
+Vole seul 40 s autour des ennemis, tire par rafales sur ceux qu'il voit (murs, toits et fumée cachent). 1100 points de vie, soit environ 37 balles de NV-4 ; les bots comptent pour 60 %. Un seul en l'air à la fois.
+Abattu, il tombe en flammes : +200 XP. Les bots l'abattent rarement (1 sur 20 dans la mesure).
+## Killcam
+Foudroiement comme le mortier, RC-XD comme une grenade. Rien pour l'hélicoptère et la meute : la vue du lanceur n'aurait rien montré.
+## Modèles et sons
+Voiture, hélicoptère et avion en géométrie procédurale (`streakModels.js`), sons synthétisés (`rotor`, `motor`, `jet`, `growl`), voix `announcer2.mp3` à part pour ne pas réencoder les autres. Ces voix n'ont pas été
+relues par Whisper (modèle inaccessible le jour où elles ont été faites).
 ## Nuke — `NUKE = { COUNTDOWN: 10, WAVE: 0.9, SHOW: 4.5 }`
 - 10 s de compte à rebours avec sirène, puis le camp du lanceur gagne la partie entière, quel que soit le score (`game.forceWin(actor, raison)`,
   dans chaque mode). Rien ne l'arrête, ni la mort du lanceur ni un changement de manche ; seule une partie finie avant l'annule.
