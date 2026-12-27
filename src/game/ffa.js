@@ -13,7 +13,7 @@ export const FFA_RULES = { FREEZE: 4, RESPAWN: 4, BOTS: 11, MAX_BOTS: 39, KILL: 
 const shuffle = arr => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 // V: variant built on this mode (gungame.js): id, rules, fixedScore (no target score setting), arm(bots) weapons at the start,
-// freeze() / live() every frame of these phases
+// freeze() / live() every frame of these phases, killed(killer, victim, weapon) at each kill
 export function createFfa(ctx, sd, options = {}, V = {}) {
   const R = { ...FFA_RULES, ...V.rules, ...(options.rules || {}) }, id = V.id || 'ffa';
   const ev = (n, p) => ctx.events?.emit?.(n, p);
@@ -137,9 +137,10 @@ export function createFfa(ctx, sd, options = {}, V = {}) {
   }
 
   // ---------------------------------------------------------------- score (individual stats are counted by S&D's listener)
-  ctx.events?.on?.('actor:killed', ({ killer, victim } = {}) => {
+  ctx.events?.on?.('actor:killed', ({ killer, victim, weapon } = {}) => {
     if (ctx.game?.mode !== id || !game.started || game.phase !== 'live' || !victim?.ffa) return;
     victim.ffa.respawnAt = ctx.time + R.RESPAWN;
+    if (!game.winner && killer?.ffa && killer !== victim) V.killed?.(killer, victim, weapon);
     if (!game.winner && killer?.ffa && killer !== victim && game.scoreOf(killer) >= game.scoreToWin) game.winner = killer; // the match ends on the next update
   });
 

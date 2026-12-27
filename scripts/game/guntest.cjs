@@ -58,6 +58,13 @@ const { chromium } = require('playwright'), fs = require('fs');
     await start('gun'); await live();
     ok('restart from the first weapon', await ev(() => { const c = __ctx; return c.weapon.current === c.game.ladder[0] && c.game.scoreOf(c.player) === 0 && c.bots.list.every(b => b.weaponId === c.game.ladder[0]); }));
     ok('two kills in one blast: two weapons', await ev(() => { const c = __ctx; kill(foe(), c.player); kill(foe(), c.player); step(2); return c.weapon.current === c.game.ladder[2]; }));
+    ok('knife: no weapon won, the victim goes back one, never below the first', await ev(() => {
+      const c = __ctx, g = c.game, v = foe(), o = c.bots.list.filter(x => x !== v), lv = () => [g.scoreOf(c.player), g.scoreOf(v)], back = () => { step(130); for (let i = 0; i < 90 && !v.alive; i++) step(5); step(2); }, res = [];
+      const was = g.scoreOf(v); for (let i = 0; i < 2; i++) { const x = o.find(q => q.alive); kill(x, v); } step(2); const me = g.scoreOf(c.player), gun = c.weapon.current;
+      kill(v, c.player, 'knife'); step(2); res.push(...lv()); back(); const w = v.weaponId; kill(v, c.player, 'knife'); back(); res.push(...lv()); for (let i = 0; i < 2; i++) { kill(v, c.player, 'knife'); back(); } res.push(...lv());
+      return was === 0 && res.join() === [me, 1, me, 0, me, 0].join() && w === g.ladder[1] && v.weaponId === g.ladder[0] && c.weapon.current === gun && c.player.alive;
+    }));
+    ok('knife at the last weapon does not win', await ev(() => { const c = __ctx, g = c.game; while (g.scoreOf(c.player) < 11) { const v = foe(); if (v) kill(v, c.player); else step(20); } step(140); kill(foe(), c.player, 'knife'); step(3); const live = g.phase === 'live' && g.scoreOf(c.player) === 11; g.restart(); for (let i = 0; i < 60 && g.phase === 'freeze'; i++) step(10); return live && g.scoreOf(c.player) === 0; }));
     ok('a bot moves up too', await ev(() => { const c = __ctx, k = foe(); kill(c.bots.list.find(x => x !== k && x.alive), k); step(2); return k.weaponId === c.game.ladder[1]; }));
     ok('killcam shows the weapon of the kill', await ev(() => { const c = __ctx, k = foe(), was = k.weaponId; kill(c.player, k, was); step(50); const el = document.querySelector('.is-killcam'); return k.weaponId !== was && !!el && document.body.innerText.toUpperCase().includes(c.weapon.defs[was].name.toUpperCase()); }));
     await ev(() => { __ctx.game.started = false; }); await start('ffa'); await live(); s = await ev(() => ({ ...state(), streaks: __ctx.streaks.enabled, target: __ctx.game.scoreToWin }));

@@ -547,7 +547,7 @@ export function createGrenades(ctx) {
   const raiseT = () => (P.kind === 'knife' ? KNIFE.raise : RAISE_T);
   const canStart = () => {
     const p = ctx.player, w = ctx.weapon, g = ctx.game;
-    return ctx.input.locked && !ctx.paused && p.alive && !p.frozen && (!g || g.phase === 'live') && !w?.reloading && !w?.cycling && P.state === 'idle';
+    return ctx.input.locked && !ctx.paused && p.alive && !p.frozen && (!g || g.phase === 'live') && !w?.reloading && !w?.cycling && !w?.knifing && P.state === 'idle';
   };
   addEventListener('keydown', e => {
     if (e.repeat) return; const k = kindFor(e.code); if (!k || !canStart()) return;
