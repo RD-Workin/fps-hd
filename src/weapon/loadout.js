@@ -2,12 +2,15 @@
 // weapon and its attachments (attachments.js), a pistol, a lethal and a tactical item (gear/items.js). Edited in the menu (hud/classes.js), chosen there or in the
 // in-game picker (round countdown, and while waiting to respawn: wheel, ← → , left click during the countdown, D-pad).
 // Remembered in localStorage 'nova.classes'. The choice applies at every round start / respawn.
+// Locked by the level of the player and of each weapon (career/unlocks.js): a class asking for a locked weapon carries a stand-in until then. `classes`,
+// `current` and `active` are what can be played; `wanted(i)` is the class as saved.
 // API: ctx.weapon.loadout = { classes, index, current, active (the class of this life), select(i), edit(i, patch), on (classes
 // are used by the mode being played), items, primary, setPrimary(id), icon(id), pistolFor(team) }
 // Event 'loadout:change' {index, primary}. Also draws the two weapon slots above the ammo panel (1 / 2).
 import { DEFAULT_PISTOL } from './arsenal.js';
 import { iconFor } from '../hud/weaponicons.js';
 import { ATTACH, SLOTS, cleanAttach, fitAttach } from './attachments.js';
+import { classAt, playerLevel, weaponLevel, attachLevel, gunOf } from '../career/unlocks.js';
 import { ITEMS, LETHALS, TACTICALS, ITEM_ICONS } from '../gear/items.js';
 
 const KEY = 'nova.classes', OLD = 'nova.weapon'; // OLD: the single weapon chosen before the classes existed
@@ -61,7 +64,8 @@ const CSS = `
 
 // defs = WEAPONS (weapon/index.js); onPick() is called when the chosen class changes, weapon = the ctx.weapon object
 export function createLoadout(ctx, defs, weapon, onPick) {
-  let { classes, index } = load(), active = { ...classes[index] }, open = false, dead = false, slotKey = '';
+  let { classes: saved, index } = load(), profile = null, classes = saved.map(c => classAt(c, profile));
+  let active = { ...classes[index] }, open = false, dead = false, slotKey = '';
   const items = PRIMARIES.map(id => { const d = defs[id]; return { id, name: d.name, label: d.label, blurb: d.blurb, cat: d.cat }; });
   const el = document.createElement('div'); el.className = 'nv-loadout';
   el.innerHTML = `<style>${CSS}</style><div class="t">CHOIX DE LA CLASSE</div>
@@ -79,24 +83,35 @@ export function createLoadout(ctx, defs, weapon, onPick) {
     const k = classes[index];
     hint.innerHTML = `${dead ? 'À la réapparition : ' : ''}<b>${defs[k.primary].name}</b>${worn(k)} · ${defs[k.secondary].name} · ${ITEMS[k.lethal].name} · ${ITEMS[k.tactical].name} (${dead ? 'molette ou ← →' : 'molette, clic ou ← →'})`;
   };
+  const announce = () => { paint(); onPick(); ctx.events.emit('loadout:change', { index, primary: classes[index].primary }); };
   const changed = () => {
-    try { localStorage.setItem(KEY, JSON.stringify({ index, list: classes })); } catch { /* private mode */ }
-    paint(); onPick(); ctx.events.emit('loadout:change', { index, primary: classes[index].primary });
+    classes = saved.map(c => classAt(c, profile));
+    try { localStorage.setItem(KEY, JSON.stringify({ index, list: saved })); } catch { /* private mode */ }
+    announce();
   };
+  // another profile, a new level of the player or of a weapon: the life being played keeps its weapons
+  const relevel = (p = profile) => { profile = p; classes = saved.map(c => classAt(c, profile)); announce(); };
+  ctx.events.on('career:profile', e => relevel(e.profile)); ctx.events.on('career:level', () => relevel()); ctx.events.on('career:weapon', () => relevel());
   const api = {
     items, pistolFor, icon: iconFor,
     get classes() { return classes; }, get index() { return index; }, get current() { return classes[index]; },
     get active() { return active; },
+    get level() { return playerLevel(profile); }, get profile() { return profile; },
+    wanted: i => saved[i],
+    // level still to be reached, 0 when available: by the player for a weapon, by the weapon for one of its attachments
+    lockOf: (id, gun = null) => { const n = gun ? attachLevel(gun, id) : weaponLevel(id); return n > (gun ? gunOf(profile, gun).level : playerLevel(profile)) ? n : 0; },
     get open() { return open; },
     // Compétitif buys its equipment, other modes may impose a weapon (game.weaponFor)
     get on() { const g = ctx.game; return g?.mode !== 'comp' && !g?.weaponFor; },
     begin() { active = { ...classes[index] }; return active; }, // a new life starts with the chosen class
     select(i) { if (!classes[i] || i === index) return; index = i; changed(); },
     edit(i, patch) {
-      if (!classes[i]) return;
-      const c = clean({ ...classes[i], ...patch }, DEFAULTS[i]);
-      if (Object.keys(c).every(k => JSON.stringify(c[k]) === JSON.stringify(classes[i][k]))) return;
-      classes[i] = c; changed();
+      if (!saved[i] || [patch.primary, patch.secondary].some(id => id && api.lockOf(id)) || Object.values(patch.attach || {}).some(id => id && api.lockOf(id, classes[i].primary))) return;
+      const p = { ...patch }, was = classes[i].attach; // a place left as it was keeps the locked attachment it is waiting for
+      if (p.attach) p.attach = Object.fromEntries(SLOTS.map(([s]) => [s, (p.attach[s] || null) === was[s] ? saved[i].attach[s] : p.attach[s]]));
+      const c = clean({ ...saved[i], ...p }, DEFAULTS[i]);
+      if (Object.keys(c).every(k => JSON.stringify(c[k]) === JSON.stringify(saved[i][k]))) return;
+      saved[i] = c; changed();
     },
     get primary() { return classes[index].primary; },
     setPrimary(id) { if (PRIMARIES.includes(id)) api.edit(index, { primary: id }); },

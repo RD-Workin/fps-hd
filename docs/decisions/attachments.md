@@ -1,6 +1,7 @@
 # Décisions — Accessoires d'armes (src/weapon/attachments.js, src/weapon/attachparts.js)
 
-Demande de Romain (27 déc. 2026) : silencieux, viseurs, poignée et grand chargeur à choisir dans les classes, tous disponibles dès le départ.
+Demande de Romain (27 déc. 2026) : silencieux, viseurs, poignée et grand chargeur à choisir dans les classes.
+Depuis, chacun se débloque avec le niveau de l'arme : [unlocks.md](unlocks.md).
 Les réglages sont de Claude.
 ## Règles
 - Un accessoire par emplacement (bouche, viseur, poignée, chargeur), sur l'arme principale de la classe. Champ `attach` de `nova.classes`.

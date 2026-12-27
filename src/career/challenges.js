@@ -1,7 +1,8 @@
 // Challenges of the career. Medals: counters kept for ever, four tiers each (they also count what was done before they
-// existed). Daily challenges: three a day, the same for every profile. XP only, nothing is unlocked. Read by career/index.js.
+// existed). Daily challenges: three a day, the same for every profile, except a weapon still locked (career/unlocks.js). They only give XP. Read by career/index.js.
 import { WEAPONS } from '../weapon/index.js';
 import { PRIMARIES } from '../weapon/loadout.js';
+import { weaponLevel } from './unlocks.js';
 
 export const TIER_NAMES = ['', 'Bronze', 'Argent', 'Or', 'Diamant'], TIER_XP = [0, 250, 750, 1500, 3000];
 export const DAILY_XP = 400, DAILY_BONUS = 600; // each, and once the three are done
@@ -39,7 +40,7 @@ const win = m => ({ glyph: m, text: `Gagner une partie ${IN_MODE[m]}`, need: 1, 
 const POOLS = [
   [finish('sd', 1), finish('comp', 1), finish('tdm', 2), finish('dom', 2), finish('ctf', 1), finish('ffa', 2), finish('gun', 1), win('tdm'), win('dom'), win('sd'), win('ctf'),
     { glyph: 'zombie', text: 'Atteindre la vague 5 en Zombies', need: 5, best: true, on: e => (e.type === 'wave' ? e.n : 0) }],
-  [...PRIMARIES.map(id => { const n = ['sniper', 'sr3', 'brisant'].includes(id) ? 10 : 15; return { glyph: id, text: `${n} éliminations avec l'arme ${WEAPONS[id].name}`, need: n, on: e => (isKill(e) && e.weapon === id ? 1 : 0) }; }),
+  [...PRIMARIES.map(id => { const n = ['sniper', 'sr3', 'brisant'].includes(id) ? 10 : 15; return { glyph: id, level: weaponLevel(id), text: `${n} éliminations avec l'arme ${WEAPONS[id].name}`, need: n, on: e => (isKill(e) && e.weapon === id ? 1 : 0) }; }),
     { glyph: 'p9', text: '8 éliminations au pistolet', need: 8, on: e => (isKill(e) && pistol(e.weapon) ? 1 : 0) }, { glyph: 'frag', text: '3 éliminations à la grenade', need: 3, on: e => (isKill(e) && e.weapon === 'frag' ? 1 : 0) }],
   [{ glyph: 'hs', text: '5 tirs à la tête mortels', need: 5, on: e => (isKill(e) && e.hs ? 1 : 0) }, { glyph: 'kills', text: '30 éliminations', need: 30, on: isKill }, { glyph: 'streak', text: '5 éliminations d\'affilée sans mourir', need: 5, best: true, on: e => (e.type === 'streak' ? e.n : 0) },
     { glyph: 'assists', text: '6 assistances', need: 6, on: e => (e.type === 'assist' ? 1 : 0) }, { glyph: 'obj', text: '3 objectifs : bombe, drapeau ou zone', need: 3, on: e => (e.type === 'obj' ? 1 : 0) }, { glyph: 'wins', text: 'Gagner 2 parties, tous modes', need: 2, on: e => (e.type === 'match' && e.won ? 1 : 0) },
@@ -48,6 +49,8 @@ const POOLS = [
 export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const dayNumber = key => { const [y, m, d] = key.split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / 864e5); };
 // Each pool is walked with its own step, prime with its length: every entry comes up before one comes back.
-export function dailyFor(key) {
-  const n = dayNumber(key); return POOLS.map((pool, i) => pool[(n * [5, 4, 3][i] + i) % pool.length]);
+// level: of the player (0: no limit); a weapon he does not have yet gives way to the next entry of the pool.
+export function dailyFor(key, level = 0) {
+  const n = dayNumber(key);
+  return POOLS.map((pool, i) => { let k = (n * [5, 4, 3][i] + i) % pool.length; while (level && pool[k].level > level) k = (k + 1) % pool.length; return pool[k]; });
 }

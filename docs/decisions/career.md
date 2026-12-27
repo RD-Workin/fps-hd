@@ -2,7 +2,7 @@
 
 Demande de Romain (24 déc. 2026) : un petit mode « Carrière - profil » avec niveaux, résumé des statistiques et choix d'un pseudo au lancement.
 ## Principes
-- Rien ne se débloque et aucun niveau ne donne d'avantage : le jeu reste arcade (sa réponse du 23 déc.).
+- Les niveaux débloquent les armes et les accessoires des classes depuis le 27 déc. : [unlocks.md](unlocks.md).
 - Pas de compte en ligne : tout est dans ce navigateur (`localStorage`). Vider les données du site efface les profils.
 - Les réglages, les touches et l'arme choisie restent communs à tous les profils.
 ## Profils
@@ -23,11 +23,11 @@ Demande de Romain (24 déc. 2026) : un petit mode « Carrière - profil » avec 
   la lecture ignore les données abîmées.
 ## Défis et médailles (challenges.js)
 Demande de Romain (24 déc.) : défis du jour, médailles, « faire tel mode », « tuer x personnes avec telle arme », et des icônes de plus en plus belles.
-- Trois défis par jour : un mode, une arme, un défi de combat. Tirés de la date, donc les mêmes pour tous les profils de l'ordinateur ; ils changent à minuit
+- Trois défis par jour : un mode, une arme, un défi de combat. Tirés de la date, donc les mêmes pour tous les profils de l'ordinateur (sauf une arme encore verrouillée, remplacée) ; ils changent à minuit
   (heure locale). 400 XP chacun, 600 de plus pour les trois.
 - 29 médailles (combat, modes, armes) à quatre paliers, bronze, argent, or, diamant : 250, 750, 1500 et 3000 XP. Elles se lisent dans les statistiques
   du profil ; ce qui était déjà mérité avant leur arrivée est payé une fois, sans annonce.
-- Dans le profil : `medals { id: palier }` et `daily { day, done[3], paid }`. Chaque gain émet `career:earned` (annonce en jeu, liste de fin de partie).
+- Dans le profil : `medals { id: palier }` et `daily { day, done[3], paid, level }`. Chaque gain émet `career:earned` (annonce en jeu, liste de fin de partie).
 - L'écran de fin ne montre que le meilleur palier d'une médaille, six gains au plus (trois sur un écran bas), pour garder les boutons visibles.
 ## Insignes (src/hud/insignia.js)
 - Dessinés en SVG par le code : aucun fichier à charger, aucun coût. Un dessin par grade (11) : fer, bronze, argent, or, puis glace et violet ;

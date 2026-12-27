@@ -8,7 +8,7 @@ const out = process.argv[2]; if (out) require('fs').mkdirSync(out, { recursive: 
   p.on('pageerror', e => { bad++; console.log('PAGE ERROR', e.message, (e.stack || '').split('\n')[1]); });
   const ok = (v, name, x) => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', name, v ? '' : JSON.stringify(x)); };
   await p.addInitScript(() => { localStorage.setItem('nova.classes', JSON.stringify({ index: 0, list: [{ primary: 'rifle', attach: { muzzle: 'silencer', optic: 'scope3', grip: 'grip', mag: 'bigmag' } }, { primary: 'vega', attach: { grip: 'grip', optic: 'nope', mag: 'silencer' } }, { primary: 'sniper' }] }));
-    localStorage.setItem('nova.profiles', JSON.stringify({ last: 't', list: [{ id: 't', name: 'Testeur' }] })); });
+    localStorage.setItem('nova.profiles', JSON.stringify({ last: 't', list: [{ id: 't', name: 'Testeur', xp: 1e6, weapons: Object.fromEntries(['rifle', 'vega', 'sniper'].map(w => [w, { kills: 9999 }])) }] })); });
   await p.goto('http://localhost:5199/', { waitUntil: 'commit' });
   await p.waitForFunction(() => window.__ctx && __ctx.hud && !__ctx.loading, null, { timeout: 240000 });
   await p.evaluate(() => { const c = __ctx; window.requestAnimationFrame = () => 0; Object.defineProperty(c.input, 'locked', { get: () => true, configurable: true }); c.world.setQuality('low');

@@ -3,10 +3,12 @@
 import { WEAPONS } from '../weapon/index.js';
 import { PISTOLS, NAME_MAX } from '../weapon/loadout.js';
 import { SLOTS as PARTS, ATTACH, ATTACH_ICONS, optionsFor, fitAttach, namesOf, withAttach } from '../weapon/attachments.js';
+import { gunOf, killsTo } from '../career/unlocks.js';
 import { ITEMS, ITEM_ICONS, LETHALS, TACTICALS, countFor } from '../gear/items.js';
 
 const pic = id => `${import.meta.env?.BASE_URL ?? './'}assets/ui/weapons/${id}.webp`;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const LOCK = '<svg class="nv-lock" viewBox="0 0 16 18" aria-hidden="true"><path d="M4 8V5.500a4 4 0 0 1 8 0V8" fill="none" stroke="currentColor" stroke-width="2"/><rect x="2" y="8" width="12" height="9" rx="1.500" fill="currentColor"/></svg>';
 const cap = t => t.charAt(0) + t.slice(1).toLowerCase();
 const CATS = { rifle: 'Fusils', sniper: 'Précision', smg: 'Pistolets-mitrailleurs', heavy: 'Lourdes' };
 const SLOTS = [['primary', 'Arme principale'], ['attach', 'Accessoires'], ['secondary', 'Pistolet'], ['lethal', 'Équipement létal'], ['tactical', 'Équipement tactique']];
@@ -25,7 +27,13 @@ export const classesPage = `<section class="nv-page nv-arms" data-page="arms">
 export function createClassesUi(ctx, el) {
   const $ = s => el.querySelector(s), $$ = s => [...el.querySelectorAll(s)], L = () => ctx.weapon.loadout;
   const picks = $('.nv-cpick .cl'), tabs = $('.nv-ctabs'), name = $('.nv-cname input'), list = $('.nv-wlist'), view = $('.nv-wview');
-  let slot = 'primary', shown = '', part = null; // part: attachment last chosen, described under the list
+  let slot = 'primary', shown = '', part = null, peek = null; // part: attachment last chosen, described under the list; peek: locked weapon being looked at
+  // locked by the level of the profile (career/unlocks.js): can be looked at, not taken
+  // gun: the weapon whose level unlocks this attachment; none for a weapon, unlocked by the level of the player
+  const lockTag = (id, gun) => { const n = L().lockOf(id, gun); return n ? `<em class="lk">${LOCK}Niveau ${n}</em>` : ''; }, lockCls = (id, gun) => (L().lockOf(id, gun) ? ' lock' : '');
+  const lockLine = id => { const n = L().lockOf(id); return n ? `<p class="lk">${LOCK}Se débloque au niveau ${n}. Vous êtes au niveau ${L().level}.</p>` : ''; };
+  const partLine = (id, gun) => { const n = L().lockOf(id, gun), k = n && killsTo(L().profile, gun, n); return n ? `<p class="lk">${LOCK}Se débloque quand cette arme atteint le niveau ${n} : encore ${k} élimination${k > 1 ? 's' : ''}.</p>` : ''; };
+  const gunLine = id => { const g = gunOf(L().profile, id); return g.max > 1 ? `<p class="nv-wlvl">Niveau de l'arme <b>${g.level} / ${g.max}</b><i style="--k:${(g.k * 100).toFixed(0)}%"></i>${g.next ? `<small>Prochain : ${ATTACH[g.next.id].name}</small>` : '<small>Tous ses accessoires sont débloqués</small>'}</p>` : ''; };
 
   const stats = (id, att) => { // SR-8: damage by body part, 150 in the chest
     const d = withAttach(WEAPONS[id], att), dmg = id === 'sniper' ? 150 : (d.dmg || 0) * (d.pellets || 1), rpm = Math.round(60 / d.interval), load = d.reloadTac || (d.shell ? d.shell.start + d.shell.per * d.magSize + d.shell.end : 0);
@@ -33,12 +41,12 @@ export function createClassesUi(ctx, el) {
   };
   const isItem = s => s === 'lethal' || s === 'tactical';
   const nameOf = (s, id) => (isItem(s) ? ITEMS[id].name : WEAPONS[id].name), picOf = (s, id) => (isItem(s) ? ITEM_ICONS[id] : `<img alt="" src="${pic(id)}">`);
-  const cards = (s, ids) => `<div>${ids.map(id => `<button data-w="${id}">${picOf(s, id)}<b>${nameOf(s, id)}</b></button>`).join('')}</div>`;
+  const cards = (s, ids) => `<div>${ids.map(id => `<button data-w="${id}" class="${lockCls(id)}">${picOf(s, id)}<b>${nameOf(s, id)}</b>${lockTag(id)}</button>`).join('')}</div>`;
   // attachments: one group per place on the weapon, « Aucun » first
   const attachList = c => { const f = fitAttach(c.primary, c.attach);
-    return PARTS.map(([s, n]) => { const o = optionsFor(c.primary, s); return o.length ? `<div class="g ${s}"><h3>${n}</h3><div>${[null, ...o].map(k => `<button data-part="${s}" data-w="${k || ''}" class="${(f[s] || null) === k ? 'on' : ''}" aria-pressed="${(f[s] || null) === k}">${k ? ATTACH_ICONS[k] : '<i class="none"></i>'}<b>${k ? ATTACH[k].name : 'Aucun'}</b></button>`).join('')}</div></div>` : ''; }).join(''); };
+    return PARTS.map(([s, n]) => { const o = optionsFor(c.primary, s); return o.length ? `<div class="g ${s}"><h3>${n}</h3><div>${[null, ...o].map(k => `<button data-part="${s}" data-w="${k || ''}" class="${(f[s] || null) === k ? 'on' : ''}${k ? lockCls(k, c.primary) : ''}" aria-pressed="${(f[s] || null) === k}">${k ? ATTACH_ICONS[k] : '<i class="none"></i>'}<b>${k ? ATTACH[k].name : 'Aucun'}</b>${k ? lockTag(k, c.primary) : ''}</button>`).join('')}</div></div>` : ''; }).join(''); };
   function buildList(c) {
-    const key = slot === 'attach' ? `attach ${c.primary} ${JSON.stringify(c.attach)}` : slot;
+    const key = slot === 'attach' ? `attach ${c.primary} ${JSON.stringify(c.attach)} ${gunOf(L().profile, c.primary).level}` : `${slot} ${L().level}`;
     if (shown === key) return; shown = key; list.classList.toggle('parts', slot === 'attach');
     if (slot === 'attach') { // rebuilt at each choice: the keyboard and the pad keep their place
       const at = list.contains(document.activeElement) ? document.activeElement.dataset : null;
@@ -53,14 +61,14 @@ export function createClassesUi(ctx, el) {
   function detail(id) {
     const c = L().current;
     if (slot === 'attach') {
-      const f = fitAttach(c.primary, c.attach), k = part && f[ATTACH[part].slot] === part ? part : Object.values(f).find(Boolean);
-      view.innerHTML = `<div class="pic"><img alt="" src="${pic(c.primary)}"></div><div class="tx"><h3>${k ? ATTACH[k].name : WEAPONS[c.primary].name}</h3><p>${k ? ATTACH[k].text : 'Un accessoire par emplacement. Tous sont disponibles.'}</p>${statList(c.primary, c.attach)}</div>`;
+      const f = fitAttach(c.primary, c.attach), k = part && optionsFor(c.primary, ATTACH[part].slot).includes(part) && (f[ATTACH[part].slot] === part || L().lockOf(part, c.primary)) ? part : Object.values(f).find(Boolean);
+      view.innerHTML = `<div class="pic"><img alt="" src="${pic(c.primary)}"></div><div class="tx"><h3>${k ? ATTACH[k].name : WEAPONS[c.primary].name}</h3><p>${k ? ATTACH[k].text : 'Un accessoire par emplacement.'}</p>${k ? partLine(k, c.primary) : ''}${gunLine(c.primary)}${statList(c.primary, c.attach)}</div>`;
     } else if (isItem(slot)) {
       const I = ITEMS[id], n = I.n, sd = countFor(id, 'sd'), key = ctx.input.binds?.label(slot === 'lethal' ? 'KeyV' : 'KeyG') ?? '';
       view.innerHTML = `<div class="big">${ITEM_ICONS[id]}</div><div class="tx"><h3>${I.name}</h3><p>${I.text}</p><p class="k">${n} par vie${sd !== n ? `, ${sd} en Recherche & Destruction` : ''} · touche <kbd>${esc(key)}</kbd></p></div>`;
     } else {
       const d = WEAPONS[id];
-      view.innerHTML = `<div class="pic"><img alt="" src="${pic(id)}"></div><div class="tx"><h3>${d.name}</h3><p class="k">${cap(d.label)} · ${d.blurb}</p>${statList(id, slot === 'primary' ? c.attach : null)}</div>`;
+      view.innerHTML = `<div class="pic"><img alt="" src="${pic(id)}"></div><div class="tx"><h3>${d.name}</h3><p class="k">${cap(d.label)} · ${d.blurb}</p>${lockLine(id)}${L().lockOf(id) ? '' : gunLine(id)}${statList(id, slot === 'primary' ? c.attach : null)}</div>`;
     }
     view.classList.toggle('item', isItem(slot));
   }
@@ -75,15 +83,16 @@ export function createClassesUi(ctx, el) {
     if (document.activeElement !== name) name.value = c.name;
     for (const b of $$('.nv-cslots button')) { const s = b.dataset.slot; mark(b, s === slot);
       if (s === 'attach') { const f = Object.values(fitAttach(c.primary, c.attach)).filter(Boolean); b.querySelector('.pic').innerHTML = f.map(k => ATTACH_ICONS[k]).join('') || '<i class="none"></i>'; b.querySelector('b').textContent = worn.join(', ') || 'Aucun'; continue; }
-      b.querySelector('.pic').innerHTML = picOf(s, c[s]); b.querySelector('b').textContent = nameOf(s, c[s]); }
+      b.querySelector('.pic').innerHTML = picOf(s, c[s]); b.querySelector('b').textContent = nameOf(s, c[s]);
+      const w = isItem(s) ? c[s] : L().wanted(i)[s]; b.querySelector('small').textContent = SLOTS.find(x => x[0] === s)[1] + (w !== c[s] ? ` · ${nameOf(s, w)} au niveau ${L().lockOf(w)}` : ''); }
     buildList(c); if (slot !== 'attach') for (const b of list.querySelectorAll('button')) mark(b, b.dataset.w === c[slot]);
-    detail(c[slot]);
+    detail(peek && L().lockOf(peek) ? peek : c[slot]);
   }
-  for (const box of [picks, tabs]) box.addEventListener('click', e => { const b = e.target.closest('button'); if (b) L().select(+b.dataset.i); });
-  $('.nv-cslots').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { slot = b.dataset.slot; refresh(); } });
+  for (const box of [picks, tabs]) box.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { peek = null; L().select(+b.dataset.i); } });
+  $('.nv-cslots').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { slot = b.dataset.slot; peek = null; refresh(); } });
   list.addEventListener('click', e => { const b = e.target.closest('button'), id = b?.dataset.w; if (!b) return;
-    if (slot === 'attach') { part = id || null; L().edit(L().index, { attach: { ...L().current.attach, [b.dataset.part]: id || null } }); refresh(); return; }
-    if (id) L().edit(L().index, { [slot]: id }); });
+    if (slot === 'attach') { part = id || null; if (id && L().lockOf(id, L().current.primary)) { refresh(); return; } L().edit(L().index, { attach: { ...L().current.attach, [b.dataset.part]: id || null } }); refresh(); return; }
+    if (!id) return; peek = L().lockOf(id) ? id : null; if (!peek) L().edit(L().index, { [slot]: id }); refresh(); });
   // typing must not reach the keys of the menu and of the game (M = mute…); an empty name gives the default one back
   name.addEventListener('keydown', e => { if (e.code === 'Enter') name.blur(); if (!['ArrowUp', 'ArrowDown', 'Escape'].includes(e.code)) e.stopPropagation(); else name.blur(); });
   name.addEventListener('input', () => { if (name.value.trim()) L().edit(L().index, { name: name.value }); });
