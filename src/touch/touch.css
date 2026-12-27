@@ -1,0 +1,94 @@
+/* Touch play (touch/index.js). body.nv-touch: the device is used with the fingers. body.nv-touching: a game is being played with them.
+   The phone page is 1100 px wide (index.html): 1 px here is about 0.77 px of an iPhone. Left: map, kill streaks, stick, health. Right: buttons. */
+body.nv-touch { --sl: max(18px, env(safe-area-inset-left)); --sr: max(18px, env(safe-area-inset-right)); --sb: max(12px, calc(env(safe-area-inset-bottom) * .6));
+  -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; touch-action: manipulation; overscroll-behavior: none; }
+body.nv-touching, body.nv-touching * { touch-action: none; }
+body.nv-touch input[type=text] { -webkit-user-select: text; user-select: text; }
+/* blurring the picture behind each panel costs a phone more than the panel itself */
+body.nv-touch *, body.nv-touch .nv-sb { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+
+#nv-touch { position: fixed; inset: 0; z-index: 7; pointer-events: none; display: none; }
+body.nv-touching #nv-touch { display: block; }
+#nv-touch svg, .nv-turn svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#nv-touch .b { position: absolute; display: none; align-items: center; justify-content: center; flex-direction: column; width: 66px; height: 66px; border-radius: 50%; pointer-events: auto;
+  color: #fff; background: rgba(7, 12, 19, .42); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .5); }
+#nv-touch .b.on { display: flex; }
+#nv-touch .b::after { content: ''; position: absolute; inset: -7px; border-radius: 50%; } /* the finger is larger than the drawing */
+#nv-touch .b svg { width: 56%; height: 56%; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .6)); }
+#nv-touch .b.down { background: rgba(64, 217, 255, .42); box-shadow: inset 0 0 0 2px #fff; }
+#nv-touch .b.lit { color: #071018; background: rgba(64, 217, 255, .85); box-shadow: none; } #nv-touch .b.lit svg { filter: none; }
+#nv-touch .b span { font-size: 15px; font-weight: 700; line-height: 1; text-shadow: 0 1px 2px #000; } #nv-touch .b:has(span) svg { width: 40%; height: 40%; margin-bottom: 2px; }
+#nv-touch .fire { right: calc(var(--sr) + 92px); bottom: calc(var(--sb) + 82px); width: 108px; height: 108px; background: rgba(7, 12, 19, .5); }
+#nv-touch .aim { right: var(--sr); bottom: calc(var(--sb) + 166px); width: 80px; height: 80px; }
+#nv-touch .jump { right: var(--sr); bottom: calc(var(--sb) + 82px); width: 72px; height: 72px; }
+#nv-touch .crouch { right: var(--sr); bottom: var(--sb); width: 70px; height: 70px; }
+#nv-touch .reload { right: calc(var(--sr) + 86px); bottom: var(--sb); }
+#nv-touch .knife { right: calc(var(--sr) + 168px); bottom: var(--sb); }
+#nv-touch .use { right: calc(var(--sr) + 290px); bottom: calc(var(--sb) + 104px); width: 84px; height: 84px; color: #1a1205; background: rgba(255, 207, 77, .92); box-shadow: 0 0 22px rgba(255, 207, 77, .45); } #nv-touch .use svg { filter: none; }
+#nv-touch .pause { right: var(--sr); top: 14px; width: 52px; height: 52px; }
+#nv-touch :is(.next, .eye, .ff, .fly, .cine, .freeze) { width: 78px; height: 78px; bottom: calc(var(--sb) + 92px); }
+#nv-touch .next { right: var(--sr); width: 92px; height: 92px; } #nv-touch .eye { right: calc(var(--sr) + 104px); } #nv-touch .ff { right: calc(var(--sr) + 194px); }
+#nv-touch .fly { right: var(--sr); bottom: calc(var(--sb) + 196px); } #nv-touch .cine { right: calc(var(--sr) + 90px); bottom: calc(var(--sb) + 196px); } #nv-touch .freeze { right: calc(var(--sr) + 180px); bottom: calc(var(--sb) + 196px); }
+body.nv-touching:has(.nv-hud.is-spectate) #nv-touch :is(.jump, .crouch) { right: auto; left: calc(var(--sl) + 250px); }
+
+#nv-touch .stick { position: absolute; left: calc(var(--sl) + 112px); top: auto; bottom: calc(var(--sb) + 134px); width: 0; height: 0; opacity: .7; }
+#nv-touch .stick.held { opacity: 1; } #nv-touch .stick.off { display: none; }
+#nv-touch .stick i { position: absolute; border-radius: 50%; }
+#nv-touch .ring { left: -66px; top: -66px; width: 132px; height: 132px; background: rgba(7, 12, 19, .3); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .45); }
+#nv-touch .nub { left: -30px; top: -30px; width: 60px; height: 60px; background: rgba(255, 255, 255, .82); box-shadow: 0 2px 10px rgba(0, 0, 0, .4); }
+#nv-touch .run { left: -14px; top: -98px; width: 0; height: 0; border: 14px solid transparent; border-radius: 0 !important; border-bottom: 18px solid rgba(255, 255, 255, .5); border-top: 0; opacity: 0; } #nv-touch .held .run { opacity: 1; }
+#nv-touch .sprint .run { border-bottom-color: #40d9ff; } #nv-touch .sprint .ring { box-shadow: inset 0 0 0 3px #40d9ff; }
+
+/* ---------- the game's display, rearranged around the fingers ---------- */
+body.nv-touching kbd { display: none; }
+body.nv-touching :is(.nv-streaks .t, .gr-slot, .nv-slots .s, .nv-mm, .nv-bigmap, .nv-top, .nv-lamp.on, .nv-bombpill.on, .nv-pickup) { pointer-events: auto; }
+body.nv-touching .nv-mm { left: var(--sl); top: 14px; width: 160px; } body.nv-touching .nv-mm-wrap { width: 160px; height: 160px; padding: 4px; } body.nv-touching .nv-mm canvas { width: 152px; height: 152px; }
+body.nv-touching .nv-mm-zone { margin-top: 4px; font-size: 12px; letter-spacing: .1em; max-width: 170px; }
+body.nv-touching .nv-bigmap { left: var(--sl); top: 14px; width: auto; max-width: 64vw; } body.nv-touching .nv-bigmap canvas { width: auto; max-width: 100%; height: auto; max-height: calc(100vh - 110px); } body.nv-touching .nv-bm-leg { display: none; }
+body.nv-touching .nv-streaks { left: calc(var(--sl) + 172px); top: 14px; bottom: auto; flex-direction: column; } body.nv-touching .nv-streaks .t { min-width: 96px; min-height: 38px; padding: 2px 8px 3px 6px; } body.nv-touching .nv-streaks .v { height: 15px; }
+body.nv-touching .nv-streaks .ready { background: rgba(60, 44, 6, .8); box-shadow: inset 0 0 0 1px var(--gold); } body.nv-touching .nv-streaks .ready .v::before { content: 'PRÊT'; } 
+body.nv-touching .nv-hp { left: var(--sl); bottom: var(--sb); width: 224px; padding: 6px 12px 7px; } body.nv-touching .nv-hp .num { font-size: 32px; } body.nv-touching .nv-hp .num .nv-ico { width: 15px; height: 15px; margin-bottom: 2px; } body.nv-touching .nv-hp .lbl { letter-spacing: .14em; } body.nv-touching .nv-hp .bar { height: 8px; margin-top: 3px; }
+body.nv-touching .nv-bombpill { left: calc(var(--sl) + 172px); bottom: auto; top: 184px; padding: 9px 18px 9px 12px; }
+body.nv-touching .nv-sound { left: calc(var(--sl) + 236px); bottom: var(--sb); }
+body.nv-touching .nv-slots { right: auto; left: 50%; bottom: var(--sb); transform: translateX(-100%); } body.nv-touching .nv-slots .s { min-height: 44px; padding: 4px 10px; }
+body.nv-touching .nv-am { right: auto; left: calc(50% + 6px); bottom: var(--sb); min-width: 0; width: 122px; height: 52px; padding: 5px 12px; text-align: left; } body.nv-touching :is(.nv-am .top, .nv-pips) { display: none; }
+body.nv-touching .nv-am .main { justify-content: flex-start; align-items: baseline; margin: 2px 0 0; } body.nv-touching .nv-am .mag { font-size: 42px; line-height: 1; } body.nv-touching .nv-am .res { font-size: 20px; }
+body.nv-touching .gr-inv { right: calc(var(--sr) + 212px); bottom: calc(var(--sb) + 80px); flex-direction: column; gap: 10px; }
+body.nv-touching .gr-slot { width: 62px; height: 62px; box-sizing: border-box; padding: 0; justify-content: center; clip-path: none; border: 0; border-radius: 50%; background: rgba(7, 12, 19, .42); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .5); }
+body.nv-touching .gr-slot[hidden] { display: none; } body.nv-touching .gr-slot .lb { display: none; } body.nv-touching .gr-slot svg { width: 24px; height: 32px; }
+body.nv-touching .gr-slot .n { position: absolute; right: -3px; top: -3px; min-width: 22px; padding: 1px 0 2px; font-size: 17px; border-radius: 11px; background: #eef5fb; color: #0b0f14; }
+body.nv-touching .gr-slot:is(.down, .hold) { background: rgba(64, 217, 255, .42); }
+body.nv-touching .nv-lamp { right: calc(var(--sr) + 2px); bottom: calc(var(--sb) + 262px); padding: 11px 14px; letter-spacing: .1em; }
+body.nv-touching .nv-kf { top: 14px; right: calc(var(--sr) + 64px); } body.nv-touching .nv-kf-e { font-size: 15px; padding: 2px 10px; } body.nv-touching .nv-kf-e:nth-last-child(n + 5) { display: none; }
+body.nv-touching .nv-top { top: 10px; } body.nv-touching .nv-tm { min-width: 116px; padding: 5px 10px 6px; gap: 4px; } body.nv-touching .nv-tm .side { letter-spacing: .1em; } body.nv-touching .nv-tm .sc { font-size: 28px; } body.nv-touching .nv-clock { min-width: 104px; padding: 4px 10px 5px; } body.nv-touching .nv-clock .tm { font-size: 30px; } body.nv-touching .nv-clock :is(.rd, .ph) { letter-spacing: .12em; white-space: nowrap; }
+body.nv-touching .nv-toasts { top: 100px; } body.nv-touching .nv-hud:has(.nv-zones.on) .nv-toasts { top: 136px; } body.nv-touching .nv-zones { top: 88px; } body.nv-touching .nv-flags { top: 84px; } body.nv-touching .nv-flags .f { min-width: 0; } body.nv-touching .nv-hud:has(.nv-flags.on) .nv-toasts { top: 124px; }
+body.nv-touching .nv-banner .band { width: 620px; padding: 8px 30px 10px; } body.nv-touching .nv-banner .t { font-size: 38px; } body.nv-touching .nv-banner .s { font-size: 16px; }
+body.nv-touching .nv-use { bottom: calc(var(--sb) + 62px); } body.nv-touching .nv-use .bar { width: 260px; } body.nv-touching .nv-use .lab { font-size: 16px; letter-spacing: .06em; }
+body.nv-touching .nv-hud.is-freeze .nv-use { visibility: hidden; } /* the class cards are there */
+body.nv-touching .nv-prompt { letter-spacing: .1em; } body.nv-touching .nv-pickup { padding: 10px 16px; letter-spacing: .06em; }
+body.nv-touching .nv-loadout { bottom: calc(var(--sb) + 64px); width: 500px; gap: 5px; z-index: 8; } body.nv-touching .nv-loadout.dead { bottom: var(--sb); } body.nv-touching .nv-loadout .t { display: none; } body.nv-touching .nv-loadout .c { padding: 8px 8px 10px; } body.nv-touching .nv-loadout .n { font-size: 16px; } body.nv-touching .nv-loadout .h { font-size: 14px; }
+body.nv-touching .nv-loadout .g .nv-ico { display: none; }
+body.nv-touching .nv-death { bottom: 34%; } body.nv-touching .nv-death .band { padding: 6px 50px; } body.nv-touching .nv-death .t { font-size: 24px; }
+body.nv-touching :is(.nv-spv, .nv-spect) .keys { display: none; } body.nv-touching .nv-spv .card { bottom: calc(var(--sb) + 96px); min-width: 280px; } body.nv-touching .nv-spv .card .who { font-size: 24px; }
+body.nv-touching .nv-spect .bot { left: var(--sl); bottom: var(--sb); width: 300px; padding: 8px 12px; } body.nv-touching .nv-spect .cine { bottom: var(--sb); min-width: 340px; }
+body.nv-touching .nv-kc .info { right: var(--sr); bottom: calc(9vh + 14px); }
+/* replay, scores: nothing in the way */
+body.nv-touching:has(.nv-sb.on) :is(#nv-touch, .gr-inv, .nv-slots, .nv-streaks, .nv-mm) { opacity: 0; } body.nv-touching .nv-sb { padding: 10px 16px; } body.nv-touching .nv-sb .cols { grid-template-columns: 1fr 1fr; } body.nv-touching .nv-sb .hd { margin-bottom: 6px; }
+body.nv-touching .nv-kc .skip { right: calc(var(--sr) + 66px); color: #fff; }
+body.nv-touching:has(.nv-hud.is-killcam) :is(.gr-inv, .nv-slots) { display: none; }
+
+/* ---------- phone held upright ---------- */
+.nv-turn { position: fixed; inset: 0; z-index: 250; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 24px; text-align: center; color: #eef5fb; background: #0b0f14; font: 400 40px/1.25 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; }
+.nv-turn svg { width: 220px; height: 220px; color: #40d9ff; transform: rotate(90deg); } .nv-turn b { font-size: 64px; font-weight: 700; }
+@media (orientation: portrait) { html.phone .nv-turn { display: flex; } }
+
+/* ---------- menu on a phone: laid out by hud/menu.css (max-height: 560px); here the notch, thicker sliders and the way to the full screen ---------- */
+html.phone .nv-mtop, html.phone .nv-page { padding-left: max(var(--pad), env(safe-area-inset-left)); padding-right: max(var(--pad), env(safe-area-inset-right)); }
+html.phone .nv-range input { height: 36px; } html.phone .nv-range input::-webkit-slider-thumb { width: 22px; height: 34px; }
+html.phone .nv-page, html.phone .nv-page * { touch-action: pan-y; } html.phone .nv-page canvas, html.phone .nv-page input[type=range] { touch-action: none; }
+html.phone body.nv-tab .nv-menu.main[data-page=home]::after { content: 'Plein écran : menu du navigateur, puis « Ajouter à l’écran d’accueil »'; }
+html.phone body.nv-ios-tab .nv-menu.main[data-page=home]::after { content: 'Plein écran : Partager, puis « Sur l’écran d’accueil »'; }
+html.phone .nv-menu.main[data-page=home]::after { position: absolute; right: var(--sr); bottom: 10px; font-size: 16px; color: #ecf3f9; text-shadow: 0 1px 4px #000; pointer-events: none; }
+/* new kill streaks: vest just over the health, RC-XD under the thumb without the soldier's own things */
+body.nv-touching .nv-vest { left: var(--sl); bottom: calc(var(--sb) + 48px); width: 224px; height: 20px; padding: 0 12px; } body.nv-touching .nv-vest b { font-size: 14px; } body.nv-touching .nv-vest svg { width: 14px; height: 14px; }
+body.nv-touching.nv-rcview .gr-inv { display: none; } body.nv-touching .nv-rc { bottom: calc(var(--sb) + 16px); }

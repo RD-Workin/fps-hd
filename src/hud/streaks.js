@@ -20,9 +20,9 @@ export function createStreaksHud(ctx, root, { toast, keyLabel }) {
   const rc = document.createElement('div'); rc.className = 'nv-rc nv-shadow'; rc.innerHTML = '<div class="k"></div><i><u></u></i>'; (root.querySelector('.nv-game') || root).appendChild(rc);
   const rcK = rc.querySelector('.k'), rcBar = rc.querySelector('u'); let rcOn = false;
   const sound = rate => ctx.audio?.play?.('keypad', { bus: 'ui', send: 0, prio: 5, rate });
-  const keyName = r => (ctx.input?.padLocked ? '↓' : keyLabel(r.code));
+  const keyName = r => (ctx.input?.touchLocked ? 'PRÊT' : ctx.input?.padLocked ? '↓' : keyLabel(r.code));
 
-  ev.on('streak:ready', ({ id, streak, given }) => { const r = REWARD[id]; toast(`${given ? 'Trouvé' : `${streak} éliminations d'affilée`} : ${said(r)} (${keyName(r)})`, 'gold'); sound(1.3); });
+  ev.on('streak:ready', ({ id, streak, given }) => { const r = REWARD[id]; toast(`${given ? 'Trouvé' : `${streak} éliminations d'affilée`} : ${said(r)} (${ctx.input?.touchLocked ? 'touchez son icône' : keyName(r)})`, 'gold'); sound(1.3); });
   const ally = a => friends(a, ctx.player);
   ev.on('drone:launch', ({ actor, duration }) => {
     if (actor.isPlayer) toast(`Drone en vol : ennemis visibles sur la carte pendant ${duration} s`, 'gold');
@@ -64,7 +64,7 @@ export function createStreaksHud(ctx, root, { toast, keyLabel }) {
       const car = ctx.rcxd.driving;
       if (car !== rcOn) {
         rcOn = car; root.classList.toggle('is-rc', car); document.body.classList.toggle('nv-rcview', car);
-        if (car) { const pad = ctx.input?.padLocked; rcK.innerHTML = `<b>${pad ? 'RT' : 'Clic gauche'}</b> exploser <b>${pad ? 'A' : 'Espace'}</b> sauter`; }
+        if (car) { const pad = ctx.input?.padLocked; rcK.innerHTML = ctx.input?.touchLocked ? '<b>Tir</b> exploser' : `<b>${pad ? 'RT' : 'Clic gauche'}</b> exploser <b>${pad ? 'A' : 'Espace'}</b> sauter`; }
       }
       if (car) rcBar.style.transform = `scaleX(${(ctx.rcxd.timeLeft / ctx.rcxd.duration).toFixed(3)})`;
       if (ctx.drone.active !== fly) root.classList.toggle('is-drone', fly = ctx.drone.active);

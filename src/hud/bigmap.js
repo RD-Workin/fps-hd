@@ -192,8 +192,8 @@ export function createBigMap(ctx, root) {
 
   function objectiveText() {
     if (ctx.strike?.aiming) {
-      const S = ctx.strike, pad = ctx.input?.padLocked, many = S.aimingId === 'lightning', head = many ? `Foudroiement · cible ${S.marks.length + 1} sur ${S.marks.length + S.left}` : 'Frappe de mortier';
-      return `${head} · ${pad ? 'stick droit' : 'souris'} : viser · ${pad ? 'RT' : 'clic gauche'} : ${many ? 'choisir' : 'tirer'} · ${pad ? 'LT' : 'clic droit'} : ${S.marks.length ? 'reprendre la dernière' : 'annuler'}`;
+      const S = ctx.strike, pad = ctx.input?.padLocked, touch = ctx.input?.touchLocked, many = S.aimingId === 'lightning', head = many ? `Foudroiement · cible ${S.marks.length + 1} sur ${S.marks.length + S.left}` : 'Frappe de mortier';
+      return `${head} · ${touch ? 'glissez le doigt' : pad ? 'stick droit' : 'souris'} : viser · ${touch ? 'bouton de tir' : pad ? 'RT' : 'clic gauche'} : ${many ? 'choisir' : 'tirer'} · ${touch ? 'viseur' : pad ? 'LT' : 'clic droit'} : ${S.marks.length ? 'reprendre la dernière' : 'annuler'}`;
     }
     const p = ctx.player, mode = ctx.game?.mode;
     if (ctx.spectator?.on) return `Spectateur — ${modeName(mode)}`;

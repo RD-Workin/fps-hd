@@ -17,6 +17,9 @@ export class Input {
     this.aimDown = false;          // right button held (ADS)
     this.mouseLocked = false;      // pointer lock (mouse + keyboard)
     this.padLocked = false;        // playing with the gamepad (core/gamepad.js): no pointer lock needed
+    this.touchLocked = false;      // playing with the fingers (touch/index.js): no pointer lock either
+    this.touchRecent = () => false; // set by the touch module
+    this.stick = null;             // thumb on the touch stick: {x, y (-1..1, y down), walk, run}
     this.padRecent = () => false;  // set by the gamepad module: was the pad the last device used?
     this.sensitivity = 0.0022;
     this.invertY = false;
@@ -32,7 +35,7 @@ export class Input {
     addEventListener('blur', () => { this.keys.clear(); this.fireDown = false; this.aimDown = false; this._crouched = false; });
     addEventListener('contextmenu', e => e.preventDefault());
     addEventListener('mousedown', e => {
-      if (!this.locked) return;
+      if (!this.locked || this.touchLocked) return; // (touch: browsers also send a mouse click for each tap)
       if (e.button === 0) { this.fireDown = true; this.firePressed = true; }
       if (e.button === 2) this.aimDown = this.aimToggle ? !this.aimDown : true;
     });
@@ -40,28 +43,30 @@ export class Input {
     addEventListener('mousemove', e => { if (this.mouseLocked) { this.mouseDX += e.movementX; this.mouseDY += e.movementY * (this.invertY ? -1 : 1); } });
     document.addEventListener('pointerlockchange', () => { this.mouseLocked = document.pointerLockElement === this.dom; if (!this.locked) { this.fireDown = false; this.aimDown = false; } });
     // Échap leaves gamepad play too (the browser handles it for pointer lock)
-    addEventListener('keydown', e => { if (e.code === 'Escape' && this.padLocked && !this.mouseLocked) this.exitLock(); });
+    addEventListener('keydown', e => { if (e.code === 'Escape' && (this.padLocked || this.touchLocked) && !this.mouseLocked) this.exitLock(); });
   }
-  // "locked" = in game (not paused): pointer lock, or gamepad play
-  get locked() { return this.mouseLocked || this.padLocked; }
+  // "locked" = in game (not paused): pointer lock, gamepad play or touch play
+  get locked() { return this.mouseLocked || this.padLocked || this.touchLocked; }
   _lockChanged() { document.dispatchEvent(new Event('pointerlockchange')); } // main.js / HUD / modules listen to this one
   requestLock() {
     if (this.padRecent()) { if (!this.padLocked) { this.padLocked = true; this._lockChanged(); } return; }
+    if (this.touchRecent()) { if (!this.touchLocked) { this.touchLocked = true; this._lockChanged(); } return; }
     try { const p = this.dom.requestPointerLock({ unadjustedMovement: true }); p?.catch?.(() => this.dom.requestPointerLock()); } catch { this.dom.requestPointerLock(); }
   }
   exitLock() {
     if (document.pointerLockElement) document.exitPointerLock();
-    if (this.padLocked) { this.padLocked = false; this._lockChanged(); }
+    if (this.padLocked || this.touchLocked) { this.padLocked = this.touchLocked = false; this._lockChanged(); }
   }
   down(...codes) { return codes.some(c => this.keys.has(c)); }
-  get forward() { return this.down('KeyW', 'ArrowUp') ? 1 : 0; }
-  get back() { return this.down('KeyS', 'ArrowDown') ? 1 : 0; }
-  get left() { return this.down('KeyA', 'ArrowLeft') ? 1 : 0; }
-  get right() { return this.down('KeyD', 'ArrowRight') ? 1 : 0; }
+  // 0 or 1 with keys, anything in between with the touch stick
+  get forward() { return this.stick ? Math.max(0, -this.stick.y) : this.down('KeyW', 'ArrowUp') ? 1 : 0; }
+  get back() { return this.stick ? Math.max(0, this.stick.y) : this.down('KeyS', 'ArrowDown') ? 1 : 0; }
+  get left() { return this.stick ? Math.max(0, -this.stick.x) : this.down('KeyA', 'ArrowLeft') ? 1 : 0; }
+  get right() { return this.stick ? Math.max(0, this.stick.x) : this.down('KeyD', 'ArrowRight') ? 1 : 0; }
   get jump() { return this.down('Space'); }
-  get crouch() { return this.crouchToggle ? this._crouched : this.down('KeyC', 'ControlLeft'); }
-  get walk() { return this.down('KeyZ'); }
-  get sprint() { return this.down('ShiftLeft'); }
+  get crouch() { return this.crouchToggle || this.touchLocked ? this._crouched : this.down('KeyC', 'ControlLeft'); }
+  get walk() { return !!this.stick?.walk || this.down('KeyZ'); }
+  get sprint() { return !!this.stick?.run || this.down('ShiftLeft'); }
   get use() { return this.down('KeyE'); } // F = flashlight (Ops de nuit, weapon/flashlight.js)
   get scoreboard() { return this.down('Tab'); }
   endFrame() { this.mouseDX = 0; this.mouseDY = 0; this.padDX = 0; this.padDY = 0; this.firePressed = false; this.reloadPressed = false; this.jumpPressed = false; }
