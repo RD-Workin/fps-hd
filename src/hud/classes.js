@@ -30,7 +30,7 @@ export const classesPages = `<section class="nv-page nv-arms" data-page="arms">
 </section>
 <section class="nv-page nv-gunp" data-page="gun">
   <div class="nv-hd">${back}<h2></h2><p></p><button class="nv-swap" data-slot="primary">Changer d'arme</button></div>
-  <div class="nv-gun"></div>
+  <div class="nv-gunpic"></div>
   <div class="nv-gside"><div class="nv-gstats"></div></div>
   <div class="nv-gtabs"><div class="nv-cats"></div><div class="box"></div></div>
 </section>`;
@@ -78,7 +78,7 @@ export function createClassesUi(ctx, el, menu) {
       view.innerHTML = `<div class="big">${ITEM_ICONS[id]}</div><h3>${I.name}</h3><p>${I.text}</p><p class="k">${n} par vie${sd !== n ? `, ${sd} en Recherche & Destruction` : ''}. Touche <kbd>${esc(key)}</kbd></p>`;
     } else {
       const d = WEAPONS[id];
-      view.innerHTML = `<div class="pic"><img alt="" class="in" src="${pic(id)}"></div><h3>${d.name}</h3><p class="k">${cap(d.label)}. ${cap(d.blurb)}</p>${statList(id, slot === 'primary' && id === L().current.primary ? L().current.attach : null)}`;
+      view.innerHTML = `<div class="pic"><img alt="" class="in" src="${pic(id)}"></div><h3>${d.name}</h3><p class="k">${cap(d.label)}. ${cap(d.blurb).replaceAll(' · ', ', ')}</p>${statList(id, slot === 'primary' && id === L().current.primary ? L().current.attach : null)}`;
     }
   }
 
@@ -86,7 +86,7 @@ export function createClassesUi(ctx, el, menu) {
   function drawGun() {
     const c = L().current, d = WEAPONS[c.primary], shown = TABS.filter(t => !t.ready || t.ready(ctx)), T = shown.find(t => t.id === tab) || shown[0]; tab = T.id;
     $('.nv-gunp h2').textContent = d.name; $('.nv-gunp .nv-hd p').textContent = `${cap(d.label)}, classe ${c.name}`;
-    const g = $('.nv-gun'); if (g.dataset.id !== c.primary) { g.dataset.id = c.primary; g.innerHTML = `<img alt="" class="in" src="${pic(c.primary)}">`; }
+    const g = $('.nv-gunpic'); if (g.dataset.id !== c.primary) { g.dataset.id = c.primary; g.innerHTML = `<img alt="" class="in" src="${pic(c.primary)}">`; }
     $('.nv-gstats').innerHTML = statList(c.primary, c.attach);
     gtabs.hidden = shown.length < 2; gtabs.innerHTML = shown.map(t => `<button data-tab-gun="${t.id}" class="${t.id === tab ? 'on' : ''}" aria-pressed="${t.id === tab}">${t.name}</button>`).join('');
     box.className = `box ${tab}`; box.onclick = null; box.innerHTML = ''; T.render(box, { ctx, weapon: c.primary, index: L().index, changed: drawGun });

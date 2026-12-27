@@ -104,7 +104,7 @@ body.nv-menuopen .nv-game, body.nv-menuopen > .nv-scope, body.nv-menuopen > div:
 /* rules of the game */
 .nv-rules { grid-template: auto minmax(0, 1fr) / 220px minmax(0, 620px); gap: 22px clamp(24px, 5vw, 90px); align-content: start; } .nv-rules .nv-hd { grid-column: 1 / -1; }
 .nv-rules.live { grid-template-columns: minmax(0, 620px); } .nv-rules.live .nv-tabs { display: none; }
-.nv-rows > div { display: flex; flex-direction: column; gap: 22px; } .nv-rows > div + div { margin-top: 22px; } .nv-rules:not(.live) .nv-rows > div { margin-top: 0; animation: nv-in .3s cubic-bezier(.16, .84, .3, 1); }
+.nv-rows { align-self: start; padding: 22px 26px 26px; background: rgba(11, 15, 20, .72); } .nv-rows > div { display: flex; flex-direction: column; gap: 22px; } .nv-rows > div + div { margin-top: 22px; } .nv-rules:not(.live) .nv-rows > div { margin-top: 0; animation: nv-in .3s cubic-bezier(.16, .84, .3, 1); }
 .nv-row > label { display: block; font-size: 19px; font-weight: 500; margin-bottom: 7px; }
 .nv-row .nv-seg { width: 100%; } .nv-row .nv-seg button { flex: 1 1 auto; }
 .nv-perfwarn:empty { display: none; }
@@ -192,17 +192,17 @@ body.nv-menuopen .nv-game, body.nv-menuopen > .nv-scope, body.nv-menuopen > div:
 /* the weapon alone and its tabs (hud/armory/) */
 .nv-gunp { grid-template: auto minmax(120px, 1fr) auto / minmax(0, 1fr) minmax(250px, 320px); gap: 10px clamp(24px, 4vw, 64px); } .nv-gunp .nv-hd, .nv-gtabs { grid-column: 1 / -1; }
 .nv-menu .nv-swap { margin-left: auto; align-self: center; padding: 9px 18px 10px; font-size: 19px; font-weight: 600; background: rgba(224, 234, 244, .1); } .nv-menu .nv-swap:hover { background: rgba(224, 234, 244, .24); }
-.nv-gun { min-height: 0; background: radial-gradient(52% 72% at 50% 50%, rgba(176, 196, 212, .36), transparent); } .nv-gun img { display: block; width: 100%; height: 100%; object-fit: contain; filter: brightness(1.3) drop-shadow(0 22px 24px rgba(0, 0, 0, .5)); }
-.nv-gside { align-self: center; } .nv-gtabs { min-height: clamp(200px, 34vh, 320px); } .nv-gtabs .box { margin-top: 12px; } .nv-gtabs .box > .nv-soft { margin-top: 10px; font-size: 18px; max-width: 90ch; }
+.nv-gunpic { grid-area: 2 / 1; min-height: 0; background: radial-gradient(52% 72% at 50% 50%, rgba(176, 196, 212, .36), transparent); } .nv-gunpic img { display: block; width: 100%; height: 100%; object-fit: contain; filter: brightness(1.3) drop-shadow(0 22px 24px rgba(0, 0, 0, .5)); }
+.nv-gside { grid-area: 2 / 2; align-self: center; } .nv-gtabs { min-height: clamp(200px, 34vh, 320px); } .nv-gtabs .box { margin-top: 12px; } .nv-gtabs .box > .nv-soft { margin-top: 10px; font-size: 18px; max-width: 90ch; }
 .nv-places { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .nv-menu .nv-places button { display: flex; align-items: center; gap: 14px; padding: 9px 16px 10px; background: rgba(224, 234, 244, .08); border-bottom: 3px solid transparent; transition: background-color .15s; } .nv-menu .nv-places button:hover { background: rgba(224, 234, 244, .2); } .nv-menu .nv-places .on { background: rgba(224, 234, 244, .2); border-bottom-color: var(--sel); }
 .nv-places small { display: block; font-size: 16px; color: var(--soft); } .nv-places b { display: block; font-size: 20px; font-weight: 700; line-height: 1.1; }
-.nv-aico { flex: none; width: 30px; height: 30px; } .nv-menu i.none { flex: none; display: block; width: 26px; height: 26px; border: 2px dashed rgba(224, 234, 244, .4); border-radius: 50%; }
+.nv-aico { flex: none; width: 30px; height: 30px; } .nv-menu .nv-aico.pic { width: 54px; height: 38px; object-fit: contain; filter: brightness(1.25); } .nv-menu i.none { flex: none; display: block; width: 26px; height: 26px; border: 2px dashed rgba(224, 234, 244, .4); border-radius: 50%; }
 .nv-cards.small { display: flex; flex-wrap: wrap; margin-top: 8px; } .nv-menu .nv-cards.small button { display: flex; align-items: center; gap: 12px; padding: 10px 18px 11px 14px; } .nv-menu .nv-cards.small b { margin: 0; font-size: 19px; } .nv-cards.small .nv-lock { margin: 0; } .nv-cards.small .on i.none { border-color: var(--ink); }
 
 /* controls page */
 .nv-keysp { grid-template-columns: minmax(300px, 1fr) minmax(0, 2.1fr); gap: 24px clamp(24px, 3vw, 60px); align-content: start; }
-.nv-mouse .nv-set { margin-top: 20px; } .nv-mouse .nv-set .nv-range { width: clamp(150px, 13vw, 220px); }
+.nv-mouse .nv-set { grid-template-columns: minmax(0, 1fr); gap: 7px; margin-top: 14px; } .nv-mouse .nv-set > label:not(:first-child) { margin-top: 12px; } .nv-mouse .nv-set .nv-range { width: 100%; } .nv-mouse .nv-set .nv-seg { justify-self: start; }
 .nv-keysr .hd { display: flex; align-items: baseline; gap: 6px 20px; flex-wrap: wrap; } .nv-keysr .hd p { color: var(--soft); font-size: 18px; }
 .nv-menu .nv-bind-reset { margin-left: auto; font-weight: 600; } .nv-bind-reset:hover { color: var(--sel); }
 .nv-binds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 24px; margin-top: 18px; align-items: start; }
@@ -254,7 +254,7 @@ body.nv-menuopen .nv-game, body.nv-menuopen > .nv-scope, body.nv-menuopen > div:
   .nv-mtop { gap: 8px; } .nv-logo span { display: none; } .nv-logo { margin-right: 0; } .nv-nav button { font-size: 19px; padding: 0 9px; } .nv-nav button.on::after { left: 9px; right: 9px; }
   .nv-page.on { display: flex; flex-direction: column; gap: 16px; overflow-y: auto; } .nv-menu.main .nv-lobby { margin-top: auto; align-self: stretch; width: auto; } .nv-pause { align-self: stretch; }
   .nv-strips { flex-direction: column; } .nv-menu .nv-strips button { flex: none !important; height: 190px; } .nv-strips .more { grid-template-rows: 1fr; opacity: 1; } .nv-strips b { font-size: 27px; }
-  .nv-hd { flex-wrap: wrap; } .nv-ctabs { flex-direction: row; flex-wrap: wrap; align-self: stretch; } .nv-menu .nv-ctabs button { font-size: 19px; padding: 7px 12px 8px; } .nv-cslots, .nv-places { grid-template-columns: 1fr 1fr; } .nv-gun { flex: none; height: 30vh; } .nv-gside { align-self: stretch; }
+  .nv-hd { flex-wrap: wrap; } .nv-ctabs { flex-direction: row; flex-wrap: wrap; align-self: stretch; } .nv-menu .nv-ctabs button { font-size: 19px; padding: 7px 12px 8px; } .nv-cslots, .nv-places { grid-template-columns: 1fr 1fr; } .nv-gunpic { flex: none; height: 30vh; } .nv-gside { align-self: stretch; }
   .nv-binds, .nv-keys { grid-template-columns: 1fr; } .nv-tabs { flex-direction: row; flex-wrap: wrap; }
   .nv-set { grid-template-columns: 1fr; gap: 6px; } .nv-set > label { margin-top: 10px; } .nv-set .nv-range, .nv-mouse .nv-set .nv-range { width: 100%; } .nv-set .nv-seg { justify-self: start; } .nv-row .nv-seg { flex-wrap: wrap; }
   .nv-mfoot .kb { display: none; }

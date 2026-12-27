@@ -1,7 +1,7 @@
 // Tabs of the page of a weapon (Classes > the weapon). Each one is a file of this folder:
 //   { id, name, ready(ctx)?, render(box, { ctx, weapon, index, changed }) }
 //   box: what to fill (emptied before each call) · weapon: its id · index: the class · changed(): redraws the page after a choice
-// The large picture of the weapon is `.nv-gun`, above: a tab may replace what it holds. A tab whose ready() is false is not shown.
+// The large picture of the weapon is `.nv-gunpic`, above: a tab may replace what it holds. A tab whose ready() is false is not shown.
 import { attach } from './attach.js';
 
 export const TABS = [attach];
