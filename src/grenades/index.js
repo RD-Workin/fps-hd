@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { SmokeRenderer, SMOKE } from './smoke.js';
 import { buildBeacon } from '../gear/beacon.js';
 import { buildThrowKnife } from '../gear/knife.js';
+import { setBlade, camoFor } from '../weapon/camoskin.js';
 
 export const GRENADES = {
   frag: { label: 'GRENADE', key: 'V', alt: 'Digit5', code: 'KeyV', perRound: 1 },
@@ -300,7 +301,7 @@ export function createGrenades(ctx) {
     // don't start inside a wall: pull back toward the eye if the hand is behind geometry
     const eye = actor.getEyePosition(_a); _b.subVectors(pos, eye); const L = _b.length(); _b.divideScalar(L);
     const h = physics.raycast(eye, _b, L + R); if (h) pos.copy(eye).addScaledVector(_b, Math.max(0, h.distance - R - 0.02));
-    const mesh = getMesh(kind); mesh.position.copy(pos);
+    const mesh = getMesh(kind); if (kind === 'knife') setBlade(mesh, camoFor(ctx, actor, 'throwknife')); mesh.position.copy(pos);
     const g = { kind, mk: kind, from: eye.clone(), owner: actor, team: actor.team, pos, vel: vel.clone(), mesh, t: 0, rest: 0, s: { ground: false }, spin: new THREE.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize(), w: rnd(8, 14), done: false };
     if (kind === 'knife') { g.dir = vel.clone().normalize(); aimKnife(g, 0); }
     projectiles.push(g);
@@ -554,7 +555,7 @@ export function createGrenades(ctx) {
     if (!inventory(ctx.player)[k]) { events.emit('grenade:empty', { kind: k }); return; }
     if (k === 'stim' && ctx.player.health >= 100) { events.emit('hud:toast', { text: 'Santé déjà au maximum' }); return; }
     P.state = 'raise'; P.kind = k; P.t = 0; P.release = false; P.keyCode = e.code;
-    for (const kk in fpG) fpG[kk].visible = kk === k;
+    for (const kk in fpG) fpG[kk].visible = kk === k; if (k === 'knife') setBlade(fpG.knife, camoFor(ctx, ctx.player, 'throwknife'));
     if (fpG[k].userData.ring) fpG[k].userData.ring.visible = true;
     if (ctx.weapon) ctx.weapon.aiming = false;
   });

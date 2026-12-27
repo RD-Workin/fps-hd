@@ -4,6 +4,8 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { ARSENAL } from '../../weapon/arsenal.js';
 import { hdWeapons, frameInv, splitMag } from '../../weapon/hdskin.js';
 import { camoModel } from '../../weapon/camoskin.js';
+import { bladeModel } from '../../weapon/blades.js';
+import { BLADES } from '../../career/camos.js';
 
 // the weapon in 3D, turning slowly; the mouse turns it by hand. Its own small renderer, made the first time the page opens, drawn only while it is.
 // seen(): called once a weapon is on the canvas
@@ -17,8 +19,8 @@ export function createPreview(canvas, seen) {
     const cam = new THREE.PerspectiveCamera(24, 1, 0.05, 20); R = { r, scene, cam };
   }
   function build(L) {
-    gun?.removeFromParent(); gun = null; const src = L?.[ARSENAL[want[0]]?.model || want[0]]?.w; if (!src || !R) return;
-    const m = camoModel(src, want[1], frameInv(src), splitMag(src, ARSENAL[want[0]]?.model || want[0])), b = new THREE.Box3().setFromObject(m), s = b.getSize(new THREE.Vector3());
+    gun?.removeFromParent(); gun = null; const blade = !!BLADES[want[0]], src = !blade && L?.[ARSENAL[want[0]]?.model || want[0]]?.w; if (!(src || blade) || !R) return;
+    const m = blade ? bladeModel(want[0], want[1]) : camoModel(src, want[1], frameInv(src), splitMag(src, ARSENAL[want[0]]?.model || want[0])), b = new THREE.Box3().setFromObject(m), s = b.getSize(new THREE.Vector3());
     m.position.copy(b.getCenter(new THREE.Vector3())).negate(); gun = new THREE.Group(); gun.add(m); gun.userData.size = s; R.scene.add(gun); seen();
   }
   const size = () => { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; const s = R.r.getSize(new THREE.Vector2()); if (s.x !== w || s.y !== h) { R.r.setSize(w, h, false); R.cam.aspect = w / h; R.cam.updateProjectionMatrix(); } };

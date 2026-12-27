@@ -11,9 +11,15 @@ Demande de Romain (27 déc. 2026) : « des camouflages sur les armes qu'on pourr
 - Or : les 12 de l'arme. Diamant : l'or sur toute la catégorie. Nova : le diamant sur toutes les armes. Ce qui est gagné le reste, même
   quand une arme s'ajoute à la catégorie. Les zombies ne comptent pas. Aucun XP, aucun avantage en jeu.
 - Les éliminations et les tirs à la tête faits avant comptent, sans annonce ; séries et enchaînements partent de zéro.
-- Un seul camouflage par arme, le même dans toutes les classes et tous les modes. Les bots n'en ont pas.
+- Un seul camouflage par arme, le même dans toutes les classes et tous les modes.
+- Couteaux (demande de Romain, 27 déc.) : le couteau (rapide et celui des infectés) et le couteau de lancer ont les mêmes 15, avec moins
+  d'éliminations : 5, 15, 40, 80 ; d'affilée 2, 3, 5 ; enchaînées 2, 5 (moins de 10 s pour le couteau de lancer, qu'il faut ramasser). Le couteau
+  n'a pas de tir à la tête : 3, 8, 20 éliminations dans le dos à la place. Diamant : l'or sur les deux. Le Nova des armes ne demande pas les couteaux.
+- Bots (demande de Romain, 27 déc. : « au hasard, plus d'or pour les vétérans ») : un camouflage par bot pour toute la partie, tiré selon son
+  niveau (`camos` dans bots/skill.js). Recrue : 40 %, simples surtout. Normal, et toujours les alliés : 64 %, dont 5 % d'or et 1 % de diamant.
+  Vétéran : 90 %, dont 20 % d'or, 10 % de diamant et 5 % de Nova.
 ## Données
-- Profil : `weapons[id].streak` et `.doubles` à côté de `kills` et `hs` ; `camos[id] = { won: [...], on }`. `ctx.career.camos(id)`, `camoOf(id)`, `wear(id, camo)`.
+- Profil : `weapons[id].streak` et `.doubles` (et `.back` pour le couteau) à côté de `kills` et `hs` ; `camos[id] = { won: [...], on }`. `ctx.career.camos(id)`, `camoOf(id)`, `wear(id, camo)`.
 - Événements : `career:camo` { weapon, camo } gagné (annonce en jeu, écran de fin), `career:camos` changé.
 ## Rendu (camoskin.js)
 - Motifs 512 px peints par le code au premier usage : aucun fichier, aucun coût. Projetés sur trois côtés dans l'espace du modèle (attribut
@@ -22,6 +28,8 @@ Demande de Romain (27 déc. 2026) : « des camouflages sur les armes qu'on pourr
   (matériau, camouflage) : une arme sans camouflage ne change pas.
 - Accessoires (attachparts.js) : seules les coques sont peintes (`SHELL` : anod, tan, green, matte). Peindre après `dress()`, jamais avant.
 - Restent nus : chargeur, lunette, verres, bandages (`BARE`, noms de pièces et de matériaux).
+- Bots : les motifs et les shaders sont préparés pendant le chargement (`preloadCamos`), rien ne se compile en partie. Au loin, la foule
+  (soldiers/crowd.js) garde un seul dessin par arme, teinté : autant d'appels de dessin avec ou sans camouflages (393 contre 393 à 40 contre 40).
 - Visibles à la 1re personne, sur l'arme tombée au sol, sur son soldat dans les killcams et par ses yeux dans l'action de la partie.
 - La page a son propre petit moteur 3D, créé à sa première ouverture et dessiné seulement quand elle est affichée.
 ## Tests

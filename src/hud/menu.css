@@ -167,7 +167,7 @@ body.nv-menuopen .nv-game, body.nv-menuopen > .nv-scope, body.nv-menuopen > div:
 .nv-menu .nv-cmain:hover, .nv-menu .nv-cmain.nv-pf { background-color: rgba(224, 234, 244, .12); } .nv-cmain:is(:hover, .nv-pf) img { scale: 1.06; }
 .nv-cmain span { position: absolute; left: 22px; bottom: 16px; } .nv-cmain b { font-size: 34px; font-weight: 800; line-height: 1.05; } .nv-cmain em { font-style: normal; margin-left: 14px; font-size: 18px; color: var(--soft); }
 .nv-menu img.in { animation: nv-gun .5s cubic-bezier(.16, .84, .3, 1); } @keyframes nv-gun { from { opacity: 0; transform: translateX(70px); } }
-.nv-cslots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.nv-cslots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
 .nv-menu .nv-cslots button { padding: 14px 18px 15px; background: rgba(224, 234, 244, .08); transition: background-color .15s; } .nv-menu .nv-cslots button:hover { background: rgba(224, 234, 244, .2); }
 .nv-cslots .pic { display: flex; align-items: center; height: clamp(44px, 8vh, 74px); margin-bottom: 8px; transition: transform .35s cubic-bezier(.2, .8, .2, 1); } .nv-cslots button:hover .pic { transform: translateX(8px); }
 .nv-cslots img { height: 100%; max-width: 100%; object-fit: contain; filter: brightness(1.6); } .nv-cslots .nv-ico { height: 88%; width: auto; } .nv-cslots b { display: block; font-size: 23px; font-weight: 700; line-height: 1.1; }

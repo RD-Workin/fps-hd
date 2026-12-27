@@ -159,7 +159,7 @@ function build(id) {
 
 // shared template for a weapon id (null: unknown id)
 hdWeapons.then(L => { if (L) cache.clear(); }); // templates built before the HD models arrived are rebuilt on next use
-// camo: camouflage of the player's weapon (weapon/camoskin.js)
+// camo: camouflage of the weapon (weapon/camoskin.js)
 export function weapon3p(id, camo = null) {
   if (!id) return null; if (camo) return camo3p(weapon3p(id), camo);
   if (!cache.has(id)) {

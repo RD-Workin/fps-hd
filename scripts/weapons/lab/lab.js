@@ -23,6 +23,7 @@ const player = { alive: true, frozen: false, onGround: true, moveSpeed: 0, yaw: 
   getForward: v => camera.getWorldDirection(v), addRecoil() {}, lastShotTime: 0 };
 const ctx = { scene, camera, renderer, player, events, input, time: 0, actors: [], paused: false, physics: { raycast: () => null }, game: { mode: 'sd', phase: 'live' } };
 const w = createWeapon(ctx);
+Object.assign(window, { __THREE: THREE, __Room: RoomEnvironment }); // scripts/menu/weapons.cjs
 window.lab = {
   ctx, w,
   step(n = 1, dt = 1 / 60) { for (let i = 0; i < n; i++) { ctx.time += dt; w.update(dt); ctx.effects?.update?.(dt); input.reloadPressed = input.firePressed = false; } renderer.render(scene, camera); },

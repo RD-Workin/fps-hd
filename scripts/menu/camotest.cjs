@@ -21,7 +21,7 @@ const { chromium } = require('playwright');
   ok('kills made before count, damaged entry ignored', await won('rifle') === 'desert,foret' && await ev(() => __ctx.career.camoOf('kr7') === null), await won('rifle'));
 
   // the page of a weapon: Classes > the weapon, or the pistol > Camouflages
-  const open = async w => { await p.click('.nv-nav [data-page=arms]'); const pistol = await ev(w => { const L = __ctx.weapon.loadout, side = !L.items.some(d => d.id === w); L.edit(L.index, { [side ? 'secondary' : 'primary']: w }); return side; }, w); await p.click(pistol ? '.nv-cslots [data-slot=secondary]' : '.nv-cmain'); await p.click('[data-tab-gun=camo]'); };
+  const open = async w => { await p.click('.nv-nav [data-page=arms]'); if (/knife/.test(w)) { await p.click('.nv-cslots [data-slot=knife]'); if (w === 'throwknife') await p.click('.nv-swap'); return; } const pistol = await ev(w => { const L = __ctx.weapon.loadout, side = !L.items.some(d => d.id === w); L.edit(L.index, { [side ? 'secondary' : 'primary']: w }); return side; }, w); await p.click(pistol ? '.nv-cslots [data-slot=secondary]' : '.nv-cmain'); await p.click('[data-tab-gun=camo]'); };
   await open('rifle'); await p.waitForTimeout(1500); ok('tab: 15 camouflages, the weapon in 3D', await p.locator('.nv-camos button').count() === 16 && await p.locator('.nv-gunpic.three').count() === 1);
   await p.click('.nv-camos [data-c=braise]'); await p.waitForTimeout(900);
   ok('locked one: shown, not worn', await ev(() => __ctx.career.camoOf('rifle') === null) && /40 éliminations d'un tir à la tête \(2 sur 40\)/.test(await p.textContent('.box > p')), await p.textContent('.box > p')); await shot('1_verrouille');
@@ -35,28 +35,32 @@ const { chromium } = require('playwright');
   const r = await ev(() => {
     const c = __ctx, P = c.player, E = c.events, got = []; E.on('career:camo', e => got.push(`${e.weapon}:${e.camo.id}`)); c.hud.banner = () => {};
     const only = (n, d) => { for (const f of [...E.map.get(n)]) if (/match|profile|hurt|progress/.test(f) && !/banner|roundKills|bomb|ensureStats/.test(f)) f(d); };
-    const kill = (weapon, headshot, dt = 10) => { c.time += dt; only('actor:killed', { killer: P, victim: { team: 'x', stats: {}, position: P.position }, headshot, weapon }); }, die = () => only('actor:killed', { killer: null, victim: P });
+    const kill = (weapon, headshot, dt = 10, front = false) => { c.time += dt; only('actor:killed', { killer: P, victim: { team: 'x', stats: {}, yaw: P.yaw + (front ? Math.PI : 0), position: { x: P.position.x - Math.sin(P.yaw), y: 0, z: P.position.z - Math.cos(P.yaw) } }, headshot, weapon }); }, die = () => only('actor:killed', { killer: null, victim: P });
     only('round:start', { round: 1 }); const S = {}, take = k => { S[k] = got.splice(0).join(); };
     kill('kr7'); kill('kr7'); die(); kill('kr7'); kill('kr7'); take('a'); kill('kr7'); take('streak'); die();
     kill('kr7'); kill('kr7', false, 3); kill('kr7', false, 3); kill('kr7', false, 5); take('b'); die(); kill('kr7', false, 9); kill('kr7', false, 2); take('double'); die();
     for (let i = 0; i < 5; i++) { kill('kr7', true); die(); } take('heads');
     for (let i = 0; i < 200; i++) kill('kr7', true, 2); take('gold');
     const all = window.__arms;
-    for (const w of all.filter(w => c.weapon.defs[w].cat === 'rifle')) for (let i = 0; i < 160; i++) kill(w, true, 2); take('diamond');
-    for (const w of all) for (let i = 0; i < 160; i++) kill(w, true, 2);
+    for (const w of all.filter(w => c.weapon.defs[w]?.cat === 'rifle')) for (let i = 0; i < 160; i++) kill(w, true, 2); take('diamond');
+    const K = () => c.career.profile.weapons.knife; for (let i = 0; i < 3; i++) kill('knife', false, 20, true); S.front = K().back; take('k0'); for (let i = 0; i < 3; i++) kill('knife', false, 20); S.back = K().back; S.kb = got.splice(0).join();
+    die(); kill('throwknife', false, 9); kill('throwknife', false, 9); kill('throwknife', false, 9); take('thrown');
+    const guns = all.filter(w => !/knife/.test(w)); for (const w of guns) for (let i = 0; i < 160; i++) kill(w, true, 2);
+    S.guns = guns.every(w => c.career.profile.camos[w].won.length === 15) && !c.career.profile.camos.knife.won.includes('nova'); for (const w of all) for (let i = 0; i < 160; i++) kill(w, true, 2);
     S.nova = all.every(w => c.career.profile.camos[w].won.length === 15); kill('frag'); kill(undefined); return S;
   });
   ok('three in a row without dying, not two + two', r.a === '' && r.streak === 'kr7:ecailles', r); ok('chained: under 4 s, three times', !/carbone/.test(r.b) && /kr7:carbone/.test(r.double), r);
   ok('five heads', /kr7:tigre/.test(r.heads), r); ok('the twelve give the gold', /kr7:or$/.test(r.gold) && !/diamant/.test(r.gold), r.gold);
   ok('gold on every rifle gives them the diamond', ['rifle', 'kr7', 'c2'].every(w => r.diamond.includes(`${w}:diamant`)) && !/nova/.test(r.diamond), r.diamond); ok('everything gives Nova', r.nova);
+  ok('knife: in the back only when he looks away', !r.front && r.back === 3 && /knife:tigre/.test(r.kb), r); ok('thrown knives chained under 10 s', /throwknife:carbone/.test(r.thrown), r.thrown); ok('Nova of the guns does not ask for the knives', r.guns);
 
-  for (const [w, c] of [['rifle', 'or'], ['kr7', 'nova'], ['sniper', 'diamant'], ['vega', 'cranes'], ['m50', 'or'], ['brisant', 'braise'], ['sr3', 'cerisier'], ['frelon', 'ecailles'], ['enclume', 'tigre'], ['p9', 'ruche'], ['g45', 'foudre'], ['c2', 'carbone']]) {
-    await open(w); await p.click(`.nv-camos [data-c=${c}]`); await p.waitForTimeout(700); await p.locator('.nv-gunpic').screenshot({ path: `${out}/arme_${w}.png` });
+  for (const [w, c] of [['rifle', 'or'], ['kr7', 'nova'], ['sniper', 'diamant'], ['vega', 'cranes'], ['m50', 'or'], ['brisant', 'braise'], ['sr3', 'cerisier'], ['frelon', 'ecailles'], ['enclume', 'tigre'], ['p9', 'ruche'], ['g45', 'foudre'], ['c2', 'carbone'], ['knife', 'or'], ['throwknife', 'nova'], ['knife', 'cerisier'], ['throwknife', 'ecailles'], ['knife', 'diamant']]) {
+    await open(w); await p.click(`.nv-camos [data-c=${c}]`); await p.waitForTimeout(700); await p.locator('.nv-gunpic').screenshot({ path: `${out}/arme_${w}_${c}.png` });
     if (await ev(w => __ctx.career.camoOf(w), w) !== c) ok(`${w} wears ${c}`, false);
   }
   await shot('3_tout_debloque');
   const third = await ev(async () => { const { weapon3p } = await import('/src/soldiers/weapons3p.js'); const names = t => t.body.map(([, m]) => m.name).join(); return { mine: names(weapon3p('kr7', 'nova')), bare: names(weapon3p('kr7')) }; });
-  ok('in the hands of his soldier, bots stay bare', /\+nova/.test(third.mine) && !/\+/.test(third.bare), third);
+  ok('in the hands of his soldier', /\+nova/.test(third.mine) && !/\+/.test(third.bare), third);
 
   // in the game, in the scene's light
   await p.click('.nv-nav [data-page=home]'); await p.click('.nv-play'); await p.waitForFunction(() => __ctx.game.started, null, { timeout: 20000 }); await p.waitForTimeout(1500);
@@ -64,6 +68,18 @@ const { chromium } = require('playwright');
   for (const w of ['rifle', 'kr7', 'sniper', 'vega', 'm50', 'enclume']) {
     await ev(async w => { const c = __ctx; c.paused = false; c.weapon.give(w); await new Promise(r => setTimeout(r, 50)); for (let i = 0; i < 45; i++) { c.time += 1 / 30; c.player.update(1 / 30); c.weapon.update(1 / 30); } c.world.render = __render; c.world.render(1 / 30); }, w); await shot(`jeu_${w}`);
   }
+  // knives: quick one, then the thrown one and the blade of the infected; bots
+  const knives = await ev(async () => { const c = __ctx, out = {}; c.weapon.quickKnife(); for (let i = 0; i < 6; i++) { c.time += 1 / 30; c.player.update(1 / 30); c.weapon.update(1 / 30); } const seen = root => { const n = new Set(); root.traverse(o => { if (o.isMesh && /^(alloy|blade)\+/.test(o.material.name)) n.add(o.material.name); }); return [...n].join(); };
+    out.quick = seen(c.camera); c.world.render(1 / 30); return out; });
+  ok('quick knife painted', /alloy\+diamant/.test(knives.quick), knives); await shot('jeu_couteau');
+  const inf = await ev(async () => { const c = __ctx; c.weapon.give('knife'); for (let i = 0; i < 45; i++) { c.time += 1 / 30; c.player.update(1 / 30); c.weapon.update(1 / 30); } c.world.render(1 / 30); const { weapon3p } = await import('/src/soldiers/weapons3p.js'); return weapon3p('knife', 'or').body.map(([, m]) => m.name).join(); }); await shot('jeu_couteau_infecte');
+  ok('knife of a soldier painted', /alloy\+or/.test(inf), inf); await ev(() => __ctx.weapon.give('enclume'));
+  const bots = await ev(async () => {
+    const { botCamo } = await import('/src/bots/camos.js'), { SKILLS } = await import('/src/bots/skill.js'), S = {};
+    for (const k in SKILLS) { const n = {}; for (let i = 0; i < 4000; i++) { const c = botCamo(SKILLS[k].camos, Math.random(), Math.random()) || 'none'; n[c] = (n[c] || 0) + 1; } S[k] = n; }
+    const list = __ctx.bots.list; return { S, same: list.every(b => { const c = b.camo; b.setWeapon(b.weaponId); return b.camo === c && (b.model.camo || null) === c; }) };
+  });
+  const B = bots.S; ok('bots: gold for the better ones only', !B.easy.or && B.normal.or < B.veteran.or && B.veteran.nova > 0 && !B.normal.nova && B.easy.none > B.normal.none && B.normal.none > B.veteran.none, B); ok('each bot keeps his own', bots.same);
   ok('painted in the game', await painted() === 'tigre', await painted());
   console.log(bad ? `${bad} FAILED` : 'ALL OK'); await b.close(); process.exit(bad ? 1 : 0);
 })().catch(e => { console.log('FAILED', e.stack.slice(0, 900)); process.exit(1); });

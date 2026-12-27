@@ -4,6 +4,7 @@ import { WEAPONS } from '../weapon/index.js';
 import { PISTOLS, NAME_MAX } from '../weapon/loadout.js';
 import { namesOf, withAttach, ATTACH } from '../weapon/attachments.js';
 import { ITEMS, ITEM_ICONS, LETHALS, TACTICALS, countFor } from '../gear/items.js';
+import { BLADES } from '../career/camos.js';
 import { createPreview } from './armory/preview.js';
 import { TABS, lockOf, lockTag, lockLine } from './armory/index.js';
 
@@ -20,7 +21,7 @@ export const classesPages = `<section class="nv-page nv-arms" data-page="arms">
   <div class="nv-cls">
     <label class="nv-cname"><small>Nom de la classe</small><input type="text" maxlength="${NAME_MAX}" spellcheck="false" autocomplete="off"></label>
     <button class="nv-cmain" data-slot="primary"><img alt=""><span><small>${SLOTS.primary}</small><b></b><em></em></span></button>
-    <div class="nv-cslots">${['secondary', 'lethal', 'tactical'].map(s => `<button data-slot="${s}"><span class="pic"></span><small>${SLOTS[s]}</small><b></b></button>`).join('')}</div>
+    <div class="nv-cslots">${['secondary', 'lethal', 'tactical'].map(s => `<button data-slot="${s}"><span class="pic"></span><small>${SLOTS[s]}</small><b></b></button>`).join('')}<button data-slot="knife"><span class="pic"><img alt="" src="${pic('knife')}"></span><small>Couteau</small><b></b></button></div>
   </div>
 </section>
 <section class="nv-page nv-slot" data-page="slot">
@@ -61,7 +62,8 @@ export function createClassesUi(ctx, el, menu) {
     if (document.activeElement !== name) name.value = c.name;
     const m = $('.nv-cmain'); if (m.dataset.id !== `${i}${c.primary}`) { m.dataset.id = `${i}${c.primary}`; const im = m.querySelector('img'); im.src = pic(c.primary); im.classList.remove('in'); void im.offsetWidth; im.classList.add('in'); }
     m.querySelector('b').textContent = WEAPONS[c.primary].name; m.querySelector('em').textContent = worn.join(', ') || 'Sans accessoire';
-    for (const b of $$('.nv-cslots button')) { const s = b.dataset.slot; b.querySelector('.pic').innerHTML = picOf(s, c[s]); b.querySelector('b').textContent = nameOf(s, c[s]); b.querySelector('small').textContent = SLOTS[s] + waits(s); }
+    const k = ctx.career?.camos?.('knife').find(c => c.on); $('.nv-cslots [data-slot=knife] b').textContent = k ? k.name : 'Sans camouflage'; // the same knife for every class: only its look changes
+    for (const b of $$('.nv-cslots button:not([data-slot=knife])')) { const s = b.dataset.slot; b.querySelector('.pic').innerHTML = picOf(s, c[s]); b.querySelector('b').textContent = nameOf(s, c[s]); b.querySelector('small').textContent = SLOTS[s] + waits(s); }
     m.querySelector('small').textContent = SLOTS.primary + waits('primary');
   }
   // the class keeps what it asks for: a locked weapon is replaced by a close one until the level is reached
@@ -90,14 +92,16 @@ export function createClassesUi(ctx, el, menu) {
 
   // ---------------------------------------------------------------- the weapon
   const shot = $('.nv-gunpic img'), three = createPreview($('.nv-gunpic canvas'), () => $('.nv-gunpic').classList.add('three')); // the photo until the model is there
+  const inHand = () => (BLADES[held] ? held : L().current[held]);
   function drawGun() {
-    const c = L().current, id = c[held], d = WEAPONS[id], shown = TABS.filter(t => !t.ready || t.ready(ctx, id)), T = shown.find(t => t.id === tab) || shown[0];
-    $('.nv-gunp h2').textContent = d.name; $('.nv-gunp .nv-hd p').textContent = `${cap(d.label)}, classe ${c.name}`; $('.nv-swap').dataset.slot = held; $('.nv-swap').textContent = held === 'primary' ? "Changer d'arme" : 'Changer de pistolet';
+    const c = L().current, id = inHand(), blade = BLADES[id], d = WEAPONS[id], shown = TABS.filter(t => !t.ready || t.ready(ctx, id)), T = shown.find(t => t.id === tab) || shown[0];
+    $('.nv-gunp h2').textContent = blade || d.name; $('.nv-gunp .nv-hd p').textContent = blade ? 'Le même dans toutes les classes' : `${cap(d.label)}, classe ${c.name}`;
+    const other = blade && Object.keys(BLADES).find(k => k !== id), swap = $('.nv-swap'); swap.dataset.slot = other || held; swap.textContent = blade ? `Voir : ${BLADES[other].toLowerCase()}` : held === 'primary' ? "Changer d'arme" : 'Changer de pistolet';
     if (shot.dataset.id !== id) { shot.dataset.id = id; shot.src = pic(id); shot.parentElement.classList.remove('three'); }
     three.show(id, ctx.career?.camoOf?.(id) || null); three.run(() => page === 'gun' && $('.nv-gunpic').offsetParent !== null);
-    $('.nv-gstats').innerHTML = gunLine(id) + statList(id, held === 'primary' ? c.attach : null);
+    $('.nv-gstats').innerHTML = blade ? '' : gunLine(id) + statList(id, held === 'primary' ? c.attach : null);
     gtabs.innerHTML = shown.map(t => `<button data-tab-gun="${t.id}" class="${t === T ? 'on' : ''}" aria-pressed="${t === T}">${t.name}${t.note ? ` <small>${t.note(ctx, id)}</small>` : ''}</button>`).join('');
-    box.onclick = box.onpointerover = box.onpointerleave = null; box.innerHTML = ''; T?.render(box, { ctx, weapon: id, index: L().index, changed: drawGun, show: k => { if (page === 'gun' && L().current[held] === id) three.show(id, k); } });
+    box.onclick = box.onpointerover = box.onpointerleave = null; box.innerHTML = ''; T?.render(box, { ctx, weapon: id, index: L().index, changed: drawGun, show: k => { if (page === 'gun' && inHand() === id) three.show(id, k); } });
   }
 
   const draw = () => { if (page === 'slot') drawSlot(); else if (page === 'gun') drawGun(); else drawClass(); };
@@ -107,7 +111,7 @@ export function createClassesUi(ctx, el, menu) {
     const b = e.target.closest('button'); if (!b) return;
     if (b.parentElement === tabs) L().select(+b.dataset.i);
     else if (b.dataset.slot) { const s = b.dataset.slot; // a weapon has a page of its own, an item is chosen at once
-      if (!isItem(s) && !b.classList.contains('nv-swap')) { held = s; menu.goto('gun'); } else { slot = s; if (s === 'primary') cat = L().items.find(d => d.id === L().current.primary)?.cat || cat; menu.goto('slot'); } }
+      if (BLADES[s] && page === 'gun') { held = s; drawGun(); } else if (!isItem(s) && !b.classList.contains('nv-swap')) { held = s; menu.goto('gun'); } else { slot = s; if (s === 'primary') cat = L().items.find(d => d.id === L().current.primary)?.cat || cat; menu.goto('slot'); } }
     else if (b.dataset.cat) { cat = b.dataset.cat; drawSlot(); cats.querySelector('.on')?.focus({ preventScroll: true }); }
     else if (b.dataset.tabGun) { tab = b.dataset.tabGun; drawGun(); gtabs.querySelector('.on')?.focus({ preventScroll: true }); }
     else if (b.parentElement === list && !b.classList.contains('locked')) { L().edit(L().index, { [slot]: b.dataset.w }); menu.back(); }
