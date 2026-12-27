@@ -1,13 +1,15 @@
 // First-person "through someone else's eyes" rig of the spectator FPS view (live view through a living teammate's eyes) and the killcam.
 // The rig drives the camera (position, aim, FOV, bob, recoil) and a viewmodel of the actor's weapon (NV-4 / SR-8,
 // same HD models and fit as the player's, weapon/hdskin.js) with ADS / sniper scope while it engages.
-import { buildViewmodel } from '../weapon/viewmodel.js';
+import { buildViewmodel, setLens } from '../weapon/viewmodel.js';
 import { buildSniper } from '../weapon/sniper.js';
 import { buildModel } from '../weapon/models/index.js';
 import { ARSENAL } from '../weapon/arsenal.js';
 import { WEAPONS, MELEE } from '../weapon/index.js';
 import { createScope } from '../weapon/scope.js';
 import { hdWeapons, skinViewmodel, aimFit } from '../weapon/hdskin.js';
+import { withAttach } from '../weapon/attachments.js';
+import { dress } from '../weapon/attachparts.js';
 import { createArms, armHolds, hideKitHands } from '../weapon/arms.js';
 
 export const FOV = 75, VM_FOV = 56, SCOPE_FOV = 20; // VM_FOV mirrors weapon/index.js (viewmodel projection)
@@ -19,6 +21,12 @@ export function createFpView(ctx, hudRoot) {
   const arms = createArms(ctx, ctx.camera), ast = { h: new THREE.Vector3() }; // arms of the watched soldier's side
   let kits = null, scope = null;
 
+  // attachments of the player's class (his own actions replayed); null = the bare weapon. Kits are shared: set at each new view.
+  const wear = (id, K, att = null) => {
+    K.att = att; const o = K.own; if (!o || (!att && !K.vm.dress)) return;
+    K.def = withAttach(o.def, att); const { aim } = dress(K.vm, id, K.def.att, o.fit);
+    K.ads = aim?.ads ?? o.ads; K.adsR = aim?.pitch ?? o.adsR; K.holds = armHolds(id, K.def, o.palm, o.fit);
+  };
   // HD look, as the player's weapon (weapon/index.js): body swapped for the CC0 model, left hand on its handguard, aim on its
   // sight line. Applied once weapons.glb is loaded (the procedural kit shows until then).
   const skin = (id, K) => {
@@ -27,6 +35,7 @@ export function createFpView(ctx, hudRoot) {
       if (f.palm) K.holds = armHolds(id, K.def, f.palm, f);
       const aim = aimFit(K.def, f);
       if (aim) { K.ads = aim.ads; K.adsR = aim.pitch; } else if (!K.def?.ads) K.ads = [0, -f.sightY, K.def?.adsZ ?? -0.15];
+      K.own = { def: K.def, ads: K.ads, adsR: K.adsR, fit: f, palm: f.palm || new THREE.Vector3(...K.def.palm) }; wear(id, K, K.att);
     }).catch(e => console.warn('[fpview] HD', id, e));
     return K;
   };
@@ -72,8 +81,9 @@ export function createFpView(ctx, hudRoot) {
     return out.applyMatrix4(cam.matrixWorld);
   }
 
+  const dressed = (wid, att) => { const K = kitFor(wid) || getKits()[wid] || null; if (K) wear(wid, K, att); return K; };
   // per-view state (killcam replay or one spectated teammate)
-  const newState = (wid, team = 'ATK') => ({ wid, team, kit: kitFor(wid) || getKits()[wid] || null, ads: 0, kick: 0, kickYaw: 0, vmKick: 0, flashF: 0, bob: 0, bobAmp: 0, dip: 0, swing: -1, scoped: false });
+  const newState = (wid, team = 'ATK', att = null) => ({ wid, team, kit: dressed(wid, att), ads: 0, kick: 0, kickYaw: 0, vmKick: 0, flashF: 0, bob: 0, bobAmp: 0, dip: 0, swing: -1, scoped: false });
   const swing = S => { S.swing = 0; };
   function show(S) { if (S?.kit) { S.kit.vm.rifle.visible = true; S.kit.vm.flash.visible = false; vmRoot.visible = true; } }
   function hide(S) {
@@ -96,7 +106,7 @@ export function createFpView(ctx, hudRoot) {
     cam.position.set(k.x, k.y + eh + Math.sin(S.bob * 2) * 0.022 * S.bobAmp * (1 - S.ads), k.z);
     cam.up.set(0, 1, 0);
     cam.rotation.set(k.pitch + S.kick, k.yaw + S.kickYaw, 0, 'YXZ');
-    const def = S.kit?.def || WEAPONS[S.wid];
+    const def = S.kit?.def || WEAPONS[S.wid]; S.kit?.vm.aimed?.(S.ads > 0.8); setLens(S.kit?.vm.aimed ? Math.min(1, Math.max(0, (S.ads - 0.7) * 4)) : 0);
     const F = ctx.fovHip || FOV; // menu Réglages « Champ de vision »
     let fov = F + ((def?.adsFov ?? F) - F) * (sniper ? Math.min(1, S.ads / 0.6) : S.ads);
     if (sniper) fov += ((def?.scopeFov ?? SCOPE_FOV) - fov) * scopeK;
@@ -131,7 +141,7 @@ export function createFpView(ctx, hudRoot) {
   // muzzle flash on the viewmodel + camera / gun recoil for one shot
   function fire(S) {
     const vm = S.kit?.vm, sniper = isScoped(S);
-    if (vm && !S.scoped) { vm.flash.visible = true; vm.flash.rotation.z = Math.random() * 6.28; vm.star.visible = Math.random() > 0.15; S.flashF = 2; }
+    if (vm && !S.scoped && !S.kit.def?.quiet) { vm.flash.visible = true; vm.flash.rotation.z = Math.random() * 6.28; vm.star.visible = Math.random() > 0.15; S.flashF = 2; }
     S.kick += sniper ? 0.05 : 0.012; S.kickYaw += (Math.random() - 0.5) * (sniper ? 0.01 : 0.006); S.vmKick = Math.min(1.5, S.vmKick + (sniper ? 1.4 : 0.8));
   }
 

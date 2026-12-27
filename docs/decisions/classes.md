@@ -3,7 +3,7 @@
 Demande de Romain (25 déc. 2026) : « ajouter les nouveaux spéciaux (Claymore, balise tactique, etc.), avec la possibilité de créer de vraies
 classes personnalisées qu'on peut choisir avant la partie ; pour les bots ça sera toujours un peu au hasard ». Les réglages sont de Claude.
 ## Classes
-- Cinq classes : nom, arme principale, pistolet (les trois), un équipement létal, un tactique. `localStorage 'nova.classes'` ; l'ancienne
+- Cinq classes : nom, arme principale (et ses accessoires, attachments.md), pistolet (les trois), un équipement létal, un tactique. `localStorage 'nova.classes'` ; l'ancienne
   arme choisie (`nova.weapon`) devient celle de la première classe. Un champ inconnu reprend la valeur par défaut.
 - Choix : accueil, page Classes (édition), compte à rebours (appliqué tout de suite), attente de réapparition (vie suivante).
 - `loadout.current` = classe choisie, `loadout.active` = celle de cette vie (`begin()`, appelé par `weapon.resetForRound`).
