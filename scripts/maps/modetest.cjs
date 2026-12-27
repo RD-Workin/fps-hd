@@ -13,7 +13,7 @@ const { chromium } = require('playwright');
     const out = await p.evaluate(async ([mode, secs]) => {
       const c = window.__ctx, g = c.game, log = [];
       c.world.setQuality('low');
-      g.setMode(mode); if (g.started) g.restart?.(); else g.start();
+      g.setMode(mode); await c.zombiesReady; if (g.started) g.restart?.(); else g.start();
       if (mode === 'sd') g.setTeamSizes?.(4, 5);
       c.paused = true; // stop the rAF simulation; we step by hand
       const ev = []; const offs = ['round:end', 'bomb:planted', 'bomb:defused', 'bomb:exploded', 'flag:captured', 'flag:taken', 'zone:captured', 'zone:neutral', 'zombie:wave', 'zombie:cleared', 'match:end', 'actor:killed', 'player:respawn', 'actor:respawn'].map(n => c.events.on(n, e => ev.push(n)));
