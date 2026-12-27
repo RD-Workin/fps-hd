@@ -301,6 +301,12 @@ export function createEffects(ctx) {
       }
       camera.getWorldPosition(V); e.shake(Math.max(0, 1 - V.distanceTo(p) / 35), 0.5);
     },
+    // helicopter hit (game/heli.js): black smoke behind it, flames once it falls
+    wreck(pos, fire = true) {
+      vel.set(rnd(-1, 1), rnd(0.5, 2), rnd(-1, 1));
+      alpha.spawn({ pos: V2.set(pos.x + rnd(-0.5, 0.5), pos.y + 1.2, pos.z + rnd(-0.5, 0.5)), vel, life: rnd(1.4, 2.4), size: 0.8, size1: rnd(3, 4.4), color: [0.1, 0.1, 0.1], alpha: 0.65, drag: 1, grav: -0.6, tile: 1, rotVel: rnd(-0.7, 0.7) });
+      if (fire) add.spawn({ pos: V2, vel, life: rnd(0.2, 0.45), size: rnd(0.6, 1.1), size1: rnd(1.4, 2), color: [3, 1.3, 0.35], alpha: 0.85, drag: 2, grav: -1, tile: 2, rotVel: rnd(-1, 1) });
+    },
     // nuke (game/nuke.js): mushroom cloud over the middle of the town, watched from 100 m away (hud/nuke.js). Few but huge quads.
     // Colours above 1 fight the haze, thick at that distance.
     nuke(pos) {
@@ -415,7 +421,7 @@ export function createEffects(ctx) {
     },
   };
   // killcam on screen (hud/killcam.js): the live fight goes on without effects, only the replayed shots have some
-  for (const k of ['impact', 'blood', 'tracer', 'muzzleFlash', 'explosion', 'frag', 'shell', 'flashbang', 'smoke', 'shake']) { const f = e[k]; e[k] = (...a) => { if (!ctx.replay?.mute) f.apply(e, a); }; }
+  for (const k of ['impact', 'blood', 'tracer', 'muzzleFlash', 'explosion', 'frag', 'shell', 'wreck', 'flashbang', 'smoke', 'shake']) { const f = e[k]; e[k] = (...a) => { if (!ctx.replay?.mute) f.apply(e, a); }; }
   ctx.events?.on?.('round:start', () => e.clear());
   return e;
 }

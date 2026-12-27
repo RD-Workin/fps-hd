@@ -6,6 +6,7 @@ import { modeName } from './menu.js';
 import { viewActor } from './viewactor.js';
 import { drawZone } from './zones.js';
 import { drawBeacon } from './minimap.js';
+import { drawMark } from './marks.js';
 
 const ALLY = '#40d9ff', ENEMY = '#ff4a3a', GOLD = '#ffcf4d';
 
@@ -168,25 +169,32 @@ export function createBigMap(ctx, root) {
     g.fillStyle = '#fff'; g.strokeStyle = 'rgba(0, 30, 45, .9)'; g.lineWidth = 1.5; g.shadowColor = 'rgba(64, 217, 255, .9)'; g.shadowBlur = 10;
     g.beginPath(); g.moveTo(0, -11); g.lineTo(8, 8); g.lineTo(0, 4); g.lineTo(-8, 8); g.closePath(); g.fill(); g.shadowBlur = 0; g.stroke();
     g.restore();
+    for (const m of ctx.targets?.marks || []) drawMark(g, X(m.x), Y(m.z), m, m.yaw, 1.25);
     drawStrike();
   }
 
   // mortar strike: zone on its way, or the target being chosen
   function drawStrike() {
     const S = ctx.strike; if (!S) return;
-    const r = S.radius * scale, zone = (x, y, foe) => {
+    const r = S.radius * scale, zone = (x, y, foe, r) => {
       g.fillStyle = foe ? 'rgba(255, 60, 60, .25)' : 'rgba(255, 150, 40, .2)'; g.strokeStyle = foe ? ENEMY : '#ffa028'; g.lineWidth = 2;
       g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.stroke();
     };
-    for (const z of S.zones) zone(X(z.x), Y(z.z), z.foe);
+    for (const z of S.zones) zone(X(z.x), Y(z.z), z.foe, z.r * scale);
     if (!S.aiming) return;
-    const x = X(S.cursor.x), y = Y(S.cursor.z); zone(x, y, false);
+    S.marks.forEach((m, i) => { // targets already picked, numbered
+      const x = X(m.x), y = Y(m.z); zone(x, y, false, r); g.fillStyle = '#fff'; g.font = '700 18px "Barlow Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(i + 1, x, y);
+    });
+    const x = X(S.cursor.x), y = Y(S.cursor.z); zone(x, y, false, r);
     g.beginPath(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.moveTo(x + dx * 5, y + dy * 5); g.lineTo(x + dx * (r + 7), y + dy * (r + 7)); } g.stroke();
     g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 2, 0, Math.PI * 2); g.fill();
   }
 
   function objectiveText() {
-    if (ctx.strike?.aiming) return ctx.input?.padLocked ? 'Frappe de mortier · stick droit : viser · RT : tirer · LT : annuler' : 'Frappe de mortier · souris : viser · clic gauche : tirer · clic droit : annuler';
+    if (ctx.strike?.aiming) {
+      const S = ctx.strike, pad = ctx.input?.padLocked, many = S.aimingId === 'lightning', head = many ? `Foudroiement · cible ${S.marks.length + 1} sur ${S.marks.length + S.left}` : 'Frappe de mortier';
+      return `${head} · ${pad ? 'stick droit' : 'souris'} : viser · ${pad ? 'RT' : 'clic gauche'} : ${many ? 'choisir' : 'tirer'} · ${pad ? 'LT' : 'clic droit'} : ${S.marks.length ? 'reprendre la dernière' : 'annuler'}`;
+    }
     const p = ctx.player, mode = ctx.game?.mode;
     if (ctx.spectator?.on) return `Spectateur — ${modeName(mode)}`;
     if (mode === 'ctf') return 'Capture du drapeau';
