@@ -7,6 +7,7 @@
 // API: ctx.weapon.loadout = { classes, index, current, active (the class of this life), select(i), edit(i, patch), on (classes
 // are used by the mode being played), items, primary, setPrimary(id), icon(id), pistolFor(team) }
 // Event 'loadout:change' {index, primary}. Also draws the two weapon slots above the ammo panel (1 / 2).
+import { TOUCH } from '../core/device.js';
 import { DEFAULT_PISTOL } from './arsenal.js';
 import { iconFor } from '../hud/weaponicons.js';
 import { ATTACH, SLOTS, cleanAttach, fitAttach } from './attachments.js';
@@ -82,7 +83,7 @@ export function createLoadout(ctx, defs, weapon, onPick) {
       c.firstChild.textContent = k.name; c.lastChild.innerHTML = iconFor(k.primary) + ITEM_ICONS[k.lethal] + ITEM_ICONS[k.tactical];
     });
     const k = classes[index];
-    hint.innerHTML = `${dead ? 'À la réapparition : ' : ''}<b>${defs[k.primary].name}</b>${worn(k)} · ${defs[k.secondary].name} · ${ITEMS[k.lethal].name} · ${ITEMS[k.tactical].name} (${dead ? 'molette ou ← →' : 'molette, clic ou ← →'})`;
+    hint.innerHTML = `${dead ? 'À la réapparition : ' : ''}<b>${defs[k.primary].name}</b>${worn(k)} · ${defs[k.secondary].name} · ${ITEMS[k.lethal].name} · ${ITEMS[k.tactical].name} (${TOUCH ? 'touchez une classe' : dead ? 'molette ou ← →' : 'molette, clic ou ← →'})`;
   };
   const announce = () => { paint(); onPick(); ctx.events.emit('loadout:change', { index, primary: classes[index].primary }); };
   const changed = () => {
@@ -141,7 +142,7 @@ export function createLoadout(ctx, defs, weapon, onPick) {
   });
   addEventListener('wheel', e => { if (can() && ctx.input.locked && e.deltaY) step(e.deltaY > 0 ? 1 : -1); }, { passive: true });
   // dead: a click goes to the next teammate watched
-  addEventListener('mousedown', e => { if (can() && !dead && ctx.input.locked && e.button === 0) step(1); });
+  addEventListener('mousedown', e => { if (can() && !dead && ctx.input.locked && !ctx.input.touchLocked && e.button === 0) step(1); });
   paint();
   return api;
 }

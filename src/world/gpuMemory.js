@@ -10,6 +10,7 @@
 // compiles their shaders in the middle of a fight: 5-100 ms stalls each, the "lag" felt when turning around.
 import * as THREE from 'three';
 import { tuneMaterial } from './materialTune.js';
+import { PHONE } from '../core/device.js';
 
 const TEX_KEYS = (m) => Object.keys(m).filter(k => m[k]?.isTexture);
 function texturesOf(m, out) {
@@ -41,6 +42,28 @@ export function releaseHidden(scene, hiddenRoots) {
   return { textures: tex, mb: Math.round(texels * 4 * 4 / 3 / 1048576), geometries: geos };
 }
 
+// Phones: a browser tab that takes too much memory is killed without a word, and the picture is about 1100 px wide. Textures
+// over PHONE_MAX lose their largest levels before they are sent to the GPU (a quarter of the memory per halving).
+const PHONE_MAX = 512;
+const smaller = new WeakMap(); // image -> its reduced copy: several textures may share one image
+async function shrink(t) {
+  if (t.isCompressedTexture) {
+    while (t.mipmaps.length > 1 && Math.max(t.mipmaps[0].width, t.mipmaps[0].height) > PHONE_MAX) t.mipmaps.shift();
+    t.image.width = t.mipmaps[0].width; t.image.height = t.mipmaps[0].height; return;
+  }
+  const im = t.image, bitmap = typeof ImageBitmap !== 'undefined' && im instanceof ImageBitmap;
+  if (!bitmap && !(im instanceof HTMLImageElement)) return; // canvases (signs, text) keep their size
+  const k = PHONE_MAX / Math.max(im.width, im.height); if (!(k < 1)) return;
+  let s = smaller.get(im);
+  if (!s) {
+    const w = Math.max(1, Math.round(im.width * k)), h = Math.max(1, Math.round(im.height * k));
+    if (bitmap) s = await createImageBitmap(im, { resizeWidth: w, resizeHeight: h, resizeQuality: 'medium', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    else { s = Object.assign(document.createElement('canvas'), { width: w, height: h }); s.getContext('2d').drawImage(im, 0, 0, w, h); }
+    smaller.set(im, s); smaller.set(s, s);
+  }
+  if (t.image !== s) { t.image = s; t.needsUpdate = true; }
+}
+
 // Upload + compile everything, spread over frames (budget ms per frame). Returns a promise resolved when done.
 // target: the render target the scene is drawn into. three's shader variant depends on it (no tone mapping / linear output
 // off screen): compiled without it, every program was built again at the first real frame.
@@ -52,10 +75,11 @@ export function prewarm(renderer, scene, camera, { budget = 6, skip = [], target
   const list = [...textures].filter(t => t.image && !(t.isRenderTargetTexture) && !t.isVideoTexture);
   let i = 0;
   return new Promise(resolve => {
-    const step = () => {
+    const step = async () => {
       const t0 = performance.now();
       while (i < list.length && performance.now() - t0 < budget) {
         const t = list[i++];
+        if (PHONE) try { await shrink(t); } catch { /* unknown to this browser: full size */ }
         try { renderer.initTexture(t); } catch { /* an image still loading: uploaded on first use */ }
       }
       onProgress?.(list.length ? i / list.length : 1);

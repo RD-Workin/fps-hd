@@ -1,4 +1,5 @@
 // World module — "Citadelle de Port-Cassis": 10v10 terraced harbour town on 3 levels. Contract: ARCHITECTURE.md + world.md.
+import { PHONE } from '../core/device.js';
 import * as THREE from 'three';
 import { buildTextures } from './textures.js';
 import { Geo, grime, sway, groundMaterial, col } from './build.js';
@@ -238,7 +239,7 @@ export function createWorld(ctx) {
     quality = q === 'low' ? 'low' : q === 'medium' ? 'medium' : 'high';
     const hi = quality === 'high', mid = quality === 'medium';
     post.gtao.enabled = hi; post.bloom.enabled = hi || mid;
-    maxPR = (hi ? Math.min(devicePixelRatio, 1.5) : mid ? Math.min(devicePixelRatio, 1.25) : 1) * renderScale; // PERF.md: LOW <= 1.0, HIGH <= 1.5
+    maxPR = (hi ? Math.min(devicePixelRatio, 1.5) : mid || PHONE ? Math.min(devicePixelRatio, 1.25) : 1) * renderScale; // PERF.md: LOW <= 1.0, HIGH <= 1.5
     DR.reset(maxPR); applyPixelRatio(maxPR);
     const sz = hi || mid ? 4096 : 2048;
     if (atm.sun.shadow.mapSize.x !== sz) { atm.sun.shadow.mapSize.set(sz, sz); atm.sun.shadow.map?.dispose(); atm.sun.shadow.map = null; }
@@ -247,18 +248,19 @@ export function createWorld(ctx) {
     world.quality = quality;
     weather.setQuality(quality, dust.visible);
   }
-  // ---------- dynamic resolution (HIGH on HiDPI screens only): never below 1.0 (native CSS resolution) ----------
+  // ---------- dynamic resolution (HIGH on HiDPI screens, every quality on phones): never below 1.0 (native CSS resolution), 0.75 on phones ----------
   // When the frame time stays above ~20 ms the supersampling is lowered by 0.25 steps, and raised back after a long calm
   // stretch (with a back-off so it does not oscillate). Resizes are rare: each step re-allocates the post-process targets.
+  const MIN_PR = PHONE ? 0.75 : 1;
   const DR = {
     pr: 1, acc: 0, n: 0, calm: 0, block: 0,
     reset(pr) { this.pr = pr; this.acc = 0; this.n = 0; this.calm = 0; this.block = 0; },
     tick(dt) {
-      if (quality !== 'high' || maxPR <= 1 || ctx.paused) { this.acc = 0; this.n = 0; return; }
+      if ((quality !== 'high' && !PHONE) || maxPR <= MIN_PR || ctx.paused) { this.acc = 0; this.n = 0; return; }
       this.acc += dt; this.n++; this.block = Math.max(0, this.block - dt);
       if (this.acc < 2) return;
       const ms = this.acc / this.n * 1000; this.acc = 0; this.n = 0;
-      if (ms > 20 && this.pr > 1) { this.pr = Math.max(1, this.pr - 0.25); this.calm = 0; this.block = 30; applyPixelRatio(this.pr); }
+      if (ms > (PHONE ? 24 : 20) && this.pr > MIN_PR) { this.pr = Math.max(MIN_PR, this.pr - 0.25); this.calm = 0; this.block = 30; applyPixelRatio(this.pr); }
       else if (ms < 17.5 && this.pr < maxPR && this.block <= 0) { if ((this.calm += 2) >= 10) { this.pr = Math.min(maxPR, this.pr + 0.25); this.calm = 0; applyPixelRatio(this.pr); } }
       else this.calm = 0;
     },

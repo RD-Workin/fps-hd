@@ -21,6 +21,8 @@ LT viser · A sauter · B s'accroupir · X recharger · Y poser/désamorcer · L
 Menus : quatre pages (Jouer, Classes, Carrière, Réglages) et leurs sous-menus, à la souris, aux flèches + Entrée ou à la manette (A choisir, B retour). Voir [docs/decisions/menu.md](docs/decisions/menu.md). Aide à la visée et vibrations réglables.
 Camouflages : 15 par arme, à gagner avec des défis propres à chacune (éliminations, tirs à la tête, séries sans mourir, éliminations enchaînées), puis l'or, le diamant et Nova. Ils se choisissent dans Classes, sur la page de l'arme. Voir [docs/decisions/camos.md](docs/decisions/camos.md).
 
+Téléphone et tablette : même adresse, à l'horizontale. Pouce gauche se déplacer (pousser loin = sprint), pouce droit viser, boutons à l'écran ; séries, grenades, armes, carte et score se touchent directement. Voir [docs/decisions/mobile.md](docs/decisions/mobile.md).
+
 Mode spectateur : le bouton « Regarder les bots jouer », sous JOUER, lance la partie choisie sans vous, dans tous les modes et sur toutes les cartes. K : vue cinématique, qui choisit seule les plans sur les actions importantes · clic gauche / droit : bot suivant / précédent · V : de ses yeux ou de l'extérieur ·
 F : caméra libre (ZQSD, Espace / C, Maj, molette) · L : liste des bots · P : figer · X : accélérer · G : masquer l'analyse. Voir [docs/decisions/spectator.md](docs/decisions/spectator.md).
 
