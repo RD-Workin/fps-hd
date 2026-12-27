@@ -1,6 +1,6 @@
 // Moving background of the home menu: a picture in two layers (the place, and the soldiers cut out in front of it) that slowly
 // zooms and follows the mouse, plus dust, rain or fog drawn above it for the weather chosen. Pictures: scripts/menu/shots.cjs
-//   <name>.jpg   the whole picture          <name>-front.webp   its soldiers alone (optional: the layer stays empty without it)
+//   <name>-back.jpg   the place without its soldiers     <name>-front.webp   the soldiers alone
 const PULL = [10, 26]; // px each layer moves for the mouse at the edge of the screen
 const FX = { clear: [46, 'dust'], random: [46, 'dust'], rain: [150, 'rain'], storm: [230, 'rain'], fog: [18, 'dust'] };
 
@@ -15,7 +15,7 @@ export function createBackdrop(box, asset) {
     box.dataset.wx = kind; box.classList.toggle('night', night);
     if (want === name) return; want = name;
     const next = front === lays[0] ? lays[1] : lays[0], [a, b] = next.children;
-    a.src = asset(name + '.jpg'); b.hidden = true; b.src = asset(name + '-front.webp');
+    a.src = asset(name + '-back.jpg'); b.hidden = true; b.src = asset(name + '-front.webp');
     const cut = b.decode().then(() => true, () => false);
     a.decode().then(async () => { const has = await cut; if (want !== name) return; b.hidden = !has; next.classList.add('on'); front?.classList.remove('on'); front = next; }, () => { /* the live view of the map stays visible */ });
   }

@@ -1,31 +1,35 @@
-// Menu pictures of the game modes: node scripts/menu/shots.cjs [ids...]   (vite dev server on :5199, about 15 s per picture)
-// Poses soldiers in the real map, high quality, 1920x1080 -> public/assets/ui/modes/<id>.jpg
+// Menu pictures: node scripts/menu/shots.cjs <map> [ids...]   map: port | ruines | ville (vite dev server on :5199, or GAME_URL=…; about 15 s per picture)
+// Poses soldiers in the real map, high quality -> public/assets/ui/modes/<id>.jpg and maps/<id>.jpg (1280x720, for the lists).
+// layers: also the two pictures of the moving background (hud/backdrop.js), 1920x1080: <id>-back.jpg, the place with the shadows of
+// the soldiers but not them, and <id>-front.webp, the soldiers cut out.
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 // cam / look: [x, height above the floor, z]. bots: position, at = point aimed at, run = speed, ph = animation frame, w = weapon id
 const SCENES = [
-  {id: 'sd', fov: 38, cam: [-52.6, 1.25, -21], look: [-56.2, 1.4, -8], bots: [{team: 'ATK', x: -53.9, z: -16.9, at: [-52, -23], crouch: 1}, {team: 'ATK', x: -55.6, z: -15.4, at: [-53.5, -22]}, {team: 'ATK', x: -52.9, z: -14.4, at: [-58, -19], run: 4, ph: 7}]},
-  {id: 'comp', fov: 38, cam: [8.2, 1.2, 25.6], look: [8.2, 1.45, 0], bots: [{team: 'DEF', x: 7.0, z: 20.6, at: [7.0, 27]}, {team: 'DEF', x: 8.3, z: 21.0, at: [8.6, 27], ready: 0}, {team: 'DEF', x: 9.5, z: 20.5, at: [9.8, 27], ready: 0}, {team: 'DEF', x: 6.2, z: 18.6, at: [4, 27]}, {team: 'DEF', x: 10.5, z: 19.0, at: [12, 27]}]},
-  {id: 'tdm', fov: 40, cam: [-28.5, 1.25, 48.2], look: [20, 2.6, 41], bots: [{team: 'ATK', x: -24.7, z: 47.3, at: [-10, 44], run: 4, ph: 5}, {team: 'ATK', x: -23.4, z: 48.6, at: [-6, 45], crouch: 1}, {team: 'DEF', x: -14, z: 44.8, at: [-24, 47]}, {team: 'DEF', x: -12.4, z: 46.6, at: [-24, 47], crouch: 1}, {team: 'ATK', x: -21, z: 45.8, at: [-10, 44]}]},
-  {id: 'dom', fov: 42, cam: [9.5, 1.3, -11.5], look: [0.5, 1.5, 0], zone: 'C', bots: [{team: 'ATK', x: 4.6, z: -6.6, at: [12, -14], crouch: 1}, {team: 'ATK', x: 9.6, z: -4.4, at: [16, -14]}, {team: 'ATK', x: 6.6, z: -3.4, at: [16, -10]}, {team: 'ATK', x: 4.6, z: -0.6, at: [-6, -12], run: 4, ph: 5}]},
-  {id: 'ctf', fov: 40, cam: [1.4, 1.1, -38.2], look: [-1.6, 2.1, -56], bots: [{team: 'DEF', x: -2.2, z: -43, at: [4, -34], crouch: 1}, {team: 'DEF', x: 1.2, z: -43.4, at: [2, -34]}, {team: 'DEF', x: -3.6, z: -45.6, at: [-8, -36]}], flags: [[-20, -52], [-0.6, -44]]},
-  {id: 'ffa', fov: 36, cam: [-46.5, 1.35, -6], look: [-56.2, 1.7, -13], bots: [{team: 'DEF', x: -49.6, z: -8.25, at: [-46.3, -5.7]}, {team: 'ATK', x: -55, z: -17, at: [-60, -8]}, {team: 'DEF', x: -59, z: -10.5, at: [-55, -17], run: 4}]},
-  {id: 'gun', fov: 36, cam: [-28.5, 1.15, 48.2], look: [-20, 1.35, 46.6], bots: [{team: 'DEF', w: 'p9', x: -24.6, z: 48.9, at: [-28, 49.6]}, {team: 'ATK', w: 'brisant', x: -24.2, z: 47.3, at: [-28.5, 47.6]}, {team: 'DEF', w: 'kr7', x: -23.4, z: 45.9, at: [-28, 45.6]}, {team: 'ATK', w: 'enclume', x: -21.4, z: 48.4, at: [-28, 50]}, {team: 'DEF', w: 'sniper', x: -20.6, z: 46.2, at: [-28, 46.4]}]},
-  {id: 'inf', fov: 40, cam: [-28.5, 1.2, 48.2], look: [-18, 1.45, 46.2], bots: [{team: 'ATK', w: 'kr7', x: -25.2, z: 48.6, at: [-14, 46]}, {team: 'DEF', w: 'knife', x: -21.6, z: 46.6, at: [-28, 47.6], run: 6, ph: 4}, {team: 'DEF', w: 'knife', x: -19.6, z: 45.1, at: [-28, 47], run: 6, ph: 9}, {team: 'DEF', w: 'knife', x: -18.2, z: 47.5, at: [-28, 48], run: 6, ph: 13}, {team: 'DEF', w: 'knife', x: -15.6, z: 46, at: [-28, 47.6], run: 6, ph: 1}, {team: 'DEF', w: 'knife', x: -13.4, z: 47.6, at: [-28, 48], run: 6, ph: 6}]},
-  {id: 'zombie', fov: 42, cam: [-28.5, 1.35, 47], look: [20, 1.9, 43], bots: [{team: 'ATK', x: -24.6, z: 46.9, at: [-10, 46]}, {team: 'ATK', x: -23.6, z: 48.6, at: [-10, 46], crouch: 1}, {team: 'ATK', x: -22.4, z: 45.2, at: [-10, 45]}], weather: 'fog', dusk: 1, zombies: [[-20.4, 47.6], [-19.2, 44.6], [-18.2, 46.6], [-16.6, 48.7], [-16.2, 45.6], [-14.5, 44.9], [-13.6, 47.4], [-12.5, 46], [-11.5, 48.8], [-11, 43.6], [-10, 45.2], [-9.4, 47.4], [-8, 44], [-7.2, 46.4], [-6, 48.6], [-5.4, 45], [-4, 47], [-3, 43.6], [-2, 45.8], [0, 47.6], [2, 45]]},
+  {id: 'port', dir: 'maps', map: 'port', layers: 1, fov: 40, cam: [-28.5, 1.2, 47.6], look: [20, 2.8, 33], bots: [{team: 'ATK', x: -24.6, z: 47.6, at: [-10, 44], crouch: 1}, {team: 'ATK', x: -23.4, z: 46.1, at: [-10, 43]}, {team: 'ATK', x: -20.4, z: 47.4, at: [-4, 45], run: 4, ph: 5}]},
+  {id: 'ruines', dir: 'maps', map: 'ruines', layers: 1, fov: 50, cam: [5.5, 1.2, 15.5], look: [-6.4, 3.9, 3], bots: [{team: 'ATK', x: 3.6, z: 11.2, at: [-6, 8], crouch: 1}, {team: 'ATK', x: 1.4, z: 10.4, at: [-6, 6]}, {team: 'ATK', x: -1.4, z: 9.2, at: [-10, 6], run: 4}]},
+  {id: 'ville', dir: 'maps', map: 'ville', layers: 1, fov: 40, cam: [-22, 1.2, 9], look: [-52, 3.2, 7], bots: [{team: 'DEF', x: -25.6, z: 7.5, at: [-30, 14], crouch: 1}, {team: 'DEF', x: -27, z: 8, at: [-36, 12]}, {team: 'DEF', x: -30.2, z: 8.8, at: [-40, 9], run: 4, ph: 6}]},
+  {id: 'tdm', map: 'ville', fov: 40, cam: [-22, 1.2, 27], look: [-50, 2.8, 25.4], bots: [{team: 'ATK', x: -26.2, z: 27.3, at: [-40, 24]}, {team: 'ATK', x: -26, z: 26, at: [-40, 25], crouch: 1}, {team: 'DEF', x: -31.6, z: 26.9, at: [-24, 26.6], crouch: 1}, {team: 'DEF', x: -34, z: 25.8, at: [-24, 26]}]},
+  {id: 'dom', map: 'ville', fov: 42, cam: [-14, 1.2, 5], look: [2, 3.6, -1.5], zone: 'B', bots: [{team: 'ATK', x: -9.6, z: 3.4, at: [-14, -2], crouch: 1}, {team: 'ATK', x: -7.4, z: 1.6, at: [-14, 8]}, {team: 'ATK', x: -6.6, z: -1.6, at: [4, -8], run: 4, ph: 5}]},
+  {id: 'sd', map: 'port', fov: 38, cam: [-52.6, 1.25, -21], look: [-56.2, 1.4, -8], bots: [{team: 'ATK', x: -53.9, z: -16.9, at: [-52, -23], crouch: 1}, {team: 'ATK', x: -55.6, z: -15.4, at: [-53.5, -22]}, {team: 'ATK', x: -52.9, z: -14.4, at: [-58, -19], run: 4, ph: 7}]},
+  {id: 'ctf', map: 'port', layers: 1, fov: 40, cam: [1.4, 1.1, -38.2], look: [-6.4, 2.1, -56], bots: [{team: 'DEF', x: -2.2, z: -43, at: [4, -34], crouch: 1}, {team: 'DEF', x: 1.2, z: -43.4, at: [2, -34]}, {team: 'DEF', x: -3.6, z: -45.6, at: [-8, -36]}], flags: [[-20, -52], [-0.6, -44]]},
+  {id: 'ffa', map: 'ruines', fov: 44, cam: [-24, 1.2, 4.4], look: [-10, 2.6, 4], bots: [{team: 'DEF', x: -20, z: 4.4, at: [-24, 3.6]}, {team: 'ATK', x: -17.4, z: 2.6, at: [-20, 4]}, {team: 'DEF', x: -16.4, z: 5.4, at: [-24, 4]}]},
+  {id: 'gun', map: 'ville', fov: 38, cam: [3.2, 1.15, -27], look: [1.8, 1.8, -10], bots: [{team: 'DEF', w: 'p9', x: 3.6, z: -22.8, at: [3.6, -28]}, {team: 'ATK', w: 'brisant', x: 2.3, z: -22.6, at: [2.8, -28]}, {team: 'DEF', w: 'kr7', x: 1.1, z: -22, at: [2, -28]}, {team: 'ATK', w: 'enclume', x: 4.6, z: -21.4, at: [4.4, -28]}, {team: 'DEF', w: 'sniper', x: 0, z: -20.8, at: [1.6, -28]}]},
+  {id: 'inf', map: 'ruines', fov: 42, cam: [-27, 1.2, -21.6], look: [-10, 1.8, -22.4], weather: 'fog', bots: [{team: 'ATK', w: 'kr7', x: -23.4, z: -21.4, at: [-12, -22.6]}, ...[[-21, -22.9, 4], [-19.6, -21.9, 9], [-18, -23.4, 13], [-17, -22.2, 1], [-15.4, -23, 6], [-14.4, -21.6, 11]].map(([x, z, ph]) => ({team: 'DEF', w: 'knife', x, z, at: [-27, -21.8], run: 6, ph}))]},
+  {id: 'zombie', map: 'port', layers: 1, fov: 42, cam: [-28.5, 1.35, 47], look: [20, 1.9, 38], bots: [{team: 'ATK', x: -24.6, z: 46.9, at: [-10, 46]}, {team: 'ATK', x: -23.6, z: 48.6, at: [-10, 46], crouch: 1}, {team: 'ATK', x: -22.4, z: 45.2, at: [-10, 45]}], weather: 'fog', dusk: 1, zombies: [[-20.4, 47.6], [-19.2, 44.6], [-18.2, 46.6], [-16.6, 48.7], [-16.2, 45.6], [-14.5, 44.9], [-13.6, 47.4], [-12.5, 46], [-11.5, 48.8], [-11, 43.6], [-10, 45.2], [-9.4, 47.4], [-8, 44], [-7.2, 46.4], [-6, 48.6], [-5.4, 45], [-4, 47], [-3, 43.6], [-2, 45.8], [0, 47.6], [2, 45]]},
 ];
 (async () => {
-  const out = path.join(__dirname, '../../public/assets/ui/modes'), only = process.argv.slice(2); fs.mkdirSync(out, { recursive: true });
+  const out = path.join(__dirname, '../../public/assets/ui'), [map = 'port', ...only] = process.argv.slice(2);
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const p = await b.newPage({ viewport: { width: 1920, height: 1080 } }); p.on('pageerror', e => console.log('error', e.message));
-  await p.addInitScript(() => localStorage.setItem('nova.hud', JSON.stringify({ quality: 'high', mode: 'sd' })));
-  await p.goto('http://localhost:5199/'); await p.waitForFunction(() => window.__ctx && !window.__ctx.loading, null, { timeout: 600000 });
+  await p.addInitScript(() => { localStorage.setItem('nova.hud', JSON.stringify({ quality: 'high', mode: 'sd' })); localStorage.setItem('nova.profiles', JSON.stringify({ last: 't', list: [{ id: 't', name: 'T' }] })); });
+  await p.goto(`${process.env.GAME_URL || 'http://localhost:5199/'}?carte=${map}`); await p.waitForFunction(() => window.__ctx && !window.__ctx.loading, null, { timeout: 600000 });
   await p.evaluate(async () => {
     const c = __ctx; c.game.setTeamSizes(9, 10); c.game.start(); c.loading = true; // stops the game loop: frames are drawn by hand
     window.__pool = { ATK: c.bots.list.filter(x => x.team === 'ATK'), DEF: c.bots.list.filter(x => x.team === 'DEF') };
     window.__horde = (await import('/src/zombies/index.js')).createHorde(c); await __horde.ready; Object.defineProperty(c.game, 'mode', { configurable: true, get: () => window.__mode }); window.__flags = (await import('/src/game/flagModel.js')).createFlagVisuals(c); window.__zones = (await import('/src/game/zoneModel.js')).createZoneVisuals(c);
   });
-  for (const s of SCENES.filter(x => !only.length || only.includes(x.id))) {
-    const url = await p.evaluate(s => {
+  for (const s of SCENES.filter(x => x.map === map && (!only.length || only.includes(x.id)))) {
+    const pics = await p.evaluate(async s => {
       const c = __ctx, T = c.THREE; window.__mode = s.id; const W = 1920, H = 1080, fl = (x, z) => c.world.nav?.floorAt?.(x, z) ?? 0, V = (x, z) => new T.Vector3(x, fl(x, z), z);
       c.renderer.setPixelRatio(1); c.renderer.setSize(W, H); c.camera.aspect = W / H; c.camera.fov = s.fov; c.camera.updateProjectionMatrix(); c.world.resize?.(W, H);
       if (c.world.weather?.kind !== (s.weather || 'clear')) c.world.setWeather(s.weather || 'clear');
@@ -46,13 +50,29 @@ const SCENES = [
         for (const z of __horde.pool) if (z.active) for (let i = 0; i < 25; i++) __horde.look().pose(z, 1 / 30, true, 10); // into their stride
         c.scene.updateMatrixWorld(); for (let i = 0; i < 6; i++) __horde.update(1 / 60, [{ alive: true, position: new T.Vector3(-28, 0, 47), height: 1.8 }]);
       }
-      for (let i = 0; i < 3; i++) c.world.update(1 / 30); for (let i = 0; i < 2; i++) c.world.render(1 / 60);
-      const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
-      if (s.dusk) g.filter = 'saturate(.45) contrast(1.25)'; g.drawImage(c.renderer.domElement, 0, 0); g.filter = 'none';
-      if (s.dusk) { g.globalCompositeOperation = 'multiply'; g.fillStyle = 'rgb(92, 118, 112)'; g.fillRect(0, 0, W, H); }
-      return cv.toDataURL('image/jpeg', 0.8);
+      const canvas = (w, h) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; return [cv, cv.getContext('2d')]; };
+      const draw = () => { for (let i = 0; i < 2; i++) c.world.render(1 / 60); };
+      const grab = (w, h) => { const [cv, g] = canvas(w, h); if (s.dusk) g.filter = 'saturate(.45) contrast(1.25)'; g.imageSmoothingQuality = 'high'; g.drawImage(c.renderer.domElement, 0, 0, w, h); g.filter = 'none';
+        if (s.dusk) { g.globalCompositeOperation = 'multiply'; g.fillStyle = 'rgb(92, 118, 112)'; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over'; } return [cv, g]; };
+      for (let i = 0; i < 3; i++) c.world.update(1 / 30); draw();
+      const out = { '.jpg': grab(1280, 720)[0].toDataURL('image/jpeg', 0.8) };
+      if (!s.layers) return out;
+      const [front, fg] = grab(W, H), who = new Set(), hide = o => o?.traverse?.(m => { if (m.isMesh) who.add(m); });
+      for (const x of c.bots.list) hide(x.model.root); // the infected stay in the back layer: their shader has its own skinning
+      if (!who.size) throw new Error('no soldier found for the front layer');
+      const mats = new Set([...who].flatMap(m => m.material)); // invisible but still casting their shadow
+      for (const m of mats) { m.colorWrite = false; m.depthWrite = false; } draw(); out['-back.jpg'] = grab(W, H)[0].toDataURL('image/jpeg', 0.8); for (const m of mats) { m.colorWrite = true; m.depthWrite = true; }
+      // silhouette: soldiers white, everything else black, drawn twice as large
+      const white = new T.MeshBasicMaterial({ color: 0xffffff, fog: false, toneMapped: false, side: 2 }), black = new T.MeshBasicMaterial({ color: 0, fog: false, toneMapped: false, side: 2 }), was = [], bg = c.scene.background, fog = c.scene.fog;
+      c.scene.traverse(o => { if (o.isMesh) { was.push([o, o.material, o.visible]); const m = [o.material].flat()[0]; if (!who.has(o) && (m.transparent || m.alphaTest || o.name === 'zombies')) o.visible = false; else o.material = who.has(o) ? white : black; } else if (o.isSprite || o.isPoints || o.isLine) { was.push([o, null, o.visible]); o.visible = false; } });
+      c.scene.background = null; c.scene.fog = null; c.renderer.setSize(W * 2, H * 2); c.renderer.setRenderTarget(null); c.renderer.setClearColor(0, 1); c.renderer.clear(); c.renderer.render(c.scene, c.camera);
+      const [, mg] = canvas(W, H); mg.imageSmoothingQuality = 'high'; mg.drawImage(c.renderer.domElement, 0, 0, W, H);
+      for (const [o, m, v] of was) { if (m) o.material = m; o.visible = v; } c.scene.background = bg; c.scene.fog = fog; c.renderer.setSize(W, H);
+      const A = mg.getImageData(0, 0, W, H).data, F = fg.getImageData(0, 0, W, H); for (let i = 0; i < A.length; i += 4) F.data[i + 3] = A[i]; fg.putImageData(F, 0, 0);
+      out['-front.webp'] = front.toDataURL('image/webp', 0.82);
+      return out;
     }, s);
-    const buf = Buffer.from(url.split(',')[1], 'base64'); fs.writeFileSync(path.join(out, s.id + '.jpg'), buf); console.log(s.id, Math.round(buf.length / 1024) + ' KB');
+    for (const [ext, url] of Object.entries(pics)) { const f = path.join(out, s.dir || 'modes', s.id + ext), buf = Buffer.from(url.split(',')[1], 'base64'); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, buf); console.log(path.basename(f), Math.round(buf.length / 1024) + ' KB'); }
   }
   await b.close();
 })();

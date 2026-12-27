@@ -68,7 +68,8 @@ body.nv-menuopen .nv-game, body.nv-menuopen > .nv-scope, body.nv-menuopen > div:
 
 /* home: what will be played, JOUER, then one line per thing that can be changed */
 .nv-home { grid-template-rows: minmax(0, 1fr); overflow: hidden auto; }
-.nv-lobby, .nv-menu.main .nv-lobby { display: flex; flex-direction: column; align-self: end; width: min(470px, 100%); padding-bottom: clamp(4px, 3vh, 40px); }
+.nv-lobby, .nv-pause, .nv-end { display: none; }
+.nv-menu.main .nv-lobby { display: flex; flex-direction: column; align-self: end; width: min(470px, 100%); padding-bottom: clamp(4px, 3vh, 40px); }
 .nv-menu .nv-lm { font-size: clamp(48px, 5.4vw, 92px); line-height: .92; max-width: 11em; width: max-content; max-width: min(74vw, 11em); text-shadow: 0 2px 24px rgba(0, 0, 0, .45); }
 .nv-menu .nv-lp { margin: 10px 0 22px; font-size: 22px; font-weight: 500; text-shadow: 0 1px 8px rgba(0, 0, 0, .7); }
 .nv-menu .nv-play { position: relative; overflow: hidden; display: block; width: 100%; padding: 15px 22px 18px; background: var(--sel); color: var(--ink); font-size: 42px; font-weight: 800; line-height: 1; transition: background-color .15s, padding .25s cubic-bezier(.2, .8, .2, 1); }

@@ -44,7 +44,8 @@ const MAP_TEXT = {
   ruines: ['Petite carte', 'Des rues barricadées autour d’une tour d’horloge. Ça se joue vite et de près, jusqu’à 10 contre 10.'],
   ville: ['Carte moyenne', 'Un centre-ville au coucher du soleil, trois passerelles et une voie rapide où l’on passe dessous. Jusqu’à 20 contre 20.'],
 };
-export const modeName = id => MODES.find(m => m.id === id)?.name || '';
+const GONE = { comp: 'Compétitif' }; // removed modes, still in the results of the profiles
+export const modeName = id => MODES.find(m => m.id === id)?.name || GONE[id] || '';
 const fmt = n => Number(n || 0).toLocaleString('fr-FR');
 
 const seg = (set, opts, cls = '') => `<div class="nv-seg ${cls}" data-set="${set}">${opts.map(([v, l]) => `<button data-v="${v}">${l}</button>`).join('')}</div>`;
