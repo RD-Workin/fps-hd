@@ -16,6 +16,7 @@ const vm = (c, f, p, curl) => hold([c[0] * K + GRIP_TOP.x, c[1] * K + GRIP_TOP.y
 const GRIP = vm([0.017, -0.036, 0.021], [0.1, -0.12, -1], [-1, 0.05, -0.3], 'trigger');
 const STOCK = vm([0.02, -0.014, 0.015], [0.05, -0.5, -0.86], [-0.9, 0.35, -0.25], 'trigger'); // straight stock (SR-8)
 const FIST = vm([0.018, -0.052, 0.018], [0.02, -0.1, -1], [-1, 0.02, -0.22], [50, 62, 30, 54, 66, 30, 56, 68, 32, 60, 68, 32, 30, 34, 26]); // around the handle of the knife
+const FIST_L = vm([-0.018, -0.052, 0.018], [-0.02, -0.1, -1], [1, 0.02, -0.22], [50, 62, 30, 54, 66, 30, 56, 68, 32, 60, 68, 32, 30, 34, 26]); // the same, left hand (quickknife.js)
 const AWAY = hold([-0.35, -0.62, 0.2], [0.4, 0.3, -0.86], [0.8, -0.5, 0.1], 'relax'); // left hand out of view
 const SUPPORT = vm([-0.034, -0.046, -0.012], [0.42, -0.25, -0.87], [0.95, 0.12, 0.2], 'support');
 const FORE = hold([-0.007, 0.027, 0.01], [0.5, 0.12, -0.86], [0.35, 0.93, 0.05], 'hold'); // from the palm point (hdskin.js: under the handguard)
@@ -114,6 +115,12 @@ export function createArms(ctx, parent, { world = false } = {}) {
       HL.c.z += st.pump || 0;
       this.solve(HL, HR, _m, _pq);
     },
+    /** quick knife, after pose(): the left hand between the weapon (k 0) and the handle of the blade (k 1). blade: child of the camera */
+    stab(kit, root, gun, blade, k) {
+      _m.multiplyMatrices(root.matrix, gun.matrix); _m.decompose(_v, _pq, _s); copyHold(HL, kit.left); inFrame(HL, _m, _pq);
+      blade.updateMatrix(); copyHold(T, FIST_L); inFrame(T, blade.matrix, blade.quaternion);
+      this.solve(blendHold(HL, T, k), null, ID, I);
+    },
     /** both hands at given holds (null: that arm is hidden below the view) */
     solve(left, right, m, q) {
       const mw = _mw.copy(group.matrixWorld); group.matrixWorld.identity(); setTop(group);
@@ -123,6 +130,7 @@ export function createArms(ctx, parent, { world = false } = {}) {
   };
   return api;
 }
+const ID = new THREE.Matrix4(), inFrame = (h, m, q) => { h.c.applyMatrix4(m); h.f.applyQuaternion(q); h.p.applyQuaternion(q); };
 const _pq = new THREE.Quaternion(), _mw = new THREE.Matrix4(), Z = new THREE.Vector3(0, 0, 1), _pouch = new THREE.Quaternion().setFromEuler(POUCH_ROT);
 
 // the kit's procedural hands (gloves and sleeves), hidden once the real arms are in

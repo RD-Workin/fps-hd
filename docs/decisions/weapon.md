@@ -86,3 +86,10 @@
   Course 5,6 m/s, sprint 7,1 (7 s d'endurance, arme baissée `sprintK`, ni tir ni visée), saut accepté 0,1 s après un bord et 0,13 s avant le sol.
 - Recul : tirer la souris contre le recul consomme d'abord le recul ; la vue ne plonge plus sous la cible en fin de rafale.
 - Clic mémorisé 0,16 s ; rechargement automatique si on garde la détente sur un chargeur vide ; dispersion circulaire, plus dense au centre.
+## Couteau rapide (quickknife.js, tous les modes)
+- Demandé par Romain (27 déc. 2026) : frapper au corps à corps sans ranger son arme. Touche `<` (`IntlBackslash`, modifiable), aussi la touche
+  au-dessus de Tab (certains navigateurs Mac échangent les deux codes), boutons latéraux de la souris, R3 à la manette (maintenu : équipement létal).
+- Main gauche au couteau, arme écartée à droite. Même portée et mêmes dégâts que le couteau de l'Infecté (`MELEE`) : un coup tue, un par seconde (`QUICK`).
+  Annule un rechargement, bloque tir, visée et grenade 0,5 s. Couteau déjà en main (Infecté) : la touche donne le coup normal.
+- Zombies : pris dans `horde.nearest`, ils ne sont pas dans `ctx.actors`. Course aux armes : une victime au couteau compte pour un niveau.
+- Les bots ne s'en servent pas. Action de la partie : le coup est rejoué arme en main (hud/fpview.js). Test : `scripts/weapons/knifetest.cjs`.

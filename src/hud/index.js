@@ -44,8 +44,8 @@ function arcPath() {
 
 // menu COMMANDES: keys that cannot be changed, and the groups of the ones that can (canonical codes of core/keybinds.js,
 // anything not listed goes to the last group)
-const FIXED_KEYS = [['Clic gauche', 'Tirer'], ['Clic droit', 'Viser · grenade en main : lancer court'], ['1 / 2 / molette', 'Arme principale / pistolet'], ['M', 'Couper le son'], ['Échap', 'Pause']];
-const KEY_GROUPS = [['Déplacement', ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ShiftLeft', 'KeyZ', 'KeyC', 'Space']], ['Combat', ['KeyR', 'KeyE', 'KeyV', 'KeyG', 'KeyT', 'KeyX', 'KeyH']], ['Équipement et affichage', []]];
+const FIXED_KEYS = [['Clic gauche', 'Tirer'], ['Clic droit', 'Viser · grenade en main : lancer court'], ['1 / 2 / molette', 'Arme principale / pistolet'], ['Bouton latéral souris', 'Coup de couteau'], ['M', 'Couper le son'], ['Échap', 'Pause']];
+const KEY_GROUPS = [['Déplacement', ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ShiftLeft', 'KeyZ', 'KeyC', 'Space']], ['Combat', ['KeyR', 'KeyE', 'IntlBackslash', 'KeyV', 'KeyG', 'KeyT', 'KeyX', 'KeyH']], ['Équipement et affichage', []]];
 const XH_COLORS = { white: '#ffffff', green: '#4dff7c', cyan: '#4fe3ff', yellow: '#ffe14d', pink: '#ff5cc8' };
 
 function markup() {

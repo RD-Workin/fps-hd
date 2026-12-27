@@ -46,7 +46,7 @@ const set = (label, control, hint = '') => `<label>${label}${hint ? `<small>${hi
 
 const PAD_KEYS = [
   ['Stick G', 'Se déplacer (incliner peu = marcher)'], ['Stick D', 'Regarder'], ['RT', 'Tirer'], ['LT', 'Viser'], ['A', 'Sauter'], ['B', 'S\'accroupir'],
-  ['X', 'Recharger'], ['Y', 'Poser / désamorcer (maintenir)'], ['LB / RB', 'Équipement tactique (maintenir)'], ['R3', 'Équipement létal (maintenir) · boutique (Compétitif)'], ['← / →', 'Arme principale / pistolet'],
+  ['X', 'Recharger'], ['Y', 'Poser / désamorcer (maintenir)'], ['LB / RB', 'Équipement tactique (maintenir)'], ['R3', 'Coup de couteau · maintenir : équipement létal · boutique (Compétitif)'], ['← / →', 'Arme principale / pistolet'],
   ['↑', 'Dézoomer la carte'], ['↓', 'Récompense de série prête · sinon, ou maintenu : lampe (nuit)'], ['Vue', 'Scores'], ['L3', 'En courant : sprint · arrêté : lâcher l\'arme · mort : avance rapide'], ['Menu', 'Pause'],
 ];
 
