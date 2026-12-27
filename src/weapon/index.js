@@ -1,6 +1,6 @@
 // Weapon module — see docs/decisions/weapon.md. Logic (fire/reload/spread/recoil) + spring-driven viewmodel animation.
 import * as THREE from 'three';
-import { buildViewmodel, VM_PROJ } from './viewmodel.js';
+import { buildViewmodel, VM_PROJ, setLens } from './viewmodel.js';
 import { buildSniper } from './sniper.js';
 import { createScope } from './scope.js';
 import { createFlashlight } from './flashlight.js';
@@ -10,6 +10,8 @@ import { buildModel } from './models/index.js';
 import { hdWeapons, skinViewmodel, aimFit, ANCHOR } from './hdskin.js';
 import { setCamo } from './camoskin.js';
 import { ARSENAL } from './arsenal.js';
+import { withAttach, quietDamage } from './attachments.js';
+import { dress } from './attachparts.js';
 import { foes } from '../core/teams.js';
 import { createArms, armHolds, hideKitHands, pouchTurn } from './arms.js';
 
@@ -178,7 +180,7 @@ export function createWeapon(ctx) {
     root.add(vm.rifle); vm.rifle.visible = false;
     vm.rifle.add(vm.magFresh); vm.magFresh.visible = false;
     return {
-      def, vm, FEEL: { ...FEEL, ...def.feel }, MAG_REST: vm.mag.position.clone(), PALM: new THREE.Vector3(...def.palm), 
+      def, base: def, att: null, fit: null, vm, FEEL: { ...FEEL, ...def.feel }, MAG_REST: vm.mag.position.clone(), PALM: new THREE.Vector3(...def.palm), 
       BASE: new THREE.Vector3(...def.base), BROT: new THREE.Vector3(...def.brot),
       ADS: def.ads ? new THREE.Vector3(...def.ads) : new THREE.Vector3(0, -(vm.sightY || 0), def.adsZ ?? -0.15),
       BOLT_REST: vm.bolt ? vm.bolt.position.clone() : null, CHARGER_REST: vm.charger ? vm.charger.position.z : 0,
@@ -186,6 +188,14 @@ export function createWeapon(ctx) {
       // reload path (hand offsets from its rest, vm.rifle space): mag grab point, pull direction and distances
       MH: new THREE.Vector3(...def.magHand), PULL: new THREE.Vector3(0, -1, 0), PULL_D: 0.1, INSERT_D: 0.06, hdMag: false,
     };
+  };
+  // attachments of the class on a kit: its numbers, then (once the HD model is in) its parts, sight picture and left hand
+  const dressKit = (k, att) => {
+    k.att = att; k.def = withAttach(k.base, att); k.FEEL = { ...FEEL, ...k.def.feel };
+    if (!k.fit) return;
+    const { aim } = dress(k.vm, k.base.id, k.def.att, k.fit);
+    k.ADS.set(...(aim?.ads ?? k.aim0.ads)); k.ADSR = aim?.pitch ?? k.aim0.pitch;
+    k.holds = armHolds(k.def.id, k.def, k.PALM, k.fit);
   };
   // HD fit -> aim, hand and reload points of a kit
   const fitKit = (k, f) => {
@@ -215,7 +225,7 @@ export function createWeapon(ctx) {
   // drive the aim (sight line on the view axis), the left hand's rest / pivot and the reload path (HD magazine).
   const skin = (id, k) => { hdWeapons.then(L => {
     k.vm.mag.position.copy(k.MAG_REST); k.vm.mag.rotation.copy(k.MAG_ROT); // the HD magazine is fitted on the rest pose, even mid-reload
-    const f = skinViewmodel(k.vm, id, L); if (f) fitKit(k, f); paintKit(k); }); return k; };
+    const f = skinViewmodel(k.vm, id, L); if (!f) return; fitKit(k, f); k.fit = f; k.aim0 = { ads: k.ADS.toArray(), pitch: k.ADSR }; dressKit(k, k.att); paintKit(k); }); return k; };
   // camouflage chosen for each weapon (career/camos.js), in every mode
   const paintKit = k => setCamo(k.vm, ctx.career?.camoOf(k.def.id));
   for (const n of ['career:profile', 'career:camos']) events.on(n, () => { for (const id in kits) paintKit(kits[id]); });
@@ -273,6 +283,8 @@ export function createWeapon(ctx) {
     get comp() { return ctx.game?.mode === 'comp'; },
     // weapons carried: bought kit in Compétitif, else the two weapons of the chosen class (loadout.js)
     carried: { primary: 'rifle', secondary: 'p9' },
+    // attachments of the class of this life: they stay with its primary weapon, not with one of the same kind found elsewhere
+    mine: null, attOf(id) { return !this.comp && this.mine?.id === id ? this.mine.attach : null; },
     get slots() { return this.comp ? player.kit : this.carried; },
     get loadout() { return loadout; },
     // competitive: movement speed of the weapon in hand (rifle = 1)
@@ -283,7 +295,8 @@ export function createWeapon(ctx) {
     // keep = take the ammo stored for that weapon (slot switch) instead of a full load
     equip(id, switched = false, keep = false) {
       const k = kitFor(id);
-      K.vm.rifle.visible = false; K = k; vm = k.vm; vm.rifle.visible = true; paintKit(k);
+      K.vm.rifle.visible = false; K = k; vm = k.vm; vm.rifle.visible = true;
+      vm.mag.position.copy(k.MAG_REST); vm.mag.rotation.copy(k.MAG_ROT); dressKit(k, this.attOf(k.base.id)); paintKit(k);
       const d = k.def; this.current = d.id; this.name = d.name; this.magSize = d.magSize;
       const st = keep ? this.ammo[d.id] : null;
       this.mag = st ? st.mag : d.magSize; this.reserve = st ? st.reserve : d.reserve; this.reloading = false; this.reloadProgress = 0; this.bloom = 0; this.shotIndex = 0;
@@ -294,12 +307,12 @@ export function createWeapon(ctx) {
       events.emit('weapon:equip', { id: d.id, name: d.name, switched });
     },
     // Course aux armes (game/gungame.js): this weapon and nothing else
-    arm(id, switched = true) { this.ammo = {}; this.carried = { primary: id, secondary: null }; this.equip(id, switched); },
+    arm(id, switched = true) { this.ammo = {}; this.mine = null; this.carried = { primary: id, secondary: null }; this.equip(id, switched); },
     prepare(id) { kitFor(id); },
     resetForRound() {
       const only = ctx.game?.weaponFor?.(player); if (only) { this.arm(only, false); return; }
       if (this.comp) { const kit = player.kit; this.ammo = {}; this.equip(kit?.primary || kit?.secondary || 'p9'); return; }
-      this.ammo = {}; const c = loadout.begin(); this.carried = { primary: c.primary, secondary: c.secondary };
+      this.ammo = {}; const c = loadout.begin(); this.carried = { primary: c.primary, secondary: c.secondary }; this.mine = { id: c.primary, attach: c.attach };
       this.equip(this.carried.primary);
     },
     // competitive shop: a new weapon goes in hand with a full load (the one it replaces is gone)
@@ -326,7 +339,7 @@ export function createWeapon(ctx) {
     // supply crate (game/supply.js): every weapon carried full, spare ammo at its maximum
     resupply() {
       const s = this.slots;
-      for (const id of [s?.primary, s?.secondary]) if (id && id !== this.current && WEAPONS[id]) this.ammo[id] = { mag: WEAPONS[id].magSize, reserve: WEAPONS[id].maxReserve };
+      for (const id of [s?.primary, s?.secondary]) if (id && id !== this.current && WEAPONS[id]) this.ammo[id] = { mag: withAttach(WEAPONS[id], this.attOf(id)).magSize, reserve: WEAPONS[id].maxReserve };
       if (!this.reloading) this.mag = Math.max(this.mag, K.def.magSize);
       this.reserve = K.def.maxReserve;
     },
@@ -378,7 +391,8 @@ export function createWeapon(ctx) {
     },
     fire() {
       const def = K.def, sniper = !!def.bolt, pump = !!def.pump, heavy = sniper || pump, S = def.spread || LEGACY_SPREAD;
-      this.mag--; this.shotIndex++; player.lastShotTime = ctx.time;
+      this.mag--; this.shotIndex++;
+      if (def.quiet) player.quietShotTime = ctx.time; else player.lastShotTime = ctx.time; // silencer: heard close by only (bots/bot.js)
       this.bloom = Math.min(S.maxBloom ?? 0.045, this.bloom + (def.scope ? 0 : S.bloom ?? 0.006));
       camera.getWorldPosition(_o);
       const pellets = def.pellets || 1, hits = new Map();
@@ -392,7 +406,7 @@ export function createWeapon(ctx) {
         const wh = ctx.physics.raycast(_o, _d, 400), bh = ctx.bots?.raycast?.(_o, _d, 400);
         if (bh && (!wh || bh.distance < wh.distance)) {
           let h = hits.get(bh.actor); if (!h) hits.set(bh.actor, h = { dmg: 0, head: false, point: bh.point.clone(), part: bh.part, dir: _d.clone() });
-          h.dmg += bulletDamage(def, bh); h.head ||= !!bh.headshot;
+          h.dmg += bulletDamage(def, bh) * (def.quiet ? quietDamage(bh.distance) : 1); h.head ||= !!bh.headshot;
           if (n === 0) firstEnd = bh.point.clone();
         } else if (wh) {
           if (n < 4) ctx.effects?.impact?.(wh.point, wh.normal, wh.collider.material);
@@ -412,27 +426,28 @@ export function createWeapon(ctx) {
         events.emit('weapon:hit', { actor, headshot: h.head, killed, point: h.point, weapon: def.id });
       }
       _d.copy(player.getForward(_d));
+      const rk = def.recoilK ?? 1;
       if (def.id === 'sniper') player.addRecoil(0.05 + Math.random() * 0.012, (Math.random() - 0.5) * 0.014);
       else if (def.recoil) {
         const R = def.recoil, i = this.shotIndex, k = def.auto ? 1 : 1 + Math.min(this.bloom * 6, 0.5);
         const pitch = (R.pitch + (R.climb || 0) * Math.min(i, 10)) * k;
         const yaw = (i < 4 ? (Math.random() - 0.5) * R.yaw : Math.sin(i * 0.45) * R.yaw * 1.4 + (Math.random() - 0.5) * R.yaw * 0.6);
-        player.addRecoil(pitch * (1 - 0.25 * this.adsK), yaw * (1 - 0.35 * this.adsK));
+        player.addRecoil(rk * pitch * (1 - 0.25 * this.adsK), rk * yaw * (1 - 0.35 * this.adsK));
       } else {
         const i = this.shotIndex; const pitch = 0.011 + (i < 10 ? 0.004 : 0), yaw = (i < 12 ? 0.002 : Math.sin(i * 0.45) * 0.006) + (Math.random() - 0.5) * 0.003;
-        player.addRecoil(pitch * (1 - 0.25 * this.adsK), yaw * (1 - 0.35 * this.adsK));
+        player.addRecoil(rk * pitch * (1 - 0.25 * this.adsK), rk * yaw * (1 - 0.35 * this.adsK));
       }
-      events.emit('weapon:fire', { origin: _o.clone(), dir: _d.clone(), weapon: def.id, sound: def.sound });
+      events.emit('weapon:fire', { origin: _o.clone(), dir: _d.clone(), weapon: def.id, sound: def.sound, quiet: !!def.quiet, att: def.att });
       // viewmodel kick: back + up, random roll/yaw (rifle: stronger on the first shots; sniper: one big shove)
       const f = heavy ? 2.4 * K.FEEL.kick : def.id === 'm50' ? 1.9 : def.cat === 'pistol' ? 1.4 : this.shotIndex < 3 ? 1.25 : 1;
       pos.impulse((Math.random() - 0.5) * 0.12, 0.18 * f, 0.95 * f);
       rot.impulse(1.6 * f + Math.random() * 0.4, (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 1.6 * (sniper ? 0.4 : 1));
       chargerKick = 1; fireHeat = Math.min(1, fireHeat + (sniper ? 0.55 : 0.06));
       // muzzle flash: randomized star + side cones + light
-      flashT = 0.045; flashF = 1; vm.flash.visible = !this.scoped; vm.flash.rotation.z = Math.random() * 6.28;
+      flashT = 0.045; flashF = 1; vm.flash.visible = !this.scoped && !def.quiet; vm.flash.rotation.z = Math.random() * 6.28;
       const fs = 1.3 + Math.random() * 0.6; vm.flash.scale.set(fs, fs, 1 + Math.random() * 0.9);
       vm.star.visible = Math.random() > 0.15;
-      ctx.effects?.muzzleFlash?.(_mz, _d, { player: true });
+      if (!def.quiet) ctx.effects?.muzzleFlash?.(_mz, _d, { player: true });
       ctx.effects?.shake?.(heavy ? 0.45 : 0.12, heavy ? 0.14 : 0.06);
       if (heavy) { boltT = pump ? -0.1 : -0.14; boltEjected = false; this.cycling = true; } // bolt / pump worked after the recoil settles
       else ejectCasing();
@@ -462,14 +477,14 @@ export function createWeapon(ctx) {
       this.adsK += ((this.aiming ? 1 : 0) - this.adsK) * (1 - Math.exp(-dt * (K.FEEL.ads || (sniper ? 12 : 16))));
       if (this.adsK < 0.001) this.adsK = 0;
       scopeK = sniper ? smooth(0.55, 0.95, this.adsK) : 0;
-      this.scoped = scopeK > 0.9;
+      this.scoped = scopeK > 0.9; vm.aimed?.(this.adsK > 0.8); setLens(vm.aimed ? smooth(0.7, 0.95, this.adsK) : 0);
       scope.setK(scopeK);
       const hip = ctx.fovHip || FOV_HIP; // menu Réglages « Champ de vision »
       let fov = hip + (def.adsFov - hip) * (sniper ? Math.min(1, this.adsK / 0.6) : this.adsK);
       if (sniper) fov += ((def.scopeFov ?? SCOPE_FOV) - fov) * scopeK;
       fov += 4 * sprintK * (1 - this.adsK);
       if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
-      this.sensScale = sniper ? (1 - 0.3 * Math.min(1, this.adsK / 0.6)) * (1 - scopeK) + 0.24 * scopeK : 1 - 0.3 * this.adsK;
+      this.sensScale = sniper ? (1 - 0.3 * Math.min(1, this.adsK / 0.6)) * (1 - scopeK) + 0.24 * scopeK : 1 - (1 - (def.adsSens ?? 0.7)) * this.adsK;
       this.sensScale *= 1 + ((ctx.adsSens ?? 1) - 1) * this.adsK; // menu Réglages « Sensibilité en visée »
       const air = player.onGround ? 0 : 1;
       if (sniper) this.spread = this.scoped ? (S.scoped + moving * S.scopedMove + air * S.scopedAir) * (inp.crouch ? 0.6 : 1) : (S.base + moving * S.move + air * S.air);
@@ -659,9 +674,10 @@ export function createWeapon(ctx) {
   const loadout = createLoadout(ctx, WEAPONS, w, () => {
     const c = loadout.current; kitFor(c.primary); kitFor(c.secondary); // built now, not at the respawn
     if (!loadout.on || !ctx.game?.started || ctx.game.phase !== 'freeze' || !player.alive) return; // next round / respawn
-    const was = w.carried; loadout.begin(); w.carried = { primary: c.primary, secondary: c.secondary }; ctx.grenades?.restock(player);
-    if (c.primary !== was.primary) w.ammo[c.primary] = null; if (c.secondary !== was.secondary) w.ammo[c.secondary] = null;
-    if (c.primary !== was.primary || w.current !== c.primary) w.equip(c.primary, true);
+    const was = w.carried; loadout.begin(); w.carried = { primary: c.primary, secondary: c.secondary }; const had = w.mine; w.mine = { id: c.primary, attach: c.attach }; ctx.grenades?.restock(player);
+    const fresh = c.primary !== was.primary || JSON.stringify(had?.attach) !== JSON.stringify(c.attach);
+    if (fresh) w.ammo[c.primary] = null; if (c.secondary !== was.secondary) w.ammo[c.secondary] = null;
+    if (fresh || w.current !== c.primary) w.equip(c.primary, true);
   });
   for (const id of [loadout.primary, loadout.current.secondary, 'p9', 'g45']) kitFor(id); // drawn from the first round: prepared behind the loading screen
   w.equip(loadout.primary);

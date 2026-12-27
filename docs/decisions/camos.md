@@ -20,10 +20,9 @@ Demande de Romain (27 déc. 2026) : « des camouflages sur les armes qu'on pourr
   `camoP`), donc pas d'UV à prévoir et le motif suit d'une pièce à l'autre.
 - Le relief, l'usure et les ombres de la texture d'origine restent lisibles (écart à sa moyenne locale). Un matériau cloné par couple
   (matériau, camouflage) : une arme sans camouflage ne change pas.
+- Accessoires (attachparts.js) : seules les coques sont peintes (`SHELL` : anod, tan, green, matte). Peindre après `dress()`, jamais avant.
 - Restent nus : chargeur, lunette, verres, bandages (`BARE`, noms de pièces et de matériaux).
 - Visibles à la 1re personne, sur l'arme tombée au sol, sur son soldat dans les killcams et par ses yeux dans l'action de la partie.
 - La page a son propre petit moteur 3D, créé à sa première ouverture et dessiné seulement quand elle est affichée.
 ## Tests
 `node scripts/menu/camotest.cjs [dossier]` : défis, or, diamant, Nova, sauvegarde, page, peinture en jeu, une image par arme.
-## À faire
-- Peindre aussi les accessoires (PR 121).

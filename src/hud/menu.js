@@ -187,6 +187,7 @@ export function menuMarkup() {
         <div class="nv-set" data-pane="snd">
           ${set('Volume général', `<div class="nv-range"><input type="range" data-set="vol" min="0" max="100" step="1"><output></output><button class="nv-mute" data-sfx title="Couper le son (M)" aria-label="Couper le son">${ICONS.speaker}</button></div>`)}
           ${set('Musique', range('music', 0, 100, 1))}
+          ${set('Voix', range('voice', 0, 100, 1), 'Annonceur et soldats, en anglais')}
         </div>
       </div>
     </section>

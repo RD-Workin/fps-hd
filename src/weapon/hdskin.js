@@ -14,9 +14,10 @@ const BASE = (import.meta.env?.BASE_URL ?? '/') + 'assets/weapons/';
 // (scripts/gfx/sniper_hd): textured models with their moving parts as named meshes (NAMED below). A weapon whose file fails to
 // load keeps its procedural kit.
 const loadGlb = f => new Promise((res, rej) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(BASE + f, res, track(f), rej));
-let lib = null;
+let lib = null, sights = null; // sights: scene of optics.glb (attachments, scripts/gfx/optics), null = weapons keep their own sights
 export const hdWeapons = (typeof location !== 'undefined' && /[?&]hd=0\b/.test(location.search)) ? Promise.resolve(null)
-  : Promise.all([loadGlb('weapons.glb'), ...['arsenal.glb', 'sniper.glb'].map(f => loadGlb(f).catch(e => { console.warn('[weapon]', f, 'unavailable', e); return null; }))]).then(([g, ...named]) => {
+  : Promise.all([loadGlb('weapons.glb'), ...['arsenal.glb', 'sniper.glb', 'optics.glb'].map(f => loadGlb(f).catch(e => { console.warn('[weapon]', f, 'unavailable', e); return null; }))]).then(([g, ...named]) => {
+    sights = named.pop()?.scene || null;
     const L = {};
     fixHeightMaps(g.scene);
     g.scene.updateMatrixWorld(true);
@@ -35,7 +36,7 @@ export const hdWeapons = (typeof location !== 'undefined' && /[?&]hd=0\b/.test(l
     }
     return lib = L;
   }).catch(e => { console.warn('[weapon] HD models unavailable', e); return null; });
-export const hdLib = () => lib;
+export const hdLib = () => lib, opticsLib = () => sights;
 // The M50 Magnum's source model ships HEIGHT maps (grey, ~127) in the normal-map slot of its slide, frame and grip. Read
 // as a normal map, grey 127 decodes to a ~zero vector: normalize(0) is NaN on real GPUs (Metal / D3D; the software
 // renderer returns 0), the NaN pixels on the gun go through the bloom blur and black out a large area of the screen
@@ -231,7 +232,7 @@ function wearHD(m) {
   m.customProgramCacheKey = () => 'vmhd' + (wood ? 'w' : '');
   return m;
 }
-const vmMat = src => { if (!vmMats.has(src)) { const m = /^(sr8|tx)_/.test(src.name) ? patchViewmodel(src.clone()) : wearHD(patchViewmodel(src.clone())); /* textures with their own wear */ m.envMapIntensity = 1.1; vmMats.set(src, m); } return vmMats.get(src); };
+export const vmMat = src => { if (!vmMats.has(src)) { const m = /^(sr8|tx)_/.test(src.name) ? patchViewmodel(src.clone()) : wearHD(patchViewmodel(src.clone())); /* textures with their own wear */ m.envMapIntensity = 1.1; vmMats.set(src, m); } return vmMats.get(src); };
 
 // swap the first-person body of a kit. Returns null, or the fitted points (vm.rifle space) used by index.js:
 // { sightY, rear, front (sight line), palm (left-hand pad rest, null = keep the kit's), mag: { grab, top, bottom, h } | null }

@@ -24,7 +24,7 @@ Mode spectateur : le bouton « Regarder les bots jouer », sous JOUER, lance la 
 F : caméra libre (ZQSD, Espace / C, Maj, molette) · L : liste des bots · P : figer · X : accélérer · G : masquer l'analyse. Voir [docs/decisions/spectator.md](docs/decisions/spectator.md).
 
 Menu RÉGLAGES : qualité graphique (basse, moyenne, haute), résolution de rendu, champ de vision, compteur d'i/s, réticule (couleur, taille, point), viser et s'accroupir en maintenant ou en basculant, sensibilité en visée, sensibilité souris
-et manette, axe vertical inversé, volume et musique. Météo au choix dans la partie : dégagé, pluie, orage, brouillard ou aléatoire
+et manette, axe vertical inversé, volume, musique et voix. Météo au choix dans la partie : dégagé, pluie, orage, brouillard ou aléatoire
 (le brouillard et la pluie réduisent aussi la vue des bots). Jarres, pots et caisses le long des murs se brisent sous les balles.
 
 Carrière : un pseudo au premier lancement, puis un niveau (50), un grade et les statistiques de combat de ce profil, page Carrière du menu. Trois défis par jour, 29 médailles à quatre paliers et un insigne qui s'embellit à chaque grade. Rien ne se débloque. Voir [docs/decisions/career.md](docs/decisions/career.md).
@@ -32,7 +32,7 @@ Jusqu'à 8 profils par navigateur, choisis au lancement. Rien ne se débloque, l
 
 Camouflages : 15 par arme, à gagner avec des défis propres à chacune (éliminations, tirs à la tête, séries sans mourir, éliminations enchaînées), puis l'or, le diamant et Nova. Ils se choisissent page Camouflages du menu. Voir [docs/decisions/camos.md](docs/decisions/camos.md).
 
-Classes : hors Compétitif, Course aux armes et Infecté, on joue avec l'une de ses cinq classes, à composer dans la page Classes : nom, arme principale, pistolet,
+Classes : hors Compétitif, Course aux armes et Infecté, on joue avec l'une de ses cinq classes, à composer dans la page Classes : nom, arme principale et ses accessoires (silencieux, viseur, poignée, grand chargeur, voir [docs/decisions/attachments.md](docs/decisions/attachments.md)), pistolet,
 un équipement létal (grenade, grenade collante, Claymore, couteau de lancer) et un tactique (fumigène, flash, détecteur, seringue, balise tactique). Elle se choisit avant la partie, pendant le compte à rebours
 ou en attendant de réapparaître (molette ou ← →). Voir [docs/decisions/classes.md](docs/decisions/classes.md). L'arme d'un mort reste au sol : la viser et appuyer sur E l'échange contre la sienne, jusqu'à la fin de la manche ou de la vie.
 
@@ -71,7 +71,7 @@ Contrat complet : [ARCHITECTURE.md](ARCHITECTURE.md). Chaque module expose `crea
 | Mode de jeu | `src/game/` | manches, bombe, scores, changement de camp |
 | HUD | `src/hud/` | menus, réticule, hitmarkers, minimap, killfeed |
 | Carrière | `src/career/` | profils, niveaux, défis, médailles, statistiques (`localStorage`) |
-| Son | `src/audio/` | synthèse Web Audio, mute (M) |
+| Son | `src/audio/` | synthèse Web Audio, voix de l'annonceur et des bots, mute (M) |
 
 ## Règles de collaboration (économie de tokens)
 - Chaque partie ne modifie que son dossier (+ `public/assets/<module>/`). Le socle passe par l'intégrateur.
