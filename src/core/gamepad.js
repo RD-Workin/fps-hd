@@ -8,6 +8,7 @@
 //   Menu pause. R3 tap = quick knife, held = lethal item. Light aim slow-down over an enemy (« Aide à la visée », off in the settings).
 // Without pointer lock the game is paused: playing with the pad uses input.padLocked instead (input.requestLock() picks
 // it when the pad was used last). In menus the HUD reads gamepad.nav (edge-triggered directions / buttons).
+import { onEnemy } from './aimassist.js';
 const DEAD = 0.16;
 const BTN = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9, L3: 10, R3: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 // buttons that become keyboard keys while playing: [button, code, key]
@@ -60,7 +61,6 @@ export function createGamepad(ctx) {
   const dz = v => (Math.abs(v) < DEAD ? 0 : Math.sign(v) * (Math.abs(v) - DEAD) / (1 - DEAD));
   let padFire = false, padAim = false, sprint = false;
   const rep = { dir: '', t: 0 };
-  const _o = new ctx.THREE.Vector3(), _d = new ctx.THREE.Vector3();
 
   // rumble on own shots / damage / explosion
   ctx.events.on('weapon:fire', e => { if (pad.active && input.locked) pad.rumble(e?.weapon === 'sniper' ? 0.6 : 0.18, e?.weapon === 'sniper' ? 0.4 : 0.35, e?.weapon === 'sniper' ? 140 : 60); });
@@ -101,11 +101,7 @@ export function createGamepad(ctx) {
       }
       // look: response curve (fine aim near the centre), aim slow-down over an enemy
       let k = pad.sens * dt / Math.max(1e-5, input.sensitivity);
-      if (pad.aimAssist && (rx || ry) && ctx.player?.alive && ctx.bots?.raycast) {
-        ctx.camera.getWorldPosition(_o); ctx.camera.getWorldDirection(_d);
-        const h = ctx.bots.raycast(_o, _d, 80);
-        if (h?.actor && h.actor.alive && !(ctx.game?.isAlly ? ctx.game.isAlly(h.actor) : h.actor.team === ctx.player.team)) k *= 0.55;
-      }
+      if (pad.aimAssist && (rx || ry) && onEnemy(ctx)) k *= 0.55;
       const pdx = Math.sign(rx) * rx * rx * k, pdy = Math.sign(ry) * ry * ry * k * (input.invertY ? -1 : 1);
       input.mouseDX += pdx; input.mouseDY += pdy; input.padDX = pdx; input.padDY = pdy; // padDX/DY: cursor of the strike map (game/strike.js)
       // triggers

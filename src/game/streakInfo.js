@@ -5,7 +5,7 @@ const S = 'fill="currentColor" stroke="none"';
 export const REWARDS = [
   { id: 'drone', kills: 3, code: 'KeyQ', label: 'DRONE', name: 'Drone', text: 'Montre tous les ennemis sur la carte pendant 15 s, à vous et à votre équipe.', // A on AZERTY
     icon: svg('<path d="M9 10h6v4H9zM9 10 5.5 7M15 10l3.5-3M9 14l-3.5 3M15 14l3.5 3"/><path d="M2.5 7h6M15.5 7h6M2.5 17h6M15.5 17h6"/>') },
-  { id: 'rcxd', kills: 4, code: 'KeyJ', label: 'RC-XD', name: 'RC-XD', text: 'Voiture piégée que vous conduisez pendant 25 s. Clic gauche pour la faire exploser. Une balle suffit à la détruire.',
+  { id: 'rcxd', kills: 4, code: 'KeyJ', label: 'RC-XD', name: 'RC-XD', text: 'Voiture piégée que vous conduisez pendant 25 s. Tirez pour la faire exploser. Une balle suffit à la détruire.',
     icon: svg('<path d="M3 14l2.5-5h9l3 3.5H21V16H3z"/><circle cx="7" cy="17" r="2.4"/><circle cx="17" cy="17" r="2.4"/><path d="M6 9V3"/>') },
   { id: 'supply', kills: 5, code: 'KeyY', label: 'CAISSE', name: 'Caisse de ravitaillement', short: 'Caisse', text: 'Munitions et équipement au complet, et soin tant que vous restez à côté. Sert aussi à votre équipe.',
     icon: svg('<path d="M3 8h18v11H3zM3 8l2-3h14l2 3M12 10.5v6M9 13.5h6"/>') },

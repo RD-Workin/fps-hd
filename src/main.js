@@ -19,6 +19,7 @@ import { createBeacons } from './gear/beacon.js';
 import { preloadSoldiers } from './soldiers/index.js';
 import { chunkStatics } from './core/chunks.js';
 import { createGamepad } from './core/gamepad.js';
+import { createTouch } from './touch/index.js';
 import { preloadCamos } from './weapon/camoskin.js';
 import { weapon3p } from './soldiers/weapons3p.js';
 import { loading } from './core/loading.js';
@@ -72,6 +73,8 @@ ctx.grenades = createGrenades(ctx); // grenades and other items of the classes (
 ctx.audio = createAudio(ctx);     // Web Audio: weapon, steps, bomb, UI (mute: M)
 ctx.career = createCareer(ctx);   // profiles, XP and levels, combat statistics (after the game: reads its results)
 ctx.hud = createHud(ctx);         // DOM HUD, minimap, hitmarkers, menus
+
+ctx.touch = createTouch(ctx);     // phones and tablets: drives ctx.input, buttons over the HUD (last: it reads everybody)
 
 ctx.refreshActors = () => { ctx.actors = ctx.spectator.on ? [...ctx.bots.list] : [ctx.player, ...ctx.bots.list]; };
 ctx.refreshActors();
@@ -152,6 +155,7 @@ function frame() {
   const dt = Math.min(clock.getDelta(), 1 / 20);
   if (ctx.loading) return;
   ctx.gamepad.update(dt);
+  ctx.touch.update();
   // fast-forward (hud/fastforward.js): while the player is dead, holding X runs the simulation FF_STEPS times per frame
   // spectator: the match can be frozen while the camera moves
   const steps = !ctx.paused && ctx.fastForward?.active ? ctx.fastForward.steps : 1, still = ctx.spectator.on && ctx.spectator.frozen, simDt = still ? 0 : dt;

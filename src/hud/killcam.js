@@ -9,6 +9,7 @@
 // While it plays, ctx.replay is set: live bots do not pose their model, live shots make no effect or sound.
 // Final killcam (playBest, after the end banner): the best action of the match, by anybody on anybody. Every kill is scored
 // with the ones the same killer made just before; the best one so far is kept as a clip, a copy of the recorder's last seconds.
+import { TOUCH } from '../core/device.js';
 import { camoFor } from '../weapon/camoskin.js';
 import { ITEMS, ITEM_ICONS } from '../gear/items.js';
 import { ARSENAL } from '../weapon/arsenal.js';
@@ -60,7 +61,7 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
     <div class="mk foe"><b></b><em></em><i></i></div><div class="mk you"><b>VOUS</b><i></i></div><div class="mk nade"><b>GRENADE</b><i></i></div>
     <div class="cut"></div><div class="xh"></div><div class="tag"><i></i><span></span></div>
     <div class="info"><div class="k">ÉLIMINÉ PAR</div><div class="who"></div><div class="wpn"></div><div class="row"></div><div class="also"></div><div class="prog"><i></i></div></div>
-    <div class="skip"><kbd>ESPACE</kbd> / <kbd>CLIC</kbd> PASSER</div>`;
+    <div class="skip">${TOUCH ? 'TOUCHEZ POUR PASSER' : '<kbd>ESPACE</kbd> / <kbd>CLIC</kbd> PASSER'}</div>`;
   hudRoot.querySelector('.nv-game')?.appendChild(el);
   const $ = s => el.querySelector(s);
   const whoEl = $('.who'), rowEl = $('.row'), wpnEl = $('.wpn'), alsoEl = $('.also'), progEl = $('.prog i'), foeEl = $('.mk.foe'), youEl = $('.mk.you'), nadeEl = $('.mk.nade'), tagEl = $('.tag span'), cutEl = $('.cut'), kEl = $('.info .k');

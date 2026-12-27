@@ -42,6 +42,10 @@ PALE, GREEN, PURPLE, YELLOW, NECRO = [np.array(c, np.float32) for c in ((.54, .5
 FLESH, FLESH2, DEEP, BONE, FAT = [np.array(c, np.float32) for c in ((.43, .07, .05), (.62, .17, .12), (.10, .012, .012), (.80, .72, .54), (.70, .52, .30))]
 WET, DRY, DIRT = [np.array(c, np.float32) for c in ((.30, .012, .012), (.20, .035, .025), (.21, .165, .11))]
 
+# the drowned (T['sea']): waterlogged blue-grey skin, washed-out clothes, black blood, weed, barnacles, everything wet
+S_PALE, S_BLUE, S_LILAC, S_MOSS, S_NECRO = [np.array(c, np.float32) for c in ((.66, .74, .72), (.40, .54, .57), (.40, .41, .52), (.36, .46, .34), (.11, .14, .15))]
+WEED, WEED2, SHELL, SALT, TAR, TAR2 = [np.array(c, np.float32) for c in ((.035, .085, .03), (.13, .19, .045), (.56, .54, .46), (.55, .58, .56), (.035, .016, .018), (.12, .022, .022))]
+
 def paint(T, A, col, nor, spc, P, N, tid, G):
     """T: type settings, A: anatomy (points in metres), P / N: position / normal maps, G: dict of per-texel region maps
     (head, hand, arm, leg, eye, mouth, alpha). Returns colour, normal, orm (R = eye glow, G = roughness, B = cloth tint mask)."""
@@ -56,19 +60,23 @@ def paint(T, A, col, nor, spc, P, N, tid, G):
     bare = np.clip(np.maximum(g['head'], T['skin'](x, y, h, g)), 0, 1)
     sk = np.where(g['hand'] > .5, 1, sk) if not T.get('gloves') else sk
     m = np.zeros_like(det); m[idx] = sk * bare; sk = np.clip(cv2.GaussianBlur(m, (0, 0), 2.2) / np.maximum(cv2.GaussianBlur(k, (0, 0), 2.2), 1e-3), 0, 1)[idx]; sk = smooth(.35, .65, sk)
+    if T.get('blond'):  # fair hair has the colour of skin: told apart by its place on the head
+        ey = (A['eyeL'] + A['eyeR']) / 2; w_ = (z.fbm(p + 191, 60, 3) - .5) * .02
+        fair = np.maximum(smooth(.052, .060, h - ey[2] + w_ - .25 * np.maximum(np.abs(x) - .045, 0)), smooth(.095, .105, y - ey[1] + w_) * smooth(-.075, -.06, h - ey[2])) * g['head']; sk *= 1 - fair; c = mix(c, c * np.array([.42, .36, .30], np.float32), np.maximum(fair, g['alpha']))
     special = np.maximum(g['eye'], g['mouth']); sk *= 1 - special; hair = np.clip(g['head'] + g['alpha'], 0, 1) * (1 - sk) * (1 - special); cloth = (1 - sk) * (1 - hair) * (1 - special)
     gear = T['gear'](x, y, h, g) if T.get('gear') else 0 * x
     # ---- rotten skin
     a, b, e, f = z.fbm(p, 9, 4), z2.fbm(p + 5, 14, 4), z.fbm(p + 11, 32, 4), z2.fbm(p + 2, 6, 3)
-    skin = mix(PALE, GREEN, smooth(.38, .62, a)); skin = mix(skin, YELLOW, smooth(.52, .72, b) * .6); skin = mix(skin, PURPLE, smooth(.5, .7, f) * .6)
+    sea = T.get('sea', 0); pal = (S_PALE, S_BLUE, S_MOSS, S_LILAC, S_NECRO, TAR2, TAR) if sea else (PALE, GREEN, YELLOW, PURPLE, NECRO, WET, DRY); necro, wetc, dryc = pal[4:]
+    skin = mix(pal[0], pal[1], smooth(.38, .62, a)); skin = mix(skin, pal[2], smooth(.52, .72, b) * .6); skin = mix(skin, pal[3], smooth(.5, .7, f) * .6)
     wr = ridge(z.fbm(p * [1, 1, 1.7] + warp * .02 + 13, 48, 3), .07); fine = z2.fbm(p + 15, 130, 3)
     skin = skin * (.80 + .40 * fine)[..., None] * (1 - .22 * wr)[..., None]; hgt = (.0014 * (e - .5) + .0007 * (fine - .5) - .00045 * wr) * (1 - .75 * cloth)
     pw = p + warp * .03; v1 = ridge(z.fbm(pw, 17, 2), .035) * smooth(.42, .6, z2(p, 7)); v2 = ridge(z2.fbm(pw + 4, 34, 2), .04) * smooth(.45, .65, z(p + 1, 11))
     vein = np.clip(v1 + .6 * v2, 0, 1) * smooth(-.2, .5, g['head'] + g['hand'] + g['arm'] + .3); skin = mix(skin, np.array([.20, .16, .22], np.float32), vein * .62); hgt += .0007 * v1
     pore = z(p, 420) * .5 + z2(p, 900) * .5; skin = skin * (.9 + .2 * pore)[..., None]
     sore = smooth(.69, .76, z.fbm(p + 21, 26, 3)); skin = mix(skin, FLESH * .75, sore * .85); hgt -= .0012 * sore
-    nec = smooth(.63, .73, z2.fbm(p + 31, 12, 4)); skin = mix(skin, NECRO, nec * (.72 - .35 * g['head'])); hgt -= .0006 * nec
-    tips = smooth(.05, .13, g['tip']) if 'tip' in g else 0 * x; skin = mix(skin, NECRO * .9, tips * .8)
+    nec = smooth(.63, .73, z2.fbm(p + 31, 12, 4)); skin = mix(skin, necro, nec * (.72 - .35 * g['head'])); hgt -= .0006 * nec
+    tips = smooth(.05, .13, g['tip']) if 'tip' in g else 0 * x; skin = mix(skin, necro * .9, tips * .8)
     skin = skin * (.45 + .55 * ratio)[..., None]; rskin = .60 - .12 * a
     # ---- face: hollow eyes, dark lips
     face = g['head'] * smooth(.2, -.3, n[:, 1])
@@ -77,12 +85,15 @@ def paint(T, A, col, nor, spc, P, N, tid, G):
     skin = mix(skin, np.array([.26, .12, .13], np.float32), smooth(.045, .03, eye + (e - .5) * .02) * .45 * face)
     mo = A['mouth']; md = np.sqrt(((x - mo[0]) / .034) ** 2 + ((h - mo[2]) / T.get('gape', .021)) ** 2 + (np.maximum(y - mo[1] - .02, 0) / .03) ** 2)
     skin = mix(skin, np.array([.12, .03, .03], np.float32), smooth(1.35, .85, md + (e - .5) * .5) * .85 * face)
+    if sea: skin = mix(skin, np.array([.13, .17, .24], np.float32), v1 * .55 * (1 - face * .4))  # dark veins under the pale skin
     # ---- hair: matted, greyish, bald patches
     hc = (c * .55 + lum(c)[..., None] * .22) * (.75 + .5 * b)[..., None]; bald = smooth(.56, .64, z.fbm(p + 41, 16, 3)) * T.get('bald', .8) * (1 - g['alpha']); hc = mix(hc, skin * .8, bald); hgt -= .001 * bald
     # ---- outfit: washed out, dirty, torn
     cc = mix(lum(c)[..., None] * np.ones(3, np.float32), c, np.full_like(x, T.get('sat', .72))) * T.get('dark', .74)
     dirt = np.clip(smooth(.44, .72, z.fbm(p + 51, 7, 5)) * .75 + smooth(.62, .05, h) * .6 * (.4 + b) + smooth(.6, .7, z2.fbm(p + 61, 30, 3)) * .4, 0, .92) * T.get('dirt', 1)
     cc = mix(cc, DIRT * (.55 + .6 * ratio)[..., None], np.clip(dirt * .8, 0, 1)); cc *= (.88 + .24 * e)[..., None]
+    if sea:  # colours washed out by the sea, dark and soaked up to the shoulders, salt lines
+        cc = mix(cc, lum(cc)[..., None] * np.array([.80, 1.02, 1.05], np.float32), np.full_like(x, .5)); salt = ridge(z.fbm(p * [1, 1, 2.2] + 201, 5, 4), .035) * smooth(.45, .62, z2(p + 203, 8)); cc = mix(cc, SALT * .8, salt * .45)
     fr = z.fbm(p + 71, 55, 3) - .5  # frayed borders
     tear = np.full_like(x, -1.)
     slit = ridge(z2.fbm((p + warp * .02) * [1, 1, .45] + 8, 9, 2), .05) * smooth(.52, .62, z(p + 81, 6)); tear = np.maximum(tear, slit - .45 + fr * .5)
@@ -122,14 +133,27 @@ def paint(T, A, col, nor, spc, P, N, tid, G):
     rag = z.fbm(p + 143, 62, 4) - .5; B = np.maximum(B, smooth(.655, .69, z2.fbm(p + warp * .05 + 131, 12, 5) + .22 * rag) * T.get('splash', .8) * (1 - .75 * face))
     for q, fq, th in ((141, 95, .80), (147, 190, .79), (149, 330, .80)): B = np.maximum(B, smooth(th, th + .05, z(p + warp * .012 + q, fq) + .12 * rag) * smooth(.46, .6, z2(p + q, 7)) * .85)
     B = np.maximum(B, smooth(.42, .6, z.fbm(p + 151, 20, 4)) * smooth(.0, .5, g['hand']) * T.get('hands', .85)); B = np.clip(B, 0, 1) * (1 - special) * (1 - np.clip(rib + teeth, 0, 1) * .55 * op)
-    fresh = smooth(.4, .62, z2.fbm(p + 161, 10, 3)); thick = smooth(.3, .7, z.fbm(p + 181, 44, 4)); bc = mix(DRY, WET, fresh) * (.45 + .85 * thick)[..., None]; B = B * (.72 + .28 * thick)
+    fresh = smooth(.4, .62, z2.fbm(p + 161, 10, 3)); thick = smooth(.3, .7, z.fbm(p + 181, 44, 4)); bc = mix(dryc, wetc, fresh) * (.45 + .85 * thick)[..., None]; B = B * (.72 + .28 * thick)
     out = mix(out, bc * (.6 + .4 * np.clip(ratio, .5, 1.4))[..., None], B * .93); wet = B * fresh; rough = rough * (1 - B * .8) + B * .8 * (.62 - .36 * fresh); hgt += .0004 * wet
+    if sea:  # weed hanging from the shoulders, the head and the waist; barnacles; a film of water over everything
+        top = smooth(-.2, .7, n[:, 2]); strand = ridge(z(p * [1, 1, .05] + warp * .05 + 211, 42), .17) * smooth(.42, .58, z2(p * [1, 1, .16] + 213, 9)); clump = smooth(.56, .64, z.fbm(p + warp * .1 + 215, 10, 4) + .10 * top)
+        weed = np.clip(strand * smooth(.44, .56, z.fbm(p * [1, 1, .4] + 217, 6, 3)) + clump * smooth(.35, .6, z(p * [1, 1, .1] + 219, 120)), 0, 1) * T.get('weed', 1) * (1 - special) * (1 - .8 * face) * (1 - op * .7)
+        wc = mix(WEED, WEED2, z2.fbm(p * [1, 1, .2] + 221, 90, 2)) * (.6 + .8 * fine)[..., None]; out = mix(out, wc, weed * .95); rough = rough * (1 - weed) + .24 * weed; hgt += .0030 * weed
+        slime = smooth(.50, .68, z.fbm(p + 223, 5, 4)) * (1 - special) * (1 - .6 * face); out = mix(out, out * np.array([.55, .80, .50], np.float32), slime * .7)
+        q = p * 88; ci = np.floor(q); bd = np.full_like(x, 9.); rng = lambda c, k: np.modf(np.abs(np.sin(c @ np.array([12.9898, 78.233, 37.719]) + k * 4.13) * 43758.5453))[0]
+        for ox in (-1, 0, 1):
+            for oy in (-1, 0, 1):
+                for oz in (-1, 0, 1): cl = ci + [ox, oy, oz]; ce = cl + .2 + .6 * np.stack([rng(cl, 1), rng(cl, 2), rng(cl, 3)], -1); rr = .30 + .32 * rng(cl, 4); bd = np.minimum(bd, np.linalg.norm(q - ce, axis=1) / rr)
+        shell = smooth(1.05, .85, bd) * smooth(.61, .66, z2.fbm(p + 231, 9, 3) + .03 * T.get('shells', 1)) * (1 - special) * (1 - .7 * face); hollow = smooth(.45, .25, bd)
+        out = mix(out, mix(SHELL * (.65 + .5 * e)[..., None], np.array([.05, .05, .05], np.float32), hollow), shell); hgt += shell * (.0045 * smooth(1.05, .5, bd) - .004 * hollow); rough = rough * (1 - shell) + .75 * shell
+        rough = rough - (.24 * cloth + .12 * sk + .3 * hair) * (1 - shell) * (.6 + .6 * z.fbm(p * [1, 1, .3] + 233, 18, 3)); out = out * (1 - .16 * cloth)[..., None]
     # ---- eyes: bloodshot, milky, glowing iris; mouth: stained teeth
     eu = G['eu'][idx]; er = np.hypot(eu[:, 0], eu[:, 1]); an = np.arctan2(eu[:, 1], eu[:, 0])
     ev = ridge(z(np.stack([np.cos(an) * 6, np.sin(an) * 6, er * 1.2], -1) + 20, 1.3), .07); sc = mix(np.full((len(x), 3), (.62, .55, .38), np.float32), np.array([.45, .05, .04], np.float32), np.clip(ev * .8 + smooth(1.6, 3, er) * .7, 0, 1))
     ir = mix(np.full((len(x), 3), (.98, .93, .74), np.float32), np.array([.72, .50, .16], np.float32), smooth(.5, 1, er)); ir = mix(ir, np.array([.42, .30, .12], np.float32), smooth(.26, .16, er)); ec = mix(ir, sc, smooth(.95, 1.12, er))
+    if sea: ec = ec @ np.array([[.25, .35, .4], [.2, .9, .45], [.1, .1, .85]], np.float32)  # icy
     out = mix(out, ec, g['eye']); glow = g['eye'] * np.clip(smooth(1.25, .8, er) * (1 - .55 * smooth(.28, .18, er)) + .12, 0, 1); rough = rough * (1 - g['eye']) + .18 * g['eye']
-    tl = lum(c); tooth = smooth(.36, .55, tl); mc = mix(c * [.55, .32, .3], np.array([.74, .62, .36], np.float32) * (.35 + .8 * tl)[..., None], tooth); mc = mix(mc, WET * .8, smooth(.5, .62, z.fbm(p + 171, 90, 3)) * .8)
+    tl = lum(c); tooth = smooth(.36, .55, tl); mc = mix(c * [.55, .32, .3], np.array([.74, .62, .36], np.float32) * (.35 + .8 * tl)[..., None], tooth); mc = mix(mc, wetc * .8, smooth(.5, .62, z.fbm(p + 171, 90, 3)) * .8)
     out = mix(out, mc, g['mouth']); rough = rough * (1 - g['mouth']) + .3 * g['mouth']
     # ---- maps
     C = np.zeros((H, W, 3), np.float32); C[idx] = np.clip(out, .012, 1); O = np.zeros((H, W, 3), np.float32); O[..., 1] = .9

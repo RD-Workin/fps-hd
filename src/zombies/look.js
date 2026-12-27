@@ -2,13 +2,17 @@
 // motion-captured runs, limps and falls, plus procedural layers (hunched back, head on the prey, arms reaching out, claw swipes).
 // Up to 96 animated bodies in a handful of draw calls: every zombie's 20 bones are posed here on the CPU (no Object3D, no
 // AnimationMixer) into one row of a float texture, and each type x level of detail is one instanced mesh that skins from it.
-// Also loads the zombie bodies used by the soldiers' model for infected players (soldiers/index.js setSkin).
+// Also loads the zombie bodies used by the soldiers' model for infected players (soldiers/index.js infectedBody).
 // Interface (same as simple.js, used until the files are there): paint(z), hide(z), pose(z, dt, visible, distance), commit(), clear().
 import * as THREE from 'three';
 import { gltfLoader } from '../soldiers/index.js';
 import { handRig, poseFingers } from '../soldiers/hands.js';
 
-export const ZOMBIE_TYPES = ['worker', 'nurse', 'tee', 'woman', 'builder', 'shorts'];
+// two families, told apart at a glance: the infected players are fresh and bloody with yellow eyes, the horde is made of the
+// drowned (blue-grey skin, weed, barnacles) with icy eyes
+export const INFECTED = ['worker', 'nurse', 'tee', 'woman', 'builder', 'shorts'];
+export const DROWNED = ['captain', 'docker', 'fisher', 'dress', 'girl', 'swimmer'];
+const YELLOW = 'vec3(1.0, 0.62, 0.16)', ICE = 'vec3(0.04, 0.52, 1.0)';
 const LOD_DIST = [8, 22], SHADOW_DIST = 32, SHADOW_MAX = 28, MAX = 96; // m at the hip FOV
 const TAN_HIP = Math.tan(THREE.MathUtils.degToRad(75) / 2);
 const EYE_GLOW = 3.2;
@@ -22,16 +26,26 @@ const CYCLE = { stagger: 2.04, limp: 1.3, limprun: 2.3, sprint: 3.5 };
 const clean = n => THREE.PropertyBinding.sanitizeNodeName('DEF-' + n);
 
 // ---------------------------------------------------------------- loading (once, on demand)
-let promise = null, assets = null;
-/** resolves to { types: [{ name, gltf, material }], clips } or null if a file is missing */
+const TRIES = [0, 1000, 3000], pause = ms => new Promise(r => setTimeout(r, ms));
+async function load(renderer, f) { // a dropped connection must not cost the models: three tries
+  let err; for (const ms of TRIES) { if (ms) await pause(ms); try { return await gltfLoader(renderer).loadAsync('./assets/zombies/' + f + '.glb'); } catch (e) { err = e; } }
+  throw err;
+}
+async function loadTypes(renderer, names) { // the files that did arrive are enough, whatever their number
+  const got = await Promise.allSettled(names.map(n => load(renderer, n)));
+  const types = got.flatMap((r, i) => { if (!r.value) { console.warn('[zombies] missing model', names[i], r.reason); return []; } let material; r.value.scene.traverse(o => { if (o.isMesh) material ||= o.material; }); return [{ name: names[i], gltf: r.value, material }]; });
+  if (!types.length) throw new Error('no zombie model'); return types;
+}
+let infected = null, horde = null, assets = null;
+/** the infected players' bodies: resolves to { types: [{ name, gltf, material }] }, null if none could be loaded (asked again next time) */
 export function loadZombies(renderer) {
-  return (promise ||= (async () => {
-    const load = f => gltfLoader(renderer).loadAsync('./assets/zombies/' + f + '.glb');
-    const [clips, ...types] = await Promise.all([load('clips'), ...ZOMBIE_TYPES.map(load)]);
-    return (assets = { clips: bakeClips(clips), types: types.map((gltf, i) => { let material; gltf.scene.traverse(o => { if (o.isMesh) material ||= o.material; }); return { name: ZOMBIE_TYPES[i], gltf, material }; }) });
-  })().catch(e => { console.warn('[zombies] models unavailable, simple shapes instead', e); return null; }));
+  return (infected ||= loadTypes(renderer, INFECTED).then(types => (assets = { types })).catch(e => { infected = null; console.warn('[zombies] infected bodies unavailable', e); return null; }));
 }
 export const zombieAssets = () => assets;
+/** the horde: resolves to { types, clips }, null if it could not be loaded (asked again next time) */
+export function loadHorde(renderer) {
+  return (horde ||= Promise.all([load(renderer, 'clips'), loadTypes(renderer, DROWNED)]).then(([clips, types]) => ({ clips: bakeClips(clips), types })).catch(e => { horde = null; console.warn('[zombies] horde unavailable', e); return null; }));
+}
 
 // clips sampled at 30 Hz: local rotations of the kept bones (4 floats each) and the position of the hips
 function bakeClips(gltf) {
@@ -94,9 +108,9 @@ function prepareType({ gltf, material }) {
 
 // ---------------------------------------------------------------- materials
 /** eyes that glow (R of the ORM map) and per-instance outfit colour (B); `extra` GLSL is added to the emissive light */
-export function zombieFragment(src, { tint = false, glow = EYE_GLOW, extra = '' } = {}) {
+export function zombieFragment(src, { tint = false, glow = EYE_GLOW, eyes = YELLOW, extra = '' } = {}) {
   return src.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + (tint ? '\n diffuseColor.rgb *= mix(vec3(1.0), vTint, texelRoughness.b);' : ''))
-    .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(1.0, 0.62, 0.16) * (texelRoughness.r * texelRoughness.r * ${glow.toFixed(2)});\n ${extra}`);
+    .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n totalEmissiveRadiance += ${eyes} * (texelRoughness.r * texelRoughness.r * ${glow.toFixed(2)});\n ${extra}`);
 }
 /** the glTF material: ORM is not a metalness map here */
 export function zombieMaterial(m) { const o = m.clone(); o.metalness = 0; o.metalnessMap = null; o.roughness = 1; o.envMapIntensity = 0.75; o.side = THREE.FrontSide; o.transparent = false; o.depthWrite = true; o.alphaTest = 0.45; o.alphaToCoverage = false; return o; }
@@ -130,7 +144,7 @@ export function createLook(ctx, A) {
     mat.onBeforeCompile = sh => {
       sh.uniforms.uBones = uBones;
       sh.vertexShader = SKIN_HEAD + 'attribute vec3 aTint; varying vec3 vTint; mat4 zM;\n' + sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n vTint = aTint; zM = zSkin(); objectNormal = mat3(zM) * objectNormal;').replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed = (zM * vec4(transformed, 1.0)).xyz;');
-      sh.fragmentShader = 'varying vec3 vTint;\n' + zombieFragment(sh.fragmentShader, { tint: true });
+      sh.fragmentShader = 'varying vec3 vTint;\n' + zombieFragment(sh.fragmentShader, { tint: true, eyes: ICE });
     };
     mat.customProgramCacheKey = () => 'zombieHorde';
     t.mesh = t.lods.map(g => { const m = new THREE.Mesh(instanced(g), mat); m.name = 'zombies'; m.frustumCulled = false; m.receiveShadow = true; m.castShadow = false; m.matrixAutoUpdate = false; group.add(m); meshes.push(m); return m; });
@@ -209,6 +223,9 @@ export function createLook(ctx, A) {
       const lean = (0.30 + 0.16 * (z.style - 0.5) + 0.10 * ease(3, 8, v) - 0.34 * up + 0.42 * hit + 0.35 * climb - 0.75 * z.hurt) * alive, twist = ((z.hand ? 1 : -1) * (0.45 * up - 0.55 * hit) + 0.12 * e1 + 0.35 * z.hurt * Math.sin(z.seed * 31)) * alive, sway = (0.09 * Math.sin(ph) + 0.07 * e2 + z.tilt * 0.3) * alive;
       const both = z.style < 0.42, reach = clamp(Math.max(both ? 0.92 : z.style < 0.75 ? 0.15 : 0, z.near), 0, 1) * alive;
       fk(t, ti, b => {
+        if (isDead && (b === 7 || b === 8 || b === 11 || b === 12)) { // lying: elbows and wrists stay above the ground
+          const j = (b + 1) * 3, v = rot(W, b * 4, t.rest[j], t.rest[j + 1], t.rest[j + 2]), dx = v[0], dy = v[1], dz = v[2], low = 0.065 - P[b * 3 + 1]; if (dy < low) aim(t, b, dx, low, dz, 1);
+        }
         if (b >= 1 && b <= 3) turn(b, lean * b / 6, twist * b / 6, sway * b / 6);
         else if (b === 4) turn(b, -lean * 0.42, -twist * 0.45, z.tilt * 0.5 * alive);
         else if (b === 5) turn(b, (-lean * 0.50 + 0.10 * e2 - 0.25 * hit) * alive, (-twist * 0.45 + 0.18 * e1) * alive, (z.tilt * 0.9 + 0.08 * e2) * alive);

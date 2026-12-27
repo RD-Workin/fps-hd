@@ -22,6 +22,7 @@ import { createFastForward } from './fastforward.js';
 import { foes } from '../core/teams.js';
 import { createCareerUi } from './career.js';
 import { createMenu, menuMarkup, modeName, MODES } from './menu.js';
+import { PHONE } from '../core/device.js';
 import { LS_HUD as LS_KEY, MAP, FORCED, mapFor, reloadMap, currentId } from '../world/maps/index.js';
 
 const WX_LABEL = { rain: 'PLUIE', storm: 'ORAGE', fog: 'BROUILLARD' };
@@ -140,7 +141,7 @@ export function createHud(ctx) {
   const op = (el, v) => { v = Math.round(v * 100) / 100; if (memo(el, 'op', v)) el.style.opacity = v; };
 
   // ---------------------------------------------------------------- state
-  const settings = { obj: 'auto', night: 'day', skill: 'normal', mode: 'sd', map: 'port', small: { allies: 5, enemies: 6, fbots: 11 }, polar: { allies: 9, enemies: 10, fbots: 15 }, zallies: 3, zprog: 'both', ccaps: 3, cmin: 10, cstep: 0, clives: 0, fbots: 11, fscore: 2000, infMin: 5, tscore: 5000, dscore: 500, escN: 6, escBack: 12, rtime: 0, btime: 0, allies: 9, enemies: 10, side: 'ATK', quality: 'high', weather: 'clear', rscale: 100, fov: 75, invY: 0, padSens: 3.2, assist: 1, vib: 1, adsSens: 100, aimT: 0, crouchT: 0, xhColor: 'white', xhLen: 9, xhThick: 2, xhDot: 1, xhDyn: 1, sens: +((input?.sensitivity ?? 0.0022) * 1000).toFixed(1), ...load() };
+  const settings = { obj: 'auto', night: 'day', skill: 'normal', mode: 'sd', map: 'port', small: { allies: 5, enemies: 6, fbots: 11 }, polar: { allies: 9, enemies: 10, fbots: 15 }, zallies: 3, zprog: 'both', ccaps: 3, cmin: 10, cstep: 0, clives: 0, fbots: 11, fscore: 2000, infMin: 5, tscore: 5000, dscore: 500, escN: 6, escBack: 12, rtime: 0, btime: 0, allies: 9, enemies: 10, side: 'ATK', quality: 'high', weather: 'clear', rscale: 100, fov: 75, invY: 0, padSens: 3.2, assist: 1, vib: 1, adsSens: 100, aimT: 0, crouchT: 0, xhColor: 'white', xhLen: 9, xhThick: 2, xhDot: 1, xhDyn: 1, sens: +((input?.sensitivity ?? 0.0022) * 1000).toFixed(1), ...(PHONE ? { quality: 'low', allies: 4, enemies: 5, fbots: 9 } : {}), ...load() };
   if (!MODES.some(m => m.id === settings.mode)) settings.mode = 'sd'; // the last mode played has been removed since (Compétitif)
   delete settings.cformat;
   // Map: sd, tdm, dom, ffa and gun can be played on the other maps, which keep their own team sizes (settings.small, settings.polar)
@@ -198,6 +199,9 @@ export function createHud(ctx) {
     E.lampK.textContent = keyL('KeyF');
     ev.emit('keys:changed');
   }
+  // how a message of the game names a key: on a touch screen, the button that does the same
+  const FINGER = { KeyV: 'Équipement létal', KeyG: 'Tactique' };
+  const hintL = c => (input?.touchLocked && FINGER[c]) || keyL(c);
   if (input?.binds) input.binds.onChange = renderKeys;
   E.binds.addEventListener('click', e => {
     const b = e.target.closest('button.nv-bind'); if (!b) return;
@@ -639,12 +643,12 @@ export function createHud(ctx) {
   });
   // ---------------------------------------------------------------- infecté
   ev.on('inf:first', ({ actor, count = 1 } = {}) => {
-    if (actor?.isPlayer) banner('alert', 'PREMIER INFECTÉ', 'VOUS ÊTES INFECTÉ', `Vous gardez votre arme jusqu'à votre première victime, ensuite le couteau · <b>${esc(keyL('KeyV'))}</b> : lancer un couteau`, 3.8, true);
+    if (actor?.isPlayer) banner('alert', 'PREMIER INFECTÉ', 'VOUS ÊTES INFECTÉ', `Vous gardez votre arme jusqu'à votre première victime, ensuite le couteau · <b>${esc(hintL('KeyV'))}</b> : lancer un couteau`, 3.8, true);
     else if (!watching()) banner('alert', count > 1 ? 'PREMIERS INFECTÉS' : 'PREMIER INFECTÉ', count > 1 ? `${count} INFECTÉS` : esc(actor?.name || '').toUpperCase(), `Survivez <b>${settings.infMin} min</b>`, 2.8, true);
   });
   ev.on('inf:bonus', ({ points } = {}) => { if (!watching()) showPoints(points, 'SURVIVANT'); });
-  ev.on('inf:turned', ({ actor } = {}) => { if (actor?.isPlayer) banner('alert', 'INFECTÉ', 'VOUS ÊTES INFECTÉ', `Clic : couteau · <b>${esc(keyL('KeyV'))}</b> : lancer un couteau · <b>${esc(keyL('KeyG'))}</b> : balise de retour`, 3.4, true); });
-  ev.on('inf:knife', ({ actor } = {}) => { if (actor?.isPlayer) banner('alert', 'PREMIÈRE VICTIME', 'COUTEAU SEULEMENT', `Clic : couteau · <b>${esc(keyL('KeyV'))}</b> : lancer un couteau · <b>${esc(keyL('KeyG'))}</b> : balise de retour`, 3.4, true); });
+  ev.on('inf:turned', ({ actor } = {}) => { if (actor?.isPlayer) banner('alert', 'INFECTÉ', 'VOUS ÊTES INFECTÉ', `${input?.touchLocked ? 'Tir' : 'Clic'} : couteau · <b>${esc(hintL('KeyV'))}</b> : lancer un couteau · <b>${esc(hintL('KeyG'))}</b> : balise de retour`, 3.4, true); });
+  ev.on('inf:knife', ({ actor } = {}) => { if (actor?.isPlayer) banner('alert', 'PREMIÈRE VICTIME', 'COUTEAU SEULEMENT', `${input?.touchLocked ? 'Tir' : 'Clic'} : couteau · <b>${esc(hintL('KeyV'))}</b> : lancer un couteau · <b>${esc(hintL('KeyG'))}</b> : balise de retour`, 3.4, true); });
   ev.on('inf:last', ({ actor } = {}) => {
     if (actor?.isPlayer) banner('alert', 'DERNIER SURVIVANT', 'VOUS ÊTES SEUL', 'Les infectés vous voient sur leur carte. Bougez !', 3.2, true);
     else banner('gold', 'DERNIER SURVIVANT', esc(actor?.name || '').toUpperCase(), 'Sa position est affichée sur votre carte', 3.2, true);
@@ -946,7 +950,7 @@ export function createHud(ctx) {
     // spectator first-person view (before the name tags: they must be projected with the camera that gets rendered)
     if (!ctx.paused) { try { specView?.update(dt, { killcam: !!killcam?.active, view: watching() ? ctx.spectator.view : null }); } catch (e) { console.warn('[hud] specview', e); } }
     { const sp = !alive ? ctx.player?.spectating : null; const key = sp ? sp.name + '|' + (specView?.mode || '') : '';
-      if (key !== lastSpec) { lastSpec = key; if (sp) html(E.deathH, `Spectateur : <b>${esc(sp.name)}</b> — clic gauche ou Espace : ${isFfa() ? 'joueur' : 'allié'} suivant · V ou clic droit : vue ${specView?.mode === 'fps' ? '3e personne' : 'FPS'}${isFfa() ? '' : ' · maintenir X : avance rapide'}`); } }
+      if (key !== lastSpec) { lastSpec = key; if (sp) html(E.deathH, `Spectateur : <b>${esc(sp.name)}</b>${input?.touchLocked ? '' : ` — clic gauche ou Espace : ${isFfa() ? 'joueur' : 'allié'} suivant · V ou clic droit : vue ${specView?.mode === 'fps' ? '3e personne' : 'FPS'}${isFfa() ? '' : ' · maintenir X : avance rapide'}`}`); } }
 
     // crosshair
     kick = Math.max(0, kick - dt * 60);
@@ -997,7 +1001,7 @@ export function createHud(ctx) {
 
     // use / plant / defuse
     if (g) {
-      const prog = g.useProgress || 0, lab = (g.useLabel || '').replace('Maintenir E ', `Maintenir ${keyL('KeyE')} `);
+      const prog = g.useProgress || 0, lab = (g.useLabel || '').replace('Maintenir E ', input?.touchLocked ? 'Maintenir le bouton ' : `Maintenir ${keyL('KeyE')} `);
       text(E.useLab, lab); cls(E.useLab, 'on', !!lab && alive);
       cls(E.useBar, 'on', prog > 0); cls(E.useBar, 'def', g.useAction === 'defuse');
       if (prog > 0) { tf(E.useFill, `scaleX(${prog.toFixed(3)})`); text(E.usePct, Math.floor(prog * 100) + ' %'); }

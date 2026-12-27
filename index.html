@@ -2,7 +2,16 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<!-- phones: the page is 1100 px wide and shrunk to the screen, so menus and HUD are laid out as on a small laptop (docs/decisions/mobile.md) -->
+<script>if(matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<600){document.documentElement.classList.add('phone');document.querySelector('meta[name=viewport]').content='width=1100, viewport-fit=cover, user-scalable=no'}</script>
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Op. Nova" />
+<meta name="theme-color" content="#0b0f14" />
+<link rel="manifest" href="./manifest.webmanifest" />
+<link rel="apple-touch-icon" href="./icons/icon-180.png" />
 <title>Opération Nova — Recherche & Destruction</title>
 <!-- the big models start downloading at once, not after the 2-3 s the world takes to build -->
 <link rel="preload" as="fetch" crossorigin href="./assets/soldiers/soldier_atk.glb" />
