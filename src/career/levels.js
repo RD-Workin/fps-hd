@@ -1,7 +1,7 @@
 // Career levels. What they unlock in the classes is in unlocks.js.
 export const MAX_LEVEL = 50;
 // XP per action. Domination / CTF objectives pay well: they do not always come with kills.
-export const XP = { KILL: 100, HEADSHOT: 25, ASSIST: 25, ZOMBIE: 15, WAVE: 150, BOMB: 150, FLAG: 300, FLAG_BACK: 50, ZONE: 100, MATCH: 250, WIN: 500 };
+export const XP = { KILL: 100, HEADSHOT: 25, ASSIST: 25, ZOMBIE: 15, HELI: 200, WAVE: 150, BOMB: 150, FLAG: 300, FLAG_BACK: 50, ZONE: 100, MATCH: 250, WIN: 500 };
 const RANKS = ['Soldat', 'Première classe', 'Caporal', 'Sergent', 'Adjudant', 'Major', 'Lieutenant', 'Capitaine', 'Commandant', 'Colonel', 'Général']; // one every 5 levels
 
 const need = level => 1000 + 250 * (level - 1); // XP from this level to the next one

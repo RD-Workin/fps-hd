@@ -164,7 +164,9 @@ export function createSpectate(ctx, root, h) {
   ev('inf:first', ({ actor, count = 1 }) => say('alert', count > 1 ? 'PREMIERS INFECTÉS' : 'PREMIER INFECTÉ', count > 1 ? `${count} INFECTÉS` : esc(actor?.name || '').toUpperCase(), count > 1 ? 'Ils gardent leur arme jusqu’à leur première victime' : 'Il garde son arme jusqu’à sa première victime', 3, true));
   ev('inf:turned', ({ actor }) => note(`${actor?.name} rejoint les infectés`, 'warn')); ev('inf:last', ({ actor }) => say('gold', 'DERNIER SURVIVANT', esc(actor?.name || '').toUpperCase(), 'Les infectés le voient sur leur carte', 3, true));
   ev('gun:level', ({ actor, last }) => { if (last) note(`${actor.name} est à la dernière arme`, 'gold'); });
-  for (const [e, t] of [['drone:launch', 'lance un drone'], ['supply:drop', 'pose une caisse de ravitaillement'], ['strike:call', 'demande une frappe de mortier'], ['nuke:launch', 'lance une nuke']]) ev(e, ({ actor }) => note(`${actor?.name} ${t}`, 'gold'));
+  for (const [e, t] of [['drone:launch', 'lance un drone'], ['rcxd:launch', 'lance un RC-XD'], ['supply:drop', 'pose une caisse de ravitaillement'], ['vest:on', 'enfile une veste balistique'], ['heli:launch', 'appelle un hélicoptère de combat'], ['pack:launch', 'lâche une meute de zombies'], ['nuke:launch', 'lance une nuke']]) ev(e, ({ actor }) => note(`${actor?.name} ${t}`, 'gold'));
+  ev('strike:call', ({ actor, kind }) => note(`${actor?.name} demande ${kind === 'lightning' ? 'un foudroiement' : 'une frappe de mortier'}`, 'gold'));
+  ev('target:down', ({ kind, attacker }) => { if (kind === 'heli') note(`Hélicoptère abattu${attacker ? ` par ${attacker.name}` : ''}`, 'gold'); });
 
   // ---------------------------------------------------------------- end of the match, pause
   const solo = () => ['ffa', 'gun'].includes(ctx.game.mode);

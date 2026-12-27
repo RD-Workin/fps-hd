@@ -115,14 +115,14 @@ const out = process.argv[2] === '-' ? '' : process.argv[2], parts = (process.arg
     s = await st(); ok(s.n === 14 && s.stock.strike === 2 && s.stock.supply === 2, 'next round alive: count and rewards kept', s);
     await p.keyboard.press('u'); await step(1); s = await st(); ok(!s.aim, 'no launch during the countdown', s);
     await start('zombie'); s = await st(); ok(!s.shown, 'zombies: hidden', s);
-    const binds = await p.evaluate(() => [...document.querySelectorAll('.nv-bind')].map(x => x.textContent.replace(/\s+/g, ' ')).filter(t => /liminations/i.test(t))); ok(binds.length === 4, 'in the key list: ' + binds.join(' | '), binds);
+    const binds = await p.evaluate(() => [...document.querySelectorAll('.nv-bind')].map(x => x.textContent.replace(/\s+/g, ' ')).filter(t => /liminations/i.test(t))); ok(binds.length === 9, 'in the key list: ' + binds.join(' | '), binds);
   }
   if (parts.includes('bots')) {
     const give = (foe, id, n = 1) => p.evaluate(([foe, id, n]) => { const c = window.__ctx, a = (foe ? window.foes() : window.mates())[0]; c.streaks.of(a).stock[id] = n; c.streaks.of(a).at = c.time - 60; window.A = a; return a.name; }, [foe, id, n]);
     const look = () => p.evaluate(() => { const c = window.__ctx, A = window.A; return { left: c.streaks.of(A).stock, mine: c.streaks.stock, drone: c.drone.active, foeDrone: c.drone.covers(A), crates: c.supply.usable.length, busy: c.strike.busy, zones: c.strike.zones, nuke: c.nuke.owner?.name, own: c.nuke.active, toasts: [...document.querySelectorAll('.nv-toast')].map(x => x.textContent), hp: c.player.health, alive: c.player.alive, ph: c.game.phase, res: { ...c.game.lastResult, mvp: null } }; });
     await start('tdm'); await live(); await step(80);
     // earned by real kills
-    await p.evaluate(() => { const c = window.__ctx, a = window.mates()[0]; window.A = a; for (const v of window.foes().slice(0, 3)) { v.protectedUntil = 0; c.combat.applyDamage(v, 999, a, {}); } });
+    await p.evaluate(() => { const c = window.__ctx, a = window.mates()[0]; window.A = a; c.streaks.of(a).picks = ['drone', 'supply', 'strike']; for (const v of window.foes().slice(0, 3)) { v.protectedUntil = 0; c.combat.applyDamage(v, 999, a, {}); } });
     let k = await look(); ok(k.left.drone === 1 && k.mine.drone === 0, 'teammate with 3 kills: drone for him, not for the player', k);
     await step(75); k = await look(); s = await st(); ok(k.drone && k.left.drone === 0 && s.red > 20, 'teammate uses it: enemies on the player\'s minimap', [k, s.red]);
     await give(false, 'drone'); await step(30 * 16); k = await look(); ok(!k.drone && k.left.drone === 1, 'second drone of the side waits its turn', k);
