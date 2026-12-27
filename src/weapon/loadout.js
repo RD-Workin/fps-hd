@@ -86,8 +86,8 @@ export function createLoadout(ctx, defs, weapon, onPick) {
     get classes() { return classes; }, get index() { return index; }, get current() { return classes[index]; },
     get active() { return active; },
     get open() { return open; },
-    // Compétitif buys its equipment, other modes may impose a weapon (game.weaponFor)
-    get on() { const g = ctx.game; return g?.mode !== 'comp' && !g?.weaponFor; },
+    // a mode may impose the weapon (game.weaponFor)
+    get on() { return !ctx.game?.weaponFor; },
     begin() { active = { ...classes[index] }; return active; }, // a new life starts with the chosen class
     select(i) { if (!classes[i] || i === index) return; index = i; changed(); },
     edit(i, patch) {

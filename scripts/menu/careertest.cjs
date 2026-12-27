@@ -78,7 +78,7 @@ const { chromium } = require('playwright');
     let mode = 'sd'; Object.defineProperty(c.game, 'mode', { get: () => mode, configurable: true }); // the game itself stays in the menu: only the career is tested
     const own = Object.getOwnPropertyDescriptor(c, 'game'), fake = new Proxy({}, { get: (t, k) => (k === 'mode' ? mode : k === 'phase' ? 'live' : undefined) }); c.game = fake;
     const only = (n, d) => { for (const f of [...E.map.get(n)]) if (/match|profile|hurt|progress/.test(f) && !/banner|roundKills|bomb|ensureStats/.test(f)) f(d); };
-    for (const m of ['sd', 'comp', 'tdm', 'dom', 'ctf', 'ffa', 'gun', 'zombie']) for (let k = 0; k < 2; k++) {
+    for (const m of ['sd', 'tdm', 'dom', 'ctf', 'ffa', 'gun', 'zombie']) for (let k = 0; k < 2; k++) {
       mode = m; only('round:start', { round: 1 });
       if (m === 'tdm' && !k) { for (const w of ['rifle', 'kr7', 'c2', 'frelon', 'vega', 'brisant', 'enclume', 'sr3', 'sniper', 'p9', 'frag']) for (let i = 0; i < 15; i++) only('actor:killed', { killer: P, victim: foe(), headshot: true, weapon: w });
         for (let i = 0; i < 6; i++) { const v = foe(); only('weapon:hit', { actor: v, weapon: 'rifle' }); only('actor:killed', { killer: { team: P.team }, victim: v }); only('flag:returned', { actor: P }); } }

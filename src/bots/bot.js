@@ -20,7 +20,7 @@ export const SNIPER = {
   ...DIFFICULTY, accuracy: 0.6, damage: 85, headDamage: 150, headshotChance: 0.16, burst: [1, 1], shotInterval: 1.45, pause: [0.15, 0.5],
   mag: 5, reload: 3.0, falloffStart: 999, reaction: [0.35, 0.7],
 };
-// Competitive arsenal (weapon/arsenal.js) -> bot weapon stats, built on top of DIFFICULTY / SNIPER. Bot damage keeps the bench
+// Arsenal (weapon/arsenal.js) -> bot weapon stats, built on top of DIFFICULTY / SNIPER. Bot damage keeps the bench
 // ratio of the NV-4 (bots 25 body / 60 head for a 30-damage rifle) so the balance of the other modes carries over.
 const ARSENAL_STATS = {};
 export function botWeaponStats(id) {
@@ -67,7 +67,7 @@ export class Bot {
   }
   get skill() { return this.mgr.skillFor?.(this) ?? NORMAL; }
   get wstats() { return this.ws || (this.weapon === 'sniper' ? SNIPER : DIFFICULTY); }
-  // 'rifle' | 'sniper', or any competitive arsenal id (this.weaponId; this.weapon stays 'rifle' | 'sniper' for the AI / audio)
+  // 'rifle' | 'sniper', or any arsenal id (this.weaponId; this.weapon stays 'rifle' | 'sniper' for the AI / audio)
   setWeapon(id) {
     const d = ARSENAL[id];
     this.weaponId = d ? id : id === 'sniper' ? 'sniper' : 'rifle';

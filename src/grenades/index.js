@@ -192,7 +192,7 @@ export function createGrenades(ctx) {
   const glint = new THREE.Sprite(new THREE.SpriteMaterial({ map: glintTex(), color: 0x8fe9ff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); glint.visible = false; scene.add(glint);
 
   // Which item a key gives: V = the lethal one of his kit. G and T = the tactical one, or one key each when the kit has several
-  // (Compétitif, Course aux armes: game.grenadeKit).
+  // (Course aux armes: game.grenadeKit).
   const held = list => { const it = inventory(ctx.player); return list.filter(k => k in it); };
   const kindFor = code => {
     const on = k => GRENADES[k] && (code === GRENADES[k].code || code === GRENADES[k].alt); if (!Object.keys(GRENADES).some(on)) return null;
@@ -415,7 +415,7 @@ export function createGrenades(ctx) {
   function teamReady(team, kind, gap = 5) { return ctx.time - (teamLast[team]?.[kind] ?? -100) > gap; }
   function inventory(actor) {
     let it = inv.get(actor);
-    if (!it) { // kit of the mode (Compétitif: what was bought), else the class of the player, a random one for a bot
+    if (!it) { // kit of the mode, else the class of the player, a random one for a bot
       const c = actor.isPlayer && ctx.weapon?.loadout?.active;
       it = ctx.game?.grenadeKit?.(actor) || (c ? kitOf(c, ctx.game?.mode) : botKit(ctx.game?.mode)); inv.set(actor, it);
     }

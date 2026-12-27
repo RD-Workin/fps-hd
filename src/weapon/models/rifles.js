@@ -1,4 +1,4 @@
-// Procedural first-person rifles for the competitive mode. Conventions: see viewmodel.js.
+// Procedural first-person rifles. Conventions: see viewmodel.js.
 // 'kr7' — KR-7 7.62 assault rifle: stamped receiver + dust cover, long-stroke gas tube, walnut furniture, steeply curved
 //         steel magazine, slanted muzzle brake, right-side reciprocating charging handle, tangent rear sight.
 // 'c2'  — C-2 carbine 5.56: alloy upper, OD polymer lower/handguard, side-folding skeleton stock, 35-round magazine,

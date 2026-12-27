@@ -13,7 +13,7 @@ const { chromium } = require('playwright');
   await p.waitForFunction(() => window.__ctx && window.__ctx.bots && window.__ctx.hud, null, { timeout: 120000 });
   await p.waitForFunction(() => !window.__ctx.loading, null, { timeout: 240000, polling: 500 }); // nothing is drawn behind the loading screen
   await p.waitForTimeout(4000);
-  await p.evaluate(n => { const c = window.__ctx; c.game.setMode('comp'); c.game.setTeamSizes(n, n); c.game.start(); c.paused = false;
+  await p.evaluate(n => { const c = window.__ctx; c.game.setMode('sd'); c.game.setTeamSizes(n, n); c.game.start(); c.paused = false;
     document.querySelector('.nv-menu')?.classList.remove('on'); const g = c.game; g.rules.FREEZE = 999; g.phaseTimeLeft = 999; }, Math.ceil(ids.length / 2) + 1);
   await p.waitForTimeout(3000);
   const PER = +(process.env.PER || 4);

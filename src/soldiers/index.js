@@ -561,7 +561,7 @@ export class SoldierModel {
     if (this.isHD ? this.impl.A !== this.body() : this.assets) this.upgrade(this.assets);
     else if (!same) this.impl.setTeam?.(team);
   }
-  // id: 'rifle' | 'sniper' | a competitive arsenal id (weapon/arsenal.js)
+  // id: 'rifle' | 'sniper' | an arsenal id (weapon/arsenal.js)
   setWeapon(id) { this.weaponId = id; this.applyWeapon(); }
   applyWeapon() {
     const id = this.weaponId; if (!id) return;

@@ -11,7 +11,7 @@ const { chromium } = require('playwright');
   await p.route(u => !u.href.startsWith('http://localhost'), r => r.abort());
   await p.goto('http://localhost:4173/' + (process.env.Q || ''), { waitUntil: 'commit' });
   await p.waitForFunction(() => window.__ctx && window.__ctx.bots && window.__ctx.hud, null, { timeout: 180000 });
-  await p.evaluate(() => { const c = window.__ctx; c.game.setMode('comp'); c.game.setTeamSizes(5, 5); c.game.start(); c.paused = false; document.querySelector('.nv-menu')?.classList.remove('on'); const g = c.game; g.rules.FREEZE = 999; g.phaseTimeLeft = 999; });
+  await p.evaluate(() => { const c = window.__ctx; c.game.setMode('sd'); c.game.setTeamSizes(5, 5); c.game.start(); c.paused = false; document.querySelector('.nv-menu')?.classList.remove('on'); const g = c.game; g.rules.FREEZE = 999; g.phaseTimeLeft = 999; });
   await p.waitForFunction(() => window.__ctx.bots.list.some(b => b.model.isHD), null, { timeout: 120000 }).catch(() => console.log('no HD soldier'));
   await p.waitForTimeout(3000);
   await p.addStyleTag({ content: '#hud,body>*:not(#app){display:none!important}' });

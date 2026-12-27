@@ -209,7 +209,7 @@ function makeMaterials() {
   const sleeveMap = rep(T.camo, 1 / 0.35);
   const sleeve = patchViewmodel(new THREE.MeshStandardMaterial({ color: 0xffffff, map: sleeveMap, roughness: 0.95, metalness: 0, normalMap: rep(T.fabricNormal, 1 / 0.12), normalScale: new THREE.Vector2(0.8, 0.8) }));
   const lens = patchViewmodel(new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xfff4dd, emissiveIntensity: 0.0, roughness: 0.1, metalness: 0.5 }));
-  // competitive-mode arsenal (models/*.js): walnut furniture, OD-green polymer, blued steel, anodised alloy, red shell hulls
+  // arsenal (models/*.js): walnut furniture, OD-green polymer, blued steel, anodised alloy, red shell hulls
   const wood = patchViewmodel(new THREE.MeshStandardMaterial({
     color: 0x5e3b22, map: rep(T.wood, 1 / 0.3), roughness: 0.55, roughnessMap: metalRough, metalness: 0.0,
     normalMap: rep(T.polyNormal, R), normalScale: new THREE.Vector2(0.25, 0.25),

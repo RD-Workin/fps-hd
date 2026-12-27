@@ -159,7 +159,7 @@ export function createAudio(ctx) {
   let lastKillSfx = -1;
   E.on('weapon:fire', (e) => {
     duck('amb', 0.6, 0.08, 0.35);
-    const snd = e?.sound; // competitive arsenal: shot sound + playback rate per weapon (weapon/arsenal.js)
+    const snd = e?.sound; // arsenal: shot sound + playback rate per weapon (weapon/arsenal.js)
     if (snd?.rate) play(snd.name, { gain: snd.gain ?? 1, rate: snd.rate, prio: 5, max: 4, send: snd.name === 'sniper' ? 0.4 : 0.28, pitchVar: 0.03 });
     else if (e?.weapon === 'sniper') play('sniper', { gain: 1, prio: 5, max: 2, send: 0.4, pitchVar: 0.02 });
     else play('rifle', { gain: 1, prio: 4, max: 5, send: 0.28, pitchVar: 0.03 });

@@ -39,11 +39,11 @@ export function createBotStreaks(ctx) {
     drone: b => ctx.drone.launch(b),
     supply(b, waited) {
       if (b.target) return false; // not in the middle of a fight
-      const need = a => (ctx.game.mode === 'comp' ? (a.armor || 0) < 50 : a.health < B.HURT);
+      const need = a => a.health < B.HURT;
       if (waited < B.PATIENCE && !need(b) && !ctx.actors.some(a => a.alive && friends(a, b) && flat(a.position, b.position) < 8 && need(a))) return false;
       if (!ctx.supply.launch(b)) return false;
       // stands in it until he is healed (same order as running from a grenade)
-      if (ctx.game.mode !== 'comp' && b.health < 100) { b.fleeTo = { x: b.position.x, y: b.position.y, z: b.position.z }; b.fleeUntil = ctx.time + (100 - b.health) / 30 + 0.3; }
+      if (b.health < 100) { b.fleeTo = { x: b.position.x, y: b.position.y, z: b.position.z }; b.fleeUntil = ctx.time + (100 - b.health) / 30 + 0.3; }
       return true;
     },
     strike(b, waited) {

@@ -21,7 +21,7 @@ const events = { on: (n, f) => (listeners[n] ||= []).push(f), off() {}, emit: (n
 const input = { mouseDX: 0, mouseDY: 0, fireDown: false, firePressed: false, aimDown: false, reloadPressed: false, crouch: false, locked: true };
 const player = { alive: true, frozen: false, onGround: true, moveSpeed: 0, yaw: 0, pitch: 0, headBob: 0, team: new URLSearchParams(location.search).get('team') || 'DEF', velocity: new THREE.Vector3(), position: new THREE.Vector3(), kit: {},
   getForward: v => camera.getWorldDirection(v), addRecoil() {}, lastShotTime: 0 };
-const ctx = { scene, camera, renderer, player, events, input, time: 0, actors: [], paused: false, physics: { raycast: () => null }, game: { mode: 'comp', phase: 'live' } };
+const ctx = { scene, camera, renderer, player, events, input, time: 0, actors: [], paused: false, physics: { raycast: () => null }, game: { mode: 'sd', phase: 'live' } };
 const w = createWeapon(ctx);
 window.lab = {
   ctx, w,

@@ -1,7 +1,7 @@
 // Menus (home, pause, end of match): markup, game-mode list, pages and weapon choice. The settings themselves (values,
 // saving, applying to the game) stay in hud/index.js, which finds its controls through [data-set]. See docs/decisions/menu.md.
 //   JOUER      modes on the left, the selected mode's picture behind, its settings and the big JOUER button on the right
-//   CLASSES    the player's five classes, used in every mode except Compétitif, Course aux armes and Infecté (hud/classes.js)
+//   CLASSES    the player's five classes, used in every mode except Course aux armes and Infecté (hud/classes.js)
 //   CARRIÈRE   level and combat statistics of the profile (hud/career.js)
 //   COMMANDES  mouse settings + every key, click to rebind
 //   RÉGLAGES   image / crosshair / gamepad / sound
@@ -17,8 +17,6 @@ const ASSET = f => `${import.meta.env?.BASE_URL ?? './'}assets/ui/${f}`;
 export const MODES = [
   { id: 'sd', name: 'Recherche & Destruction', tag: 'Posez la bombe ou empêchez-la. Une vie par manche.',
     text: () => 'Les attaquants posent la bombe sur le site A ou B, les défenseurs les en empêchent ou la désamorcent. Pas de réapparition avant la manche suivante. La première équipe à 4 manches gagne.' },
-  { id: 'comp', name: 'Compétitif', tag: 'La bombe, avec de l\'argent et une boutique.',
-    text: s => `Comme Recherche & Destruction, mais vous achetez armes et équipement avec l'argent gagné à chaque manche. La première équipe à ${s.cformat} manches gagne.` },
   { id: 'tdm', name: 'Match à mort par équipe', tag: 'Éliminez, réapparaissez, recommencez.',
     text: s => `Deux équipes, pas de limite de vies. Une élimination rapporte 100 points, la première équipe à ${fmt(s.tscore)} points gagne.` },
   { id: 'dom', name: 'Domination', tag: 'Prenez les zones A, B et C, et tenez-les.',
@@ -34,20 +32,21 @@ export const MODES = [
   { id: 'zombie', name: 'Zombies', tag: 'Tenez le plus de vagues possible.',
     text: () => 'Les morts sortent de la mer par vagues de plus en plus dures. Munitions illimitées, et vos alliés tiennent la position avec vous.' },
 ];
-export const modeName = id => MODES.find(m => m.id === id)?.name || '';
+const GONE = { comp: 'Compétitif' }; // removed modes, still in the results of the profiles
+export const modeName = id => MODES.find(m => m.id === id)?.name || GONE[id] || '';
 const fmt = n => Number(n || 0).toLocaleString('fr-FR');
 
 const seg = (set, opts, cls = '') => `<div class="nv-seg ${cls}" data-set="${set}">${opts.map(([v, l]) => `<button data-v="${v}">${l}</button>`).join('')}</div>`;
 const range = (set, min, max, step) => `<div class="nv-range"><input type="range" data-set="${set}" min="${min}" max="${max}" step="${step}"><output></output></div>`;
-const TEAMS = 'sd comp tdm dom ctf';
+const TEAMS = 'sd tdm dom ctf';
 // one setting of the game panel. for: modes that use it; adv: modes where it sits under « Plus d'options »; live: also in the pause menu
 const row = (modes, label, control, { adv = '', live = false } = {}) => `<div class="nv-row" data-for="${modes}" data-adv="${adv}"${live ? ' data-live' : ''}><label>${label}</label>${control}</div>`;
 const set = (label, control, hint = '') => `<label>${label}${hint ? `<small>${hint}</small>` : ''}</label>${control}`;
 
 const PAD_KEYS = [
   ['Stick G', 'Se déplacer (incliner peu = marcher)'], ['Stick D', 'Regarder'], ['RT', 'Tirer'], ['LT', 'Viser'], ['A', 'Sauter'], ['B', 'S\'accroupir'],
-  ['X', 'Recharger'], ['Y', 'Poser / désamorcer (maintenir)'], ['LB / RB', 'Équipement tactique (maintenir)'], ['R3', 'Équipement létal (maintenir) · boutique (Compétitif)'], ['← / →', 'Arme principale / pistolet'],
-  ['↑', 'Dézoomer la carte'], ['↓', 'Récompense de série prête · sinon, ou maintenu : lampe (nuit)'], ['Vue', 'Scores'], ['L3', 'En courant : sprint · arrêté : lâcher l\'arme · mort : avance rapide'], ['Menu', 'Pause'],
+  ['X', 'Recharger'], ['Y', 'Poser / désamorcer (maintenir)'], ['LB / RB', 'Équipement tactique (maintenir)'], ['R3', 'Équipement létal (maintenir)'], ['← / →', 'Arme principale / pistolet'],
+  ['↑', 'Dézoomer la carte'], ['↓', 'Récompense de série prête · sinon, ou maintenu : lampe (nuit)'], ['Vue', 'Scores'], ['L3', 'En courant : sprint · mort : avance rapide'], ['Menu', 'Pause'],
 ];
 
 export function menuMarkup() {
@@ -101,7 +100,6 @@ export function menuMarkup() {
         <div class="nv-rows">
           ${row('sd tdm dom ffa gun inf', 'Carte', seg('map', MAPS.map(m => [m.id, m.name])) + '<div class="nv-mapnote"></div>')}
           ${row(TEAMS, 'Taille des équipes', seg('preset', [5, 6, 8, 10, 12, 16, 20, 40].map(n => [n, `${n} c ${n}`])) + '<div class="nv-perfwarn"></div>')}
-          ${row('comp', 'Durée du match', seg('cformat', [[4, 'Court · 4'], [7, 'Standard · 7'], [13, 'Long · 13']]))}
           ${row('tdm', 'Score à atteindre', seg('tscore', [[3000, '3 000'], [5000, '5 000'], [7500, '7 500'], [10000, '10 000']]))}
           ${row('dom', 'Score à atteindre', seg('dscore', [[250, '250'], [500, '500'], [750, '750'], [1000, '1 000']]))}
           ${row('ctf', 'Captures pour gagner', range('ccaps', 1, 7, 1))}
@@ -118,8 +116,8 @@ export function menuMarkup() {
           <button class="nv-more" data-act="more" data-sfx aria-expanded="false">Plus d'options</button>
           ${row(TEAMS, 'Bots adverses', range('enemies', 1, 40, 1), { adv: TEAMS })}
           ${row(TEAMS, 'Camp de départ', seg('side', [['ATK', 'Attaque'], ['DEF', 'Défense'], ['RND', 'Au hasard']]), { adv: TEAMS })}
-          ${row('sd comp', 'Durée d\'une manche', range('rtime', 45, 300, 15), { adv: 'sd comp' })}
-          ${row('sd comp', 'Minuterie de la bombe', range('btime', 20, 90, 5), { adv: 'sd comp' })}
+          ${row('sd', 'Durée d\'une manche', range('rtime', 45, 300, 15), { adv: 'sd' })}
+          ${row('sd', 'Minuterie de la bombe', range('btime', 20, 90, 5), { adv: 'sd' })}
           ${row('ctf', 'Durée d\'une manche', range('cmin', 3, 20, 1), { adv: 'ctf' })}
           ${row('ctf', 'Attente en plus à chaque mort', range('cstep', 0, 12, 1), { adv: 'ctf' })}
           ${row('ctf', 'Vies par manche', range('clives', 0, 15, 1), { adv: 'ctf' })}
@@ -264,9 +262,9 @@ export function createMenu(ctx, root, h) {
   const classes = ctx.weapon?.loadout?.items ? createClassesUi(ctx, el) : null;
   nav.find(b => b.dataset.page === 'arms').hidden = !classes;
   function weapon() {
-    const comp = mode === 'comp', gun = mode === 'gun', inf = mode === 'inf', own = !comp && !gun && !inf;
+    const gun = mode === 'gun', inf = mode === 'inf', own = !gun && !inf;
     $('.nv-cpick').hidden = !classes || !own || state === 'pause'; $('.nv-shopnote').hidden = own || state === 'pause';
-    $('.nv-shopnote').textContent = inf ? 'L\'arme des survivants est tirée au hasard à chaque partie, la même pour tous.' : gun ? 'Les armes sont imposées, dans le même ordre pour tout le monde. Munitions illimitées.' : 'Les armes s\'achètent en jeu, à la boutique (touche B).';
+    $('.nv-shopnote').textContent = inf ? 'L\'arme des survivants est tirée au hasard à chaque partie, la même pour tous.' : 'Les armes sont imposées, dans le même ordre pour tout le monde. Munitions illimitées.';
     $('.nv-acts [data-page="arms"]').hidden = !classes || !own || !!ctx.spectator?.on;
   }
   const pad = () => el.classList.toggle('pad', !!ctx.gamepad?.connected);
