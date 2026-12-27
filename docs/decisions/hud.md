@@ -45,7 +45,7 @@
   Pastille « LAMPE F » au-dessus des munitions (allumée/éteinte), touche F dans les commandes.
 
 ## Réglages et manette
-- Accueil, pause, fin de partie, pages Armes / Commandes / Réglages : voir menu.md. Tout est gardé dans `nova.hud`.
+- Accueil, pause, fin de partie, pages Classes / Réglages : voir menu.md. Tout est gardé dans `nova.hud`.
 - Menus à la manette et au clavier : `hud/padnav.js` (focus spatial `.nv-pf`, A / B / LB-RB / Menu), lit `ctx.gamepad.nav`.
 - Touches : `core/keybinds.js` réécrit la touche physique en code canonique avant tous les modules ; `keys:changed` rafraîchit les libellés.
   Onglet RÉTICULE (couleur, longueur, épaisseur, point, écartement). Réglages dans `nova.hud`, touches dans `nova.keys`.
