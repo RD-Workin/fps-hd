@@ -184,13 +184,17 @@ export function menuMarkup() {
     ${careerPage}
 
     <section class="nv-page nv-opts" data-page="opts">
-      <div class="nv-tabs"><button data-tab="gfx" class="on">Image</button><button data-tab="keys">Commandes</button><button data-tab="xh">Réticule</button><button data-tab="pad">Manette</button><button data-tab="snd">Son</button></div>
+      <div class="nv-tabs"><button data-tab="gfx" class="on">Image</button><button data-tab="touch">Tactile</button><button data-tab="keys">Commandes</button><button data-tab="xh">Réticule</button><button data-tab="pad">Manette</button><button data-tab="snd">Son</button></div>
       <div class="nv-panes">
         <div class="nv-set" data-pane="gfx">
           ${set('Qualité graphique', seg('quality', [['low', 'Basse'], ['medium', 'Moyenne'], ['high', 'Haute']]), 'Basse : ombres fixes, sans halo lumineux. Moyenne : sans occlusion ambiante. Haute : tout')}
           ${set('Résolution de rendu', range('rscale', 50, 100, 5), 'En dessous de 100 %, l\'image est agrandie : plus fluide sur un PC portable')}
           ${set('Champ de vision', range('fov', 60, 100, 1))}
           ${set('Compteur d\'images par seconde', seg('fps', [[0, 'Masqué'], [1, 'Affiché']]), 'Aussi avec F3 en jeu')}
+        </div>
+        <div class="nv-set" data-pane="touch">
+          ${set('Disposition des commandes', '<button class="nv-tlay" data-sfx>Modifier</button>', 'Déplacer le joystick et les boutons, changer leur taille et leur opacité')}
+          ${set('Joystick', seg('stickMode', [[0, 'Suit le pouce'], [1, 'Fixe']]), 'Suit le pouce : il vient là où vous posez le doigt')}
         </div>
         <div class="nv-keysp" data-pane="keys">
           <div class="nv-mouse">

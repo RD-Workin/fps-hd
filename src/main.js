@@ -32,7 +32,7 @@ import { hdWeapons } from './weapon/hdskin.js';
 const app = document.getElementById('app');
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); // budget: see docs/PERF.md
-renderer.setSize(innerWidth, innerHeight);
+renderer.setSize(app.clientWidth || innerWidth, app.clientHeight || innerHeight, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
@@ -88,11 +88,16 @@ const warmShaders = () => { if (!ctx.loading) ctx.world.prewarm(); };
 ctx.events.on('world:night', () => setTimeout(warmShaders, 0));
 ctx.events.on('world:weather', () => setTimeout(warmShaders, 0));
 
-addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-  ctx.world.resize?.(innerWidth, innerHeight);
-});
+// The picture always has the size of #app as it is laid out, checked at each frame. Not `resize` + innerWidth: an iPhone coming back
+// to the game can report the size of the other orientation, and send nothing when it is right again (3D view enlarged and cut).
+const drawn = new THREE.Vector2();
+function fit() {
+  const w = app.clientWidth, h = app.clientHeight; if (!w || !h) return;
+  renderer.getSize(drawn); const aspect = w / h;
+  if (camera.aspect !== aspect) { camera.aspect = aspect; camera.updateProjectionMatrix(); }
+  if (drawn.x === w && drawn.y === h) return;
+  renderer.setSize(w, h, false); ctx.world.resize(w, h);
+}
 
 // WebGL context loss (driver reset, GPU memory exhausted, GPU process crash): without this the canvas just stays black.
 // three keeps the scene; on restore it re-uploads what it needs, the world re-bakes its shadows. Meanwhile a message
@@ -156,6 +161,7 @@ function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(clock.getDelta(), 1 / 20);
   if (ctx.loading) return;
+  fit();
   ctx.gamepad.update(dt);
   ctx.touch.update();
   // fast-forward (hud/fastforward.js): while the player is dead, holding X runs the simulation FF_STEPS times per frame
