@@ -15,6 +15,7 @@ Demande de Romain (déc. 2026) : un mode jouable sur mobile, boutons placés com
 - Bouton main : seulement quand il y a quelque chose à poser, désamorcer ou ramasser. Mort : suivant, vue, accélérer.
 - Sensibilité : le réglage de la souris ; aide à la visée : celle de la manette (`core/aimassist.js`, commune).
 - `body.nv-touch` : appareil tactile ; `body.nv-touching` : partie en cours au doigt. Tout le style est dans `touch.css`.
+- Menu : disposé par `hud/menu.css` (`max-height: 560px`).
 ## Performances (PHONE)
 - Premier lancement : qualité basse, 5 contre 5. Résolution 1,25, baissée seule jusqu'à 0,75 si une image dépasse 24 ms.
 - Textures réduites à 512 px avant l'envoi au GPU (`world/gpuMemory.js`) : un onglet trop gourmand est fermé sans prévenir sur iPhone.

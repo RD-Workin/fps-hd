@@ -16,7 +16,7 @@ const SPRINT_AT = 1.45;   // stick pushed this far past the ring, forward: sprin
 const WALK_BELOW = 0.5;   // slower than this: silent walk
 const LOOK = 2.5;         // mouse px per finger px: 0.0055 rad/px at the default sensitivity
 const FAST = 0.7;         // a quick swipe turns up to this much further
-const TAP = { ms: 220, px: 14 };
+const TAP = { ms: 350, px: 14 };
 
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const ICON = {
@@ -56,7 +56,7 @@ export function createTouch(ctx) {
   const el = document.createElement('div'); el.id = 'nv-touch'; el.className = 'nv-hud';
   el.innerHTML = '<div class="stick"><i class="run"></i><i class="ring"></i><i class="nub"></i></div>'
     + BUTTONS.map(b => `<div class="b ${b.id}" data-b="${b.id}" role="button" aria-label="${b.label}">${ICON[b.id]}${b.text ? `<span>${b.text}</span>` : ''}</div>`).join('');
-  const turn = document.createElement('div'); turn.className = 'nv-turn'; turn.innerHTML = `${svg('<rect x="7" y="2.500" width="10" height="19" rx="2"/><path d="M11 18.500h2"/>')}<b>Tournez votre téléphone</b><span>Le jeu se joue à l'horizontale.</span>`;
+  const turn = document.createElement('section'); turn.className = 'nv-turn'; turn.innerHTML = `${svg('<rect x="7" y="2.500" width="10" height="19" rx="2"/><path d="M11 18.500h2"/>')}<b>Tournez votre téléphone</b><span>Le jeu se joue à l'horizontale.</span>`;
   body.append(el, turn);
   const stickEl = el.querySelector('.stick'), nub = el.querySelector('.nub');
   const btn = Object.fromEntries(BUTTONS.map(b => [b.id, { ...b, el: el.querySelector(`[data-b="${b.id}"]`), shown: null }]));
@@ -99,7 +99,7 @@ export function createTouch(ctx) {
     lastTouch = true; if (!input.touchLocked) return;
     const t = e.target instanceof Element ? e.target : body;
     if (t.closest('.nv-loadout .c')) return;
-    const f = { kind: 'look', look: true, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now(), up: nothing, el: null };
+    const f = { kind: 'look', look: true, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: e.timeStamp, up: nothing, el: null };
     const b = t.closest('[data-b]'), p = !b && t.closest(PANELS);
     if (b || p) {
       f.kind = 'press'; f.el = b || p; f.el.classList.add('down');
@@ -125,7 +125,7 @@ export function createTouch(ctx) {
     const f = fingers.get(e.pointerId); if (!f) return; fingers.delete(e.pointerId);
     f.el?.classList.remove('down'); f.up();
     // dead, killcam, spectator: a tap on the picture is the click that skips or shows the next one
-    if (e.type === 'pointerup' && f.kind !== 'press' && input.touchLocked && watching() && performance.now() - f.t0 < TAP.ms && Math.hypot(f.x - f.x0, f.y - f.y0) < TAP.px) input.firePressed = true;
+    if (e.type === 'pointerup' && f.kind !== 'press' && input.touchLocked && watching() && e.timeStamp - f.t0 < TAP.ms && Math.hypot(f.x - f.x0, f.y - f.y0) < TAP.px) input.firePressed = true;
   }
   addEventListener('pointerdown', down, true); addEventListener('pointermove', move, true);
   for (const t of ['pointerup', 'pointercancel']) addEventListener(t, lift, true);

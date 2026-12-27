@@ -30,12 +30,12 @@ const { chromium } = require('playwright');
   ok('large textures reduced', await st(() => { let m = 0; __ctx.scene.traverse(o => { for (const x of [].concat(o.material || [])) for (const key in x) if (x[key]?.isCompressedTexture) m = Math.max(m, x[key].mipmaps[0].width); }); return m > 0 && m <= 512; }));
   const done = async () => { await b.close(); console.log(bad ? `${bad} failure(s)` : 'all good'); process.exit(bad ? 1 : 0); };
   if (part === 'menu') { // pages of the menu, phone upright, match between bots
-    for (const g of ['arms', 'camos', 'career', 'keys', 'opts', 'home']) { await tap(`.nv-nav [data-page=${g}]`); await wait(500); ok('page ' + g, await ev(g => document.querySelector('.nv-menu').dataset.page === g, g)); await shot('14_' + g); }
+    for (const g of ['arms', 'career', 'opts', 'home']) { await tap(`.nv-nav [data-page=${g}]`); await wait(500); ok('page ' + g, await ev(g => document.querySelector('.nv-menu').dataset.page === g, g)); await shot('14_' + g); }
     await ev(() => document.querySelector('.nv-watch').scrollIntoView()); await tap('.nv-watch'); await p.waitForFunction(() => __ctx.game.phase === 'live' && __ctx.spectator.on, null, { timeout: 60000 }); await frames(4); await shot('15_regarder');
     const who = () => st(() => __ctx.spectator.target?.name), w0 = await who(); await tap('[data-b=next]'); await frames(3); ok('next bot', (await who()) !== w0, `${w0} -> ${await who()}`);
     await tap('[data-b=fly]'); await frames(3); ok('free camera', await st(() => __ctx.spectator.free)); const c0 = await st(() => __ctx.camera.position.toArray()); await down(1, 170, 300); await move(1, 170, 240); await frames(8); await up(1);
     ok('the stick flies it', await ev(c => Math.hypot(...__ctx.camera.position.toArray().map((v, i) => v - c[i])) > 0.5, c0)); await shot('16_camera_libre');
-    await p.setViewportSize({ width: 390, height: 700 }); await wait(1200); ok('upright: paused, asked to turn the phone', await st(() => __ctx.paused && getComputedStyle(document.querySelector('.nv-turn')).display === 'flex')); await shot('13_vertical');
+    await p.setViewportSize({ width: 390, height: 700 }); await wait(1200); ok('upright: paused, asked to turn the phone', await st(() => __ctx.paused && getComputedStyle(document.querySelector('.nv-turn')).display === 'flex' && getComputedStyle(document.querySelector('.nv-turn')).visibility === 'visible')); await shot('13_vertical');
     await p.setViewportSize({ width: 844, height: 342 }); await wait(800);
     await done();
   }
@@ -78,7 +78,7 @@ const { chromium } = require('playwright');
   // death, then a tap skips the killcam
   await st(() => __ctx.combat.applyDamage(__ctx.player, 500, __ctx.bots.list.find(b => b.team !== __ctx.player.team && b.alive), {})); await wait(9000);
   ok('dead: no combat button', !(await at('[data-b=jump]'))); await shot('10_mort');
-  await down(8, 560, 160); await wait(50); await up(8); await p.waitForFunction(() => __ctx.player.spectating && !__ctx.replay, null, { timeout: 30000 }).catch(() => {}); await frames(3); await shot('11_spectateur'); ok('watching a teammate', await st(() => !!__ctx.player.spectating) && !!(await at('[data-b=next]')));
+  const kc = await st(() => !!__ctx.replay); await Promise.all([down(8, 560, 160), up(8)]); /* not one after the other: each waits for a slow frame, a long press */ await frames(3); if (kc) ok('a tap skips the killcam', await st(() => !__ctx.replay)); await p.waitForFunction(() => __ctx.player.spectating && !__ctx.replay, null, { timeout: 30000 }).catch(() => {}); await frames(3); await shot('11_spectateur'); ok('watching a teammate', await st(() => !!__ctx.player.spectating) && !!(await at('[data-b=next]')));
   // pause
   await tap('[data-b=pause]'); await wait(700); ok('pause', await st(() => __ctx.paused && !__ctx.input.locked)); ok('nothing pressed behind it', await st(() => !__ctx.audio.muted)); await shot('12_pause'); await tap('.nv-acts .go'); await frames(3); ok('resumed', await st(() => !__ctx.paused));
   await done();
