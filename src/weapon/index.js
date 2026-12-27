@@ -8,6 +8,7 @@ import { createLoadout } from './loadout.js';
 import { createEffects } from './effects.js';
 import { buildModel } from './models/index.js';
 import { hdWeapons, skinViewmodel, aimFit, ANCHOR } from './hdskin.js';
+import { setCamo } from './camoskin.js';
 import { ARSENAL } from './arsenal.js';
 import { foes } from '../core/teams.js';
 import { createArms, armHolds, hideKitHands, pouchTurn } from './arms.js';
@@ -214,7 +215,10 @@ export function createWeapon(ctx) {
   // drive the aim (sight line on the view axis), the left hand's rest / pivot and the reload path (HD magazine).
   const skin = (id, k) => { hdWeapons.then(L => {
     k.vm.mag.position.copy(k.MAG_REST); k.vm.mag.rotation.copy(k.MAG_ROT); // the HD magazine is fitted on the rest pose, even mid-reload
-    const f = skinViewmodel(k.vm, id, L); if (f) fitKit(k, f); }); return k; };
+    const f = skinViewmodel(k.vm, id, L); if (f) fitKit(k, f); paintKit(k); }); return k; };
+  // camouflage chosen for each weapon (career/camos.js), in every mode
+  const paintKit = k => setCamo(k.vm, ctx.career?.camoOf(k.def.id));
+  for (const n of ['career:profile', 'career:camos']) events.on(n, () => { for (const id in kits) paintKit(kits[id]); });
   const kits = { rifle: skin('rifle', mkKit(WEAPONS.rifle, buildViewmodel())), sniper: skin('sniper', mkKit(WEAPONS.sniper, buildSniper())) };
   // competitive arsenal: viewmodels built on first use (shared materials: no shader compile, only geometry upload)
   const kitFor = id => kits[id] || (WEAPONS[id]?.model ? (kits[id] = skin(WEAPONS[id].model, mkKit(WEAPONS[id], buildModel(WEAPONS[id].model)))) : kits.rifle);
@@ -279,7 +283,7 @@ export function createWeapon(ctx) {
     // keep = take the ammo stored for that weapon (slot switch) instead of a full load
     equip(id, switched = false, keep = false) {
       const k = kitFor(id);
-      K.vm.rifle.visible = false; K = k; vm = k.vm; vm.rifle.visible = true;
+      K.vm.rifle.visible = false; K = k; vm = k.vm; vm.rifle.visible = true; paintKit(k);
       const d = k.def; this.current = d.id; this.name = d.name; this.magSize = d.magSize;
       const st = keep ? this.ammo[d.id] : null;
       this.mag = st ? st.mag : d.magSize; this.reserve = st ? st.reserve : d.reserve; this.reloading = false; this.reloadProgress = 0; this.bloom = 0; this.shotIndex = 0;

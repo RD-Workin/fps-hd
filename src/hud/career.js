@@ -5,6 +5,7 @@ import { WEAPONS } from '../weapon/index.js';
 import { MAPS } from '../world/maps/index.js';
 import { levelOf, rankOf, MAX_LEVEL } from '../career/levels.js';
 import { TIER_NAMES, TIER_XP, DAILY_XP, DAILY_BONUS } from '../career/challenges.js';
+import { swatch } from '../weapon/camoskin.js';
 import { insignia, medal } from './insignia.js';
 import { NAME_MAX, PROFILES_MAX } from '../career/store.js';
 
@@ -99,16 +100,18 @@ export function createCareerUi(ctx, root, { modeName }) {
   const win = c => { if (ctx.game?.phase === 'over' || ctx.paused) return; queue.push(c); if (!busy) next(); }; // the end screen lists them
   const tierLine = e => (e.medal ? `Médaille ${TIER_NAMES[e.tier].toLowerCase()}` : e.title);
   ctx.events.on('career:earned', e => win({ svg: medal(e.glyph, e.medal ? e.tier : 3), title: e.medal ? `${e.title} · ${TIER_NAMES[e.tier]}` : e.title, text: `${e.text} · +${int(e.xp)} XP` }));
+  ctx.events.on('career:camo', e => win({ svg: `<img alt="" src="${swatch(e.camo.id)}">`, title: `Camouflage ${e.camo.name}`, text: `Débloqué sur ${WEAPONS[e.weapon].name}` }));
   ctx.events.on('career:level', l => win({ svg: insignia(l.level), title: `Niveau ${l.level}`, text: l.level % 5 ? l.rank : `Nouveau grade : ${l.rank}` }));
 
   // ---------------------------------------------------------------- XP earned, on the end screen
   function xpPanel() {
     const box = $('.nv-xpwon'), m = C.match, p = C.profile; box.hidden = !p || !m?.over; if (box.hidden) return;
     const won = m.earned.filter((e, i) => !e.medal || !m.earned.slice(i + 1).some(o => o.medal === e.medal)).sort((a, b) => b.xp - a.xp).slice(0, 6); // only the best tier of a medal
+    const camos = [...m.camos].reverse().slice(0, 3); won.length = Math.min(won.length, 6 - camos.length); // the rarest come last
     const was = levelOf(m.from), l = levelOf(p.xp), up = l.level > was.level;
     box.innerHTML = `<div class="hd"><span class="ins">${insignia(l.level)}</span><div><b>${up ? `Niveau ${l.level} atteint` : `Niveau ${l.level}`}</b><span>${l.rank !== was.rank ? `Nouveau grade : ${l.rank}` : l.rank}</span></div><strong>+${int(m.xp)} XP</strong></div>
       <div class="bar"><i style="--k:${(up ? 0 : was.k * 100).toFixed(1)}%"></i></div>
-      <p>${Object.entries(m.gains).map(([k, n]) => `${k} <b>+${int(n)}</b>`).join(' · ')}</p>${won.length ? `<ul>${won.map(e => `<li title="${esc(e.text)}">${medal(e.glyph, e.medal ? e.tier : 3)}<b>${esc(e.medal ? e.title : e.text)}</b><small>${tierLine(e)}</small></li>`).join('')}</ul>` : ''}`;
+      <p>${Object.entries(m.gains).map(([k, n]) => `${k} <b>+${int(n)}</b>`).join(' · ')}</p>${won.length + camos.length ? `<ul>${camos.map(e => `<li><img alt="" src="${swatch(e.camo.id)}"><b>${e.camo.name}</b><small>Camouflage ${WEAPONS[e.weapon].name}</small></li>`).join('')}${won.map(e => `<li title="${esc(e.text)}">${medal(e.glyph, e.medal ? e.tier : 3)}<b>${esc(e.medal ? e.title : e.text)}</b><small>${tierLine(e)}</small></li>`).join('')}</ul>` : ''}`;
     const fill = box.querySelector('.bar i'); void fill.offsetWidth; fill.style.setProperty('--k', `${(l.k * 100).toFixed(1)}%`);
   }
 

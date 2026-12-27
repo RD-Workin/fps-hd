@@ -11,6 +11,7 @@ import { buildViewmodel } from '../weapon/viewmodel.js';
 import { getMaterials } from '../weapon/viewmodel.js';
 import { ARSENAL } from '../weapon/arsenal.js';
 import { hdWeapons, hdLib, fitMatrix, frameInv, splitMag } from '../weapon/hdskin.js';
+import { camo3p } from '../weapon/camoskin.js';
 
 export const SCALE = 0.88; // viewmodels are drawn ~14 % larger than life (NV-4 muzzle -0.705 vs -0.62 on the soldier's rifle)
 const GRIP_TOP = new THREE.Vector3(0, -0.0525, 0.084); // viewmodel space
@@ -158,8 +159,9 @@ function build(id) {
 
 // shared template for a weapon id (null: unknown id)
 hdWeapons.then(L => { if (L) cache.clear(); }); // templates built before the HD models arrived are rebuilt on next use
-export function weapon3p(id) {
-  if (!id) return null;
+// camo: camouflage of the player's weapon (weapon/camoskin.js)
+export function weapon3p(id, camo = null) {
+  if (!id) return null; if (camo) return camo3p(weapon3p(id), camo);
   if (!cache.has(id)) {
     let t = null;
     try { t = build(id); } catch (e) { console.warn('[soldiers] weapon', id, e); }

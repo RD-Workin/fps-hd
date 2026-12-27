@@ -18,7 +18,7 @@ Toutes les touches du clavier se changent sur la page Commandes du menu.
 
 Manette (Xbox, PlayStation, la plupart des manettes USB / Bluetooth) : stick gauche se déplacer (incliner peu = marcher) · stick droit viser · RT tirer ·
 LT viser · A sauter · B s'accroupir · X recharger · Y poser/désamorcer · LB / RB équipement tactique · R3 équipement létal (boutique pendant l'achat) · L3 en courant sprint · croix ←/→ arme, ↑ carte, ↓ récompense de série prête, sinon (ou appui long) lampe · Vue scores · Menu pause.
-Menus : cinq pages (Jouer, Classes, Carrière, Commandes pour changer les touches, Réglages), à la souris, aux flèches + Entrée ou à la manette (A choisir, B retour). Voir [docs/decisions/menu.md](docs/decisions/menu.md). Aide à la visée et vibrations réglables.
+Menus : six pages (Jouer, Classes, Camouflages, Carrière, Commandes pour changer les touches, Réglages), à la souris, aux flèches + Entrée ou à la manette (A choisir, B retour). Voir [docs/decisions/menu.md](docs/decisions/menu.md). Aide à la visée et vibrations réglables.
 
 Mode spectateur : le bouton « Regarder les bots jouer », sous JOUER, lance la partie choisie sans vous, dans tous les modes et sur toutes les cartes. K : vue cinématique, qui choisit seule les plans sur les actions importantes · clic gauche / droit : bot suivant / précédent · V : de ses yeux ou de l'extérieur ·
 F : caméra libre (ZQSD, Espace / C, Maj, molette) · L : liste des bots · P : figer · X : accélérer · G : masquer l'analyse. Voir [docs/decisions/spectator.md](docs/decisions/spectator.md).
@@ -29,6 +29,8 @@ et manette, axe vertical inversé, volume et musique. Météo au choix dans la p
 
 Carrière : un pseudo au premier lancement, puis un niveau (50), un grade et les statistiques de combat de ce profil, page Carrière du menu. Trois défis par jour, 29 médailles à quatre paliers et un insigne qui s'embellit à chaque grade. Rien ne se débloque. Voir [docs/decisions/career.md](docs/decisions/career.md).
 Jusqu'à 8 profils par navigateur, choisis au lancement. Rien ne se débloque, les niveaux sont là pour le suivi. Voir [docs/decisions/career.md](docs/decisions/career.md).
+
+Camouflages : 15 par arme, à gagner avec des défis propres à chacune (éliminations, tirs à la tête, séries sans mourir, éliminations enchaînées), puis l'or, le diamant et Nova. Ils se choisissent page Camouflages du menu. Voir [docs/decisions/camos.md](docs/decisions/camos.md).
 
 Classes : hors Compétitif, Course aux armes et Infecté, on joue avec l'une de ses cinq classes, à composer dans la page Classes : nom, arme principale, pistolet,
 un équipement létal (grenade, grenade collante, Claymore, couteau de lancer) et un tactique (fumigène, flash, détecteur, seringue, balise tactique). Elle se choisit avant la partie, pendant le compte à rebours

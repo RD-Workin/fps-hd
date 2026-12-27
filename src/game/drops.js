@@ -26,7 +26,7 @@ export function createDrops(ctx, game, compKitOf) {
   const prompt = makePrompt(() => ctx.input?.binds?.label('KeyE') ?? 'E');
 
   function spawn(id, pos, vel, ammo, yaw, from) {
-    const t = weapon3p(id, true); if (!t || !ctx.scene) return null;
+    const t = weapon3p(id, from?.isPlayer ? ctx.career?.camoOf(id) : null); if (!t || !ctx.scene) return null;
     const w = makeWeapon3p(t); w.showLod(true);
     const g = new THREE.Group(); g.add(w.group); ctx.scene.add(g);
     g.position.copy(pos); g.rotation.set(0, yaw, 0);

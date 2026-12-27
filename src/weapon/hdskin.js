@@ -268,7 +268,7 @@ export function skinViewmodel(vm, id, L = lib) {
     if (!body) return;
     const c = new THREE.Mesh(body, mat);
     c.name = o.name; c.matrixAutoUpdate = false; c.matrix.copy(local); // relative to the model root
-    c.frustumCulled = false; c.renderOrder = 10; c.receiveShadow = true; c.userData.hd = true; hd.add(c);
+    c.frustumCulled = false; c.renderOrder = 10; c.receiveShadow = true; c.userData.hd = true; c.userData.local = local; hd.add(c); // local: camoskin.js
     if (F.bolt && /^bolt/.test(partName(o))) boltMeshes.push(c);
     const to = !F.named ? null : /^(slide|charger)$/.test(partName(o)) ? vm.charger : partName(o) === 'pump' ? vm.pump : null; if (to) sliding.push([c, to]);
   } });

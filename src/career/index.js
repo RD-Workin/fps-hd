@@ -1,11 +1,13 @@
 // Career: who is playing (profiles, src/career/store.js), what he does in each match, his XP and level (levels.js).
-// ctx.career = { profile, list, needsChoice, create, select, rename, remove, check, totals(), match, daily(), medals() }. Only listens to the
+// ctx.career = { profile, list, needsChoice, create, select, rename, remove, check, totals(), match, daily(), medals(),
+// camos(weapon), camoOf(weapon), wear(weapon, camo) }. Only listens to the
 // bus: the game modes do not know it exists. UI: src/hud/career.js. See docs/decisions/career.md.
 import { foes } from '../core/teams.js';
 import { WEAPONS } from '../weapon/index.js';
 import { MAP } from '../world/maps/index.js';
 import { XP, levelOf } from './levels.js';
 import { MEDALS, TIER_XP, tierOf, DAILY_XP, DAILY_BONUS, dailyFor, dayKey } from './challenges.js';
+import { claimCamos, challenge, hasCamo, CAMOS, DOUBLE_TIME } from './camos.js';
 import { createStore, blank, COUNTERS, MAXED } from './store.js';
 
 const SESSION = 'nova.profileChosen'; // changing map reloads the page: do not ask again who is playing
@@ -54,6 +56,14 @@ export function createCareer(ctx) {
     }
   }
 
+  // ---------------------------------------------------------------- camouflages (camos.js), weapon by weapon
+  let run = {}, lastKill = {}; // with each weapon: kills since the last death, time of the last kill
+  function camoKill(id, w) {
+    run[id] = (run[id] || 0) + 1; w.streak = Math.max(w.streak || 0, run[id]);
+    if (ctx.time - (lastKill[id] ?? -99) <= DOUBLE_TIME) w.doubles = (w.doubles || 0) + 1; lastKill[id] = ctx.time;
+    for (const e of claimCamos(profile)) { match?.camos.push(e); ev.emit('career:camo', e); }
+  }
+
   // damage and zones taken are only kept in player.stats, which every mode replaces at the start of a match
   function syncStats() { if (me.stats !== seen) { seen = me.stats; seenDamage = seenCaptures = 0; } return seen; }
   function flush() {
@@ -67,17 +77,17 @@ export function createCareer(ctx) {
 
   ev.on('round:start', ({ round } = {}) => {
     hurt.clear(); if (ctx.spectator?.on) { match = null; return; } if (round !== 1) return; // watching bots earns nothing
-    match = { mode: mode(), xp: 0, gains: {}, from: profile?.xp || 0, earned: [], deaths: 0, kills: 0, over: false }; streak = 0; timeAt = ctx.time; seen = null; syncStats();
+    match = { mode: mode(), xp: 0, gains: {}, from: profile?.xp || 0, earned: [], camos: [], deaths: 0, kills: 0, over: false }; streak = 0; run = {}; lastKill = {}; timeAt = ctx.time; seen = null; syncStats();
   });
   ev.on('weapon:fire', () => count('shots'));
   ev.on('weapon:hit', ({ actor, killed, weapon } = {}) => { if (WEAPONS[weapon] && !WEAPONS[weapon].melee) count('hits'); if (!killed) hurt.add(actor); });
   ev.on('actor:killed', ({ killer, victim, headshot, weapon } = {}) => {
     if (!victim || !match || match.over) return;
-    if (victim === me) { count('deaths'); match.deaths++; streak = 0; } else if (foes(me, victim)) {
+    if (victim === me) { count('deaths'); match.deaths++; streak = 0; run = {}; } else if (foes(me, victim)) {
       if (killer === me) {
-        const w = victim.isZombie ? null : (profile && (profile.weapons[weapon || 'autre'] ||= { kills: 0, hs: 0 }));
+        const w = victim.isZombie ? null : (profile && (profile.weapons[weapon || 'autre'] ||= { kills: 0, hs: 0, streak: 0, doubles: 0 }));
         count('kills'); count('streak', ++streak); if (w) w.kills++;
-        if (headshot) { count('hs'); if (w) w.hs++; }
+        if (headshot) { count('hs'); if (w) w.hs++; } if (w) camoKill(weapon || 'autre', w);
         gain('Éliminations', victim.isZombie ? XP.ZOMBIE : XP.KILL + (headshot ? XP.HEADSHOT : 0));
         match.kills++; if (!victim.isZombie) { progress({ type: 'kill', weapon, hs: headshot }); progress({ type: 'streak', n: streak }); }
       } else if (hurt.has(victim) && !victim.isZombie) { count('assists'); gain('Assistances', XP.ASSIST); progress({ type: 'assist' }); }
@@ -108,8 +118,9 @@ export function createCareer(ctx) {
 
   function enter(p) {
     if (profile && !match?.over) flush();
-    profile = p; streak = 0; hurt.clear(); me.name = p.name; store.use(p);
-    if (match) { match.xp = 0; match.gains = {}; match.earned = []; match.from = p.xp; timeAt = ctx.time; seenDamage = syncStats()?.damage || 0; }
+    profile = p; streak = 0; run = {}; lastKill = {}; hurt.clear(); me.name = p.name; store.use(p);
+    if (match) { match.xp = 0; match.gains = {}; match.earned = []; match.camos = []; match.from = p.xp; timeAt = ctx.time; seenDamage = syncStats()?.damage || 0; }
+    claimCamos(p); // kills made before the camouflages existed
     today(); medalsWon(true); if (match) match.gains = {}, match.xp = 0, match.from = p.xp; // medals already deserved when they were added to the game
     try { sessionStorage.setItem(SESSION, '1'); } catch { /* private mode */ }
     ev.emit('career:profile', { profile: p });
@@ -128,6 +139,10 @@ export function createCareer(ctx) {
     // three challenges of the day: { glyph, text, need, done }, and every medal: { ...MEDALS entry, n, tier }
     daily: () => (profile ? today() : []),
     medals() { const t = career.totals(); return MEDALS.map(m => { const n = m.value(profile, t); return { ...m, n, tier: Math.max(tierOf(m, n), profile.medals[m.id] || 0) }; }); },
+    // camouflages of a weapon: [{ ...CAMOS entry, text, n, need, won, on }]; the one it wears; wear one of those won (null: none)
+    camos: w => CAMOS.map(c => ({ ...c, ...challenge(profile, w, c), won: hasCamo(profile, w, c.id), on: profile?.camos[w]?.on === c.id })),
+    camoOf: w => profile?.camos[w]?.on || null,
+    wear(w, id) { if (!profile || (id && !hasCamo(profile, w, id))) return; (profile.camos[w] ||= { on: null, won: [] }).on = id; store.save(profile); ev.emit('career:camos', { weapon: w, camo: id }); },
     // every mode against soldiers added up: zombies die by the hundred and would drown the ratio
     totals(p = profile) {
       const t = blank();

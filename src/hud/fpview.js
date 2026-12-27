@@ -8,6 +8,7 @@ import { ARSENAL } from '../weapon/arsenal.js';
 import { WEAPONS, MELEE } from '../weapon/index.js';
 import { createScope } from '../weapon/scope.js';
 import { hdWeapons, skinViewmodel, aimFit } from '../weapon/hdskin.js';
+import { setCamo } from '../weapon/camoskin.js';
 import { createArms, armHolds, hideKitHands } from '../weapon/arms.js';
 
 export const FOV = 75, VM_FOV = 56, SCOPE_FOV = 20; // VM_FOV mirrors weapon/index.js (viewmodel projection)
@@ -23,7 +24,7 @@ export function createFpView(ctx, hudRoot) {
   // sight line. Applied once weapons.glb is loaded (the procedural kit shows until then).
   const skin = (id, K) => {
     hdWeapons.then(L => {
-      const f = skinViewmodel(K.vm, ARSENAL[id]?.model || id, L); if (!f) return;
+      const f = skinViewmodel(K.vm, ARSENAL[id]?.model || id, L); if (!f) return; setCamo(K.vm, K.camo);
       if (f.palm) K.holds = armHolds(id, K.def, f.palm, f);
       const aim = aimFit(K.def, f);
       if (aim) { K.ads = aim.ads; K.adsR = aim.pitch; } else if (!K.def?.ads) K.ads = [0, -f.sightY, K.def?.adsZ ?? -0.15];
@@ -72,8 +73,10 @@ export function createFpView(ctx, hudRoot) {
     return out.applyMatrix4(cam.matrixWorld);
   }
 
+  // the player's own actions replayed: his camouflage; anyone else has a bare weapon. Kits are shared: painted at each new view
+  const painted = (wid, mine) => { const K = kitFor(wid) || getKits()[wid] || null; if (K) { K.camo = mine ? ctx.career?.camoOf(wid) : null; setCamo(K.vm, K.camo); } return K; };
   // per-view state (killcam replay or one spectated teammate)
-  const newState = (wid, team = 'ATK') => ({ wid, team, kit: kitFor(wid) || getKits()[wid] || null, ads: 0, kick: 0, kickYaw: 0, vmKick: 0, flashF: 0, bob: 0, bobAmp: 0, dip: 0, swing: -1, scoped: false });
+  const newState = (wid, team = 'ATK', mine = false) => ({ wid, team, kit: painted(wid, mine), ads: 0, kick: 0, kickYaw: 0, vmKick: 0, flashF: 0, bob: 0, bobAmp: 0, dip: 0, swing: -1, scoped: false });
   const swing = S => { S.swing = 0; };
   function show(S) { if (S?.kit) { S.kit.vm.rifle.visible = true; S.kit.vm.flash.visible = false; vmRoot.visible = true; } }
   function hide(S) {
