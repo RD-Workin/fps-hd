@@ -7,5 +7,6 @@
 - Armes HD : modèles **OpenGameArt** (CC0 1.0). Détails : `public/assets/weapons/LICENSES.md`.
 - Bombe HD : modèle original créé pour le jeu (`scripts/gfx/bomb`).
 - Transcodeur KTX2 : Basis Universal (Apache-2.0) via three.js.
+- Voix de l'annonceuse et des soldats : voix de synthèse **Supertonic 3** de Supertone Inc. (code MIT, modèle OpenRAIL-M), textes originaux. Détails : `public/assets/audio/LICENSES.md`.
 - Moteur : three.js (MIT), Vite (MIT).
-- Le reste (sons, interface, géométrie procédurale de secours) est original et généré par le code de ce dépôt.
+- Le reste (autres sons, interface, géométrie procédurale de secours) est original et généré par le code de ce dépôt.

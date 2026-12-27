@@ -1,5 +1,5 @@
 # Audio (src/audio/) — status: DONE (sfx, 3D, music stingers, beds, mix)
-- 100% procedural Web Audio: no files, zero cost. Sounds synthesized at load (sounds.js, dsp.js) into AudioBuffers (~40 names, 1–8 variants each).
+- Procedural Web Audio, zero cost; the only files are the spoken voices (below). Sounds synthesized at load (sounds.js, dsp.js) into AudioBuffers (~40 names, 1–8 variants each).
 - Graph: buses sfx/ui/music/amb -> master gain (volume*mute) -> compressor(-16dB,4:1) -> limiter -> out. sfx goes through `muffle` lowpass; convolver reverb (generated outdoor IR) via per-voice send.
 - 32 pooled voices (12 2D, 20 3D HRTF panners); per-name instance cap + priority stealing; only BufferSource created per play.
 - 3D: distance lowpass (20k*exp(-d/30), min 700 Hz) + occlusion (physics.lineOfSight -> LP 1.1 kHz, -5 dB). Listener follows ctx.camera each frame.
@@ -30,5 +30,11 @@
 - Mix: music bus 0.55*musicVolume, amb 0.22; ducks: player shot -> amb -4 dB 80 ms, stinger -> amb -7 dB, explosion -> music -9 dB / amb -14 dB.
 - API extra: musicVolume, setMusicVolume(v) (localStorage nova.audio.music, emits 'audio:music'). Mute (M) still cuts everything (master).
 - Bots planting/defusing ('bomb:planting'/'bomb:defusing') -> positional keypad / clicks (<30 m) until planted/cancel.
-## TODO (optional)
-- HUD may add a "Musique" slider -> audio.setMusicVolume(v).
+## Voix (voices.js, announcer.js, callouts.js), en français
+- `lines.json` (textes) -> `scripts/audio/voices.py` (Supertonic 3, hors ligne, gratuit ; chaque phrase relue par Whisper) -> un MP3 par voix dans
+  `public/assets/audio/voices` + `src/audio/voiceSprites.json` (découpe). Chargés après la carte ; absents, personne ne parle.
+- Bus `ann` (annonceuse, jamais étouffé) et `vox` (soldats, en 3D, étouffés comme les effets) ; `voiceVolume`, `setVoiceVolume(v)` (nova.audio.voice), réglage « Voix ».
+- Annonceuse : `voices.announcer.say(phrase, {prio, delay, ttl, about})`. Une phrase à la fois, la plus importante d'abord ; une phrase plus récente
+  sur le même sujet (`about`) remplace l'ancienne ; trop tard (`ttl`), elle est oubliée. Rien après la fin du match. Spectateur : seulement ce qui vaut pour les deux camps (`NEUTRAL`).
+- Soldats : `voices.callouts.shout(bot, sujet, {line, delay, odds})`, réglages dans `CALLOUTS` : entendus à 38 m (alliés) ou 22 m (ennemis), deux à la fois,
+  un sujet par camp toutes les 3 à 9 s. Nos voix ne sont jamais celles d'en face. Muets : infectés, joueur, scène derrière la killcam. Test : `scripts/audio/voicetest.cjs`.
