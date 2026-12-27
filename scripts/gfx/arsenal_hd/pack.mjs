@@ -1,5 +1,5 @@
 // Arsenal HD v2, step 2 of 2: <dir>/<id>.glb (prepare.py) -> public/assets/weapons/arsenal.glb
-// usage: node pack.mjs <dir> <out.glb>      needs: @gltf-transform/{core,functions,extensions} meshoptimizer sharp
+// usage: node pack.mjs <dir> <out.glb> [ids] (models.py: arsenal2.glb and its eleven ids)      needs: @gltf-transform/{core,functions,extensions} meshoptimizer sharp
 // 'w_<id>' = first person, 'w3_<id>' = third person (lo_* meshes, ~3k triangles, same materials); materials 'tx_*' (textured:
 // no procedural wear in game, src/weapon/hdskin.js). Textures 1k colour + normal, 512 roughness / metal, WebP.
 import { NodeIO, Document } from '@gltf-transform/core';
@@ -8,7 +8,7 @@ import { reorder, quantize, prune, dedup, weld } from '@gltf-transform/functions
 import { MeshoptEncoder, MeshoptDecoder, MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
 await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready, MeshoptSimplifier.ready]);
-const [dir, out] = process.argv.slice(2), IDS = ['p9', 'frelon', 'vega', 'brisant', 'enclume', 'c2', 'kr7', 'sr3'];
+const [dir, out, ...ids] = process.argv.slice(2), IDS = ids.length ? ids : ['p9', 'frelon', 'vega', 'brisant', 'enclume', 'c2', 'kr7', 'sr3'];
 const HIGH = 24000, LOW = 3000, SMALL = { rpk_gear: 512, ScopeMaterial: 512 }; // triangles; second texture sets
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
 const D = new Document(), buf = D.createBuffer(), scene = D.createScene();

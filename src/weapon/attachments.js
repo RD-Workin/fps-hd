@@ -18,10 +18,12 @@ export const ATTACH = {
 const FULL = ['silencer', 'reddot', 'reflex', 'cobra', 'holo', 'holo2', 'scope2', 'scope3', 'scope4', 'grip', 'bigmag'], SNIPER = ['silencer', 'bigmag']; // they have their own scope
 export const FITS = {
   rifle: FULL, kr7: FULL, c2: FULL, frelon: FULL, brisant: FULL, enclume: FULL,
-  vega: FULL.filter(k => k !== 'grip'), // it already has a foregrip
-  sr3: SNIPER, sniper: SNIPER,
+  faucon: FULL, mistral: FULL, guepard: FULL, tonnerre: FULL, rempart: FULL,
+  vega: FULL.filter(k => k !== 'grip'), rafale: FULL.filter(k => k !== 'grip'), vipere: FULL.filter(k => k !== 'grip'), // they already have a foregrip
+  sr3: SNIPER, sniper: SNIPER, orage: SNIPER, colosse: SNIPER,
 };
-export const BIG = { rifle: 45, kr7: 45, c2: 50, frelon: 45, vega: 40, brisant: 12, enclume: 150, sr3: 15, sniper: 8 };
+export const BIG = { rifle: 45, kr7: 45, c2: 50, frelon: 45, vega: 40, brisant: 12, enclume: 150, sr3: 15, sniper: 8,
+  faucon: 45, mistral: 30, guepard: 45, rafale: 75, vipere: 60, tonnerre: 12, rempart: 110, orage: 30, colosse: 8 };
 // optics: ads = speed of the aim (default 16), zoom (scope: from the 75 degree view, otherwise from the weapon's own aim), sens while aiming
 const DOT = { ads: 20 }, HOLO = { zoom: 1.2 };
 const SIGHT = { reddot: DOT, reflex: DOT, cobra: DOT, holo: HOLO, holo2: HOLO, scope2: { scope: true, zoom: 2, ads: 13, sens: 0.55 }, scope3: { scope: true, zoom: 3, ads: 11, sens: 0.42 }, scope4: { scope: true, zoom: 4, ads: 9.5, sens: 0.33 } };
