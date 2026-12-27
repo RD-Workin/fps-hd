@@ -62,7 +62,7 @@ export function createEscouade(ctx, sd, options = {}) {
   }
 
   function build() {
-    clear(); const HP = R.HP || ctx.world?.escouade?.hp || HP_EACH;
+    clear(); const E = ctx.world?.escouade, HP = R.HP || (bases.length > 2 && E?.hpMany) || E?.hp || HP_EACH;
     for (const b of bases) {
       const n = actors().filter(a => a.team === b.team).length; if (!n) continue;
       const p = b.relay, turned = Math.abs(Math.sin(b.yaw)) > 0.7, x = (turned ? SIZE.d : SIZE.w) / 2, z = (turned ? SIZE.w : SIZE.d) / 2;
@@ -91,7 +91,7 @@ export function createEscouade(ctx, sd, options = {}) {
     dmg = Math.min(r.hp, dmg * power()); r.hp -= dmg;
     if (ctx.time - r.hitAt > R.ALERT) ev('relay:attacked', { relay: r, by });
     r.hitAt = ctx.time; r.lastBy = by;
-    if (by.stats) by.stats.score += dmg / R.HIT_SCORE;
+    if (by.stats) { const n = (by.escDmg || 0) + dmg, k = Math.floor(n / R.HIT_SCORE); by.escDmg = n - k * R.HIT_SCORE; by.stats.score += k; } // whole points
     ev('relay:hit', { relay: r, by, dmg });
     if (r.hp <= 0.5) destroy(r, by);
     return true;

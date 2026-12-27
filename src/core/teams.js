@@ -20,3 +20,5 @@ export const SQUADS = [
 export const squadOf = team => SQUADS.find(s => s.id === team) || SQUADS[1];
 // the soldiers have two uniforms: one for the player's side, one for everybody else
 export const uniform = team => (team === 'ATK' || team === 'ZOM' ? team : 'DEF');
+// colour of a team on the player's screen while more than two are playing, null otherwise (allies blue, enemies red)
+export const squadColor = (ctx, team) => (ctx.game?.mode === 'esc' && ctx.game.relays?.length > 2 ? squadOf(team).color : null);

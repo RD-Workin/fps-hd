@@ -1,6 +1,7 @@
 // Screen of the spectator mode (spectator/index.js): names, health and activity of every bot through the walls, path,
 // objective and target of the bot followed, his card, the list of the bots, the keys, and messages that take no side.
 // See docs/decisions/spectator.md.
+import { squadColor, squadOf } from '../core/teams.js';
 import './spectate.css';
 import { iconFor } from './weaponicons.js';
 import { WEAPONS } from '../weapon/index.js';
@@ -20,7 +21,7 @@ export function createSpectate(ctx, root, h) {
   game.insertBefore(el, game.querySelector('.nv-sb'));
   const $ = s => el.querySelector(s), botEl = $('.bot'), listEl = $('.list'), keysEl = $('.keys'), cineEl = $('.cine'), stillEl = $('.still'), dotEl = $('.dot');
   const put = (e, v) => { if (e._v !== v) { e._v = v; e.innerHTML = v; } };
-  const blue = a => (ctx.game.mode === 'inf' ? !ctx.game.isInfected(a) : a.team === ctx.player.team && !a.ffa), colour = a => (blue(a) ? BLUE : ORANGE);
+  const blue = a => (ctx.game.mode === 'inf' ? !ctx.game.isInfected(a) : a.team === ctx.player.team && !a.ffa), colour = a => squadColor(ctx, a.team) || (blue(a) ? BLUE : ORANGE);
   const face = getComputedStyle(root).fontFamily || 'sans-serif';
   const inSight = new Map(); let sightT = 0, sightFor = null, quiet = 0, wasCine = false; // broadcast view: names of those the camera sees; s since the keys were shown
   let W = 0, H = 0, dpr = 1, acc = 1, on = null;
@@ -101,7 +102,7 @@ export function createSpectate(ctx, root, h) {
     const m = ctx.game.mode; if (m === 'ctf') return t === 'DEF' ? 'Citadelle' : 'Port';
     if (m === 'inf') return t === 'DEF' ? 'Infectés' : 'Survivants';
     if (m === 'zombie') return 'Escouade';
-    return m === 'sd' ? (t === 'DEF' ? 'Défense' : 'Attaque') : t === ctx.player.team ? 'Bleus' : 'Orange';
+    return m === 'sd' ? (t === 'DEF' ? 'Défense' : 'Attaque') : squadColor(ctx, t) ? `Équipe ${squadOf(t).name}` : t === ctx.player.team ? 'Bleus' : 'Orange';
   }
   function card(t) {
     const s = stat(t), W0 = WEAPONS[t.weaponId], e = t.target, see = e?.alive && t.isVisible(e), rows = [];
@@ -146,7 +147,7 @@ export function createSpectate(ctx, root, h) {
   ev('round:start', ({ round, mode }) => {
     const G = ctx.game, n = S.actors.length, both = (t, sub = '') => say('gold', 'SPECTATEUR', t, sub || `${B(S.actors.filter(blue).length)} contre ${B(S.actors.filter(o => !blue(o)).length)}`, 2.8);
     if (mode === 'ffa' || mode === 'gun') both(mode === 'gun' ? 'COURSE AUX ARMES' : 'MÊLÉE GÉNÉRALE', `${B(n)} bots, chacun pour soi`);
-    else if (mode === 'tdm') both('MATCH À MORT'); else if (mode === 'dom') both('DOMINATION'); else if (mode === 'esc') both('ESCOUADE'); else if (mode === 'zombie') both('ZOMBIES', `${B(n)} bots contre la horde`);
+    else if (mode === 'tdm') both('MATCH À MORT'); else if (mode === 'dom') both('DOMINATION'); else if (mode === 'esc') both('ESCOUADE', G.relays.length > 2 ? `${B(G.relays.length)} équipes de ${B(Math.round(n / G.relays.length))}` : ''); else if (mode === 'zombie') both('ZOMBIES', `${B(n)} bots contre la horde`);
     else if (mode === 'inf') both('INFECTÉ', `Un infecté dans ${B(G.rules.PICK)} s · arme des survivants : ${B(esc(WEAPONS[G.gun]?.name || ''))}`);
     else say('gold', `MANCHE ${round ?? G.round}`, `BLEUS : ${sideName(ctx.player.team).toUpperCase()}`, mode === 'ctf' || G.mode === 'ctf' ? `Premier à ${B(G.capsToWin)} captures` : `Sites en jeu : ${B(esc(sites()))}`, 2.8);
   });
@@ -175,6 +176,7 @@ export function createSpectate(ctx, root, h) {
     if (solo()) return { title: `${G.winner?.name || '?'} GAGNE`.toUpperCase(), us: R.score?.us ?? 0, them: R.score?.them ?? 0, note: `Scores du vainqueur et du deuxième${nuke}`, blue: true };
     if (G.mode === 'zombie') return { title: 'SUBMERGÉS', us: G.zombie.wave, them: G.zombie.kills, note: 'Vague atteinte · zombies éliminés', blue: false };
     if (G.mode === 'inf') return { title: R.winner === 'ATK' ? 'LES SURVIVANTS GAGNENT' : 'LES INFECTÉS GAGNENT', us: R.survivors ?? 0, them: G.infectedCount, note: `Survivants et infectés à la fin${nuke}`, blue: R.winner === 'ATK' };
+    if (G.mode === 'esc' && G.relays.length > 2) return { title: `L'ÉQUIPE ${squadOf(R.winner).name} GAGNE`.toUpperCase(), us: G.inPlay(R.winner), them: G.relays.length, note: `Survivants du vainqueur, nombre d'équipes${nuke}`, blue: true };
     return { title: won ? 'LES BLEUS GAGNENT' : 'LES ORANGE GAGNENT', us: G.score.us, them: G.score.them, note: `${G.mode === 'esc' ? 'Joueurs encore en jeu' : 'Score des bleus et des orange'}${nuke}`, blue: won };
   }
   const score = o => stat(o).score ?? 0;

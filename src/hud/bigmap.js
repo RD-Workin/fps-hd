@@ -6,6 +6,7 @@ import { modeName } from './menu.js';
 import { viewActor } from './viewactor.js';
 import { drawZone } from './zones.js';
 import { drawEsc } from './escouade.js';
+import { squadColor } from '../core/teams.js';
 import { drawBeacon } from './minimap.js';
 import { drawMark } from './marks.js';
 
@@ -29,7 +30,7 @@ export function createBigMap(ctx, root) {
     return b && isFinite(b.minX) ? { minX: b.minX - 4, maxX: b.maxX + 4, minZ: b.minZ - 4, maxZ: b.maxZ + 4 } : { minX: -60, maxX: 60, minZ: -50, maxZ: 50 };
   }
   function buildStatic() {
-    bb = bounds();
+    bb = bounds(); el.style.setProperty('--a', ((bb.maxX - bb.minX) / (bb.maxZ - bb.minZ)).toFixed(3)); // a map as deep as it is wide still fits the screen
     off = document.createElement('canvas');
     off.width = Math.ceil((bb.maxX - bb.minX) * SS); off.height = Math.ceil((bb.maxZ - bb.minZ) * SS);
     const o = off.getContext('2d');
@@ -124,7 +125,7 @@ export function createBigMap(ctx, root) {
       if (last) { const q = (now * 0.9) % 1; g.strokeStyle = `rgba(255, 74, 58, ${(0.95 * (1 - q)).toFixed(2)})`; g.lineWidth = 2.5; g.beginPath(); g.arc(X(a.position.x), Y(a.position.z), 5 + 24 * q, 0, Math.PI * 2); g.stroke(); } // Infecté: the last survivor
       g.globalAlpha = scan || last ? 1 : 1 - since / 3.5;
       g.fillStyle = 'rgba(255, 60, 60, .3)'; g.beginPath(); g.arc(X(a.position.x), Y(a.position.z), 9, 0, Math.PI * 2); g.fill();
-      g.fillStyle = ENEMY; g.beginPath(); g.arc(X(a.position.x), Y(a.position.z), 4.5, 0, Math.PI * 2); g.fill();
+      g.fillStyle = squadColor(ctx, a.team) || ENEMY; g.beginPath(); g.arc(X(a.position.x), Y(a.position.z), 4.5, 0, Math.PI * 2); g.fill();
       g.globalAlpha = 1;
     }
     // zombies
@@ -203,7 +204,7 @@ export function createBigMap(ctx, root) {
     if (mode === 'ctf') return 'Capture du drapeau';
     if (mode === 'zombie') return 'Survie';
     if (mode === 'ffa') return 'Mêlée générale — chacun pour soi';
-    if (mode === 'esc') return ctx.game.setupLeft > 0 ? 'Escouade — les antennes sont protégées, prenez position' : 'Escouade — détruisez l\'antenne ennemie, protégez la vôtre';
+    if (mode === 'esc') return ctx.game.setupLeft > 0 ? 'Escouade — les antennes sont protégées, prenez position' : ctx.game.relays.length > 2 ? 'Escouade — détruisez les autres antennes, protégez la vôtre' : 'Escouade — détruisez l\'antenne ennemie, protégez la vôtre';
     if (mode === 'dom') return `Domination — premier à ${ctx.game.scoreToWin}`;
     if (mode === 'inf') return p?.team === 'DEF' ? (ctx.game.last ? `Infecté — dernier survivant : ${ctx.game.last.name}` : 'Infecté — éliminez tous les survivants') : 'Infecté — restez en vie jusqu\'à la fin du temps';
     if (mode === 'gun') return 'Course aux armes — chaque élimination donne l\'arme suivante';

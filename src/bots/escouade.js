@@ -16,13 +16,13 @@ const NADE = [6, 20];  // m from the relay at which a bot throws what it has at 
 
 // What was tuned by making teams of bots play each other: scripts/bots/escouade.cjs, `duel`
 export const PLAY = {
-  guards: 0.34,          // share of the team that stays home
+  guards: 0.17,          // share of the team that stays home
   rally: 46,             // m from the enemy relay (less on a small map): attackers wait there for one another,
   group: 1, lag: 14,     // how many go in together, s after which one goes anyway
   focus: 0,              // 1: with several enemy relays standing, the whole team goes for the same one
-  drive: 0,              // m: on its way, an attacker answers enemies farther than that without stopping, 0: it stops for all of them
+  drive: 14,             // m: on its way, an attacker answers enemies farther than that without stopping, 0: it stops for all of them
   wary: 0,               // how much an attacker avoids the streets where team-mates have just been killed (one death = that many bots on that street)
-  dash: 0,               // 1: sprint while nobody is around
+  dash: 1,               // 1: sprint while nobody is around
   zeal: 0.6,             // share of the attackers who shoot at the relay before the enemies around it
   save: 1,               // 1: the attackers keep their explosives for the relay
   smoke: 0,              // 1: smoke on the relay's defenders when the group goes in

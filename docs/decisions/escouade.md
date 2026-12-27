@@ -10,15 +10,24 @@
 - Retour en jeu après 12 s (8 à 20 s au menu), dans sa base, de 15 à 30 m de l'antenne. La balise tactique marche, et disparaît avec l'antenne.
 - Plus aucune antenne debout : tous les survivants apparaissent sur la carte 3 s toutes les 10 s.
 - Points de vie : 1500 par membre de l'équipe (9000 à 6 contre 6). `ESCOUADE.hp` d'une carte le change : 800 sur Port-Cassis, où les bases sont à
-  100 m l'une de l'autre et où les attaquants arrivent deux fois moins souvent.
+  100 m l'une de l'autre et où les attaquants arrivent deux fois moins souvent, 800 sur L'Archipel à 2 équipes (`hpMany` : 1000 à 4 et 8 équipes).
 - 6 contre 6 par défaut, 4 à 10 au menu, équipes toujours égales.
+## 4 et 8 équipes
+- Seulement sur les cartes qui ont les bases pour (`squads: [2, 4, 8]` dans `maps/index.js`, `ESCOUADE.more`) : L'Archipel. 4 équipes par défaut, 32 soldats au
+  plus : 4 fois 4 à 8, 8 fois 3 ou 4.
+- L'équipe du joueur est toujours `ATK` (bleue), les autres `DEF`, `E3` à `E8` ; nom et couleur dans `SQUADS` (`core/teams.js`). Les bases sont redistribuées à
+  chaque partie. Les soldats n'ont que deux tenues : celle du joueur, celle de tous les autres.
+- Une équipe éliminée laisse les autres continuer (`squad:out {team, left}`). Quand c'est celle du joueur, la partie s'arrête pour lui, avec sa place
+  (`placeOf(team)`). En spectateur elle va jusqu'au bout.
+- À l'écran : une case par équipe sous le score (antenne en %, soldats encore en jeu), noms des kills, cartes et tableau dans la couleur des équipes. Dans le
+  décor, seules les deux antennes ennemies les plus proches ont un repère ; la carte les montre toutes.
 ## Séries de kills
 - Port-Cassis, Ville en ruine, Centre-ville : celles de la classe, gagnées aux kills, nuke comprise (elle fait gagner la partie).
-- Carte avec des colis (`ESCOUADE.parcels`, prévue pour L'Archipel) : les kills ne donnent rien et il n'y a pas de nuke (`game.noKillRewards`). Un colis tombe au
-  centre à 45 s puis toutes les 60 s, trois au plus au sol, annoncé 10 s avant. On l'ouvre en restant 2 s dessus ; la série au hasard se garde après la mort.
+- Carte avec des colis (`ESCOUADE.parcels` : L'Archipel) : les kills ne donnent rien et il n'y a pas de nuke (`game.noKillRewards`). Un colis tombe au
+  centre à 45 s puis toutes les 60 s (45 s à 4 équipes, deux toutes les 45 s à 8), trois au plus au sol, annoncé 10 s avant. On l'ouvre en restant 2 s dessus ; la série au hasard se garde après la mort.
   Chances (`ODDS`, `parcels.js`) : plus une série coûte de kills ailleurs, plus elle est rare.
 ## Données d'une carte
-- `ESCOUADE = { hp?, bases: [{ team, relay: [x, z], yaw, starts? }], centre: [[x, z]], parcels?: [[x, z]] }` dans `layout.js` et `maps/*.js`. `centre` : où les équipes
+- `ESCOUADE = { hp?, hpMany?, more?: { 4: [...], 8: [...] }, bases: [{ team, relay: [x, z], yaw, starts? }], centre: [[x, z]], parcels?: [[x, z]] }` dans `layout.js` et `maps/*.js`. `centre` : où les équipes
   se rencontrent pendant l'installation. Rien dans les règles ne compte sur deux équipes.
 - L'antenne est une boîte à part dans `physics.solids` : avec les décors détaillés, les balles testent les triangles dessinés, pas les boîtes.
 ## Bots (src/bots/escouade.js)
@@ -38,9 +47,9 @@
 - Durée moyenne à 6 contre 6 entre bots : Ville en ruine 8 min 30, Centre-ville 10 min, Port-Cassis 13 min. 0 bot bloqué.
 - Un garde tournait sans fin contre l'antenne : il cherchait un poste qui voie son centre, caché par elle-même (`guardAround`, `solid`).
 ## API
-- `game.relays[] = { team, position, yaw, hp, max, alive, hitAt }`, `relayOf(team)`, `power()`, `setupLeft`, `bare`, `revealed(actor)`, `parcels[]`, `setEscSettings({ respawn })`,
+- `game.relays[] = { team, position, yaw, hp, max, alive, hitAt }`, `relayOf(team)`, `power()`, `setupLeft`, `bare`, `revealed(actor)`, `parcels[]`, `setEscSettings({ respawn, squads })`,
   `actor.esc = { respawnAt, out }`.
 - Événements : `relay:open`, `relay:attacked {relay, by}` (une alerte toutes les 8 s au plus), `relay:hit {relay, by, dmg}`, `relay:destroyed {relay, by, team}`, `relay:weaker {k}`,
   `parcel:coming | landed | opening | opened {parcel, actor, id}`.
 - Visuels : `relayModel.js`, `parcelModel.js` ; HUD, repères et dessin sur les cartes : `src/hud/escouade.js`.
-- Tests : `node scripts/game/esctest.cjs [dossier de captures]` (serveur vite sur :5199). Parties entre bots : `scripts/bots/escouade.cjs`.
+- Tests : `node scripts/game/esctest.cjs [dossier de captures]`, et `squadtest.cjs` pour 4 et 8 équipes (serveur vite sur :5199). Parties entre bots : `scripts/bots/escouade.cjs`.

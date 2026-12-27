@@ -3,6 +3,7 @@
 import { viewActor } from './viewactor.js';
 import { drawZone } from './zones.js';
 import { drawEsc } from './escouade.js';
+import { squadColor } from '../core/teams.js';
 import { drawMark } from './marks.js';
 
 const SIZE = 220;           // CSS px
@@ -191,13 +192,13 @@ export function createMinimap(ctx, canvas, zoneEl) {
       const dx = pt.x - C, dy = pt.y - C, d = Math.hypot(dx, dy);
       if (d > R - 4) {
         if (!scan && a !== last) continue;
-        g.fillStyle = '#ff4a3a'; g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 1; g.beginPath(); g.arc(C + dx / d * (R - 7), C + dy / d * (R - 7), 3.6, 0, Math.PI * 2); g.fill(); g.stroke();
+        g.fillStyle = squadColor(ctx, a.team) || '#ff4a3a'; g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 1; g.beginPath(); g.arc(C + dx / d * (R - 7), C + dy / d * (R - 7), 3.6, 0, Math.PI * 2); g.fill(); g.stroke();
         continue;
       }
       const k = scan || a === last ? 1 : 1 - since / 2;
       g.globalAlpha = 0.35 + 0.65 * k;
       g.fillStyle = 'rgba(255, 60, 60, .35)'; g.beginPath(); g.arc(pt.x, pt.y, 4 + 5 * (1 - k), 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#ff4a3a'; g.beginPath(); g.arc(pt.x, pt.y, 3.6, 0, Math.PI * 2); g.fill();
+      g.fillStyle = squadColor(ctx, a.team) || '#ff4a3a'; g.beginPath(); g.arc(pt.x, pt.y, 3.6, 0, Math.PI * 2); g.fill();
       g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 1; g.stroke();
       g.globalAlpha = 1;
     }

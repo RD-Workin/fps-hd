@@ -270,7 +270,7 @@
 .nv-death .h b { font-family: var(--f-num); color: #fff; }
 
 /* ---------- scoreboard ---------- */
-.nv-sb { position: absolute; left: 50%; top: 50%; width: min(760px, 94vw); transform: translate(-50%, -50%) scale(.98); opacity: 0; transition: opacity .15s, transform .15s; pointer-events: none;
+.nv-sb { z-index: 7; position: absolute; left: 50%; top: 50%; width: min(760px, 94vw); transform: translate(-50%, -50%) scale(.98); opacity: 0; transition: opacity .15s, transform .15s; pointer-events: none;
   background: rgba(6, 11, 18, .86); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); padding: 20px 24px 22px; border-top: 2px solid var(--ally); }
 .nv-sb.on { opacity: 1; transform: translate(-50%, -50%); }
 .nv-sb .hd { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 14px; }
@@ -291,6 +291,7 @@
 .nv-sb .us { --tc: var(--ally); } .nv-sb .them { --tc: var(--enemy); }
 .nv-sb td .st { width: 8px; height: 8px; border-radius: 50%; background: var(--tc); box-shadow: 0 0 6px var(--tc); flex: none; }
 .nv-sb tr.dead td { color: rgba(255, 255, 255, .38); }
+.nv-sb tr.sq.dead .st { border-color: var(--tc) !important; }
 .nv-sb tr.dead .st { background: transparent; box-shadow: none; border: 1px solid rgba(255, 255, 255, .35); }
 .nv-sb tr.me td { background: rgba(64, 217, 255, .16); color: #fff; }
 .nv-sb td .nv-ico { color: var(--gold); width: 16px; height: 16px; }
@@ -444,7 +445,7 @@ body.nv-finalcam > div:not(#app, #hud, #loading, [style]), body.nv-finalcam > .n
 .nv-hud.is-zombie .nv-tm.them .side { color: #b7e08a; }
 
 /* carte entière (N, 3e cran) : remplace la minimap en haut à gauche */
-.nv-bigmap { position: absolute; top: 16px; left: 16px; width: min(64vw, 1040px); display: none; flex-direction: column; gap: 6px; padding: 8px 10px;
+.nv-bigmap { position: absolute; top: 16px; left: 16px; width: min(64vw, 1040px, (100vh - 112px) * var(--a, 1.2) + 22px); display: none; flex-direction: column; gap: 6px; padding: 8px 10px;
   background: rgba(4, 10, 16, .78); border: 1px solid rgba(64, 217, 255, .3); border-radius: 6px; z-index: 6; pointer-events: none; }
 .nv-bigmap.on { display: flex; }
 .nv-bigmap.aim { border-color: #ffa028; }
@@ -508,6 +509,13 @@ body.nv-finalcam > div:not(#app, #hud, #loading, [style]), body.nv-finalcam > .n
 .nv-esc svg { width: 17px; height: 17px; color: var(--c); }
 .nv-esc b { margin-left: auto; color: #fff; font: 700 15px/1 var(--f-num); letter-spacing: .04em; } .nv-esc .them b { margin: 0 auto 0 0; }
 .nv-esc .r.safe { --c: var(--gold); }
+.nv-esc.many { gap: 5px; } .nv-esc.many .r { flex-direction: row; min-width: 0; width: 118px; gap: 6px; padding: 5px 8px 9px; } /* a tile per team, in its colour */
+.nv-esc.many .r::after { background: linear-gradient(90deg, var(--c) var(--k), rgba(255, 255, 255, .16) 0); } .nv-esc.many .us { box-shadow: inset 0 0 0 1px var(--c); }
+.nv-esc.many svg { flex: none; } .nv-esc.many .r span { display: none; } .nv-esc.many .r b { margin: 0; font-size: 14px; letter-spacing: 0; } .nv-esc.many .r.dead b { font-size: 10px; color: var(--dim); }
+.nv-esc.many em { display: flex; align-items: center; gap: 3px; margin-left: auto; font-style: normal; color: #fff; } .nv-esc.many em svg { width: 11px; height: 11px; color: var(--c); } .nv-esc.many em i { font: 700 13px/1 var(--f-num); }
+.nv-esc.many .r.out { opacity: .4; } .nv-hud:has(.nv-sb.on) .nv-esc, .nv-hud.is-bigmap .nv-esc.many { display: none; }
+.nv-esc.many.lots .r { width: 90px; gap: 5px; padding: 5px 6px 9px; } .nv-esc.many.lots .r b { font-size: 13px; } .nv-esc.many.lots .r > svg { width: 13px; height: 13px; } /* eight tiles between the minimap and the kill feed */
+ .nv-esc.many .r.out em { display: none; }
 .nv-esc .r.hit { animation: nv-blink .35s step-end infinite; } .nv-esc .us.hit { background: rgba(255, 59, 74, .45); }
 .nv-esc .r.dead { opacity: .75; } .nv-esc .r.dead b { color: var(--enemy); } .nv-esc .them.dead b { color: var(--gold); }
 .nv-esc svg, .nv-emarks svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
