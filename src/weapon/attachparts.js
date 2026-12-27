@@ -1,10 +1,12 @@
 // 3D models of the attachments (attachments.js), first person. They are placed on the HD body of the weapon by looking at it:
+// the optics come from optics.glb (scripts/gfx/optics), the rest is built here;
 // silencer on the muzzle, optic on the top of the receiver (rays from above), grip under the handguard, longer magazine.
 // dress(vm, id, att, fit) shows what `att` asks for on a kit (viewmodel space: barrel -Z, up +Y) and returns
 // { aim } : sight picture of the optic (as hdskin.js aimFit), null with the weapon's own sights.
 import * as THREE from 'three';
 import { Builder, genericAttrs, getMaterials, patchViewmodel, patchDepthOnly } from './viewmodel.js';
 import { fitAttach } from './attachments.js';
+import { opticsLib, vmMat } from './hdskin.js';
 
 // optic: z of its middle (viewmodel space). clip: the weapon's own red-dot sight, taken off for another optic
 // ([along0, along1, up] in the model's own axes, everything above `up`). bore: shift of the silencer from the measured muzzle
@@ -15,10 +17,9 @@ const PLACE = {
 };
 const RED = 0xff2a1a, SIGHT_UP = 0.009;
 let glow = null, own = null;
-// smooth black housings and clear lenses, on top of the weapons' materials
+// smooth black housings, on top of the weapons' materials
 const materials = () => (own ||= { ...getMaterials(),
-  matte: patchViewmodel(new THREE.MeshStandardMaterial({ color: 0x141517, roughness: 0.52, metalness: 0.35 })),
-  coated: patchViewmodel(new THREE.MeshStandardMaterial({ color: 0x6f8fae, roughness: 0.05, metalness: 0.6, transparent: true, opacity: 0.09, depthWrite: false })) });
+  matte: patchViewmodel(new THREE.MeshStandardMaterial({ color: 0x141517, roughness: 0.52, metalness: 0.35 })) });
 const glowMat = () => (glow ||= patchDepthOnly(new THREE.MeshBasicMaterial({ color: new THREE.Color(RED).multiplyScalar(1.6), toneMapped: false, side: THREE.DoubleSide })));
 const lathe = (pts, seg = 32) => { const g = genericAttrs(new THREE.LatheGeometry(pts.map(([r, z]) => new THREE.Vector2(r, z)), seg)); return g.rotateX(Math.PI / 2); }; // profile [radius, z]
 const flat = (geo, z, parent) => { const m = new THREE.Mesh(geo, glowMat()); m.position.z = z; m.frustumCulled = false; m.renderOrder = 12; parent.add(m); return m; };
@@ -31,53 +32,57 @@ function silencer(M, r = 0.0185, len = 0.17) { // from z = 0.018 (over the end o
   b.cyl(M.dark, r * 0.34, r * 0.34, 0.002, 0, 0, -len + 0.001, 'z', 16);
   return b.build(g);
 }
-// optics: y = 0 on the line of sight, z = 0 in the middle; `h` = height above the receiver. relief: eye to the rear of the optic
-const mount = (b, M, h, bottom, w, len) => {
-  const top = -bottom, tall = h - bottom;
-  b.box(M.matte, w, tall, len, 0, top - tall / 2, 0, 0, 0, 0, 0.002);
-  b.box(M.steel, w + 0.008, 0.009, len * 0.8, 0, -h + 0.0045, 0, 0, 0, 0, 0.0015);
-  b.cyl(M.steel, 0.005, 0.005, 0.008, w / 2 + 0.006, -h + 0.005, 0, 'x', 12);
-};
+// Optics: nodes <id>_{body,foot,neck,lens,eye} of optics.glb, y = 0 on the line of sight, z = 0 in the middle, metres.
+//  rail: height of the line of sight over the rail as modelled (more: the clamp goes down and the neck gets longer), neck: height of its top
+//  rear: end on the eye's side, relief: eye to that end; glass: [tint of the coating, opacity seen straight, seen from the side]; ret: reticle
+// scopes: once aimed, only the eyepiece is drawn, around the zoomed view (`aimed`)
 const OPTICS = {
-  reddot(M, h) {
-    const g = new THREE.Group(), b = new Builder(), R = 0.0215, r = 0.0188, l = 0.026;
-    b.add(M.matte, lathe([[r, l], [R, l], [R, -l], [r, -l], [r, l]]));
-    b.add(M.steel, lathe([[r, -l + 0.003], [R + 0.001, -l + 0.003], [R + 0.001, -l - 0.003], [r, -l - 0.003], [r, -l + 0.003]]));
-    mount(b, M, h, R - 0.003, 0.022, 0.04);
-    b.cyl(M.matte, 0.0075, 0.0075, 0.012, R + 0.004, 0, 0.004, 'x', 18); b.cyl(M.matte, 0.0065, 0.0065, 0.01, 0, R + 0.003, 0.004, 'y', 18);
-    b.add(M.coated, genericAttrs(new THREE.CircleGeometry(r, 32)), 0, 0, -l + 0.002);
-    b.build(g); flat(new THREE.CircleGeometry(0.0011, 20), -l + 0.004, g);
-    return { g, rear: l, relief: 0.15 };
-  },
-  holo(M, h) {
-    const g = new THREE.Group(), b = new Builder(), w = 0.027, t = 0.019, l = 0.034; // half width, half height, half length
-    for (const s of [-1, 1]) b.box(M.matte, 0.005, t * 2 + 0.006, l * 1.1, s * (w + 0.0025), 0, -l * 0.35, 0, 0, 0, 0.0015);
-    b.box(M.matte, w * 2 + 0.01, 0.005, l * 1.1, 0, t + 0.0025, -l * 0.35, 0, 0, 0, 0.0015);
-    b.box(M.matte, w * 2 + 0.01, 0.012, l * 2, 0, -t - 0.006, 0, 0, 0, 0, 0.003);
-    for (const x of [-0.009, 0.009]) b.box(M.dark, 0.009, 0.005, 0.003, x, -t - 0.006, l); // buttons
-    if (h > t + 0.012) mount(b, M, h, t + 0.01, 0.03, l * 1.5);
-    b.add(M.coated, genericAttrs(new THREE.PlaneGeometry(w * 2, t * 2)), 0, 0, -l * 0.6);
-    b.build(g);
-    const z = -l * 0.6 + 0.002; flat(new THREE.CircleGeometry(0.0008, 16), z, g); flat(new THREE.RingGeometry(0.0068, 0.0074, 48), z, g);
-    for (let i = 0; i < 4; i++) { const m = flat(new THREE.PlaneGeometry(0.0006, 0.0026), z, g), a = i * Math.PI / 2; m.position.x = Math.sin(a) * 0.0083; m.position.y = Math.cos(a) * 0.0083; m.rotation.z = -a; }
-    return { g, rear: l, relief: 0.14 };
-  },
-  scope3(M, h) { // aiming: the tube is hidden and only the ring of the eyepiece frames the view (`tube`, hidden by aimed())
-    const g = new THREE.Group(), tube = new THREE.Group(), b = new Builder(), r = 0.0205, R = 0.023, l = 0.06;
-    b.add(M.matte, lathe([[R, l - 0.012], [0.0165, l - 0.024], [0.0165, -0.02], [0.0225, -0.04], [0.0225, -l], [0.02, -l]]));
-    b.cyl(M.matte, 0.009, 0.009, 0.014, 0, 0.021, 0.004, 'y', 18); b.cyl(M.matte, 0.009, 0.009, 0.014, 0.021, 0, 0.004, 'x', 18);
-    b.add(M.coated, genericAttrs(new THREE.CircleGeometry(0.02, 32)), 0, 0, -l + 0.002, 0, Math.PI, 0);
-    b.add(M.dark, genericAttrs(new THREE.CircleGeometry(r, 32)), 0, 0, l - 0.012); // seen from behind at the hip: dark glass
-    mount(b, M, h, 0.014, 0.022, 0.06); b.build(tube); g.add(tube);
-    b.add(M.dark, lathe([[r, l], [R, l], [R, l - 0.012], [r, l - 0.012], [r, l]], 64)); b.build(g);
-    const z = l - 0.006, t = 0.00018, bar = (w, hh, x, y) => { const m = flat(new THREE.PlaneGeometry(w, hh), z, ret); m.position.x = x; m.position.y = y; m.material = M.dark; };
-    const ret = new THREE.Group(); g.add(ret); ret.visible = false;
-    bar(0.0135, t, -0.0122, 0); bar(0.0135, t, 0.0122, 0); bar(t, 0.0135, 0, -0.0122);
-    for (const y of [-0.0028, -0.0046]) bar(0.0022, t, 0, y);
-    flat(new THREE.CircleGeometry(0.0004, 16), z, ret);
-    return { g, rear: l, relief: 0.046, aimed: on => { tube.visible = !on; ret.visible = on; } };
-  },
+  reddot: { rail: 0.03, neck: -0.023, rear: 0.027, relief: 0.11, glass: [0xff5a3c, 0.03, 0.75], ret: r => r.dot(0.0011, -0.018) },
+  reflex: { rail: 0.031, neck: -0.024, rear: 0.026, relief: 0.11, glass: [0x6fb7ff, 0.05, 0.6], ret: r => r.dot(0.001, -0.0128) },
+  cobra: { rail: 0.034, neck: -0.027, rear: 0.039, relief: 0.1, glass: [0xb06cff, 0.05, 0.65], ret: r => { const z = -0.0175; r.chevron(0.0034, 0.00052, z); r.bar(0.0005, 0.0032, 0, -0.0052, z); for (const s of [-1, 1]) r.bar(0.0042, 0.0005, s * 0.0078, -0.0012, z); } },
+  holo: { rail: 0.037, neck: -0.031, rear: 0.038, relief: 0.11, glass: [0x57d6c8, 0.04, 0.55], ret: r => { const z = -0.0098; r.dot(0.0008, z); r.arc(0.0066, 0.0072, z); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; r.bar(0.0006, 0.0024, Math.sin(a) * 0.0082, Math.cos(a) * 0.0082, z, -a); } } },
+  holo2: { rail: 0.037, neck: -0.031, rear: 0.032, relief: 0.105, glass: [0xffb545, 0.04, 0.6], ret: r => { const z = -0.0122; r.dot(0.0008, z); for (let i = 0; i < 4; i++) r.arc(0.0064, 0.0071, z, Math.PI * (i / 2 + 0.07), Math.PI * 0.36); r.chevron(0.0012, 0.0004, z, -0.0098); } },
+  scope2: { rail: 0.033, neck: -0.019, rear: 0.042, relief: 0.051, glass: [0x7d5cff, 0.62, 0.95], scope: true, ret: (r, z) => { r.dot(0.0004, z); r.arc(0.0029, 0.0032, z, -Math.PI * 0.2, Math.PI * 1.4); for (const [y, w] of [[-0.0046, 0.003], [-0.0066, 0.002]]) r.ink(w, 0.0002, 0, y, z); r.ink(0.00018, 0.0052, 0, -0.0056, z); for (const s of [-1, 1]) r.ink(0.0095, 0.00045, s * 0.0152, 0, z); } },
+  scope3: { rail: 0.034, neck: -0.019, rear: 0.06, relief: 0.051, glass: [0xff9a3c, 0.62, 0.95], scope: true, ret: (r, z) => { r.chevron(0.0017, 0.00042, z); r.ink(0.0002, 0.0125, 0, -0.0088, z); [[-0.0036, 0.0036], [-0.0056, 0.0027], [-0.0077, 0.002], [-0.0099, 0.0014]].forEach(([y, w]) => r.ink(w, 0.0002, 0, y, z)); for (const s of [-1, 1]) { r.ink(0.0105, 0.00016, s * 0.0105, -0.0008, z); r.ink(0.0045, 0.0007, s * 0.0178, -0.0008, z); } } },
+  scope4: { rail: 0.038, neck: -0.029, rear: 0.064, relief: 0.051, glass: [0x3f8cff, 0.62, 0.95], scope: true, ret: (r, z) => { r.dot(0.00034, z); for (const s of [-1, 1]) { r.ink(0.0125, 0.00015, s * 0.0076, 0, z); r.ink(0.0065, 0.0009, s * 0.0171, 0, z); for (let i = 1; i < 6; i++) r.ink(0.00015, i % 2 ? 0.0008 : 0.0015, s * i * 0.0022, 0, z); } r.ink(0.00015, 0.0118, 0, -0.0073, z); r.ink(0.0009, 0.007, 0, -0.0168, z); for (let i = 1; i < 6; i++) r.ink(i % 2 ? 0.0011 : 0.0021, 0.00015, 0, -i * 0.0022, z); r.ink(0.00015, 0.007, 0, 0.0048, z); } },
 };
+// coated glass: hardly there when looked through, mirror of its tint from the side
+const glasses = new Map();
+function glass([tint, face, side]) {
+  if (glasses.has(tint)) return glasses.get(tint);
+  const m = patchViewmodel(new THREE.MeshStandardMaterial({ color: tint, roughness: 0.06, metalness: 1, envMapIntensity: 1.3, transparent: true, depthWrite: false, side: THREE.DoubleSide })), prev = m.onBeforeCompile;
+  m.onBeforeCompile = sh => { prev(sh);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `{ float fr = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 1.6); diffuseColor.a = mix(${face.toFixed(3)}, ${side.toFixed(3)}, fr); outgoingLight *= mix(0.35, 1.0, fr); }\n#include <opaque_fragment>`); };
+  m.customProgramCacheKey = () => `vmglass${face}`; glasses.set(tint, m); return m;
+}
+const WORN = new Set(['anod', 'tan', 'green', 'steel']), plain = new Map(); // same wear as the weapons on the metal parts
+const partMat = src => { if (WORN.has(src.name)) return vmMat(src); if (!plain.has(src)) plain.set(src, patchViewmodel(src.clone())); return plain.get(src); };
+let inkM = null, shadeM = null;
+const inkMat = () => (inkM ||= patchDepthOnly(new THREE.MeshBasicMaterial({ color: 0x050505 }))), shadeMat = () => (shadeM ||= patchDepthOnly(new THREE.MeshBasicMaterial({ color: 0x000000, vertexColors: true, transparent: true, depthWrite: false })));
+const pen = g => ({ // what a reticle is drawn with; glowing red, or etched in black (ink)
+  dot: (r, z, y = 0) => { flat(new THREE.CircleGeometry(r, 24), z, g).position.y = y; },
+  arc: (r0, r1, z, from = 0, len = Math.PI * 2) => { flat(new THREE.RingGeometry(r0, r1, 64, 1, from, len), z, g); },
+  bar: (w, h, x, y, z, a = 0) => { const m = flat(new THREE.PlaneGeometry(w, h), z, g); m.position.x = x; m.position.y = y; m.rotation.z = a; },
+  chevron: (s, t, z, y = 0) => { const p = new THREE.Shape([[0, 0], [s, -s * 1.15], [s - t * 1.5, -s * 1.15], [0, -t * 2.1], [t * 1.5 - s, -s * 1.15], [-s, -s * 1.15]].map(q => new THREE.Vector2(...q))); flat(new THREE.ShapeGeometry(p), z, g).position.y = y; }, // tip on the target
+  ink: (w, h, x, y, z) => { const m = flat(new THREE.PlaneGeometry(w, h), z, g); m.position.x = x; m.position.y = y; m.material = inkMat(); },
+});
+// soft dark rim of the view through a scope
+function shade(r, z) {
+  const N = 72, R = [[0.7, 0], [0.86, 0.16], [0.95, 0.5], [1, 0.92], [1.02, 1]], P = [], A = [], I = [];
+  for (const [k, a] of R) for (let i = 0; i <= N; i++) { const t = i / N * Math.PI * 2; P.push(Math.cos(t) * r * k, Math.sin(t) * r * k, 0); A.push(1, 1, 1, a); }
+  for (let q = 0; q < R.length - 1; q++) for (let i = 0; i < N; i++) { const a = q * (N + 1) + i, b = a + N + 1; I.push(a, b, a + 1, a + 1, b, b + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(A, 4)); g.setIndex(I);
+  const m = new THREE.Mesh(g, shadeMat()); m.position.z = z; m.renderOrder = 11; return m;
+}
+function buildOptic(k, h) { // h = height of the line of sight over the rail
+  const O = OPTICS[k], L = opticsLib(), g = new THREE.Group(), tube = new THREE.Group(), view = new THREE.Group(), down = Math.max(0, h - O.rail); g.add(tube, view);
+  const part = (n, to) => { const o = L.getObjectByName(`${k}_${n}`).clone(); o.traverse(m => { if (!m.isMesh) return; const lens = m.material.name === 'glass'; m.material = lens ? glass(O.glass) : partMat(m.material); m.receiveShadow = !lens; m.renderOrder = lens ? 11 : 10; }); const w = new THREE.Group(); w.add(o); to.add(w); return [w, o]; };
+  part('body', tube); part('lens', tube); part('foot', tube)[0].position.y = -down;
+  const [w] = part('neck', tube); w.position.y = O.neck; w.scale.y = (O.rail + O.neck - 0.003 + down) / 0.01;
+  if (!O.scope) { O.ret(pen(view)); return { g, ...O }; }
+  part('eye', view); O.ret(pen(view), O.rear - 0.009); view.add(shade(0.0204, O.rear - 0.0085)); view.visible = false;
+  return { g, ...O, aimed: on => { tube.visible = !on; view.visible = on; } };
+}
 function foregrip(M) { // top at y = 0
   const g = new THREE.Group(), b = new Builder();
   b.box(M.matte, 0.034, 0.012, 0.06, 0, -0.003, 0, 0, 0, 0, 0.003); b.box(M.steel, 0.038, 0.005, 0.036, 0, 0.001, 0, 0, 0, 0, 0.001);
@@ -134,7 +139,7 @@ export function dress(vm, id, att, fit) {
   const a = fitAttach(id, att), P = PLACE[id], M = materials(), D = vm.dress ||= { muzzle: vm.muzzle.position.clone(), parts: {} }, parts = D.parts;
   const make = (k, f) => (parts[k] ||= f());
   if (P.clip && !D.own) D.own = takeOff(vm, P.clip);
-  for (const o of D.own || []) o.visible = !a.optic;
+  for (const o of D.own || []) o.visible = !a.optic || !opticsLib();
   // silencer
   vm.muzzle.position.copy(D.muzzle);
   if (a.muzzle) {
@@ -146,15 +151,15 @@ export function dress(vm, id, att, fit) {
   // optic
   let aim = null;
   for (const k in OPTICS) if (parts[k]) parts[k].g.visible = a.optic === k;
-  if (a.optic) {
+  if (a.optic && opticsLib()) {
     const O = make(a.optic, () => {
       const at = D.at ||= (() => { // rail = top under the optic; line = clear of everything behind it and just above the front sight
         const p = probe(vm); let rail = -1, clear = -1;
         for (const x of [-0.006, 0, 0.006]) { for (let z = -0.02; z <= 0.021; z += 0.01) rail = Math.max(rail, p.top(x, P.optic + z) ?? -1); for (let z = 0.03; z < 0.2; z += 0.006) clear = Math.max(clear, p.top(x, P.optic + z) ?? -1); }
         return { rail, clear, front: fit?.front?.y ?? -1 };
       })();
-      const min = { reddot: 0.03, holo: 0.031, scope3: 0.032 }[a.optic], y = Math.max(at.rail + min, at.clear + 0.012, at.front + SIGHT_UP);
-      const o = OPTICS[a.optic](M, y - at.rail + 0.001); o.y = y; o.g.position.set(0, y, P.optic); vm.rifle.add(o.g); return o;
+      const y = Math.max(at.rail + OPTICS[a.optic].rail, at.clear + 0.012, at.front + SIGHT_UP);
+      const o = { g: null, ...buildOptic(a.optic, y - at.rail), y }; o.g.position.set(0, y, P.optic); vm.rifle.add(o.g); return o;
     });
     O.g.visible = true; const rear = P.optic + O.rear;
     aim = { ads: [0, -O.y, -O.relief - rear], pitch: 0 };
