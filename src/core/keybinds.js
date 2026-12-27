@@ -10,7 +10,7 @@ export const ACTIONS = [
   { code: 'IntlBackslash', label: 'Coup de couteau' },
   { code: 'KeyV', label: 'Équipement létal · mort : vue FPS' }, { code: 'KeyG', label: 'Équipement tactique · fumigène' }, { code: 'KeyT', label: 'Équipement tactique · flash' },
   ...REWARDS.map(r => ({ code: r.code, label: `${r.name} (${r.kills} éliminations d'affilée)` })),
-  { code: 'KeyF', label: 'Lampe (nuit)' }, { code: 'KeyN', label: 'Dézoomer la carte' },
+  { code: 'KeyP', label: 'Changer de classe' }, { code: 'KeyF', label: 'Lampe (nuit)' }, { code: 'KeyN', label: 'Dézoomer la carte' },
   { code: 'KeyX', label: 'Mort : avance rapide' }, { code: 'KeyH', label: 'Lâcher la bombe' }, { code: 'Tab', label: 'Scores' },
 ];
 const LS = 'nova.keys', CODES = new Set(ACTIONS.map(a => a.code));

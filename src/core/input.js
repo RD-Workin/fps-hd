@@ -18,11 +18,14 @@ export class Input {
     this.mouseLocked = false;      // pointer lock (mouse + keyboard)
     this.padLocked = false;        // playing with the gamepad (core/gamepad.js): no pointer lock needed
     this.touchLocked = false;      // playing with the fingers (touch/index.js): no pointer lock either
+    this.browsing = false;         // choosing a class while the match goes on (hud/classmenu.js): not locked, not paused
     this.touchRecent = () => false; // set by the touch module
     this.stick = null;             // thumb on the touch stick: {x, y (-1..1, y down), walk, run}
     this.padRecent = () => false;  // set by the gamepad module: was the pad the last device used?
     this.sensitivity = 0.0022;
     this.invertY = false;
+    // keys of the game do nothing meanwhile; the menu keeps its own (arrows, Enter, Escape)
+    addEventListener('keydown', e => { if (this.browsing && e.code !== 'KeyP' && e.target?.type !== 'text' && this.binds.actions.some(a => a.code === e.code)) { if (e.code === 'Tab') return; e.stopImmediatePropagation(); } }, true);
     addEventListener('keydown', e => {
       this.keys.add(e.code);
       if (!e.repeat && this.locked) {
@@ -41,7 +44,7 @@ export class Input {
     });
     addEventListener('mouseup', e => { if (e.button === 0) this.fireDown = false; if (e.button === 2 && !this.aimToggle) this.aimDown = false; });
     addEventListener('mousemove', e => { if (this.mouseLocked) { this.mouseDX += e.movementX; this.mouseDY += e.movementY * (this.invertY ? -1 : 1); } });
-    document.addEventListener('pointerlockchange', () => { this.mouseLocked = document.pointerLockElement === this.dom; if (!this.locked) { this.fireDown = false; this.aimDown = false; } });
+    document.addEventListener('pointerlockchange', () => { this.mouseLocked = document.pointerLockElement === this.dom; if (this.mouseLocked) this.browsing = false; if (!this.locked) { this.fireDown = false; this.aimDown = false; } });
     // Échap leaves gamepad play too (the browser handles it for pointer lock)
     addEventListener('keydown', e => { if (e.code === 'Escape' && (this.padLocked || this.touchLocked) && !this.mouseLocked) this.exitLock(); });
   }
@@ -49,15 +52,15 @@ export class Input {
   get locked() { return this.mouseLocked || this.padLocked || this.touchLocked; }
   _lockChanged() { document.dispatchEvent(new Event('pointerlockchange')); } // main.js / HUD / modules listen to this one
   requestLock() {
-    if (this.padRecent()) { if (!this.padLocked) { this.padLocked = true; this._lockChanged(); } return; }
-    if (this.touchRecent()) { if (!this.touchLocked) { this.touchLocked = true; this._lockChanged(); } return; }
+    if (this.padRecent()) { if (!this.padLocked) { this.padLocked = true; this.browsing = false; this._lockChanged(); } return; }
+    if (this.touchRecent()) { if (!this.touchLocked) { this.touchLocked = true; this.browsing = false; this._lockChanged(); } return; }
     try { const p = this.dom.requestPointerLock({ unadjustedMovement: true }); p?.catch?.(() => this.dom.requestPointerLock()); } catch { this.dom.requestPointerLock(); }
   }
   exitLock() {
     if (document.pointerLockElement) document.exitPointerLock();
     if (this.padLocked || this.touchLocked) { this.padLocked = this.touchLocked = false; this._lockChanged(); }
   }
-  down(...codes) { return codes.some(c => this.keys.has(c)); }
+  down(...codes) { return !this.browsing && codes.some(c => this.keys.has(c)); }
   // 0 or 1 with keys, anything in between with the touch stick
   get forward() { return this.stick ? Math.max(0, -this.stick.y) : this.down('KeyW', 'ArrowUp') ? 1 : 0; }
   get back() { return this.stick ? Math.max(0, this.stick.y) : this.down('KeyS', 'ArrowDown') ? 1 : 0; }

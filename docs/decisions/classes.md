@@ -5,7 +5,14 @@ classes personnalisées qu'on peut choisir avant la partie ; pour les bots ça s
 ## Classes
 - Cinq classes : nom, arme principale (et ses accessoires, attachments.md), pistolet (les trois), un équipement létal, un tactique. `localStorage 'nova.classes'` ; l'ancienne
   arme choisie (`nova.weapon`) devient celle de la première classe. Un champ inconnu reprend la valeur par défaut.
-- Choix : accueil, page Classes (édition), compte à rebours (appliqué tout de suite), attente de réapparition (vie suivante).
+- Emplacements : Assaut et Éclaireur sont ouverts au départ. Les autres se voient dès le début, grisés, et s'ouvrent avec leur arme : Rupture (Brisant, 2),
+  Tireur (SR-3, 4), Défense (Enclume, 20). Demande de Romain (27 déc.) : « ne pas mettre que les deux mêmes armes au début », « on débloque les slots
+  de classes en même temps que les armes ». `loadout.slotLock(i)`, ordre à l'écran `SLOT_ORDER` ; l'indice enregistré ne change pas.
+- Une classe où le joueur a déjà mis une arme ouverte reste ouverte (`keyOf`) ; aucune classe enregistrée n'est modifiée.
+- Choix : page Classes, avant ou pendant la partie. Plus rien n'est proposé à l'apparition (Romain, 27 déc.) : seulement un rappel de la touche.
+- En pleine partie (hud/classmenu.js) : P, flèche ↑ de la manette maintenue, ou bouton Classes au doigt. Fond transparent, la partie continue, le joueur ne
+  bouge plus (`input.browsing`, ni `locked` ni `paused`). Appliqué à la vie suivante, tout de suite pendant un compte à rebours. Fenêtre quittée ou souris
+  refusée par le navigateur : pause normale. Fermé à la fin du match.
 - `loadout.current` = classe choisie, `loadout.active` = celle de cette vie (`begin()`, appelé par `weapon.resetForRound`).
 - Pas dans un mode qui impose l'arme (`game.weaponFor`). `game.grenadeKit(actor)` garde toujours la priorité.
 ## Équipement (src/gear/items.js : noms, textes, quantités, icônes)
@@ -22,4 +29,4 @@ classes personnalisées qu'on peut choisir avant la partie ; pour les bots ça s
 - Équilibre R&D (bench 5c5) : attaque 71 % avant (92 manches), 73 % après (86).
 - Ils posent en tenant une position, ou derrière eux dans un passage de moins de 5 m. Un ennemi peut voir l'objet à temps et tirer dessus (`skill.dodge`).
 ## Tests
-`scripts/weapons/geartest.cjs [dossier]`, `scripts/weapons/loadouttest.cjs`, `scripts/menu/menutest.cjs mouse`.
+`scripts/weapons/geartest.cjs [dossier]`, `scripts/weapons/loadouttest.cjs`, `scripts/menu/menutest.cjs mouse`, `scripts/menu/classmenutest.cjs [dossier]` (classes en pleine partie).

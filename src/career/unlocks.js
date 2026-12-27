@@ -72,8 +72,9 @@ export function createUnlocks(profile) {
 }
 
 // class as it can be played by this profile; the saved one is not touched, its locked choices come back by themselves
-export function classAt(c, profile) {
-  const level = playerLevel(profile), primary = openWeapon(c.primary, level), gun = gunOf(profile, primary).level;
+// from: level at which its slot opens (weapon/loadout.js). Before it, this is the class as it will be on that day
+export function classAt(c, profile, from = 1) {
+  const level = Math.max(from, playerLevel(profile)), primary = openWeapon(c.primary, level), gun = gunOf(profile, primary).level;
   const attach = Object.fromEntries(Object.entries(c.attach || {}).map(([s, k]) => [s, k && attachLevel(primary, k) <= gun ? k : null]));
   return { ...c, primary, secondary: openWeapon(c.secondary, level), attach };
 }

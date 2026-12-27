@@ -12,6 +12,7 @@ Demande de Romain (déc. 2026) : un mode jouable sur mobile, boutons placés com
 - Stick poussé au-delà du cercle vers l'avant : sprint ; peu incliné : marche silencieuse. Viser et s'accroupir basculent.
 - Un doigt sur Tirer, Viser ou une grenade continue de tourner la vue. Grenade : maintenir pour voir la trajectoire, lâcher pour lancer.
 - Panneaux du jeu qui répondent au doigt (`PANELS`) : séries, grenades, armes, carte (zoom), score (maintenir : tableau), lampe, bombe (lâcher).
+- Bouton Classes, à côté de Pause : ouvre les classes sans arrêter la partie.
 - Bouton main : seulement quand il y a quelque chose à poser, désamorcer ou ramasser. Mort : suivant, vue, accélérer.
 - Sensibilité : le réglage de la souris ; aide à la visée : celle de la manette (`core/aimassist.js`, commune).
 - `body.nv-touch` : appareil tactile ; `body.nv-touching` : partie en cours au doigt. Tout le style est dans `touch.css`.

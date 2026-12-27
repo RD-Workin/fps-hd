@@ -66,7 +66,7 @@ const set = (label, control, hint = '') => `<label>${label}${hint ? `<small>${hi
 const PAD_KEYS = [
   ['Stick G', 'Se déplacer (incliner peu = marcher)'], ['Stick D', 'Regarder'], ['RT', 'Tirer'], ['LT', 'Viser'], ['A', 'Sauter'], ['B', 'S\'accroupir'],
   ['X', 'Recharger'], ['Y', 'Poser / désamorcer (maintenir)'], ['LB / RB', 'Équipement tactique (maintenir)'], ['R3', 'Coup de couteau · maintenir : équipement létal'], ['← / →', 'Arme principale / pistolet'],
-  ['↑', 'Dézoomer la carte'], ['↓', 'Récompense de série prête · sinon, ou maintenu : lampe (nuit)'], ['Vue', 'Scores'], ['L3', 'En courant : sprint · mort : avance rapide'], ['Menu', 'Pause'],
+  ['↑', 'Dézoomer la carte · maintenir : changer de classe'], ['↓', 'Récompense de série prête · sinon, ou maintenu : lampe (nuit)'], ['Vue', 'Scores'], ['L3', 'En courant : sprint · mort : avance rapide'], ['Menu', 'Pause'],
 ];
 
 export function menuMarkup() {
@@ -75,6 +75,7 @@ export function menuMarkup() {
   <div class="nv-menu-bg"></div>
   <header class="nv-mtop">
     <div class="nv-logo">${ICONS.emblem}<span>OPÉRATION <b>NOVA</b></span></div>
+    <div class="nv-live"><b>Changer de classe</b><span></span><button data-act="game">Retour au jeu <kbd></kbd></button></div>
     <kbd class="nv-pk">LB</kbd>
     <nav class="nv-nav">
       <button data-page="home" class="on"><span>Jouer</span></button>
@@ -273,8 +274,8 @@ export function createMenu(ctx, root, h) {
     show(p, 'fwd');
   }
   const home = () => { trail = []; show('home', 'back'); };
-  function back() { if (page === 'home') return false; show(trail.pop() || 'home', 'back'); if (page === 'home') trail = []; return true; }
-  const cycle = d => { const list = nav.filter(b => !b.hidden), top = ROOT[page] || page, i = list.findIndex(b => b.dataset.page === top); goto(list[(i + d + list.length) % list.length].dataset.page); };
+  function back() { if (page === 'home' || (state === 'live' && page === 'arms')) return false; show(trail.pop() || 'home', 'back'); if (page === 'home') trail = []; return true; }
+  const cycle = d => { if (state === 'live') return; const list = nav.filter(b => !b.hidden), top = ROOT[page] || page, i = list.findIndex(b => b.dataset.page === top); goto(list[(i + d + list.length) % list.length].dataset.page); };
 
   let armed = null, armedT = 0; // « Recommencer » asks for a second click: it throws the current game away
   const disarm = () => { if (armed) { armed.textContent = armed.dataset.l; armed.classList.remove('sure'); armed = null; } };
@@ -291,7 +292,7 @@ export function createMenu(ctx, root, h) {
     if (a === 'restart' && armed !== b) { armed = b; b.dataset.l = b.textContent; b.textContent = 'Confirmer : recommencer à zéro ?'; b.classList.add('sure'); clearTimeout(armedT); armedT = setTimeout(disarm, 4000); return; }
     disarm(); h.act(a);
   });
-  addEventListener('keydown', e => { if (e.code === 'Escape' && state && !e.defaultPrevented && !root.querySelector('.nv-sb-end.on, .nv-gate.on')) back(); });
+  addEventListener('keydown', e => { if (e.code === 'Escape' && state && !e.defaultPrevented && !root.querySelector('.nv-sb-end.on, .nv-gate.on') && !back() && state === 'live') h.act('game'); });
 
   // ---------------------------------------------------------------- what will be played
   const mapsOf = m => MAPS.filter(x => !x.modes || x.modes.includes(m));
@@ -351,14 +352,15 @@ export function createMenu(ctx, root, h) {
     get page() { return page; },
     // the home menu hides the whole map behind a picture: main.js then stops drawing it at full speed
     get covers() { return state === 'main' && backdrop.ready; },
-    // state: 'main' | 'pause' | 'end' | null (closed)
+    // state: 'main' | 'pause' | 'end' | 'live' (only the classes, over the match: classmenu.js) | null (closed)
     show(s) {
       disarm();
-      document.body.classList.toggle('nv-menuopen', !!s);
-      state = s; el.classList.remove('main', 'pause', 'end'); el.classList.toggle('on', !!s); backdrop.run(s === 'main'); if (!s) return;
+      document.body.classList.toggle('nv-menuopen', !!s); document.body.classList.toggle('nv-menulive', s === 'live');
+      state = s; el.classList.remove('main', 'pause', 'end', 'live'); el.classList.toggle('on', !!s); backdrop.run(s === 'main'); if (!s) return;
       el.classList.add(s); el.classList.toggle('running', s === 'main' && !!ctx.game?.started && ctx.game.phase !== 'over');
       nav[0].firstElementChild.textContent = s === 'pause' ? 'Partie' : s === 'end' ? 'Résultat' : 'Jouer';
       home(); refresh();
+      if (s === 'live') { trail = []; show('arms', 'fwd'); $('.nv-live kbd').textContent = ctx.input.binds?.label('KeyP') ?? ''; $('.nv-live span').textContent = ctx.game.phase === 'freeze' && ctx.player.alive ? 'La classe choisie s\'applique tout de suite.' : `La partie continue. La classe choisie arrive à votre prochaine ${ctx.game.mode === 'sd' ? 'manche' : 'vie'}.`; }
     },
   };
 }

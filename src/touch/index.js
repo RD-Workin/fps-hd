@@ -29,6 +29,7 @@ const ICON = {
   reload: svg('<path d="M19.500 12a7.500 7.500 0 1 1-2.300-5.400"/><path d="M20 3v5h-5"/>'),
   knife: svg('<path d="M4 20l5-5M8 13l3 3M10 14L20 3c.6 5-2 9.500-7.500 13.500z" fill="currentColor"/>'),
   use: svg('<path d="M7 12V6.500a1.500 1.500 0 0 1 3 0V11 4.500a1.500 1.500 0 0 1 3 0V11 5.500a1.500 1.500 0 0 1 3 0V12 8.500a1.500 1.500 0 0 1 3 0V15a6 6 0 0 1-6 6h-1.500a6 6 0 0 1-4.800-2.400L4 14.500a1.500 1.500 0 0 1 2.300-1.900z"/>'),
+  cls: svg('<path d="M4 6h10M4 12h10M4 18h10"/><path d="M17 9l3 3-3 3"/>'),
   pause: svg('<path d="M8.500 5v14M15.500 5v14" stroke-width="3"/>'),
   next: svg('<path d="M6 5l8 7-8 7zM17 5v14" fill="currentColor"/>'),
   eye: svg('<path d="M2 12s4-6.500 10-6.500S22 12 22 12s-4 6.500-10 6.500S2 12 2 12z"/><circle cx="12" cy="12" r="2.800" fill="currentColor"/>'),
@@ -47,9 +48,10 @@ const BUTTONS = [
   { id: 'ff', label: 'Avance rapide', code: 'KeyX', on: 'ff', text: 'Accélérer' },
   { id: 'fly', label: 'Caméra libre', code: 'KeyF', on: 'spec', text: 'Libre' }, { id: 'cine', label: 'Vue cinématique', code: 'KeyK', on: 'spec', text: 'Ciné' },
   { id: 'freeze', label: 'Figer la partie', code: 'KeyP', on: 'spec', text: 'Figer' },
+  { id: 'cls', label: 'Changer de classe', on: 'cls', text: 'Classes' },
   { id: 'pause', label: 'Pause', on: 'always' },
 ];
-// panels of the HUD that answer to a finger; the class cards (.nv-loadout) keep their own click
+// panels of the HUD that answer to a finger
 const PANELS = '.nv-streaks .t, .gr-slot, .nv-slots .s, .nv-mm, .nv-bigmap, .nv-top, .nv-lamp, .nv-bombpill, .nv-pickup';
 
 export function createTouch(ctx) {
@@ -76,6 +78,7 @@ export function createTouch(ctx) {
     if (id === 'fire') { input.fireDown = input.firePressed = true; return () => { input.fireDown = false; }; }
     if (id === 'aim') { input.aimDown = !input.aimDown; return nothing; }
     if (id === 'next') { input.firePressed = true; return nothing; }
+    if (id === 'cls') return () => { stopped = performance.now(); ctx.classMenu.open(); };
     if (id === 'pause') return () => { stopped = performance.now(); input.exitLock(); };
     return hold(btn[id].code);
   }
@@ -102,7 +105,6 @@ export function createTouch(ctx) {
     if (e.pointerType === 'mouse') { if (!TOUCH) lastTouch = false; return; }
     lastTouch = true; if (!input.touchLocked) return;
     const t = e.target instanceof Element ? e.target : body;
-    if (t.closest('.nv-loadout .c')) return;
     const f = { kind: 'look', look: true, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: e.timeStamp, up: nothing, el: null };
     const b = t.closest('[data-b]'), p = !b && t.closest(PANELS);
     if (b || p) {
@@ -134,8 +136,8 @@ export function createTouch(ctx) {
   addEventListener('pointerdown', down, true); addEventListener('pointermove', move, true);
   for (const t of ['pointerup', 'pointercancel']) addEventListener(t, lift, true);
   // in game the page is neither scrolled nor zoomed, and the browser makes no mouse click out of a finger
-  for (const t of ['touchstart', 'touchmove']) addEventListener(t, e => { if (input.touchLocked && e.cancelable && !e.target.closest?.('.nv-loadout')) e.preventDefault(); }, { passive: false, capture: true });
-  // the finger that pressed Pause must not also press what the menu puts under it
+  for (const t of ['touchstart', 'touchmove']) addEventListener(t, e => { if (input.touchLocked && e.cancelable) e.preventDefault(); }, { passive: false, capture: true });
+  // the finger that pressed Pause or Classes must not also press what the menu puts under it
   let stopped = -1e9;
   addEventListener('click', e => { if (performance.now() - stopped < 400) { e.preventDefault(); e.stopPropagation(); } }, true);
   addEventListener('gesturestart', e => e.preventDefault()); // iOS: pinch
@@ -163,7 +165,7 @@ export function createTouch(ctx) {
     input.stick = on ? { x: dx * k / STICK_R, y: dy * k / STICK_R, walk: far < WALK_BELOW, run } : null;
   }
   function releaseAll() {
-    for (const f of fingers.values()) { f.el?.classList.remove('down'); if (f.el !== btn.pause.el) f.up(); }
+    for (const f of fingers.values()) { f.el?.classList.remove('down'); if (f.el !== btn.pause.el && f.el !== btn.cls.el) f.up(); }
     fingers.clear(); stick = null; moveStick(0, 0); placeStick(); input.fireDown = input.aimDown = false;
   }
 
@@ -190,7 +192,7 @@ export function createTouch(ctx) {
       if (!input.touchLocked) return;
       const g = ctx.game, p = ctx.player, spec = !!ctx.spectator?.on, alive = !!p?.alive && !spec && !ctx.replay;
       const use = alive && (!!g?.useAction || /^Maintenir/.test(g?.useLabel || '') || pickup());
-      const state = { always: true, alive, use, spec, dead: !spec && !p?.alive && !!p?.spectating && !ctx.replay, ff: !!ctx.fastForward?.available && !ctx.replay };
+      const state = { always: true, cls: !!ctx.classMenu?.available && !ctx.replay, alive, use, spec, dead: !spec && !p?.alive && !!p?.spectating && !ctx.replay, ff: !!ctx.fastForward?.available && !ctx.replay };
       const fly = spec && ctx.spectator.free, car = alive && !!ctx.rcxd?.driving; // the RC-XD: stick, look, fire, jump
       for (const id in btn) if (id !== 'jump' && id !== 'crouch') show(btn[id], !(car && NO_CAR.includes(id)) && btn[id].on.split(' ').some(k => state[k]));
       show(btn.jump, alive || fly); show(btn.crouch, (alive && !car) || fly);

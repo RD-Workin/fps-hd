@@ -87,11 +87,13 @@ export function createCareerUi(ctx, root, { modeName }) {
         ${p.recent.length ? `<ul class="last">${p.recent.slice(0, 6).map(r => `<li class="${r.mode === 'zombie' ? '' : r.won ? 'win' : 'lose'}"><b>${outcome(r)}</b><span>${score(r)}</span><small>${esc(modeName(r.mode))}${mapOf(r)}, ${ago(r.at)}</small><small>+${int(r.xp)} XP</small></li>`).join('')}</ul>` : '<p class="soft">Aucune partie terminée pour le moment.</p>'}
       </div></div>`}</div>`;
   }
+  // some weapons bring a slot of class with them (weapon/loadout.js)
+  const slotName = id => ctx.weapon?.loadout?.slotOf?.(id)?.name || '', withSlot = id => WEAPONS[id].name + (slotName(id) && ` et la classe ${slotName(id)}`);
   const medalsView = list => ['Combat', 'Modes', 'Armes'].map(g => `<h3>${g}</h3><div class="medals">${list.filter(m => m.group === g).map(m => { const next = m.tiers[m.tier];
     return `<div class="${m.tier ? '' : 'off'}">${medal(m.glyph || m.id, m.tier)}<div><b>${esc(m.name)}</b><small>${esc(m.text)}</small><i style="--k:${(next ? Math.min(100, m.n / next * 100) : 100).toFixed(0)}%"></i><small>${next ? `${int(m.n)} / ${int(next)} pour ${['le bronze', 'l\'argent', 'l\'or', 'le diamant'][m.tier]}, +${int(TIER_XP[m.tier + 1])} XP` : `${int(m.n)}, palier maximum`}</small></div></div>`; }).join('')}</div>`).join('');
   // weapons in the order they come, then the level of each weapon that takes attachments
   const unlocksView = (p, level) => { const next = nextWeapon(level), guns = Object.keys(WEAPONS).filter(id => gunOf(p, id).max > 1).sort((a, b) => weaponLevel(a) - weaponLevel(b));
-    return `<h3>Armes <small class="soft">par votre niveau</small></h3><div class="unlocks">${WEAPON_UNLOCKS.map(u => `<div class="${u.level <= level ? 'got' : u === next ? 'next' : 'off'}"><span class="pic">${gun(u.id)}</span><b>${esc(WEAPONS[u.id].name)}</b><small>${u.level <= level ? 'Débloquée' : `Niveau ${u.level}`}</small></div>`).join('')}</div>
+    return `<h3>Armes <small class="soft">par votre niveau</small></h3><div class="unlocks">${WEAPON_UNLOCKS.map(u => `<div class="${u.level <= level ? 'got' : u === next ? 'next' : 'off'}"><span class="pic">${gun(u.id)}</span><b>${esc(WEAPONS[u.id].name)}</b><small>${u.level <= level ? 'Débloquée' : `Niveau ${u.level}`}${slotName(u.id) && `, avec la classe ${esc(slotName(u.id))}`}</small></div>`).join('')}</div>
       <h3>Accessoires <small class="soft">par le niveau de chaque arme, qui monte avec vos éliminations</small></h3><div class="guns">${guns.map(id => { const g = gunOf(p, id), shut = weaponLevel(id) > level;
         return `<div class="${shut ? 'off' : ''}"><span class="pic">${gun(id)}</span><div><b>${esc(WEAPONS[id].name)}</b><span>${g.level} / ${g.max}</span><i style="--k:${(g.k * 100).toFixed(0)}%"></i><small>${g.next ? `${ATTACH_ICONS[g.next.id]}Prochain : ${ATTACH[g.next.id].name}` : 'Tous ses accessoires sont débloqués'}</small></div></div>`; }).join('')}</div>
       <p class="soft">Une arme encore verrouillée peut être ramassée sur un adversaire : elle prend alors des niveaux aussi. Les zombies ne comptent pas.</p>`; };
@@ -114,7 +116,7 @@ export function createCareerUi(ctx, root, { modeName }) {
   const tierLine = e => (e.medal ? `Médaille ${TIER_NAMES[e.tier].toLowerCase()}` : e.title);
   ctx.events.on('career:earned', e => win({ svg: medal(e.glyph, e.medal ? e.tier : 3), title: e.medal ? `${e.title} · ${TIER_NAMES[e.tier]}` : e.title, text: `${e.text} · +${int(e.xp)} XP` }));
   ctx.events.on('career:camo', e => win({ svg: `<img alt="" src="${swatch(e.camo.id)}">`, title: `Camouflage ${e.camo.name}`, text: `Débloqué sur ${camoName(e.weapon)}` }));
-  ctx.events.on('career:level', l => { const won = weaponsBetween(l.from, l.level).map(id => WEAPONS[id].name).join(', ');
+  ctx.events.on('career:level', l => { const won = weaponsBetween(l.from, l.level).map(withSlot).join(', ');
     win({ svg: insignia(l.level), title: `Niveau ${l.level}`, text: [l.level % 5 ? l.rank : `Nouveau grade : ${l.rank}`, won && `Débloqué : ${won}`].filter(Boolean).join(' · ') }); });
   ctx.events.on('career:weapon', g => { const won = attachBetween(g.id, g.from, g.level); win({ svg: gun(g.id), title: `${WEAPONS[g.id].name} · niveau ${g.level}`, text: won.length ? `Débloqué : ${won.map(k => ATTACH[k].name).join(', ')}` : `Niveau ${g.level} sur ${gunOf(C.profile, g.id).max}` }); });
 
@@ -123,7 +125,7 @@ export function createCareerUi(ctx, root, { modeName }) {
     const box = $('.nv-xpwon'), m = C.match, p = C.profile; box.hidden = !p || !m?.over; if (box.hidden) return;
     const won = m.earned.filter((e, i) => !e.medal || !m.earned.slice(i + 1).some(o => o.medal === e.medal)).sort((a, b) => b.xp - a.xp).slice(0, 6); // only the best tier of a medal
     const camos = [...m.camos].reverse().slice(0, 3); won.length = Math.min(won.length, 6 - camos.length); // the rarest come last
-    const was = levelOf(m.from), l = levelOf(p.xp), up = l.level > was.level, fresh = [...weaponsBetween(was.level, l.level).map(id => [gun(id), WEAPONS[id].name]),
+    const was = levelOf(m.from), l = levelOf(p.xp), up = l.level > was.level, fresh = [...weaponsBetween(was.level, l.level).map(id => [gun(id), withSlot(id)]),
       ...Object.entries(m.guns).flatMap(([id, from]) => attachBetween(id, from, gunOf(p, id).level).map(k => [ATTACH_ICONS[k], `${ATTACH[k].name} (${WEAPONS[id].name})`]))];
     box.innerHTML = `<div class="hd"><span class="ins">${insignia(l.level)}</span><div><b>${up ? `Niveau ${l.level} atteint` : `Niveau ${l.level}`}</b><span>${l.rank !== was.rank ? `Nouveau grade : ${l.rank}` : l.rank}</span></div><strong>+${int(m.xp)} XP</strong></div>
       <div class="bar"><i style="--k:${(up ? 0 : was.k * 100).toFixed(1)}%"></i></div>

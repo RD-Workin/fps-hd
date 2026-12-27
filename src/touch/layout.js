@@ -9,7 +9,7 @@ const KEY = 'nova.touch', SIZE = [60, 170], OPACITY = [15, 100], EDGE = 4;
 const ITEMS = [
   { id: 'stick', name: 'Joystick', sel: '#nv-touch .stick', low: true }, { id: 'fire', name: 'Tirer', low: true }, { id: 'aim', name: 'Viser', low: true },
   { id: 'jump', name: 'Sauter', low: true }, { id: 'crouch', name: 'S\'accroupir', low: true }, { id: 'reload', name: 'Recharger', low: true },
-  { id: 'knife', name: 'Couteau', low: true }, { id: 'use', name: 'Poser, désamorcer, ramasser', low: true }, { id: 'pause', name: 'Pause' },
+  { id: 'knife', name: 'Couteau', low: true }, { id: 'use', name: 'Poser, désamorcer, ramasser', low: true }, { id: 'cls', name: 'Classes' }, { id: 'pause', name: 'Pause' },
   { id: 'gren', name: 'Grenades', sel: 'body.nv-touching .gr-inv:not(.off)', box: '<i></i><i></i>', low: true, at: '100% 100%' },
   { id: 'slots', name: 'Armes portées', sel: 'body.nv-touching .nv-slots', box: 'Armes', low: true, at: '100% 100%', panel: true },
   { id: 'map', name: 'Mini-carte', sel: 'body.nv-touching .nv-mm', box: 'Carte', at: '0 0', panel: true },

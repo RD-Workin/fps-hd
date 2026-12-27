@@ -86,8 +86,10 @@ const { chromium } = require('playwright');
   }
   await tap('.nv-play'); await frames(4);
   ok('JOUER starts touch play', await st(() => __ctx.input.touchLocked && __ctx.game.started && !__ctx.paused));
-  await wait(1500); await shot('2_choix_de_classe');
-  await tap('.nv-loadout .c[data-i="1"]'); await frames(2); ok('class chosen with a finger', await st(() => __ctx.weapon.loadout.index === 1)); await tap('.nv-loadout .c[data-i="0"]');
+  await wait(1500); await shot('2_debut');
+  await tap('[data-b=cls]'); await wait(700); const t0 = await st(() => __ctx.time); await frames(3); ok('classes over the match, which goes on', await ev(t => document.querySelector('.nv-menu.on.live') && !__ctx.paused && __ctx.input.browsing && __ctx.time > t && document.querySelector('.nv-arms.on') != null, t0)); await shot('2_classes_en_jeu');
+  await tap('.nv-ctabs [data-i="1"]'); await frames(2); ok('class chosen with a finger', await st(() => __ctx.weapon.loadout.index === 1)); await tap('.nv-ctabs [data-i="0"]'); await wait(500);
+  await tap('.nv-live button'); await frames(2); ok('back in the game', await st(() => __ctx.input.touchLocked && !__ctx.input.browsing && !__ctx.paused && !document.querySelector('.nv-menu.on')));
   await st(() => { const g = __ctx.game; __ctx.bots.list.forEach(b => { b.update = () => {}; }); window.__god = setInterval(() => { __ctx.player.health = 100; }, 50); });
   await p.waitForFunction(() => __ctx.game.phase === 'live', null, { timeout: 60000 }); await frames(3);
 

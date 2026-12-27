@@ -4,7 +4,7 @@
 // one-shot actions dispatch a synthetic keydown/keyup on window (grenades, lamp, weapon choice, map zoom, spectator…
 // all keep their own listeners), the right stick feeds input.mouseDX/DY, the triggers fire / aim.
 //   LS move (light tilt = walk, L3 = sprint until the stick is released) · RS aim · RT fire · LT aim down sights · A jump · B crouch · X reload · Y plant / defuse
-//   (hold) + spectator view · LB smoke · RB flash · D-pad ← → weapon, ↑ map zoom, ↓ kill streak reward when one is ready (held: lamp), else lamp · View scores (hold) ·
+//   (hold) + spectator view · LB smoke · RB flash · D-pad ← → weapon, ↑ map zoom (held: classes), ↓ kill streak reward when one is ready (held: lamp), else lamp · View scores (hold) ·
 //   Menu pause. R3 tap = quick knife, held = lethal item. Light aim slow-down over an enemy (« Aide à la visée », off in the settings).
 // Without pointer lock the game is paused: playing with the pad uses input.padLocked instead (input.requestLock() picks
 // it when the pad was used last). In menus the HUD reads gamepad.nav (edge-triggered directions / buttons).
@@ -14,7 +14,7 @@ const BTN = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU:
 // buttons that become keyboard keys while playing: [button, code, key]
 const KEYMAP = [
   [BTN.A, 'Space', ' '], [BTN.B, 'KeyC', 'c'], [BTN.X, 'KeyR', 'r'], [BTN.Y, 'KeyE', 'e'], [BTN.LB, 'KeyG', 'g'], [BTN.RB, 'KeyT', 't'],
-  [BTN.LEFT, 'Digit1', '1'], [BTN.RIGHT, 'Digit2', '2'], [BTN.UP, 'KeyN', 'n'], [BTN.VIEW, 'Tab', 'Tab'], 
+  [BTN.LEFT, 'Digit1', '1'], [BTN.RIGHT, 'Digit2', '2'], [BTN.VIEW, 'Tab', 'Tab'], 
 ];
 
 export function createGamepad(ctx) {
@@ -50,9 +50,10 @@ export function createGamepad(ctx) {
   function release(code, k) { if (!held.has(code)) return; held.delete(code); key('keyup', code, k); }
   const tap = code => { key('keydown', code, ''); key('keyup', code, ''); };
   let r3T = -1; // R3: time held while it may still be a tap
+  let upT = -1; // D-pad ↑: time held while it may still be a tap
   let downT = 0, downCode = ''; // D-pad ↓: time held, reward to launch on release
   function releaseAll() {
-    downCode = ''; r3T = -1;
+    downCode = ''; r3T = upT = -1;
     for (const [, code, k] of KEYMAP) release(code, k);
     for (const c of ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ShiftLeft', 'KeyZ', 'KeyX', 'KeyV']) release(c, '');
     sprint = false;
@@ -96,6 +97,10 @@ export function createGamepad(ctx) {
       if (edge(BTN.DOWN)) { downT = 0; downCode = ctx.strike?.aiming ? ctx.streaks.list.find(r => r.id === ctx.strike.aimingId).code : ctx.streaks?.next?.code || ''; if (!downCode) tap('KeyF'); }
       else if (now[BTN.DOWN] && downCode && (downT += dt) > 0.35) { downCode = ''; tap('KeyF'); }
       else if (!now[BTN.DOWN] && downCode) { const c = downCode; downCode = ''; tap(c); }
+      // D-pad ↑: tap = map zoom, held = classes
+      if (edge(BTN.UP)) upT = 0;
+      else if (now[BTN.UP]) { if (upT >= 0 && (upT += dt) > 0.35) { upT = -1; tap('KeyP'); if (!input.locked) { releaseAll(); prev.splice(0, now.length, ...now); return; } } }
+      else if (upT >= 0) { upT = -1; tap('KeyN'); }
       for (const [code, on] of [['KeyW', ly < -0.35 * mag && mag > 0], ['KeyS', ly > 0.35 * mag && mag > 0], ['KeyA', lx < -0.35 * mag && mag > 0], ['KeyD', lx > 0.35 * mag && mag > 0], ['KeyZ', mag > 0 && mag < 0.55], ['ShiftLeft', sprint]]) {
         if (on) press(code, ''); else release(code, '');
       }
