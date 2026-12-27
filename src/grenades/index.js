@@ -229,7 +229,9 @@ export function createGrenades(ctx) {
         }
       } else p.addScaledVector(v, dt);
     }
-    if (p.y < R) { p.y = R; if (v.y < 0) { bounce = Math.max(bounce, -v.y); v.y = -v.y * 0.42; v.x *= 0.72; v.z *= 0.72; } s.ground = true; }
+    const sea = p.y < R && ctx.world?.seaAt?.(p.x, p.z); // thrown short of the next island: it sinks where it fell
+    if (typeof sea === 'number') { if (p.y < sea) { p.y = sea; v.set(0, 0, 0); s.ground = true; } }
+    else if (p.y < R) { p.y = R; if (v.y < 0) { bounce = Math.max(bounce, -v.y); v.y = -v.y * 0.42; v.x *= 0.72; v.z *= 0.72; } s.ground = true; }
     if (s.ground && Math.abs(v.y) < 0.6) { const k = Math.exp(-dt * 2.6); v.x *= k; v.z *= k; }
     return bounce;
   }

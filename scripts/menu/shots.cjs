@@ -1,4 +1,4 @@
-// Menu pictures: node scripts/menu/shots.cjs <map> [ids...]   map: port | ruines | ville (vite dev server on :5199, or GAME_URL=…; about 15 s per picture)
+// Menu pictures: node scripts/menu/shots.cjs <map> [ids...]   map: port | ruines | ville | archipel (vite dev server on :5199, or GAME_URL=…; about 15 s per picture)
 // Poses soldiers in the real map, high quality -> public/assets/ui/modes/<id>.jpg and maps/<id>.jpg (1280x720, for the lists).
 // layers: also the two pictures of the moving background (hud/backdrop.js), 1920x1080: <id>-back.jpg, the place with the shadows of
 // the soldiers but not them, and <id>-front.webp, the soldiers cut out.
@@ -8,6 +8,7 @@ const SCENES = [
   {id: 'port', dir: 'maps', map: 'port', layers: 1, fov: 40, cam: [-28.5, 1.2, 47.6], look: [20, 2.8, 33], bots: [{team: 'ATK', x: -24.6, z: 47.6, at: [-10, 44], crouch: 1}, {team: 'ATK', x: -23.4, z: 46.1, at: [-10, 43]}, {team: 'ATK', x: -20.4, z: 47.4, at: [-4, 45], run: 4, ph: 5}]},
   {id: 'ruines', dir: 'maps', map: 'ruines', layers: 1, fov: 50, cam: [5.5, 1.2, 15.5], look: [-6.4, 3.9, 3], bots: [{team: 'ATK', x: 3.6, z: 11.2, at: [-6, 8], crouch: 1}, {team: 'ATK', x: 1.4, z: 10.4, at: [-6, 6]}, {team: 'ATK', x: -1.4, z: 9.2, at: [-10, 6], run: 4}]},
   {id: 'ville', dir: 'maps', map: 'ville', layers: 1, fov: 40, cam: [-22, 1.2, 9], look: [-52, 3.2, 7], bots: [{team: 'DEF', x: -25.6, z: 7.5, at: [-30, 14], crouch: 1}, {team: 'DEF', x: -27, z: 8, at: [-36, 12]}, {team: 'DEF', x: -30.2, z: 8.8, at: [-40, 9], run: 4, ph: 6}]},
+  {id: 'archipel', dir: 'maps', map: 'archipel', layers: 1, fov: 46, cam: [4.6, 1.3, -70.5], look: [-3.4, 5, -30], bots: [{team: 'ATK', x: 2.6, z: -66.2, at: [2, -50], crouch: 1}, {team: 'ATK', x: 1.2, z: -65, at: [-1, -50]}, {team: 'ATK', x: -2.2, z: -63.4, at: [-3, -50], run: 4, ph: 6}]},
   {id: 'tdm', map: 'ville', fov: 40, cam: [-22, 1.2, 27], look: [-50, 2.8, 25.4], bots: [{team: 'ATK', x: -26.2, z: 27.3, at: [-40, 24]}, {team: 'ATK', x: -26, z: 26, at: [-40, 25], crouch: 1}, {team: 'DEF', x: -31.6, z: 26.9, at: [-24, 26.6], crouch: 1}, {team: 'DEF', x: -34, z: 25.8, at: [-24, 26]}]},
   {id: 'dom', map: 'ville', fov: 42, cam: [-14, 1.2, 5], look: [2, 3.6, -1.5], zone: 'B', bots: [{team: 'ATK', x: -9.6, z: 3.4, at: [-14, -2], crouch: 1}, {team: 'ATK', x: -7.4, z: 1.6, at: [-14, 8]}, {team: 'ATK', x: -6.6, z: -1.6, at: [4, -8], run: 4, ph: 5}]},
   {id: 'sd', map: 'port', fov: 38, cam: [-52.6, 1.25, -21], look: [-56.2, 1.4, -8], bots: [{team: 'ATK', x: -53.9, z: -16.9, at: [-52, -23], crouch: 1}, {team: 'ATK', x: -55.6, z: -15.4, at: [-53.5, -22]}, {team: 'ATK', x: -52.9, z: -14.4, at: [-58, -19], run: 4, ph: 7}]},
