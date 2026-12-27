@@ -25,7 +25,7 @@ export const MODES = [
   { id: 'ctf', name: 'Capture du drapeau', tag: 'Volez leur drapeau, protégez le vôtre.',
     text: s => `Ramenez le drapeau adverse à votre base pour marquer. ${s.ccaps} capture${s.ccaps > 1 ? 's' : ''} ou le meilleur score après ${s.cmin} min gagnent la manche, en deux manches gagnantes. Chaque mort coûte une vie.` },
   { id: 'esc', name: 'Escouade', tag: 'Détruisez leur antenne, protégez la vôtre.',
-    text: s => `Chaque équipe a une antenne dans sa base. Tant qu'elle est debout, vous revenez ${s.escBack} s après chaque mort. Détruite, plus personne ne revient. La dernière équipe en vie gagne. Les séries de kills tombent au centre, dans des colis.` },
+    text: s => `Chaque équipe a une antenne dans sa base. Tant qu'elle est debout, vous revenez ${s.escBack} s après chaque mort. Détruite, plus personne ne revient. La dernière équipe en vie gagne.` },
   { id: 'ffa', name: 'Mêlée générale', tag: 'Chacun pour soi, le premier au score gagne.',
     text: s => `Chacun pour soi, bots compris. Chaque élimination rapporte 100 points et vous réapparaissez quelques secondes après chaque mort. Le premier joueur à ${fmt(s.fscore)} points gagne.` },
   { id: 'gun', name: 'Course aux armes', tag: 'Chaque élimination vous donne l\'arme suivante.',

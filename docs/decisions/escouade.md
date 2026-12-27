@@ -23,10 +23,19 @@
 - L'antenne est une boîte à part dans `physics.solids` : avec les décors détaillés, les balles testent les triangles dessinés, pas les boîtes.
 ## Bots (src/bots/escouade.js)
 - Un tiers de l'équipe garde l'antenne, davantage quand elle est attaquée, le reste attaque ; un seul va à chaque colis.
-- Un attaquant seul meurt pour rien : ils s'attendent hors de vue de la base (à trois, 14 s au plus), entrent ensemble, prennent une place à moins de 12 m et vident
-  leur chargeur sur l'antenne. 60 % tirent dessus avant de s'occuper des défenseurs.
+- Les attaquants prennent des rues différentes, se placent à moins de 12 m et vident leur chargeur sur l'antenne. 60 % tirent dessus avant de s'occuper des
+  défenseurs. Ils gardent leurs explosifs pour elle.
 - Réglages (`PLAY`) comparés en faisant jouer une équipe de bots avec un réglage contre une équipe sans : `DUEL='{"save":1}' node scripts/bots/escouade.cjs …`.
-@@DUELS@@
+  | Réglage essayé | Parties gagnées par l'équipe qui l'a | Gardé |
+  |---|---|---|
+  | Explosifs gardés pour l'antenne (`save`) | 9 sur 12 | oui |
+  | Ne pas s'attendre avant d'entrer (`group: 1`) | 20 sur 34, parties un peu plus courtes | oui |
+  | Tous tirent d'abord sur l'antenne (`zeal: 1`) | 10 sur 23 | non |
+  | Fumigène à l'entrée (`smoke`) | 5 sur 12 | non |
+  | Repartir par vagues de trois (`wave`) | 4 sur 12, parties bien plus longues | non |
+  | Un seul garde (`guards: 0.17`) | 10 sur 20 | non |
+  | S'attendre plus près, à 32 m (`rally`) | 5 sur 14 | non |
+- Durée moyenne à 6 contre 6 entre bots : Ville en ruine 8 min 30, Centre-ville 10 min, Port-Cassis 13 min. 0 bot bloqué.
 - Un garde tournait sans fin contre l'antenne : il cherchait un poste qui voie son centre, caché par elle-même (`guardAround`, `solid`).
 ## API
 - `game.relays[] = { team, position, yaw, hp, max, alive, hitAt }`, `relayOf(team)`, `power()`, `setupLeft`, `bare`, `revealed(actor)`, `parcels[]`, `setEscSettings({ respawn })`,

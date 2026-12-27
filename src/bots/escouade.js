@@ -12,13 +12,13 @@ const NEAR = 22;       // m from the enemy relay: the bot looks for a firing spo
 const HOME = 45;       // m from its relay: a bot that comes back when it is attacked
 const EARLY = 14;      // s before the end of the installation: the attackers leave the centre
 const FETCH = 60;      // m: farther than that a parcel is left to the others
-const RALLY = 46;      // m from the enemy relay (less on a small map): attackers wait there for one another
 const NADE = [6, 20];  // m from the relay at which a bot throws what it has at it
 
 // What was tuned by making teams of bots play each other: scripts/bots/escouade.cjs, `duel`
 export const PLAY = {
   guards: 0.34,          // share of the team that stays home
-  group: 3, lag: 14,     // how many go in together, s after which one goes anyway
+  rally: 46,             // m from the enemy relay (less on a small map): attackers wait there for one another,
+  group: 1, lag: 14,     // how many go in together, s after which one goes anyway
   zeal: 0.6,             // share of the attackers who shoot at the relay before the enemies around it
   save: 1,               // 1: the attackers keep their explosives for the relay
   smoke: 0,              // 1: smoke on the relay's defenders when the group goes in
@@ -140,7 +140,7 @@ export class RelayPlay {
 
   // alone in front of a base one dies for nothing: wait out of sight of it until the others are there. True while waiting.
   rally(b, r, d, mates) {
-    const { ctx, mgr } = this.brain, t = ctx.time, P = this.play(b.team), j = this.job.get(b), own = ctx.game.relayOf(b.team), far = Math.min(RALLY, hd(own.position, r.position) * 0.55);
+    const { ctx, mgr } = this.brain, t = ctx.time, P = this.play(b.team), j = this.job.get(b), own = ctx.game.relayOf(b.team), far = Math.min(P.rally, hd(own.position, r.position) * 0.55);
     if (j.gone || d > far) return false;
     const pack = mates.filter(o => { const k = this.job.get(o); return k?.what === 'attack' && k.goal === r && hd(o.position, r.position) < far + 6; }), all = mates.filter(o => this.job.get(o)?.what === 'attack').length;
     j.since ??= t;

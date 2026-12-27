@@ -125,7 +125,7 @@ export function createEscouade(ctx, sd, options = {}) {
     mode: 'esc', rules: R, spawnArea, score: inPlay,
     starts: () => Object.fromEntries((ctx.world?.escouade?.bases || []).map(b => [b.team, b.starts])),
     onStart() { step = 0; bareAt = 0; last = null; noteAt = -9; build(); parcels.reset(); game.scoreToWin = Infinity; },
-    onLeave() { clear(); visuals?.hide(); parcels.clear(); game.useProgress = 0; game.useLabel = ''; },
+    onLeave() { clear(); visuals?.hide(); parcels.clear(); game.useProgress = 0; game.useLabel = ''; game.useAction = null; },
     respawnAt(a) { last = a.team; if (standing(a.team)) return ctx.time + game.respawnDelay; if (a.esc) a.esc.out = true; ctx.beacons?.remove(a); return null; },
     tick(dt) {
       if (game.elapsed >= R.SETUP && game.elapsed - dt < R.SETUP) ev('relay:open', {});
@@ -134,7 +134,7 @@ export function createEscouade(ctx, sd, options = {}) {
       checkEnd();
     },
     after(dt) {
-      parcels.after(dt); const ui = parcels.ui(ctx.player, game.phase); game.useProgress = ui.progress; game.useLabel = ui.label;
+      parcels.after(dt); const ui = parcels.ui(ctx.player, game.phase); game.useProgress = ui.progress; game.useLabel = ui.label; game.useAction = ui.progress > 0 ? 'parcel' : null;
       visuals?.update(dt, relays, game.elapsed < R.SETUP);
     },
   });

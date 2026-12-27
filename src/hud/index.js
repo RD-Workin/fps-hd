@@ -623,7 +623,7 @@ export function createHud(ctx) {
     for (const d of dmg) { d.from = null; op(d.el, 0); }
     if (mode === 'ffa') { banner('gold', 'MÊLÉE GÉNÉRALE', `PREMIER À ${g.scoreToWin}`, `<b>${(ctx.actors || []).length}</b> joueurs, chacun pour soi · <b>${g.rules.KILL}</b> points par élimination`, 3); return; }
     if (mode === 'dom') { banner('gold', 'DOMINATION', `PREMIER À ${g.scoreToWin}`, 'Restez dans les zones <b>A</b>, <b>B</b> et <b>C</b> pour les prendre · <b>1</b> point par seconde et par zone', 3.4); return; }
-    if (mode === 'esc') { banner('gold', 'ESCOUADE', 'PROTÉGEZ VOTRE ANTENNE', `Tant qu'elle tient, votre équipe revient · les antennes sont protégées <b>${g.rules.SETUP} s</b> · des séries de kills tombent au centre`, 4.5); return; }
+    if (mode === 'esc') { banner('gold', 'ESCOUADE', 'GARDEZ L\'ANTENNE', `Tant qu'elle tient, votre équipe revient · antennes protégées <b>${g.rules.SETUP} s</b>${g.noKillRewards ? ' · des colis tombent au centre' : ''}`, 4.5); return; }
     if (mode === 'gun') { banner('gold', 'COURSE AUX ARMES', `${g.scoreToWin} ARMES À FINIR`, `<b>${(ctx.actors || []).length}</b> joueurs, chacun pour soi · une élimination = l'arme suivante · au couteau, la victime recule d'une arme`, 3); return; }
     if (mode === 'inf') {
       banner('gold', 'INFECTÉ', `${g.settings.infected > 1 ? g.settings.infected + ' INFECTÉS' : 'UN INFECTÉ'} DANS ${g.rules.PICK} S`, `Trouvez des alliés, puis tenez <b>${settings.infMin} min</b> · tout le monde a l'arme <b>${esc(ARSENAL[g.gun]?.name || '')}</b>`, 4);

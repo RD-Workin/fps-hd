@@ -515,4 +515,4 @@ body.nv-finalcam > div:not(#app, #hud, #loading, [style]), body.nv-finalcam > .n
 .nv-hud.is-mainmenu .nv-emarks, .nv-hud.is-bigmap .nv-emarks, .nv-hud.is-killcam .nv-emarks { display: none; }
 .nv-emarks .nv-z svg { width: 19px; height: 19px; }
 .nv-emarks .parcel .nv-z { --c: var(--gold); color: var(--gold); }
-@media (max-height: 480px) { .nv-esc { top: 62px; } .nv-esc .r { min-width: 150px; } }
+
