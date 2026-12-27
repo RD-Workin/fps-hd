@@ -1,14 +1,16 @@
 # Décisions — Accessoires d'armes (src/weapon/attachments.js, src/weapon/attachparts.js)
 
 Demande de Romain (27 déc. 2026) : silencieux, viseurs, poignée et grand chargeur à choisir dans les classes, tous disponibles dès le départ.
-Les réglages sont de Claude.
+Les réglages sont de Claude. Le même jour : viseurs jugés trop cubiques et trop peu nombreux, d'où huit modèles détaillés au lieu de trois. Le déblocage par niveau est un autre chantier.
 ## Règles
 - Un accessoire par emplacement (bouche, viseur, poignée, chargeur), sur l'arme principale de la classe. Champ `attach` de `nova.classes`.
 - Partout où l'on joue avec sa classe : ni en Compétitif, ni en Course aux armes, ni en Infecté. Les bots n'en ont pas.
 - `FITS` : les snipers n'ont que silencieux et grand chargeur (ils ont leur lunette) ; la Vega a déjà sa poignée. Le choix reste enregistré si l'on change d'arme.
 - Silencieux : ni flamme, ni point sur la carte des ennemis ; `player.quietShotTime` remplace `lastShotTime`, les bots l'entendent à 10 m (`QUIET.hear`)
   au lieu de 38. Dégâts entiers jusqu'à 15 m, -20 % à 45 m. Son `silenced`.
-- Point rouge : visée plus rapide. Holographique : x1,2. Lunette x3 : visée plus lente, sensibilité 0,42. Poignée : recul x0,75, sortie de l'arme x1,2.
+- Huit viseurs. Point rouge, point rouge ouvert, mire à chevron : visée plus rapide. Holographique et holographique compact : x1,2.
+  Lunettes x2, x3, x4 : visée de plus en plus lente et sensibilité réduite (`SIGHT`). Dans une même famille, seuls la forme et le réticule changent.
+- Poignée : recul x0,75, sortie de l'arme x1,2.
 - Grand chargeur : `BIG` (30 -> 45...), rechargement x1,15 ; la réserve ne change pas.
 - `weapon.mine` = accessoires de la vie en cours, liés à l'arme de la classe : une autre arme ramassée est nue, la sienne reprise les garde.
 ## Technique
@@ -16,7 +18,10 @@ Les réglages sont de Claude.
 - Les pièces se posent seules sur le modèle HD : rayons depuis le dessus (rail, hauteur libre derrière et devant le viseur), bout du canon, point de paume.
   `PLACE` ne garde que la place du viseur et la forme du grand chargeur. Nouvelle arme : une ligne dans `FITS`, `BIG` et `PLACE`.
 - C-2 : son viseur d'origine est détaché du modèle (`clip`) et caché quand un autre est monté.
-- Lunette x3 : en visée, seul l'anneau de l'oculaire reste ; `setLens` (viewmodel.js) abaisse ce qui est devant, sinon l'arme remplirait la lentille.
+- Viseurs : modèles originaux faits dans Blender (`scripts/gfx/optics/build.py`, puis `pack.mjs` -> `public/assets/weapons/optics.glb`, `icons.cjs` -> images du menu).
+  Nœuds `<id>_body`, `_foot` (serré sur le rail), `_neck` (s'allonge selon la hauteur demandée par l'arme), `_lens`, `_eye`. Verres et réticules : `OPTICS` (attachparts.js).
+  Nouveau viseur : une fonction dans build.py, une ligne dans `OPTICS`, `SIGHT`, `ATTACH` et `FITS`.
+- Lunettes : en visée, seul l'oculaire (`_eye`) reste ; `setLens` (viewmodel.js) abaisse ce qui est devant, sinon l'arme remplirait la lentille.
 - Ses propres actions rejouées (action de la partie) montrent ses accessoires, vues de ses yeux. Pas encore : à la 3e personne et sur l'arme au sol.
 ## Tests
 `scripts/weapons/attachtest.cjs [dossier]`, `scripts/weapons/loadouttest.cjs`, `scripts/menu/menutest.cjs mouse`.

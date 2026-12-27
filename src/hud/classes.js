@@ -54,7 +54,7 @@ export function createClassesUi(ctx, el) {
     const c = L().current;
     if (slot === 'attach') {
       const f = fitAttach(c.primary, c.attach), k = part && f[ATTACH[part].slot] === part ? part : Object.values(f).find(Boolean);
-      view.innerHTML = `<div class="pic"><img alt="" src="${pic(c.primary)}"></div><div class="tx"><h3>${k ? ATTACH[k].name : WEAPONS[c.primary].name}</h3><p>${k ? ATTACH[k].text : 'Un accessoire par emplacement. Tous sont disponibles.'}</p>${statList(c.primary, c.attach)}</div>`;
+      view.innerHTML = `<div class="pic"><img alt="" src="${pic(c.primary)}"></div><div class="tx"><h3>${k ? ATTACH[k].name : WEAPONS[c.primary].name}</h3><p>${k ? ATTACH[k].text : 'Un accessoire par emplacement.'}</p>${statList(c.primary, c.attach)}</div>`;
     } else if (isItem(slot)) {
       const I = ITEMS[id], n = I.n, sd = countFor(id, 'sd'), key = ctx.input.binds?.label(slot === 'lethal' ? 'KeyV' : 'KeyG') ?? '';
       view.innerHTML = `<div class="big">${ITEM_ICONS[id]}</div><div class="tx"><h3>${I.name}</h3><p>${I.text}</p><p class="k">${n} par vie${sd !== n ? `, ${sd} en Recherche & Destruction` : ''} · touche <kbd>${esc(key)}</kbd></p></div>`;
