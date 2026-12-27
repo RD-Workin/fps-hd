@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
 const out = process.argv[2];
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-proxy-server'] });
-  const p = await b.newPage({ viewport: out ? { width: 1600, height: 900 } : { width: 640, height: 360 } }); const errs = []; let fails = 0;
+  const p = await b.newPage(out ? { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2 } : { viewport: { width: 640, height: 360 } }); const errs = []; let fails = 0;
   p.on('pageerror', e => errs.push(e.message + ' ' + (e.stack || '').split('\n')[1]));
   p.on('console', m => { if (m.type() === 'warning' && /\[hud\]|\[audio\]/.test(m.text())) errs.push(m.text()); });
   await p.route(u => !u.href.startsWith('http://localhost'), r => r.abort());
