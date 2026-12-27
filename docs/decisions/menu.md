@@ -6,6 +6,7 @@ ne pas tout afficher à la fois, des images à jour pour les trois cartes, du mo
 - Une page = une décision. L'accueil ne montre que ce qui va être joué, le bouton Jouer et une ligne par chose à changer.
 - Quatre pages dans la barre : Jouer, Classes, Carrière ([career.md](career.md)), Réglages (les touches sont dans son onglet Commandes, lien direct depuis la pause).
 - On descend d'un cran en choisissant, on remonte avec Retour, Échap ou B. Une page neuve arrive de la droite, un retour de la gauche.
+- Fenêtre très basse (téléphone tenu à l'horizontale) : cibles de 48 px, dans menu.css `max-height: 560px`.
 - Une seule couleur d'accent (cyan allié) pour l'élément choisi et Jouer ; l'or pour les niveaux et les verrous. Français courant, 15 px au minimum.
 ## Pages (menu.js)
 - `home` > `fam` (3 familles, `FAMILIES`) > `mode` > `map` (sautée si le mode n'a qu'une carte), puis retour à l'accueil. `rules` : onglets Partie / Ambiance / Avancé.

@@ -196,7 +196,7 @@ body.nv-menuopen .nv-game, body.nv-menuopen > .nv-scope, body.nv-menuopen > div:
 .nv-menu .nv-swap { margin-left: auto; align-self: center; padding: 9px 18px 10px; font-size: 19px; font-weight: 600; background: rgba(224, 234, 244, .1); } .nv-menu .nv-swap:hover { background: rgba(224, 234, 244, .24); }
 .nv-gunpic { position: relative; grid-area: 2 / 1; min-height: 0; background: radial-gradient(52% 72% at 50% 50%, rgba(176, 196, 212, .36), transparent); } .nv-gunpic img { display: block; width: 100%; height: 100%; object-fit: contain; filter: brightness(1.3) drop-shadow(0 22px 24px rgba(0, 0, 0, .5)); }
 .nv-gunpic canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: grab; touch-action: none; transition: opacity .35s; } .nv-gunpic canvas:active { cursor: grabbing; } .nv-gunpic.three canvas { opacity: 1; } .nv-gunpic img { transition: opacity .35s; } .nv-gunpic.three img { opacity: 0; }
-.nv-gside { grid-area: 2 / 2; align-self: center; } .nv-gtabs { min-height: clamp(200px, 34vh, 320px); } .nv-gtabs .box { margin-top: 12px; } .nv-gtabs .box > .nv-soft { margin-top: 10px; font-size: 18px; max-width: 90ch; }
+.nv-gside { grid-area: 2 / 2; align-self: center; } .nv-gtabs { min-height: clamp(200px, 34vh, 320px); } .nv-gtabs .box { margin-top: 12px; } .nv-gtabs .box > .nv-soft { margin-top: 10px; min-height: 2.7em; font-size: 18px; max-width: 110ch; }
 .nv-places { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .nv-menu .nv-places button { display: flex; align-items: center; gap: 14px; padding: 9px 16px 10px; background: rgba(224, 234, 244, .08); border-bottom: 3px solid transparent; transition: background-color .15s; } .nv-menu .nv-places button:hover { background: rgba(224, 234, 244, .2); } .nv-menu .nv-places .on { background: rgba(224, 234, 244, .2); border-bottom-color: var(--sel); }
 .nv-places small { display: block; font-size: 16px; color: var(--soft); } .nv-places b { display: block; font-size: 20px; font-weight: 700; line-height: 1.1; }
@@ -259,6 +259,15 @@ body.nv-menuopen .nv-game, body.nv-menuopen > .nv-scope, body.nv-menuopen > div:
   .nv-menu h1 { font-size: 50px; } .nv-pinfo { margin-bottom: 16px; } .nv-menu .nv-acts button { padding-top: 7px; padding-bottom: 8px; font-size: 20px; } .nv-menu .nv-acts .go { font-size: 25px; }
   .nv-menu .nv-bind { min-height: 34px; } .nv-binds { gap: 10px 20px; margin-top: 10px; } .nv-set { gap: 12px 24px; }
   .nv-menu .nv-ctabs button { padding-top: 9px; padding-bottom: 10px; font-size: 22px; } .nv-cname input { font-size: 38px; } .nv-menu .nv-cslots button { padding: 10px 16px 11px; } .nv-wstats { gap: 9px; } .nv-gtabs { min-height: 190px; }
+}
+/* very low window (a phone held sideways, laid out at 1100 px wide): bigger targets, what matters first, the rest scrolls */
+@media (max-height: 560px) {
+  .nv-mtop { height: 54px; } .nv-mfoot { display: none; } .nv-page { padding-bottom: 14px; }
+  .nv-menu.main .nv-lobby { align-self: start; padding-bottom: 0; } .nv-menu .nv-lm { font-size: 40px; } .nv-menu .nv-lp { margin: 2px 0 8px; font-size: 18px; } .nv-menu .nv-play { padding: 9px 20px 12px; font-size: 32px; } .nv-menu .nv-links { margin-top: 4px; } .nv-menu .nv-links button { min-height: 48px; align-items: center; padding-top: 4px; padding-bottom: 5px; }
+  .nv-pause { align-self: start; } .nv-acts { max-width: none; display: grid; grid-template-columns: 1fr 1fr; } .nv-menu .nv-acts button { min-height: 48px; } .nv-pause .nv-acts .go { grid-column: 1 / -1; }
+  .nv-menu .nv-bk, .nv-menu .nv-swap, .nv-menu .nv-tabs button, .nv-menu .nv-seg button, .nv-menu .nv-cats button { min-height: 48px; } .nv-range { min-height: 48px; } .nv-menu .nv-hd h2 { font-size: 30px; }
+  .nv-arms { align-content: start; } .nv-menu .nv-ctabs button { min-height: 48px; } .nv-menu .nv-cmain { height: 170px; margin-top: 6px; } .nv-cname input { font-size: 30px; } .nv-cname small { display: none; } .nv-cslots .pic { height: 34px; margin-bottom: 4px; } .nv-menu .nv-cslots button { padding: 8px 14px 9px; }
+  .nv-gunp { grid-template-rows: auto 170px auto; align-content: start; } .nv-gside .nv-wstats { gap: 5px; margin-top: 8px !important; } .nv-gside .nv-wlvl { margin-top: 0; } .nv-gside .nv-wlvl small { display: none; } .nv-gside .nv-wstats div { font-size: 16px; }
 }
 /* narrow window: one column that scrolls, no strip opens: every text is shown */
 @media (max-width: 860px) {
