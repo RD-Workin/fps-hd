@@ -49,9 +49,9 @@ function armsMat(A, world) {
 // hold points of a weapon. palm: left palm point (vm space), f: hdskin.js fit (magazine, bolt) or null
 export function armHolds(id, def, palm, f = null) {
   if (def?.melee) return { left: AWAY, right: FIST, mag: MAG, palm: palm.clone(), bolt: null };
-  const pistol = def?.cat === 'pistol', left = copyHold(hold([0, 0, 0], [0, 0, -1], [1, 0, 0], 'relax'), pistol ? SUPPORT : def?.att?.grip ? FOREGRIP : FORE);
+  const pistol = def?.cat === 'pistol', left = copyHold(hold([0, 0, 0], [0, 0, -1], [1, 0, 0], 'relax'), pistol ? SUPPORT : def?.att?.grip || def?.foregrip ? FOREGRIP : FORE);
   if (!pistol) left.c.add(palm);
-  return { left, right: ANCHOR[id]?.straight ? STOCK : GRIP, mag: def?.shell ? SHELL : pistol ? MAG_PISTOL : ANCHOR[id]?.pull ? MAG_SIDE : MAG, palm: palm.clone(), bolt: f?.bolt || null };
+  return { left, right: ANCHOR[id]?.straight ? STOCK : GRIP, mag: def?.shell ? SHELL : pistol || def?.gripMag ? MAG_PISTOL : ANCHOR[id]?.pull?.[0] ? MAG_SIDE : MAG, palm: palm.clone(), bolt: f?.bolt || null };
 }
 
 // only what the arm bones hold: the few triangles shared with the shoulder and chest would stretch across the view

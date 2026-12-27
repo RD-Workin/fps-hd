@@ -4,7 +4,10 @@ import { buildFrelon, buildVega } from './smg.js';
 import { buildBrisant, buildEnclume } from './heavy.js';
 import { buildKr7, buildC2, buildSr3 } from './rifles.js';
 import { buildKnife } from './knife.js';
+// variants made after the HD models: animated on the kit of a close cousin, whose body is only seen if arsenal2.glb is missing
+const KIT = { faucon: 'c2', mistral: 'c2', guepard: 'c2', rafale: 'vega', vipere: 'c2', orage: 'c2', colosse: 'sr3', tonnerre: 'c2', rempart: 'enclume', guepe: 'p9', lynx: 'p9' };
 export function buildModel(id) {
+  id = KIT[id] || id;
   switch (id) {
     case 'p9': case 'g45': case 'm50': return buildPistol(id);
     case 'frelon': return buildFrelon();

@@ -566,7 +566,7 @@ export class SoldierModel {
   applyWeapon() {
     const id = this.weaponId; if (!id) return;
     if (this.isHD) this.impl.setWeapon(id, this.camo);
-    else this.impl.setWeapon?.(id === 'sniper' || id === 'sr3' ? 'sniper' : 'rifle');
+    else this.impl.setWeapon?.(ARSENAL[id]?.cat === 'sniper' ? 'sniper' : 'rifle');
   }
   reset() { this.deadYaw = null; this.impl.reset(); if (!this.isHD && this.impl.gun) this.impl.gun.visible = true; }
   // the weapon fell to the ground (game/drops.js): the body no longer holds it
