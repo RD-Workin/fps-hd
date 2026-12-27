@@ -49,7 +49,7 @@ const MODES = carte === 'port' ? ['sd', 'tdm', 'dom', 'esc', 'ctf', 'ffa', 'gun'
         const m = /Ordre\s+([^\n]+)/.exec(document.querySelector('.nv-spect .bot').innerText); if (m) res.orders[m[1]] = 1;
       };
       for (let k = 0; k < 10; k++) { window.step(mode === 'zombie' ? 360 : 150, check); /* the horde has a long way to come */ if (k === 3) window.key('KeyV'); if (k === 6) window.key('KeyV'); if (k === 7) window.key('KeyF'); if (k === 8) window.key('KeyF'); window.key('Digit2'); }
-      res.phase = g.phase; res.bad = [...window.bad]; res.target = S.target?.name; res.want = { sd: 1, tdm: 1, dom: 1, ctf: 1 }[mode] ? g.allyCount + 1 + g.enemyCount : mode === 'zombie' ? g.zombie.allies + 1 : (g.settings.bots ?? g.settings.survivors) + 1;
+      res.phase = g.phase; res.bad = [...window.bad]; res.target = S.target?.name; res.want = { sd: 1, tdm: 1, dom: 1, esc: 1, ctf: 1 }[mode] ? g.allyCount + 1 + g.enemyCount : mode === 'zombie' ? g.zombie.allies + 1 : (g.settings.bots ?? g.settings.survivors) + 1;
       c.input.keys.add('Tab'); window.step(12, window.scan); c.input.keys.delete('Tab'); res.card = document.querySelector('.nv-spect .bot').innerText.replace(/\n+/g, ' / ');
       return res;
     }, mode);

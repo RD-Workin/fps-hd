@@ -175,7 +175,7 @@ export function createSpectate(ctx, root, h) {
     if (solo()) return { title: `${G.winner?.name || '?'} GAGNE`.toUpperCase(), us: R.score?.us ?? 0, them: R.score?.them ?? 0, note: `Scores du vainqueur et du deuxième${nuke}`, blue: true };
     if (G.mode === 'zombie') return { title: 'SUBMERGÉS', us: G.zombie.wave, them: G.zombie.kills, note: 'Vague atteinte · zombies éliminés', blue: false };
     if (G.mode === 'inf') return { title: R.winner === 'ATK' ? 'LES SURVIVANTS GAGNENT' : 'LES INFECTÉS GAGNENT', us: R.survivors ?? 0, them: G.infectedCount, note: `Survivants et infectés à la fin${nuke}`, blue: R.winner === 'ATK' };
-    return { title: won ? 'LES BLEUS GAGNENT' : 'LES ORANGE GAGNENT', us: G.score.us, them: G.score.them, note: `Score des bleus et des orange${nuke}`, blue: won };
+    return { title: won ? 'LES BLEUS GAGNENT' : 'LES ORANGE GAGNENT', us: G.score.us, them: G.score.them, note: `${G.mode === 'esc' ? 'Joueurs encore en jeu' : 'Score des bleus et des orange'}${nuke}`, blue: won };
   }
   const score = o => stat(o).score ?? 0;
 

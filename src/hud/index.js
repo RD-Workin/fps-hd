@@ -425,7 +425,7 @@ export function createHud(ctx) {
         E.result.querySelector('.u').textContent = n; E.result.querySelector('.t').textContent = g.infectedCount;
         E.result.querySelector('.note').textContent = 'Survivants et infectés à la fin. ' + (endNuke ? 'La nuke a sauvé les survivants' : R?.winner === 'ATK' ? (n > 1 ? `${n} survivants ont tenu jusqu'au bout` : 'Un seul survivant a tenu jusqu\'au bout') : R?.lastSurvivor?.isPlayer ? 'Vous étiez le dernier survivant' : `Dernier survivant : ${R?.lastSurvivor?.name || '?'}`);
       }
-      if (isEsc()) E.result.querySelector('.note').textContent = `Joueurs encore en jeu. ` + (g.relayOf(ctx.player.team)?.alive ? 'Votre antenne est restée debout' : won ? 'Gagné sans antenne' : 'Votre antenne est tombée');
+      if (isEsc()) E.result.querySelector('.note').textContent = 'Joueurs encore en jeu. ' + (endNuke ? 'La nuke a terminé la partie' : g.relayOf(ctx.player.team)?.alive ? 'Votre antenne est restée debout' : won ? 'Gagné sans antenne' : 'Votre antenne est tombée');
       const p = ctx.player, s = p ? stat(p) : me, kills = s.kills ?? me.kills, deaths = s.deaths ?? me.deaths;
       const cells = [
         [kills, 'Éliminations'], [deaths, 'Morts'], [(kills / Math.max(1, deaths)).toFixed(2).replace('.', ','), 'Éliminations par mort'],
