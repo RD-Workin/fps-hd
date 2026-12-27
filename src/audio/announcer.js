@@ -90,9 +90,13 @@ export function createAnnouncer(ctx, { ac, play, duck, has, volume }) {
 
   // ---------------------------------------------------------------- kill streaks
   const side = (line, a, o) => say(line + (me(a) || ally(a) ? 'Ally' : 'Enemy'), { prio: PRIO.alert, about: line, ...o });
-  E.on('streak:ready', ({ id } = {}) => say({ drone: 'readyDrone', supply: 'readySupply', strike: 'readyStrike', nuke: 'readyNuke' }[id], { delay: 0.6 }));
+  E.on('streak:ready', ({ id } = {}) => say({ drone: 'readyDrone', supply: 'readySupply', strike: 'readyStrike', nuke: 'readyNuke', rcxd: 'readyRcxd', vest: 'readyVest', lightning: 'readyLightning', heli: 'readyHeli', pack: 'readyPack' }[id], { delay: 0.6 }));
   E.on('drone:launch', ({ actor } = {}) => side('drone', actor));
-  E.on('strike:call', ({ actor } = {}) => side('strike', actor, { ttl: 2 })); // useless once the shells are there
+  E.on('strike:call', ({ actor, kind } = {}) => side(kind || 'strike', actor, { ttl: 2 })); // useless once the shells are there
+  E.on('rcxd:launch', ({ actor } = {}) => { if (!me(actor) && !ally(actor)) say('rcxdEnemy', { ttl: 3, again: 25 }); });
+  E.on('heli:launch', ({ actor } = {}) => side('heli', actor));
+  E.on('pack:launch', ({ actor } = {}) => side('pack', actor));
+  E.on('target:down', ({ kind, owner } = {}) => { if (kind === 'heli') say(me(owner) || ally(owner) ? 'heliLost' : 'heliDown', { prio: PRIO.alert, delay: 0.5, about: 'heli' }); });
   E.on('nuke:launch', ({ actor } = {}) => side('nuke', actor, { prio: PRIO.key, delay: 0.8 }));
   E.on('supply:drop', ({ actor, pos } = {}) => { if (ally(actor) && !me(actor) && P()?.alive && pos?.distanceTo(P().position) < 45) say('supplyAlly', { prio: PRIO.low }); });
 

@@ -7,6 +7,7 @@ import { SoldierModel, DIM } from '../soldiers/index.js';
 import { SKILLS } from './skill.js';
 import { nightSight, NIGHT_SIGHT } from './lamps.js';
 import { foes, friends } from '../core/teams.js';
+import { wound } from '../game/targets.js';
 import { ARSENAL } from '../weapon/arsenal.js';
 import { QUIET } from '../weapon/attachments.js';
 const NORMAL = SKILLS.normal;
@@ -179,7 +180,7 @@ export class Bot {
   spawn(pos, yaw, team) {
     if (team) this.team = team; this.model.setTeam(this.team); // always: teams flip at half-time / side choice
     this.position.copy(pos); this.velocity.set(0, 0, 0); this.yaw = this.aimYaw = this.lookYaw = yaw; this.pitch = this.aimPitch = 0;
-    this.health = 100; this.alive = true; this.height = 1.8; this.hasBomb = false;
+    this.health = 100; this.shield = 0; this.alive = true; this.height = 1.8; this.hasBomb = false;
     this.resetAI(); this.model.reset(); this.model.root.visible = true;
     this.model.pose(this.poseState(0));
   }
@@ -205,9 +206,10 @@ export class Bot {
     const night = !!this.mgr.lamps?.night;
     const blind = t < this.blindUntil, smoke = ctx.grenades;
     let best = null, bestScore = Infinity, bestDark = false;
-    const pool = this.mgr.targetsFor ? this.mgr.targetsFor(this) : ctx.actors; // zombie mode: nearest zombies only
+    const extra = ctx.targets?.against(this); // RC-XD, helicopter, zombies of a pack (game/targets.js)
+    const pool = this.mgr.targetsFor ? this.mgr.targetsFor(this) : extra?.length ? [...ctx.actors, ...extra] : ctx.actors; // zombie mode: nearest zombies only
     for (const e of pool) {
-      if (!e.alive || e === this || friends(this, e)) continue; // Mêlée générale: no teammate
+      if (!e.alive || e === this || (!e.owner && friends(this, e))) continue; // Mêlée générale: no teammate
       const dx = e.position.x - this.position.x, dz = e.position.z - this.position.z, d = Math.hypot(dx, dz);
       // hearing: gunshots + running footsteps
       const shotAgo = t - (e.lastShotTime ?? -100);
@@ -236,8 +238,8 @@ export class Bot {
       if (!known && d > 35 * S.view && Math.random() < S.peripheralMiss) continue;
       if (ns && !ns.lit && !known && d > 8 && Math.random() < NIGHT_SIGHT.darkMiss) continue; // a shape in the dark takes longer to pick out
       this.seen.set(e, t);
-      this.mgr.report(this.team, e);
-      const score = d * (e === this.target ? 0.6 : 1) * (shotAgo < 1 ? 0.8 : 1);
+      if (!e.owner) this.mgr.report(this.team, e);
+      const score = d * (e.air ? 1.8 : 1) * (e === this.target ? 0.6 : 1) * (shotAgo < 1 ? 0.8 : 1);
       if (score < bestScore) { bestScore = score; best = e; bestDark = !!ns && !ns.lit; }
     }
     if (best && best !== this.target) {
@@ -251,7 +253,7 @@ export class Bot {
     }
     if (this.target) {
       if (!this.target.alive) { this.target = null; }
-      else if (this.isVisible(this.target)) { this.lastKnown = this.target.position.clone(); this.lastKnownT = t; this.targetSeenAt = t; }
+      else if (this.isVisible(this.target)) { this.lastKnown = this.target.position.clone(); if (this.target.air) this.lastKnown.copy(this.position); this.lastKnownT = t; this.targetSeenAt = t; }
       else if (t - this.targetSeenAt > 3) this.target = null;
     }
     // team callouts (veteran): no contact of its own -> check the freshest nearby enemy position a teammate reported
@@ -581,7 +583,7 @@ export class Bot {
     const burstF = Math.max(0.6, 1 - this.shotIdx * 0.07);
     // flash: blind fire is mostly wasted, and aim stays shaky for a second after the sight comes back
     const flashF = blindFire ? 0.08 : t < this.blindUntil + 1.2 ? 0.55 : 1;
-    const p = THREE.MathUtils.clamp(D.accuracy * S.accuracy * track * distF * moveF * tMoveF * burstF, 0.03, 0.92) * flashF;
+    const p = THREE.MathUtils.clamp(D.accuracy * S.accuracy * track * distF * moveF * tMoveF * burstF, 0.03, 0.92) * flashF * (tg.aimK ?? 1);
     const hit = Math.random() < p;
     const head = hit && this.aimHead && Math.random() < 0.5 + track * 0.3 && Math.random() < 0.45;
     const muzzle = this.model.muzzle.getWorldPosition(_d);
@@ -609,7 +611,7 @@ export class Bot {
       const dir = _c.subVectors(end, eye).normalize();
       this.ctx.combat.applyDamage(tg, dmg, this, { headshot: head, fromPos: eye.clone(), pen: D.pen ?? this.weaponDef?.pen, weapon: this.weaponId });
       tg.onHit?.(this);
-      fx?.blood?.(end.clone(), dir.clone());
+      wound(this.ctx, tg, end.clone(), dir.clone());
     } else {
       const dir = _c.subVectors(aimP, eye).normalize();
       const side = _b.crossVectors(dir, UP).normalize(), spread = rand(0.35, 1.1) / Math.max(4, dist) * (Math.random() < 0.5 ? -1 : 1);

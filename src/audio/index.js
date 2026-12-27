@@ -157,6 +157,26 @@ export function createAudio(ctx) {
     }, tick(dt) { if (this.target === 0 && this.src && (this.offT += dt) > 6) { try { this.src.stop(); this.src.disconnect(); } catch { /* ignore */ } this.src = null; } } };
   }
   const menuBed = makeLoop('mus:menu', buses.music), windBed = makeLoop('wind', buses.amb), rainBed = makeLoop('rain', buses.amb);
+  // engines that move (kill streak rewards): the same with a place in the world, fainter behind a wall
+  function makeLoop3d(name, ref) {
+    const f = ac.createBiquadFilter(), p = ac.createPanner(); f.type = 'lowpass'; p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = ref; p.rolloffFactor = 1.2; f.connect(p); p.connect(buses.sfx);
+    const l = makeLoop(name, f); let seen = 0, clear = true;
+    return { at(pos, gain, rate = 1) {
+      if (!pos) { l.set(0, 0.12); return; }
+      const now = ac.currentTime; if (now > seen) { seen = now + 0.2; clear = !!ctx.physics?.lineOfSight?.(camPos, tmpV.copy(pos).setY(pos.y + 0.3)); }
+      l.set(clear ? gain : gain * 0.6, 0.1); f.frequency.setTargetAtTime(clear ? 16000 : 1300, now, 0.1); l.src?.playbackRate.setTargetAtTime(rate, now, 0.06);
+      if (p.positionX) { p.positionX.setTargetAtTime(pos.x, now, 0.02); p.positionY.setTargetAtTime(pos.y, now, 0.02); p.positionZ.setTargetAtTime(pos.z, now, 0.02); } else p.setPosition(pos.x, pos.y, pos.z);
+    }, tick: dt => l.tick(dt) };
+  }
+  const rotor = makeLoop3d('rotor', 16), motors = [makeLoop3d('motor', 2.2), makeLoop3d('motor', 2.2)]; let growlAt = 0;
+  function engines(dt) {
+    const quiet = ctx.paused || ctx.replay, H = !quiet && ctx.heli?.flying ? ctx.heli.unit : null;
+    rotor.at(H?.position || null, 1.1, H && !H.alive ? 0.75 : 1); rotor.tick(dt);
+    const cars = quiet ? [] : (ctx.rcxd?.list || []).filter(c => c.alive).sort((a, b) => a.position.distanceToSquared(camPos) - b.position.distanceToSquared(camPos));
+    motors.forEach((m, i) => { const c = cars[i]; m.at(c?.position || null, 0.32, c ? 0.55 + c.moveSpeed * 0.085 : 1); m.tick(dt); });
+    const Z = quiet ? [] : ctx.pack?.zombies || [];
+    if (Z.length && ac.currentTime > growlAt) { growlAt = ac.currentTime + 0.35 + Math.random() * 0.5; const z = Z[Math.random() * Z.length | 0]; if (z.alive) play('growl', { pos: z.head, gain: 0.9, prio: 2, max: 3, pitchVar: 0.12, send: 0.15 }); }
+  }
   audio.playUi = n => play(n === 'hover' ? 'uiHover' : 'uiClick', { bus: 'ui', send: 0, prio: 3, gainVar: 0.05 });
 
   // ---------------- events
@@ -180,7 +200,7 @@ export function createAudio(ctx) {
     if (p?.killed) { lastKillSfx = ac.currentTime; play('kill', { bus: 'ui', send: 0, prio: 5 }); }
     if (p?.headshot) play('headshot', { bus: 'ui', send: 0, gain: 0.8, prio: 5 });
     else if (!p?.killed) play('hit', { bus: 'ui', send: 0, gain: 0.9, prio: 5, max: 3 });
-    if (p?.point) play('impact:flesh', { pos: p.point, gain: 0.5, prio: 1, occlude: false });
+    if (p?.point) play(p.actor?.machine ? 'impact:metal' : 'impact:flesh', { pos: p.point, gain: 0.5, prio: 1, occlude: false });
   });
   E.on('actor:killed', p => {
     if (me(p?.killer) && ac.currentTime - lastKillSfx > 0.1) play('kill', { bus: 'ui', send: 0, prio: 5 });
@@ -263,6 +283,14 @@ export function createAudio(ctx) {
     if (d < 45) play('explosionSub', { gain: 0.8 * (1 - d / 45), rate: 1.15, prio: 6, send: 0, max: 2 });
     duck('music', 0.4, 0.4, 0.6); duck('amb', 0.3, 0.6, 1);
   });
+  E.on('strike:jet', p => play('jet', { pos: p.pos, gain: 2.2, prio: 7, max: 3, send: 0.3, occlude: false }));
+  E.on('strike:pick', () => play('keypad', { bus: 'ui', send: 0, prio: 5, rate: 1.4 }));
+  E.on('rcxd:hop', p => play('stepMetal', { pos: p.pos, gain: 0.4, rate: 1.5, prio: 2, max: 2 }));
+  E.on('heli:fire', p => play('rifleEnemy', { pos: p.pos, gain: 1.3, rate: 0.72, prio: 4, max: 4, send: 0.3, pitchVar: 0.03, occlude: false }));
+  E.on('pack:bite', p => { play('stab', { pos: p.pos, gain: 0.7, rate: 0.8, prio: 3, max: 3 }); play('growl', { pos: p.pos, gain: 1, rate: 1.2, prio: 3, max: 3 }); });
+  E.on('vest:on', p => play('magIn', me(p.actor) ? { gain: 0.8, rate: 0.6, prio: 5 } : { pos: p.actor.position, gain: 0.5, rate: 0.6, prio: 2 }));
+  E.on('shield:hit', p => { if (me(p.actor)) play('impact:metal', { gain: p.left > 0 ? 0.35 : 0.8, rate: p.left > 0 ? 0.7 : 0.45, prio: 5, max: 2, send: 0.05 }); });
+  E.on('target:down', p => { if (p.kind === 'rcxd') play('explosion', { pos: p.pos, gain: 0.6, rate: 1.7, prio: 5, max: 2 }); else if (p.kind === 'heli') play('explosion', { pos: p.pos, gain: 1.2, rate: 0.9, prio: 8, max: 2, occlude: false }); });
   E.on('nuke:launch', () => play('siren', { bus: 'ui', gain: 0.45, prio: 9, max: 1 }));
   E.on('nuke:tick', p => play('keypad', { bus: 'ui', send: 0, prio: 6, rate: p.left <= 3 ? 1.5 : 1 }));
   E.on('nuke:blast', () => {
@@ -371,7 +399,7 @@ export function createAudio(ctx) {
       { const W = ctx.world?.weather, r = W?.rain || 0; // météo: rain bed, quieter under a roof (world/weather.js)
         const v = r ? (0.9 + 0.9 * r) * (1 - 0.55 * (W.covered || 0)) * (inMenu ? 0.55 : ctx.paused ? 0.5 : 1) : 0;
         rainBed.set(Math.round(v * 20) / 20, 1.2); rainBed.tick(dt); }
-      speech.update(dt);
+      speech.update(dt); engines(dt);
       if (ctx.paused) return;
       probeRoom(dt); if (!inMenu) farBattle(dt);
 

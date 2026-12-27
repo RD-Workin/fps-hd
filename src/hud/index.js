@@ -15,6 +15,7 @@ import { createZonesHud } from './zones.js';
 import { createEscHud } from './escouade.js';
 import { createGunHud, gunName } from './gungame.js';
 import { createStreaksHud } from './streaks.js';
+import { REWARD } from '../game/streakInfo.js';
 import { createNukeHud } from './nuke.js';
 import { createSpectate } from './spectate.js';
 import { createFastForward } from './fastforward.js';
@@ -564,7 +565,7 @@ export function createHud(ctx) {
     const c = a => (isAlly(a) ? 'a' : 'e');
     const e = document.createElement('div');
     e.className = 'nv-kf-e' + (killer?.isPlayer || victim.isPlayer ? ' me' : '');
-    e.innerHTML = (killer && killer !== victim ? `<span class="${c(killer)}">${esc(killer.name)}</span>${weapon === 'strike' ? ICONS.bomb : ARSENAL[weapon] || weapon === 'knife' || weapon === 'throwknife' ? iconFor(weapon) : ITEM_ICONS[weapon] || ICONS.rifle}` : ITEM_ICONS[weapon] || ICONS.bomb) +
+    e.innerHTML = (killer && killer !== victim ? `<span class="${c(killer)}">${esc(killer.name)}</span>${REWARD[weapon] ? REWARD[weapon].icon.replace('<svg', '<svg class="nv-rw"') : ARSENAL[weapon] || weapon === 'knife' || weapon === 'throwknife' ? iconFor(weapon) : ITEM_ICONS[weapon] || ICONS.rifle}` : ITEM_ICONS[weapon] || ICONS.bomb) +
       (headshot ? ICONS.skull : '') + `<span class="${c(victim)}">${esc(victim.name)}</span>`;
     E.kf.appendChild(e);
     while (E.kf.children.length > 6) E.kf.firstChild.remove();

@@ -379,6 +379,37 @@ function shellWhistle(sr, rng) { // mortar shell coming down: falling pitch, lou
   }
   return finish(out, sr, 0.7);
 }
+// loops of the kill streak rewards: a whole number of turns, so that the end joins the beginning
+function rotorLoop(sr, rng) { // helicopter: four blade slaps a turn over the whine of the turbine (1 s)
+  const L = N(sr, 1), out = new Float32Array(L), air = lp(noise(L, rng), sr, 900), hiss = bp(noise(L, rng), sr, 2600, 1);
+  for (let i = 0; i < L; i++) {
+    const t = i / sr, k = (t * 20) % 1, slap = Math.exp(-k * 7) * (0.85 + 0.15 * Math.cos(6.283 * 5 * t));
+    out[i] = Math.sin(6.283 * (62 * k - 20 * k * k)) * slap * 0.9 + air[i] * slap * 2.2 + hiss[i] * 0.1 + 0.05 * Math.sin(6.283 * 730 * t) + 0.03 * Math.sin(6.283 * 1460 * t);
+  }
+  for (let i = 0; i < 400; i++) { const k = i / 400; out[L - 400 + i] = out[L - 400 + i] * (1 - k) + out[0] * k; }
+  normalize(saturate(out, 1.4) || out, 0.8); return out;
+}
+function motorLoop(sr, rng) { // electric motor of the RC-XD (0.5 s): gear whine, its pitch follows the speed
+  const L = N(sr, 0.5), out = new Float32Array(L), air = bp(noise(L, rng), sr, 3200, 1.2);
+  for (let i = 0; i < L; i++) { const t = i / sr, a = 6.283 * t; out[i] = Math.tanh(2 * Math.sin(a * 220)) * 0.35 + Math.sin(a * 660 + Math.sin(a * 40)) * 0.3 + Math.sin(a * 1540) * 0.16 + air[i] * 0.16; }
+  normalize(out, 0.7); return out;
+}
+function jetPass(sr, rng) { // jet at low height: roar that swells, then falls in pitch as it leaves (3.4 s, over the head at 1.5 s)
+  const T = 3.4, L = N(sr, T), out = new Float32Array(L), low = noise(L, rng), high = noise(L, rng);
+  biquad(low, sr, 'lowpass', t => 1500 - 1150 * Math.min(1, Math.max(0, (t - 1.2) / 0.9)), 0.8); biquad(high, sr, 'bandpass', t => (t < 1.5 ? 3400 : 3400 * Math.exp(-(t - 1.5) * 1.3)), 1.6);
+  for (let i = 0; i < L; i++) { const t = i / sr, e = t < 1.5 ? Math.exp((t - 1.5) * 3.2) : Math.exp(-(t - 1.5) * 1.5); out[i] = (low[i] * 1.5 + high[i] * 0.9) * e * Math.min(1, (T - t) / 0.3); }
+  return finish(out, sr, 0.95, 1.2);
+}
+function growl(sr, rng) { // zombie: throaty voice, broken by the breath
+  const T = rng.range(0.7, 1.2), L = N(sr, T), out = new Float32Array(L), air = noise(L, rng), f0 = rng.range(72, 104); let ph = 0, w = 1;
+  for (let i = 0; i < L; i++) {
+    const t = i / sr, k = t / T; if (i % 90 === 0) w = 0.75 + 0.5 * rng();
+    ph += f0 * (1 + 0.35 * Math.sin(k * 3.1) + 0.05 * Math.sin(t * 60)) / sr; const p = ph % 1;
+    out[i] = (Math.exp(-p * 6) * 2 - 0.6 + air[i] * 0.5) * w * Math.sin(Math.PI * Math.min(1, k * 1.02)) ** 0.7;
+  }
+  const a = bp(out.slice(), sr, rng.range(480, 640), 2.4), b = bp(out.slice(), sr, rng.range(1050, 1400), 3); mix(a, b, 0.7); mix(a, lp(out, sr, 260), 0.5);
+  return finish(a, sr, 0.85, 1.8);
+}
 function siren(sr) { // air raid siren: slow rise, hold, fall (10 s, the countdown of the nuke)
   const T = 10, L = N(sr, T), out = new Float32Array(L); let a = 0, b = 0;
   for (let i = 0; i < L; i++) {
@@ -558,6 +589,7 @@ export function buildSfx(sr) {
     smokeHiss: [smokeHiss(sr, rng)],
     shellWhistle: v(2, () => shellWhistle(sr, rng)),
     siren: [siren(sr)],
+    rotor: [rotorLoop(sr, rng)], motor: [motorLoop(sr, rng)], jet: v(2, () => jetPass(sr, rng)), growl: v(5, () => growl(sr, rng)),
     flashBang: v(2, () => flashBang(sr, rng)),
     flashRing: [flashRing(sr)],
     thunder: [thunder(sr, rng, false), thunder(sr, rng, true)],

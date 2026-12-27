@@ -98,6 +98,7 @@ export function createCareer(ctx) {
     }
     hurt.delete(victim);
   });
+  ev.on('target:down', ({ kind, attacker, owner } = {}) => { if (match && !match.over && attacker === me && owner !== me) gain('Séries ennemies détruites', kind === 'heli' ? XP.HELI : XP.ASSIST); });
   const objective = xp => { count('obj'); gain('Objectifs', xp); progress({ type: 'obj' }); };
   for (const [name, xp] of [['bomb:planted', XP.BOMB], ['bomb:defused', XP.BOMB], ['flag:captured', XP.FLAG], ['flag:returned', XP.FLAG_BACK]]) ev.on(name, ({ actor } = {}) => { if (actor === me) objective(xp); });
   ev.on('relay:destroyed', ({ by } = {}) => { if (by === me) objective(XP.FLAG); }); // Escouade

@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { friends, foes } from '../core/teams.js';
+import { wound } from '../game/targets.js';
 
 export const CLAYMORE = { arm: 1, delay: 0.25, reach: 2.4, half: 0.5, radius: 5.5, core: 3, damage: 160, back: 1.3, each: 2 }; // s, s, m, cos of the half angle, m, m, HP, m, per owner
 export const SENSOR = { life: 60, radius: 14, every: 1.5, shown: 1.7, each: 1 };
@@ -110,14 +111,14 @@ export function createPlaced(ctx) {
     ctx.effects?.frag?.(p);
     events.emit('grenade:frag', { pos: p.clone(), thrower: c.owner, kind: 'claymore' });
     for (const k of physics.colliders.filter(k => (k.breakable || k.debris) && k.box.distanceToPoint(p) < 2.5)) events.emit('weapon:impact', { collider: k, point: p.clone(), dmg: 200, by: null });
-    for (const a of [...ctx.actors, ...zombies()]) {
+    for (const a of [...ctx.actors, ...zombies(), ...ctx.targets.against(c.owner)]) {
       if (!a.alive || !(a.isZombie || foes(a, c.owner))) continue; // never the one who laid it nor his side
       const d = Math.hypot(a.position.x - c.pos.x, a.position.z - c.pos.z);
       if (!(inFront(c, a, CLAYMORE.radius, 0.3) || (d < CLAYMORE.back && Math.abs(a.position.y - c.pos.y) < 1.6)) || !clear(c, a)) continue;
       const dmg = CLAYMORE.damage * Math.min(1, 1 - 0.75 * (d - CLAYMORE.core) / (CLAYMORE.radius - CLAYMORE.core)), chest = chestOf(a, new THREE.Vector3());
       const killed = ctx.combat.applyDamage(a, dmg, c.owner, { fromPos: p.clone(), weapon: 'claymore', pen: 0.6, explosion: true });
       if (c.owner.isPlayer) events.emit('weapon:hit', { actor: a, headshot: false, killed, point: chest, weapon: 'claymore' }); else if (!killed) a.onHit?.(c.owner);
-      ctx.effects?.blood?.(chest.clone(), chest.clone().sub(p).normalize());
+      wound(ctx, a, chest.clone(), chest.clone().sub(p).normalize());
     }
     ctx.effects?.shake?.(Math.max(0, 0.8 - ctx.player.position.distanceTo(p) / 24), 0.45);
   }
