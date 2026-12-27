@@ -7,6 +7,7 @@
 //    streaks, graffiti (atlas: scripts/gfx/detail/atlas.py, positions: detail.json by scripts/gfx/detail/place.cjs, which
 //    ray-casts the real façades so that nothing overlaps a window). 1 instanced draw call.
 // None of it has colliders: everything is ankle-high or flat. Seeded: the same town every time.
+import { PHONE, LITE } from '../core/device.js';
 import * as THREE from 'three';
 
 const TILE = 20, VIEW = 42, RES = 0.25, REACH = 3; // debris tile (m), draw distance (m), mask texel (m), wall distance range (m)
@@ -223,7 +224,7 @@ export async function createHDDetail({ renderer, mask, levelAt, bounds, planters
   const [data, col, nor] = await Promise.all([marks || fetch(BASE + 'detail.json').then(r => (r.ok ? r.json() : null)).catch(() => null), tex('detail_col.webp', true), tex('detail_nor.webp')]);
   const group = new THREE.Group(); group.name = 'world_detail_hd'; const noAO = [];
   if (data && col && nor) { const m = buildDecals(data.decals, col, nor); group.add(m); noAO.push(m); }
-  const D = buildDebris({ mask, levelAt, bounds, craters: data?.craters || [], planters, hedges, tents, amount, port: !marks }); D.brassAt(brass);
+  const D = buildDebris({ mask, levelAt, bounds, craters: data?.craters || [], planters, hedges, tents, amount: amount * (LITE ? 0.25 : PHONE ? 0.5 : 1), port: !marks }); D.brassAt(brass);
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, side: THREE.DoubleSide }), tiles = [];
   mat.name = 'hd_debris';
   // blades and paper are single sheets lit by the normal they carry (up), whichever side is seen

@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import './core/assets.js'; // before every module that loads a file when it is read (weapon/hdskin.js, game/bombModel.js)
+import { PHONE } from './core/device.js';
 import { EventBus } from './core/events.js';
 import { Input } from './core/input.js';
 import { Physics } from './core/physics.js';
@@ -194,7 +196,8 @@ async function start() {
   const next = () => new Promise(r => { requestAnimationFrame(r); setTimeout(r, 1000); }); // the timeout: tab in the background
   await loading.wait(Promise.all([ctx.world.ready, preloadSoldiers(renderer), hdWeapons, bombReady, ctx.zombiesReady]));
   await next(); // skins and soldiers swapped in by their own callbacks
-  try { preloadCamos(renderer, scene, Object.keys(ctx.weapon.defs).map(id => weapon3p(id)).filter(Boolean)); } catch (e) { console.warn('[main] camouflages', e); }
+  // phones: not ready in advance, this builds every weapon of the game with three camouflages (300 MB)
+  if (!PHONE) try { preloadCamos(renderer, scene, Object.keys(ctx.weapon.defs).map(id => weapon3p(id)).filter(Boolean)); } catch (e) { console.warn('[main] camouflages', e); }
   loading.step(0.05, 'Préparation des textures');
   const r = await Promise.race([
     ctx.world.prewarm({ budget: 40, onProgress: k => loading.step(0.05 + 0.35 * k, k < 1 ? 'Préparation des textures' : 'Préparation des lumières et des matériaux') }),
