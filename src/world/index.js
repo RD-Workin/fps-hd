@@ -232,8 +232,9 @@ export function createWorld(ctx) {
   // ---------- quality ----------
   let quality = 'high', maxPR = 1, renderScale = 1;
   function applyPixelRatio(pr) {
-    renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight);
-    post.composer.setPixelRatio(pr); post.composer.setSize(innerWidth, innerHeight);
+    const box = renderer.domElement.parentElement, w = box?.clientWidth || innerWidth, h = box?.clientHeight || innerHeight; // like fit() in main.js
+    renderer.setPixelRatio(pr); renderer.setSize(w, h, false);
+    post.composer.setPixelRatio(pr); post.composer.setSize(w, h);
   }
   // BASSE: no AO / bloom, 2048 shadows, static shadows only, pr 1 · MOYENNE: bloom, 4096 shadows + soldiers' shadows, pr
   // <= 1.25, no AO (the AO pre-pass is the 2nd full scene render) · HAUTE: everything, pr <= 1.5. renderScale (menu
