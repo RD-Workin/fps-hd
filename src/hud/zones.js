@@ -21,8 +21,21 @@ export function drawZone(g, z, mine, x, y, r, { font, clamp = null }) {
   g.restore();
 }
 
+// Where the marker of a point of the world goes on the screen, kept inside its sides: { x, y, d (m), near: over the crosshair }.
+// used: places already taken in this frame, two markers in the same direction go one above the other.
+const _f = {}; // camera of the frame
+export function markerFrame(ctx) { _f.eye ||= new ctx.THREE.Vector3(); _f.fwd ||= new ctx.THREE.Vector3(); _f.v ||= new ctx.THREE.Vector3(); ctx.camera.getWorldPosition(_f.eye); ctx.camera.getWorldDirection(_f.fwd); }
+export function markerAt(ctx, p, up, used) {
+  const { eye, fwd, v } = _f, W = innerWidth, H = innerHeight; v.set(p.x, p.y + up, p.z);
+  const d = v.distanceTo(eye), front = fwd.dot(v.clone().sub(eye)) > 0.1; v.project(ctx.camera);
+  let x = v.x, y = -v.y; if (!front) { x = -x; y = 1; } // behind: bottom of the screen, on the side to turn to
+  let sy = Math.max(170, Math.min(H - 250, (y * 0.5 + 0.5) * H)); const sx = Math.max(EDGE, Math.min(W - EDGE, (x * 0.5 + 0.5) * W));
+  if (used) { for (let k = 0; k < 2; k++) for (const q of used) if (Math.abs(q[0] - sx) < 60 && Math.abs(q[1] - sy) < 64) sy = q[1] - 64; used.push([sx, sy]); }
+  return { x: sx, y: sy, d, near: Math.hypot(sx - W / 2, sy - H / 2) < 70 };
+}
+
 export function createZonesHud(ctx, root, { toast, points }) {
-  const bar = root.querySelector('.nv-zones'), layer = root.querySelector('.nv-zmarks'), v = new ctx.THREE.Vector3(), eye = new ctx.THREE.Vector3(), fwd = new ctx.THREE.Vector3();
+  const bar = root.querySelector('.nv-zones'), layer = root.querySelector('.nv-zmarks');
   let icons = [], marks = [], names = '';
   const mine = () => ctx.player?.team, on = () => ctx.game?.mode === 'dom';
 
@@ -47,16 +60,7 @@ export function createZonesHud(ctx, root, { toast, points }) {
     return 'PRENDRE';
   }
   function place(m, z, inside, used) {
-    const cam = ctx.camera, W = innerWidth, H = innerHeight;
-    v.set(z.center.x, z.center.y + 3.2, z.center.z);
-    const d = v.distanceTo(eye), front = fwd.dot(v.clone().sub(eye)) > 0.1; v.project(cam);
-    let x = v.x, y = -v.y; if (!front) { x = -x; y = 1; } // behind: bottom of the screen, on the side to turn to
-    let sy = Math.max(170, Math.min(H - 250, (y * 0.5 + 0.5) * H)); const sx = Math.max(EDGE, Math.min(W - EDGE, (x * 0.5 + 0.5) * W));
-    if (!inside) { // two zones in the same direction: one above the other
-      for (let k = 0; k < 2; k++) for (const q of used) if (Math.abs(q[0] - sx) < 60 && Math.abs(q[1] - sy) < 64) sy = q[1] - 64;
-      used.push([sx, sy]);
-    }
-    const near = Math.hypot(sx - W / 2, sy - H / 2) < 70; // never hides what the player aims at
+    const { x: sx, y: sy, d, near } = markerAt(ctx, z.center, 3.2, inside ? null : used); // near: never hides what the player aims at
     m.el.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%, -50%)`;
     m.el.style.opacity = inside ? 0 : near || ctx.weapon?.aiming ? 0.3 : 0.9;
     const txt = order(z) + '|' + Math.round(d) + ' m'; if (txt !== m.txt) { m.txt = txt; [m.act.textContent, m.dist.textContent] = txt.split('|'); }
@@ -75,7 +79,7 @@ export function createZonesHud(ctx, root, { toast, points }) {
       bar.classList.toggle('on', show); layer.style.display = show && ctx.camera ? '' : 'none';
       if (!show) return;
       if (names !== zones.map(z => z.name).join('')) build(zones);
-      ctx.camera.getWorldPosition(eye); ctx.camera.getWorldDirection(fwd);
+      markerFrame(ctx);
       const here = ctx.player?.alive ? g.zoneAt(ctx.player) : null;
       const used = [];
       zones.forEach((z, i) => { paint(icons[i], z); place(marks[i], z, z === here, used); });

@@ -757,7 +757,7 @@ export class Brain {
     if (this.guardCache.has(key)) return this.guardCache.get(key);
     const nav = this.mgr.nav, phys = this.ctx.physics, V = this.ctx.THREE.Vector3, cands = [];
     const target = new V(pos.x, (pos.y ?? this.fy(pos.x, pos.z)) + 0.5, pos.z);
-    const solid = this.ctx.game?.mode === 'dom' && !nav.isWalkable(pos.x, pos.z); // a zone around a tower: the spot must see the ground at its foot, not its middle
+    const solid = ['dom', 'esc'].includes(this.ctx.game?.mode) && !nav.isWalkable(pos.x, pos.z); // a zone around a tower, a relay: the spot must see the ground at its foot, not its middle
     // 'post' (attackers after the plant): further out (7-18 m), in cover, preferably on the far side of the bomb from the
     // retake, so the defenders must cross the open site under fire to reach it
     const post = side === 'post', th = post ? this.retakeDir(pos) : null;

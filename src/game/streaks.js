@@ -4,7 +4,7 @@
 // A reward is kept until used, even after a death; only the count restarts. This file owns the count, the stock and the
 // keys; each reward owns its rules (canLaunch, launch, update, cancel). Not in Zombies nor in Course aux armes (game.noStreaks).
 // A mode may keep only some of them, for some players: game.rewardFor(id, actor) (Infecté: the nuke, for the survivors). HUD: hud/streaks.js.
-// game.noKillRewards (Escouade): kills give nothing, the rewards come from elsewhere through streaks.grant.
+// game.noKillRewards (Escouade): kills give nothing, the rewards come from elsewhere through streaks.give.
 // See docs/decisions/streaks.md.
 import { foes } from '../core/teams.js';
 import { createDrone } from './drone.js';
@@ -33,8 +33,8 @@ export function createStreaks(ctx) {
     // common conditions of every reward: one in stock, round running, owner alive
     ready(id, a = ctx.player) { return this.enabled && this.allowed(id, a) && of(a).stock[id] > 0 && ctx.game?.phase === 'live' && !!a?.alive; },
     spend(id, a = ctx.player) { of(a).stock[id]--; },
-    // a reward given by the mode itself, whatever the count of kills
-    grant(id, a) { const s = of(a); s.stock[id]++; s.at = ctx.time; if (a.isPlayer) ctx.events.emit('streak:ready', { id, streak: 0, stock: s.stock[id] }); },
+    // one more in stock, not earned by kills (a parcel of Escouade); `launch` of the reward then uses it as usual
+    give(a, id) { const s = of(a); s.stock[id]++; s.at = ctx.time; if (a.isPlayer) ctx.events.emit('streak:ready', { id, streak: 0, stock: s.stock[id], given: true }); },
     // a nuke that the target score leaves no time to earn (20 kills win a default Mêlée générale) is not shown
     possible(r) { const g = ctx.game; return this.allowed(r.id, ctx.player) && !(g?.rules?.KILL && g.scoreToWin / g.rules.KILL <= r.kills); },
     // gamepad: reward used now by the D-pad (core/gamepad.js), the nuke before the others

@@ -327,7 +327,9 @@ export class Bot {
     if ((this.percT -= dt) <= 0) { this.percT = S.perceive; if (live || phase === 'post') this.perceive(); }
     if (this.reloadT >= 0) { this.reloadT += dt; if (this.reloadT >= D.reload) { this.reloadT = -1; this.mag = D.mag; } }
 
-    const engaged = live && this.target && this.isVisible(this.target);
+    let engaged = live && this.target && this.isVisible(this.target);
+    // Escouade: with the enemy relay within range, some keep shooting at it as long as nobody is right on them
+    if (engaged && this.goal?.zeal && this.health > 40 && this.target.position.distanceTo(this.position) > 9 && game.canHurt?.(this, this.goal.shoot)) engaged = false;
     this.holding = false; // behind its cover on purpose (scripts/bots/stuck.cjs)
     const goal = this.goal;
     let speed = 0, crouch = false, dest = null, look = null, faceMove = true, weave = false;

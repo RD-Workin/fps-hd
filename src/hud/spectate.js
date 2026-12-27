@@ -146,7 +146,7 @@ export function createSpectate(ctx, root, h) {
   ev('round:start', ({ round, mode }) => {
     const G = ctx.game, n = S.actors.length, both = (t, sub = '') => say('gold', 'SPECTATEUR', t, sub || `${B(S.actors.filter(blue).length)} contre ${B(S.actors.filter(o => !blue(o)).length)}`, 2.8);
     if (mode === 'ffa' || mode === 'gun') both(mode === 'gun' ? 'COURSE AUX ARMES' : 'MÊLÉE GÉNÉRALE', `${B(n)} bots, chacun pour soi`);
-    else if (mode === 'tdm') both('MATCH À MORT'); else if (mode === 'dom') both('DOMINATION'); else if (mode === 'zombie') both('ZOMBIES', `${B(n)} bots contre la horde`);
+    else if (mode === 'tdm') both('MATCH À MORT'); else if (mode === 'dom') both('DOMINATION'); else if (mode === 'esc') both('ESCOUADE'); else if (mode === 'zombie') both('ZOMBIES', `${B(n)} bots contre la horde`);
     else if (mode === 'inf') both('INFECTÉ', `Un infecté dans ${B(G.rules.PICK)} s · arme des survivants : ${B(esc(WEAPONS[G.gun]?.name || ''))}`);
     else say('gold', `MANCHE ${round ?? G.round}`, `BLEUS : ${sideName(ctx.player.team).toUpperCase()}`, mode === 'ctf' || G.mode === 'ctf' ? `Premier à ${B(G.capsToWin)} captures` : `Sites en jeu : ${B(esc(sites()))}`, 2.8);
   });

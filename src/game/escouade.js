@@ -48,6 +48,7 @@ export function createEscouade(ctx, sd, options = {}) {
       const box = (y0, y1) => new THREE.Box3(new THREE.Vector3(p.x - x, y0, p.z - z), new THREE.Vector3(p.x + x, y1, p.z + z));
       const r = { team: b.team, position: p, yaw: b.yaw, max: R.HP * n, hp: R.HP * n, alive: true, hitAt: -1e9, aim: { x: p.x, y: p.y - 0.1, z: p.z }, // aim: look point of the bots (they add 1.3 m)
         collider: ctx.physics.add(box(p.y, p.y + SIZE.h), 'metal') };
+      ctx.physics.solids.push(r.collider);
       const nav = ctx.world?.nav?.colliders; if (nav) nav.push(r.navBox = { box: box(0, SIZE.h), material: 'metal', mesh: null });
       relays.push(r);
     }
@@ -55,7 +56,7 @@ export function createEscouade(ctx, sd, options = {}) {
   }
   function clear() {
     const drop = (list, c) => { const i = list ? list.indexOf(c) : -1; if (i >= 0) list.splice(i, 1); };
-    for (const r of relays) { drop(ctx.physics.colliders, r.collider); drop(ctx.world?.nav?.colliders, r.navBox); }
+    for (const r of relays) { drop(ctx.physics.colliders, r.collider); drop(ctx.physics.solids, r.collider); drop(ctx.world?.nav?.colliders, r.navBox); }
     ctx.physics?.invalidate?.(); relays = game.relays = [];
   }
   const relayOf = team => relays.find(r => r.team === team) || null;
@@ -79,6 +80,7 @@ export function createEscouade(ctx, sd, options = {}) {
     if (by.stats) { by.stats.score += R.KILL_SCORE; by.stats.captures = (by.stats.captures || 0) + 1; }
     for (const a of actors()) if (a.team === r.team) { ctx.beacons?.remove(a); if (!a.alive && a.esc) Object.assign(a.esc, { respawnAt: null, out: true }); }
     if (!relays.some(x => x.alive)) bareAt = ctx.time;
+    ctx.effects?.frag?.(r.position.clone().setY(r.position.y + 1.2)); ctx.effects?.shake?.(Math.max(0, 0.8 - hd(ctx.player.position, r.position) / 40), 0.5);
     ev('relay:destroyed', { relay: r, by, team: r.team });
   }
   let noteAt = -9; // one message at a time to a player whose shots do nothing

@@ -8,7 +8,7 @@ import * as THREE from 'three';
 // (same per-box maths, candidates visited in array order, same tie-break on equal distances).
 const CELL = 4;
 export class Physics {
-  constructor() { this.colliders = []; this.gravity = 22; this._g = null; this._cand = []; this.shape = null; this.movable = null; this.barriers = []; this.base = null; }
+  constructor() { this.colliders = []; this.gravity = 22; this._g = null; this._cand = []; this.shape = null; this.movable = null; this.barriers = []; this.base = null; this.solids = []; }
   add(box, material = 'concrete', mesh = null) { const c = { box, material, mesh }; this.colliders.push(c); return c; }
   invalidate() { this._g = null; }
 
@@ -43,8 +43,21 @@ export class Physics {
   raycast(origin, dir, maxDist = 1000) {
     if (!this.shape) return this.boxcast(origin, dir, maxDist);
     const S = this.shape, d = S.cast(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, maxDist), m = this.movable?.raycast(origin, dir, Math.min(d, maxDist));
+    if (this.solids.length) { const s = this._solid(origin, dir, m ? m.distance : Math.min(d, maxDist)); if (s) return s; }
     if (m) return m; if (d === Infinity) return null;
     return { distance: d, normal: S.normal(dir.x, dir.y, dir.z, new THREE.Vector3()), collider: S.kind, point: origin.clone().addScaledVector(dir, d) };
+  }
+  // Colliders a game mode puts on the map (the relays of Escouade): the drawn triangles do not know them, so they are listed in
+  // `solids` too, and tested one by one.
+  _solid(o, dir, maxDist) {
+    let best = maxDist, hit = null, n = null;
+    _r.origin.copy(o); _r.direction.copy(dir);
+    for (const c of this.solids) {
+      if (c.box.containsPoint(o) || !_r.intersectBox(c.box, _p)) continue; const l = _p.distanceTo(o); if (l >= best) continue;
+      best = l; hit = c; const b = c.box, e = 1e-3;
+      n = Math.abs(_p.x - b.min.x) < e ? [-1, 0, 0] : Math.abs(_p.x - b.max.x) < e ? [1, 0, 0] : Math.abs(_p.y - b.max.y) < e ? [0, 1, 0] : Math.abs(_p.y - b.min.y) < e ? [0, -1, 0] : Math.abs(_p.z - b.min.z) < e ? [0, 0, -1] : [0, 0, 1];
+    }
+    return hit && { distance: best, normal: new THREE.Vector3(...n), collider: hit, point: o.clone().addScaledVector(dir, best) };
   }
   // Same for something thrown: the floors (a grenade rolling into a corner must not slip under a step) and the edges of the
   // map that nothing shows (sea wall) also stop it. addBase: called by the world for those boxes.
@@ -112,7 +125,7 @@ export class Physics {
     const d = _d.subVectors(b, a); const len = d.length(); if (len < 1e-4) return true;
     d.divideScalar(len);
     if (!this.shape) return !this.boxcast(a, d, len - 0.05);
-    return this.shape.cast(a.x, a.y, a.z, d.x, d.y, d.z, len - 0.05, true) === Infinity && !this.movable?.raycast(a, d, len - 0.05);
+    return this.shape.cast(a.x, a.y, a.z, d.x, d.y, d.z, len - 0.05, true) === Infinity && !this.movable?.raycast(a, d, len - 0.05) && !(this.solids.length && this._solid(a, d, len - 0.05));
   }
   // Highest floor (box top) under (x,z) at or below y+stepUp. Returns -Infinity if none.
   groundHeight(x, z, y, radius = 0.3, stepUp = 0.45) {
@@ -209,3 +222,4 @@ export class Physics {
 }
 const AXES = ['x', 'z'], CORNER = 0.25, THIN = 0.45;
 const _d = new THREE.Vector3();
+const _r = new THREE.Ray(), _p = new THREE.Vector3();

@@ -4,8 +4,8 @@
 import { createParcelVisuals } from './parcelModel.js';
 
 export const PARCELS = { FIRST: 45, EVERY: 60, WARN: 10, OPEN: 2, MAX: 3, REACH: 1.7 }; // s, s, s, s, -, m
-// Weight of each reward in the draw (game/streaks.js ids; never the nuke). One that is not listed here counts for OTHER.
-export const ODDS = { drone: 18, supply: 16, strike: 17 };
+// Weight of each reward in the draw (game/streaks.js ids; never the nuke): the more kills it costs in the other modes, the rarer. One that is not listed here counts for OTHER.
+export const ODDS = { drone: 20, rcxd: 18, supply: 16, vest: 15, strike: 13, lightning: 7, pack: 6, heli: 5 };
 const OTHER = 10;
 
 export function createParcels(ctx, { visuals: draws = true } = {}) {
@@ -51,7 +51,7 @@ export function createParcels(ctx, { visuals: draws = true } = {}) {
       if (c.t < P.OPEN) return c.t / P.OPEN;
       release(c); list.splice(list.indexOf(c), 1);
       if (a.stats) a.stats.score += 50;
-      ctx.streaks?.grant(c.id, a); ev('parcel:opened', { parcel: c, actor: a, id: c.id });
+      ctx.streaks?.give(a, c.id); ev('parcel:opened', { parcel: c, actor: a, id: c.id });
       return 1;
     },
     after(dt) { visuals?.update(dt, list); },

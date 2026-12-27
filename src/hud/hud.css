@@ -479,7 +479,7 @@ body.nv-finalcam > div:not(#app, #hud, #loading, [style]), body.nv-finalcam > .n
 /* Domination: state of the three zones under the score, and their markers in the world */
 .nv-zones { position: absolute; top: 100px; left: 50%; transform: translateX(-50%); display: none; gap: 14px; }
 .nv-zones.on { display: flex; }
-.nv-hud:has(.nv-zones.on) .nv-toasts { top: 150px; }
+.nv-hud:has(:is(.nv-zones, .nv-esc).on) .nv-toasts { top: 150px; }
 .nv-hud.is-mainmenu :is(.nv-zones, .nv-zmarks), .nv-hud.is-bigmap .nv-zmarks { display: none; }
 .nv-z { --c: #e8edf0; position: relative; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font: 700 20px/1 var(--f-num); color: #fff;
   background: radial-gradient(circle, rgba(6, 12, 18, .82) 0 61%, transparent 63%), conic-gradient(var(--p, var(--c)) var(--k, 0%), rgba(255, 255, 255, .28) 0); }
@@ -494,3 +494,23 @@ body.nv-finalcam > div:not(#app, #hud, #loading, [style]), body.nv-finalcam > .n
 /* Infecté: a knife in hand, nothing to count */
 .nv-hud.is-melee .nv-am .main, .nv-hud.is-melee .nv-am .nv-pips { display: none; }
 .nv-kc .info [hidden] { display: none; }
+
+/* Escouade: health of the relays under the score, their markers and those of the parcels in the world */
+.nv-esc { position: absolute; top: 96px; left: 50%; transform: translateX(-50%); display: none; gap: 10px; font-size: 12px; letter-spacing: .14em; font-weight: 600; white-space: nowrap; }
+.nv-esc.on { display: flex; }
+.nv-hud.is-mainmenu .nv-esc, .nv-hud.is-killcam .nv-esc { display: none; }
+.nv-esc .r { --c: var(--ally); --k: 100%; position: relative; display: flex; align-items: center; gap: 8px; min-width: 220px; padding: 4px 10px 8px; background: var(--panel); color: var(--dim); box-sizing: border-box; }
+.nv-esc .r.them { --c: var(--enemy); flex-direction: row-reverse; }
+.nv-esc .r::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: linear-gradient(90deg, var(--c) var(--k), rgba(255, 255, 255, .16) 0); }
+.nv-esc .r.them::after { background: linear-gradient(270deg, var(--c) var(--k), rgba(255, 255, 255, .16) 0); }
+.nv-esc svg { width: 17px; height: 17px; color: var(--c); }
+.nv-esc b { margin-left: auto; color: #fff; font: 700 15px/1 var(--f-num); letter-spacing: .04em; } .nv-esc .them b { margin: 0 auto 0 0; }
+.nv-esc .r.safe { --c: var(--gold); }
+.nv-esc .r.hit { animation: nv-blink .35s step-end infinite; } .nv-esc .us.hit { background: rgba(255, 59, 74, .45); }
+.nv-esc .r.dead { opacity: .75; } .nv-esc .r.dead b { color: var(--enemy); } .nv-esc .them.dead b { color: var(--gold); }
+.nv-esc svg, .nv-emarks svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.nv-emarks { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.nv-hud.is-mainmenu .nv-emarks, .nv-hud.is-bigmap .nv-emarks, .nv-hud.is-killcam .nv-emarks { display: none; }
+.nv-emarks .nv-z svg { width: 19px; height: 19px; }
+.nv-emarks .parcel .nv-z { --c: var(--gold); color: var(--gold); }
+@media (max-height: 480px) { .nv-esc { top: 62px; } .nv-esc .r { min-width: 150px; } }

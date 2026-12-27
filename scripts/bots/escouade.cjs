@@ -2,12 +2,12 @@
 // attack and defend the relays, do they fetch the parcels? npx vite build && npx vite preview --port 4173, then
 // node scripts/bots/escouade.cjs http://localhost:4173/ <perSide> <matches> [HP per member] [respawn s]   (another map: http://localhost:4173/?carte=ville)
 // Per match: winner, duration (s), when each relay fell, its health at the end, share of the damage by explosives, kills, parcels opened
-// per side, kills while a relay was still up / after, stuck: bots alive that did not move for 20 s outside a base or a parcel.
+// per side, jobs: % of the time per job and distance to the enemy relay (x 12 m, 5: 60 m or more), kills while a relay was still up / after, stuck: bots alive that did not move for 20 s outside a base or a parcel.
 const { chromium } = require('playwright');
 (async () => {
   const [url, side = '6', matches = '2', hp = '', respawn = ''] = process.argv.slice(2);
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-proxy-server'] });
-  const p = await b.newPage({ viewport: { width: 320, height: 180 } }), errs = []; p.on('pageerror', e => errs.push(e.message + (e.stack || '').split('\n')[1])); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  const p = await b.newPage({ viewport: { width: 320, height: 180 } }), errs = []; p.on('pageerror', e => errs.push(e.message + (e.stack || '').split('\n')[1])); p.on('console', m => { if (m.type() === 'error' && !/ERR_FAILED/.test(m.text())) errs.push(m.text()); });
   await p.route(u => !u.href.startsWith('http://localhost'), r => r.abort());
   await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await p.waitForFunction(() => window.__ctx?.bots && window.__ctx.game && !window.__ctx.loading, null, { timeout: 120000 });
@@ -24,19 +24,19 @@ const { chromium } = require('playwright');
       }
       window.L = { fell: {}, dmg: 0, boom: 0, parcels: { ATK: 0, DEF: 0 }, got: {}, kills: 0, late: 0 };
       first ? g.start() : g.restart();
-      let stuck = 0; const pos = new Map(), t0 = performance.now(), acts = {}, where = {};
+      let stuck = 0; const pos = new Map(), t0 = performance.now(), acts = {}, where = {}, jobs = {};
       for (let f = 0; f < 1500 / DT && g.phase !== 'over'; f++) {
         c.time += DT; c.player.alive = false; if (c.player.esc) c.player.esc.respawnAt = null; c.player.position.set(0, -50, 0);
         c.bots.update(DT); g.update(DT); c.paused = false; c.grenades.update(DT); c.gear?.update(DT); c.streaks?.update(DT); c.paused = true;
         if (f % 30 || g.phase !== 'live') continue;
         for (const a of c.bots.list) {
-          if (!a.alive) continue; acts[a.act] = (acts[a.act] || 0) + 1;
+          if (!a.alive) continue; { const E = g.relays.find(r => r.team !== a.team), k = (c.bots.brain.relayPlay.job.get(a)?.what || '-') + Math.min(5, Math.floor(hd(E.position, a.position) / 12)); jobs[k] = (jobs[k] || 0) + 1; } acts[a.act] = (acts[a.act] || 0) + 1;
           const base = g.relays.some(r => hd(r.position, a.position) < 30) || g.parcels.some(q => hd(q.position, a.position) < 16), q = pos.get(a);
           if (!q || hd(q, a.position) > 0.5 || base) pos.set(a, { x: a.position.x, z: a.position.z, t: c.time }); else if (c.time - q.t > 20) { stuck++; const k = Math.round(a.position.x / 4) * 4 + ',' + Math.round(a.position.z / 4) * 4; where[k] = (where[k] || 0) + 1; pos.set(a, { x: q.x, z: q.z, t: c.time }); }
         }
       }
       const L = window.L; window.L = null; const n = Object.values(acts).reduce((x, y) => x + y, 0);
-      return { winner: g.lastResult?.winner, secs: Math.round(g.elapsed), fell: L.fell, hp: Object.fromEntries(g.relays.map(r => [r.team, Math.round(r.hp / r.max * 100) + '%'])), boom: Math.round(100 * L.boom / (L.dmg || 1)) + '%', kills: L.kills, late: L.late, parcels: L.parcels, got: L.got, stuck, where,
+      return { winner: g.lastResult?.winner, secs: Math.round(g.elapsed), fell: L.fell, hp: Object.fromEntries(g.relays.map(r => [r.team, Math.round(r.hp / r.max * 100) + '%'])), boom: Math.round(100 * L.boom / (L.dmg || 1)) + '%', kills: L.kills, late: L.late, parcels: L.parcels, got: L.got, stuck, where, jobs: Object.fromEntries(Object.entries(jobs).sort().map(([k, v]) => [k, Math.round(1000 * v / n) / 10])),
         acts: Object.fromEntries(Object.entries(acts).map(([k, v]) => [k, Math.round(100 * v / n)])), wall: Math.round((performance.now() - t0) / 1000) };
     }, [+side, +hp, +respawn, m === 0]);
     console.log(new URL(url).search || '?carte=port', side + 'c' + side, JSON.stringify(r));

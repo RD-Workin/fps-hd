@@ -35,7 +35,7 @@ export function createSpectator(ctx) {
       on = !!on; if (on === S.on) return;
       S.on = on; dirty = true; S.direct(false); S.free = S.frozen = S.list.open = false; S.target = null; snap = true;
       Object.assign(player, { alive: !on, spectating: null, hasBomb: false, hasFlag: false, speedMul: 1, melee: false, moveSpeed: 0, stats: null });
-      for (const k of ['ctf', 'ffa', 'tdm', 'dom', 'inf']) player[k] = null;
+      for (const k of ['ctf', 'ffa', 'tdm', 'dom', 'inf', 'esc']) player[k] = null;
       player.velocity.set(0, 0, 0);
     },
     takeDirty() { const d = dirty; dirty = false; return d; },

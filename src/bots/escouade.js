@@ -13,6 +13,9 @@ const NEAR = 22;       // m from the enemy relay: the bot looks for a firing spo
 const HOME = 45;       // m from its relay: a bot that comes back when it is attacked
 const EARLY = 14;      // s before the end of the installation: the attackers leave the centre
 const FETCH = 60;      // m: farther than that a parcel is left to the others
+const RALLY = 46;      // m from the enemy relay (less on a small map): attackers wait there for one another
+const GROUP = 3, LAG = 14; // how many go in together, s after which one goes anyway
+const ZEAL = 0.6;      // share of the attackers who shoot at the relay before the enemies around it
 const NADE = [6, 20];  // m from the relay at which a bot throws what it has at it
 
 export class RelayPlay {
@@ -104,11 +107,22 @@ export class RelayPlay {
 
   attack(b, r, mates) {
     const { ctx } = this.brain, d = hd(b.position, r.position);
-    if (d > NEAR) { this.travel(b, r.position, mates); return; }
+    if (d > NEAR) { if (!this.rally(b, r, d, mates)) this.travel(b, r.position, mates); return; }
     this.trips.delete(b);
     const p = this.post(b, r, this.firing(r), rand(9, 16)), G = ctx.grenades, inv = G?.inventory(b);
     if (inv && !b.throwPlan && !b.target && d > NADE[0] && d < NADE[1] && ctx.time - b.lastThrowT > 3) { const k = LETHALS.find(x => inv[x] > 0 && (x === 'frag' || x === 'sticky')); if (k && ctx.game.setupLeft < 2) b.requestThrow(k, r.position); }
-    b.goal = { x: p.x, z: p.z, tol: 0.8, speed: 'run', look: r.aim, shoot: r, anchor: r.position, huntRange: 9, exact: true };
+    b.goal = { x: p.x, z: p.z, tol: 0.8, speed: 'run', look: r.aim, shoot: r, zeal: (this.job.get(b).zeal ??= Math.random() < ZEAL), push: d > ctx.game.rules.RANGE - 1, anchor: r.position, huntRange: 9, exact: true };
+  }
+
+  // alone in front of a base one dies for nothing: wait out of sight of it until the others are there. True while waiting.
+  rally(b, r, d, mates) {
+    const { ctx, mgr } = this.brain, t = ctx.time, j = this.job.get(b), own = ctx.game.relayOf(b.team), far = Math.min(RALLY, hd(own.position, r.position) * 0.55);
+    if (j.gone || d > far) return false;
+    const pack = mates.filter(o => { const k = this.job.get(o); return k?.what === 'attack' && k.goal === r && hd(o.position, r.position) < far + 6; }), all = mates.filter(o => this.job.get(o)?.what === 'attack').length;
+    j.since ??= t;
+    if (pack.length >= Math.min(GROUP, all) || t - j.since > LAG) { for (const o of pack) this.job.get(o).gone = true; return false; }
+    j.hold ||= mgr.nav.randomPointNear(b.position.x, b.position.z, 5, Math.random, 1) || { x: b.position.x, z: b.position.z };
+    b.goal = { x: j.hold.x, z: j.hold.z, tol: 1, speed: 'tac', look: r.aim, crouch: true, anchor: j.hold, huntRange: 14 }; return true;
   }
 
   guard(b, r, seen) {

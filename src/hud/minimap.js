@@ -2,6 +2,7 @@
 // and rebuilt only if the collider set changes. Dynamic layer redrawn at ~30 Hz.
 import { viewActor } from './viewactor.js';
 import { drawZone } from './zones.js';
+import { drawEsc } from './escouade.js';
 
 const SIZE = 220;           // CSS px
 const PPM0 = 3.3;           // display pixels per meter at zoom 1 (view radius ≈ 33 m)
@@ -25,7 +26,7 @@ export function createMinimap(ctx, canvas, zoneEl) {
   let zoom = 1; // N: 1 = close (≈ 33 m), 0.36 = wide (≈ 90 m); the whole map is the tactical panel (bigmap.js)
 
   const zones = () => (ctx.game?.mode === 'dom' ? ctx.game.zones || [] : []); // Domination
-  const sites = () => (['tdm', 'ffa', 'gun', 'dom', 'inf'].includes(ctx.game?.mode) ? [] : ctx.world?.bombSites || []); // modes without objective: nothing to plant
+  const sites = () => (['tdm', 'ffa', 'gun', 'dom', 'inf', 'esc'].includes(ctx.game?.mode) ? [] : ctx.world?.bombSites || []); // modes without objective: nothing to plant
   function signature() {
     const cols = ctx.world?.minimap?.colliders || ctx.physics?.colliders || [];
     return cols.length + ':' + sites().map(s => s.name).join('');
@@ -92,7 +93,7 @@ export function createMinimap(ctx, canvas, zoneEl) {
     for (const z of zones()) if (Math.hypot(p.x - z.center.x, p.z - z.center.z) < z.radius && Math.abs((p.y ?? z.center.y) - z.center.y) < 2.2) return 'Zone ' + z.name;
     for (const l of ctx.world?.minimap?.labels || []) {
       const d = Math.hypot(p.x - l.x, p.z - l.z);
-      if (d < bd) { bd = d; best = (ctx.game?.mode === 'dom' && l.place) || l.text; }
+      if (d < bd) { bd = d; best = (['dom', 'esc'].includes(ctx.game?.mode) && l.place) || l.text; }
     }
     return bd < 16 ? best : '';
   }
@@ -140,11 +141,12 @@ export function createMinimap(ctx, canvas, zoneEl) {
       toMini(z.center.x, z.center.z, pt);
       drawZone(g, z, p.team, pt.x, pt.y, z.radius * PPM, { font: 13, clamp: { x: C, y: C, r: R - 13 } });
     }
+    if (ctx.game?.mode === 'esc') drawEsc(ctx, g, p.team, (q, edge) => { toMini(q.x, q.z, pt); const dx = pt.x - C, dy = pt.y - C, d = Math.hypot(dx, dy), lim = R - edge; return d > lim ? [C + dx / d * lim, C + dy / d * lim] : [pt.x, pt.y]; }, 9);
     // labels
     const labels = ctx.world?.minimap?.labels;
     if (labels?.length && zoom === 1) { // wide zoom: street names would overlap
       g.font = '600 9px "Barlow Condensed", Rajdhani, sans-serif'; g.fillStyle = 'rgba(220, 235, 245, .55)';
-      for (const l of labels) { toMini(l.x, l.z, pt); if (Math.hypot(pt.x - C, pt.y - C) < R - 14) g.fillText(String((ctx.game?.mode === 'dom' && l.place) || l.text).toUpperCase(), pt.x, pt.y); }
+      for (const l of labels) { toMini(l.x, l.z, pt); if (Math.hypot(pt.x - C, pt.y - C) < R - 14) g.fillText(String((['dom', 'esc'].includes(ctx.game?.mode) && l.place) || l.text).toUpperCase(), pt.x, pt.y); }
     }
 
     // the player's own beacon (gear/beacon.js), kept on the rim when it is farther
@@ -182,7 +184,7 @@ export function createMinimap(ctx, canvas, zoneEl) {
     for (const a of actors) {
       if (a === v || a === p || a.team === p.team || !a.alive) continue;
       const since = now - (a.lastShotTime ?? -1e9);
-      const heard = since >= 0 && since <= 2, scan = drone || !!ctx.gear?.seen(a);
+      const heard = since >= 0 && since <= 2, scan = drone || !!ctx.gear?.seen(a) || (ctx.game?.mode === 'esc' && ctx.game.revealed(a)); // Escouade: no relay left
       if (!heard && !scan && a !== last) continue;
       toMini(a.position.x, a.position.z, pt);
       const dx = pt.x - C, dy = pt.y - C, d = Math.hypot(dx, dy);

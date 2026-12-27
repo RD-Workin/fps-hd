@@ -100,6 +100,7 @@ export function createCareer(ctx) {
   });
   const objective = xp => { count('obj'); gain('Objectifs', xp); progress({ type: 'obj' }); };
   for (const [name, xp] of [['bomb:planted', XP.BOMB], ['bomb:defused', XP.BOMB], ['flag:captured', XP.FLAG], ['flag:returned', XP.FLAG_BACK]]) ev.on(name, ({ actor } = {}) => { if (actor === me) objective(xp); });
+  ev.on('relay:destroyed', ({ by } = {}) => { if (by === me) objective(XP.FLAG); }); // Escouade
   ev.on('zone:captured', () => { const n = syncStats()?.captures || 0; if (n > seenCaptures) objective(XP.ZONE); seenCaptures = n; });
   ev.on('zombie:cleared', () => { if (match) gain('Vagues', XP.WAVE); });
   ev.on('zombie:wave', ({ wave } = {}) => { if (wave && match) { count('wave', wave); progress({ type: 'wave', n: wave }); } });
