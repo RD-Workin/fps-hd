@@ -223,6 +223,7 @@ comparer, pas comme i/s absolues. Les réglages « après » ont été appliqué
 Avant : page noire pendant la construction du monde, puis menu ouvert pendant que la carte provisoire s'affichait, que la
 vraie arrivait et que ses shaders compilaient. Maintenant (`index.html`, `boot.js`, `core/loading.js`, `start()` de `main.js`) :
 - L'écran est en HTML / CSS dans `index.html`, affiché avant tout script ; `boot.js` attend qu'il soit peint pour charger le jeu.
+- Captures de la carte et astuces (Romain, 27 déc. 2026) : `core/loadscreen.js`, voir [decisions/menu.md](decisions/menu.md).
 - Barre réelle : octets des 4 gros fichiers (70 %), textures envoyées au GPU, shaders, 4 vues dessinées derrière l'écran.
 - `ctx.loading` : ni simulation ni rendu pendant ce temps ; le décor provisoire n'est donc plus jamais dessiné ni envoyé au GPU.
 - `prewarm` compile pour la cible de rendu réelle (`target`). Sans elle, three compilait une autre variante des shaders et

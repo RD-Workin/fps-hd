@@ -11,28 +11,29 @@ import { classesPages, createClassesUi } from './classes.js';
 import { createBackdrop } from './backdrop.js';
 import { careerPage, careerChip, profileGate } from './career.js';
 import { MAPS, MAP, mapFor } from '../world/maps/index.js';
+import { MODE_NAMES } from '../game/modeNames.js';
 
 const ASSET = f => `${import.meta.env?.BASE_URL ?? './'}assets/ui/${f}`;
 
 // order = order of the list. img: public/assets/ui/modes/<id>.jpg (made by scripts/menu/shots.cjs)
 export const MODES = [
-  { id: 'sd', name: 'Recherche & Destruction', tag: 'Posez la bombe ou empêchez-la. Une vie par manche.',
+  { id: 'sd', name: MODE_NAMES.sd, tag: 'Posez la bombe ou empêchez-la. Une vie par manche.',
     text: () => 'Les attaquants posent la bombe sur le site A ou B, les défenseurs les en empêchent ou la désamorcent. Pas de réapparition avant la manche suivante. La première équipe à 4 manches gagne.' },
-  { id: 'tdm', name: 'Match à mort par équipe', tag: 'Éliminez, réapparaissez, recommencez.',
+  { id: 'tdm', name: MODE_NAMES.tdm, tag: 'Éliminez, réapparaissez, recommencez.',
     text: s => `Deux équipes, pas de limite de vies. Une élimination rapporte 100 points, la première équipe à ${fmt(s.tscore)} points gagne.` },
-  { id: 'dom', name: 'Domination', tag: 'Prenez les zones A, B et C, et tenez-les.',
+  { id: 'dom', name: MODE_NAMES.dom, tag: 'Prenez les zones A, B et C, et tenez-les.',
     text: s => `Trois zones à prendre en restant dedans. Chaque zone tenue rapporte 1 point par seconde à votre équipe, les éliminations ne rapportent rien. La première équipe à ${fmt(s.dscore)} points gagne.` },
-  { id: 'ctf', name: 'Capture du drapeau', tag: 'Volez leur drapeau, protégez le vôtre.',
+  { id: 'ctf', name: MODE_NAMES.ctf, tag: 'Volez leur drapeau, protégez le vôtre.',
     text: s => `Ramenez le drapeau adverse à votre base pour marquer. ${s.ccaps} capture${s.ccaps > 1 ? 's' : ''} ou le meilleur score après ${s.cmin} min gagnent la manche, en deux manches gagnantes. Chaque mort coûte une vie.` },
-  { id: 'esc', name: 'Escouade', tag: 'Détruisez leur antenne, protégez la vôtre.',
+  { id: 'esc', name: MODE_NAMES.esc, tag: 'Détruisez leur antenne, protégez la vôtre.',
     text: s => `Chaque équipe a une antenne dans sa base. Tant qu'elle est debout, vous revenez ${s.escBack} s après chaque mort. Détruite, plus personne ne revient. La dernière équipe en vie gagne.` },
-  { id: 'ffa', name: 'Mêlée générale', tag: 'Chacun pour soi, le premier au score gagne.',
+  { id: 'ffa', name: MODE_NAMES.ffa, tag: 'Chacun pour soi, le premier au score gagne.',
     text: s => `Chacun pour soi, bots compris. Chaque élimination rapporte 100 points et vous réapparaissez quelques secondes après chaque mort. Le premier joueur à ${fmt(s.fscore)} points gagne.` },
-  { id: 'gun', name: 'Course aux armes', tag: 'Chaque élimination vous donne l\'arme suivante.',
+  { id: 'gun', name: MODE_NAMES.gun, tag: 'Chaque élimination vous donne l\'arme suivante.',
     text: () => 'Chacun pour soi, bots compris. Tout le monde commence avec la même arme et chaque élimination donne la suivante. Au couteau, vous ne gagnez pas d\'arme mais votre victime recule d\'une. Sinon, mourir ne fait rien perdre. Le premier à réussir une élimination avec chacune des 12 armes gagne.' },
-  { id: 'inf', name: 'Infecté', tag: 'Survivez, ou rejoignez-les.',
+  { id: 'inf', name: MODE_NAMES.inf, tag: 'Survivez, ou rejoignez-les.',
     text: s => `Tout le monde commence survivant. Après 10 secondes, ${s.infK > 1 ? s.infK + ' joueurs deviennent infectés' : "l'un de vous devient infecté"}, contre ${s.infN} survivant${s.infN > 1 ? 's' : ''}. Chaque mort passe chez les infectés, avec couteau, couteau à lancer et balise. Un seul survivant encore debout après ${s.infMin} min suffit pour gagner.` },
-  { id: 'zombie', name: 'Zombies', tag: 'Tenez le plus de vagues possible.',
+  { id: 'zombie', name: MODE_NAMES.zombie, tag: 'Tenez le plus de vagues possible.',
     text: () => 'Les morts sortent de la mer par vagues de plus en plus dures. Munitions illimitées, et vos alliés tiennent la position avec vous.' },
 ];
 // kinds of game, first page of the choice of the mode. pic: mode whose picture stands for the family
@@ -184,13 +185,17 @@ export function menuMarkup() {
     ${careerPage}
 
     <section class="nv-page nv-opts" data-page="opts">
-      <div class="nv-tabs"><button data-tab="gfx" class="on">Image</button><button data-tab="keys">Commandes</button><button data-tab="xh">Réticule</button><button data-tab="pad">Manette</button><button data-tab="snd">Son</button></div>
+      <div class="nv-tabs"><button data-tab="gfx" class="on">Image</button><button data-tab="touch">Tactile</button><button data-tab="keys">Commandes</button><button data-tab="xh">Réticule</button><button data-tab="pad">Manette</button><button data-tab="snd">Son</button></div>
       <div class="nv-panes">
         <div class="nv-set" data-pane="gfx">
           ${set('Qualité graphique', seg('quality', [['low', 'Basse'], ['medium', 'Moyenne'], ['high', 'Haute']]), 'Basse : ombres fixes, sans halo lumineux. Moyenne : sans occlusion ambiante. Haute : tout')}
           ${set('Résolution de rendu', range('rscale', 50, 100, 5), 'En dessous de 100 %, l\'image est agrandie : plus fluide sur un PC portable')}
           ${set('Champ de vision', range('fov', 60, 100, 1))}
           ${set('Compteur d\'images par seconde', seg('fps', [[0, 'Masqué'], [1, 'Affiché']]), 'Aussi avec F3 en jeu')}
+        </div>
+        <div class="nv-set" data-pane="touch">
+          ${set('Disposition des commandes', '<button class="nv-tlay" data-sfx>Modifier</button>', 'Déplacer le joystick et les boutons, changer leur taille et leur opacité')}
+          ${set('Joystick', seg('stickMode', [[0, 'Suit le pouce'], [1, 'Fixe']]), 'Suit le pouce : il vient là où vous posez le doigt')}
         </div>
         <div class="nv-keysp" data-pane="keys">
           <div class="nv-mouse">

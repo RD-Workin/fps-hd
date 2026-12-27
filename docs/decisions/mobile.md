@@ -17,6 +17,8 @@ Demande de Romain (déc. 2026) : un mode jouable sur mobile, boutons placés com
 - Sensibilité : le réglage de la souris ; aide à la visée : celle de la manette (`core/aimassist.js`, commune).
 - `body.nv-touch` : appareil tactile ; `body.nv-touching` : partie en cours au doigt. Tout le style est dans `touch.css`.
 - Menu : disposé par `hud/menu.css` (`max-height: 560px`).
+- Disposition (`touch/layout.js`, Réglages > Tactile) : le joueur déplace, agrandit et estompe chaque commande ; gardé dans `nova.touch`. **Nouveau bouton : l'ajouter à `ITEMS`** et à la règle `body.nv-tedit #nv-touch :is(…)` de `touch.css`, sinon il n'est pas réglable.
+- Taille de l'image : celle de `#app`, vérifiée à chaque image (`fit()` dans `main.js`), jamais `innerWidth` au moment d'un `resize`. Au retour dans l'appli, l'iPhone peut annoncer la taille de l'autre orientation : la vue 3D restait agrandie et coupée.
 ## Performances (PHONE)
 - Premier lancement : qualité basse, 5 contre 5. Résolution 1,25, baissée seule jusqu'à 0,75 si une image dépasse 24 ms.
 - Textures réduites à 512 px avant l'envoi au GPU (`world/gpuMemory.js`) : un onglet trop gourmand est fermé sans prévenir sur iPhone.
@@ -24,7 +26,7 @@ Demande de Romain (déc. 2026) : un mode jouable sur mobile, boutons placés com
 - iPhone : pas de plein écran depuis une page, d'où `manifest.webmanifest` et « Sur l'écran d'accueil ». `requestFullscreen` n'est pas
   utilisé sur Android non plus : Chrome abandonne alors les 1100 px de large.
 ## Tests et limites
-- `scripts/touch/touchtest.cjs play|menu` : iPhone simulé (Chromium), plusieurs doigts. Pas encore mesuré sur un vrai téléphone : i/s, mémoire, Safari.
+- `scripts/touch/touchtest.cjs play|menu|streaks|layout|back` : iPhone simulé (Chromium), plusieurs doigts. Pas encore mesuré sur un vrai téléphone : i/s, mémoire, Safari.
 
 ## Mémoire du chargement (iPhone fermé par Safari vers 80 %)
 

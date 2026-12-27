@@ -2,6 +2,9 @@
 import { loading } from './core/loading.js';
 import { MAP } from './world/maps/index.js';
 import { PHONE } from './core/device.js';
+import { startLoadScreen } from './core/loadscreen.js';
+
+startLoadScreen(); // pictures of the map and tips, until the menu opens
 
 // Port-Cassis' two big files start downloading before the game's code is read. Another map must not download them.
 if (MAP.id === 'port' && !PHONE) for (const f of ['props/props.glb', 'map/citadelle.glb']) document.head.append(Object.assign(document.createElement('link'), { rel: 'preload', as: 'fetch', crossOrigin: 'anonymous', href: `./assets/world/${f}` }));

@@ -1,4 +1,4 @@
-// Touch test: node scripts/touch/touchtest.cjs [play|menu|streaks] [outdir]   (npx vite build && npx vite preview --port 4173, or GAME_URL=…)
+// Touch test: node scripts/touch/touchtest.cjs [play|menu|streaks|layout|back] [outdir]   (npx vite build && npx vite preview --port 4173, or GAME_URL=…)
 // An emulated iPhone held sideways, real touch events with several fingers (CDP). Exit code 1 on failure.
 const { chromium } = require('playwright');
 (async () => {
@@ -22,7 +22,7 @@ const { chromium } = require('playwright');
   const down = async (id, x, y) => { live.set(id, [x, y]); await send('touchStart'); }, move = async (id, x, y) => { live.set(id, [x, y]); await send('touchMove'); }, up = async id => { live.delete(id); await send(live.size ? 'touchMove' : 'touchEnd'); };
   const at = s => ev(s => { const r = document.querySelector(s)?.getBoundingClientRect(); return r && r.width ? [r.left + r.width / 2, r.top + r.height / 2] : null; }, s);
   const press = async (id, s) => { const q = await at(s); if (!q) { ok('visible: ' + s, false); return; } await down(id, ...q); };
-  const tap = async s => { await press(9, s); await wait(60); await up(9); };
+  const tap = async s => { await press(9, s); await wait(60); await up(9); await wait(120); };
   const st = f => ev(f);
 
   await shot('1_accueil');
@@ -38,6 +38,38 @@ const { chromium } = require('playwright');
     await p.setViewportSize({ width: 390, height: 700 }); await wait(1200); ok('upright: paused, asked to turn the phone', await st(() => __ctx.paused && getComputedStyle(document.querySelector('.nv-turn')).display === 'flex' && getComputedStyle(document.querySelector('.nv-turn')).visibility === 'visible')); await shot('13_vertical');
     await p.setViewportSize({ width: 844, height: 342 }); await wait(800);
     await done();
+  }
+  if (part === 'layout') { // Réglages > Tactile: move, resize, fade, undo, kept after a reload, used in game
+    const box = s => ev(s => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width }; }, s), css = (s, k) => ev(([s, k]) => getComputedStyle(document.querySelector(s))[k], [s, k]);
+    const slide = (s, v) => ev(([s, v]) => { const i = document.querySelector(s); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); }, [s, v]);
+    const drag = async (s, dx, dy) => { const q = await box(s); await down(1, q.x, q.y); await move(1, q.x + dx / 2, q.y + dy / 2); await move(1, q.x + dx, q.y + dy); await up(1); return q; };
+    const openEd = async () => { await tap('.nv-nav [data-page=opts]'); await wait(300); await tap('.nv-tabs [data-tab=touch]'); await wait(400); await shot('20_reglage_tactile'); await tap('.nv-tlay'); await wait(300); };
+    await openEd(); ok('editor open', await st(() => __ctx.touch.layout.editing)); await shot('21_disposition');
+    const f0 = await drag('#nv-touch .fire', -120, -60), f1 = await box('#nv-touch .fire'); ok('fire moved with the finger', Math.abs(f1.x - f0.x + 120) < 2 && Math.abs(f1.y - f0.y + 60) < 2, `${f1.x - f0.x} ${f1.y - f0.y}`);
+    await slide('#nv-tedit input.s', 150); await slide('#nv-tedit input.o', 40); ok('larger', Math.abs((await box('#nv-touch .fire')).w - 162) < 1); ok('see-through', await css('#nv-touch .fire', 'opacity') === '0.4'); await shot('22_tir_choisi');
+    const j0 = await drag('#nv-touch .jump', 900, 900), j1 = await box('#nv-touch .jump'), H = await st(() => innerHeight); ok('never leaves the screen', j1.x + j1.w / 2 <= 1100 && j1.y + j1.w / 2 <= H, JSON.stringify(j1));
+    await tap('#nv-tedit [data-act=reset]'); ok('one control back to its place', Math.abs((await box('#nv-touch .jump')).x - j0.x) < 1);
+    await drag('#nv-touch .stick .ring', 60, -40); await drag('#nv-tedit .g-map', 0, 90); await drag('#nv-touch .aim', 0, -170); const s1 = await box('#nv-touch .stick .ring'), a1 = await box('#nv-touch .aim');
+    ok('the panel makes room', await ev(() => { const a = document.querySelector('#nv-tedit .bar').getBoundingClientRect(), b = document.querySelector('#nv-tedit .frame').getBoundingClientRect(); return a.right < b.left || a.bottom < b.top || a.top > b.bottom; }));
+    await tap('#nv-tedit [data-act=done]'); ok('closed, back on the page', await st(() => !__ctx.touch.layout.editing && document.querySelector('.nv-menu').dataset.page === 'opts'));
+    await tap('[data-set=stickMode] [data-v="1"]');
+    await p.reload({ waitUntil: 'commit' }); await p.waitForFunction(() => window.__ctx && !__ctx.loading, null, { timeout: 200000 }); await wait(900);
+    await tap('.nv-play'); await frames(3); await st(() => { __ctx.bots.list.forEach(b => { b.update = () => {}; }); setInterval(() => { __ctx.player.health = 100; }, 50); }); await p.waitForFunction(() => __ctx.game.phase === 'live', null, { timeout: 60000 }); await frames(3);
+    const f2 = await box('#nv-touch .fire'), s2 = await box('#nv-touch .stick .ring'); ok('kept in game after a reload', Math.abs(f2.w - 162) < 1 && Math.abs(f2.x - f1.x) < 2 && Math.abs(s2.x - s1.x) < 2 && Math.abs(s2.y - s1.y) < 2); await shot('23_en_jeu');
+    ok('the map too', (await box('.nv-mm')).y > 150); await down(1, 420, 380); await move(1, 420, 330); await frames(2); ok('fixed stick: not taken from elsewhere', await st(() => !__ctx.input.stick)); await up(1);
+    await down(1, s2.x, s2.y); await move(1, s2.x, s2.y - 60); await frames(3); ok('fixed stick walks', await st(() => __ctx.input.forward > 0.8)); await up(1);
+    await press(2, '[data-b=fire]'); await frames(2); ok('fire at its new place', await st(() => __ctx.input.fireDown)); await up(2);
+    await p.setViewportSize({ width: 844, height: 380 }); await wait(500); const a2 = await box('#nv-touch .aim'); ok('taller screen: a button moved to the top stays at the top', Math.abs(a2.y - a1.y) < 2, `${a1.y} ${a2.y}`); await p.setViewportSize({ width: 844, height: 342 }); await wait(300);
+    await tap('[data-b=pause]'); await wait(900); await tap('.nv-acts [data-to=gfx]'); await wait(400); await tap('.nv-tabs [data-tab=touch]'); await wait(300); await tap('.nv-tlay'); await wait(300); await shot('24_en_pause'); await tap('#nv-tedit [data-act=reset]'); ok('all by default', Math.abs((await box('#nv-touch .fire')).x - f0.x) < 1);
+    await tap('#nv-tedit [data-act=undo]'); ok('undone', Math.abs((await box('#nv-touch .fire')).x - f1.x) < 2); await done();
+  }
+  if (part === 'back') { // back in the app: iOS gives the size of the other orientation, then the right one without any event
+    const view = () => st(() => { const r = __ctx.renderer.domElement.getBoundingClientRect(), d = __ctx.renderer.getSize(new __THREE.Vector2()); return { box: [r.width, r.height], drawn: [d.x, d.y], aspect: __ctx.camera.aspect, W: innerWidth, H: innerHeight }; });
+    const good = v => v.box[0] === v.W && v.box[1] === v.H && v.drawn[0] === v.W && v.drawn[1] === v.H && Math.abs(v.aspect - v.W / v.H) < 1e-3;
+    await tap('.nv-play'); await p.waitForFunction(() => __ctx.game.phase === 'live', null, { timeout: 60000 }); await frames(3); await shot('30_avant');
+    await st(() => { window.__size = ['innerWidth', 'innerHeight'].map(k => [k, Object.getOwnPropertyDescriptor(window, k)]); Object.defineProperty(window, 'innerWidth', { configurable: true, get: () => 2384 }); Object.defineProperty(window, 'innerHeight', { configurable: true, get: () => 1100 }); dispatchEvent(new Event('resize')); __ctx.world.setQuality(__ctx.world.quality); });
+    await frames(3); await st(() => { for (const [k, d] of __size) Object.defineProperty(window, k, d); }); await frames(3); const v = await view(); ok('wrong size announced: the view still fills the screen', good(v), JSON.stringify(v)); await shot('31_retour');
+    await p.setViewportSize({ width: 390, height: 700 }); await wait(800); await p.setViewportSize({ width: 844, height: 380 }); await wait(500); await frames(3); const v2 = await view(); ok('turned and back', good(v2), JSON.stringify(v2)); await done();
   }
   if (part === 'streaks') { // the ones driven or aimed: RC-XD, lightning; the vest over the health
     await st(() => __ctx.weapon.loadout.edit(0, { streaks: ['rcxd', 'vest', 'lightning'] })); await tap('.nv-nav [data-page=arms]'); await wait(400); await tap('.nv-cslots [data-slot=streaks]'); await wait(500); await shot('17_series'); await tap('.nv-nav [data-page=home]'); await wait(400);

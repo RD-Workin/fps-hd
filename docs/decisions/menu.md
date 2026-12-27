@@ -22,6 +22,13 @@ ne pas tout afficher à la fois, des images à jour pour les trois cartes, du mo
 - Fond en deux plans (le lieu, puis les soldats détourés) : zoom lent, léger décalage à la souris, poussière, pluie, orage ou brume selon la météo choisie, assombri la nuit.
 - Les bandes d'images s'ouvrent au survol ou au focus. Tout est coupé avec `prefers-reduced-motion`.
 - L'image cache la carte : `hud.coversScene`, main.js ne dessine plus la 3D que 2 fois par seconde.
+## Écran de chargement (`core/loadscreen.js`, `core/tips.js`)
+- Demande de Romain (27 déc. 2026) : des captures de la carte qui charge, avec des astuces pour le mode ou la carte en dessous.
+- Cinq captures par carte et une astuce, changées ensemble toutes les 7 s. Astuces dans l'ordre mode, carte, générale ; elles disent les touches choisies par le joueur
+  (`{KeyE}`), et celles qui en parlent sont sautées au doigt.
+- N'écrire dans `tips.js` que des faits qu'aucun réglage du menu ne change. Règle modifiée : relire ses astuces.
+- Une image à la fois, téléchargée au moment de la montrer ; téléphone : copie de 960 × 540 (`-s`), la mémoire y manque pendant le chargement.
+- Nouvelle carte : cinq scènes `load` dans `scripts/menu/shots.cjs` (`node scripts/menu/shots.cjs <carte> load`) et ses astuces.
 ## Images et tests
 - `scripts/menu/shots.cjs <carte>` : photos posées dans les vraies cartes. `modes/<id>.jpg` et `maps/<id>.jpg` pour les bandes ; `-back.jpg` et `-front.webp` pour
   le fond : une par carte, plus Capture du drapeau et Zombies qui n'ont que Port-Cassis. `scripts/menu/weapons.cjs` : photos des armes.

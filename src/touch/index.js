@@ -9,6 +9,7 @@ import { ICONS } from '../hud/icons.js';
 import { ITEMS } from '../gear/items.js';
 import { GRENADES } from '../grenades/index.js';
 import { onEnemy } from '../core/aimassist.js';
+import { createLayout } from './layout.js';
 import { TOUCH, PHONE, IOS, STANDALONE } from '../core/device.js';
 
 const STICK_R = 62;       // px: full speed
@@ -64,6 +65,8 @@ export function createTouch(ctx) {
   const stickEl = el.querySelector('.stick'), nub = el.querySelector('.nub');
   const btn = Object.fromEntries(BUTTONS.map(b => [b.id, { ...b, el: el.querySelector(`[data-b="${b.id}"]`), shown: null }]));
 
+  const layout = createLayout({ touchEl: el }); // places, sizes and opacity chosen by the player
+
   const fingers = new Map(); // pointerId -> { kind: 'stick' | 'look' | 'press', x, y, x0, y0, t0, look, up() }
   const key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true }));
   const tap = code => { key('keydown', code); key('keyup', code); };
@@ -109,8 +112,8 @@ export function createTouch(ctx) {
       f.look = b ? !!btn[b.dataset.b].look : p.matches('.gr-slot'); // the map under the finger while a strike is aimed: it moves the target
       if (p && p.matches('.nv-bigmap') && ctx.strike?.aiming) f.look = true;
       f.up = b ? pressButton(b.dataset.b) : pressPanel(p);
-    } else if (e.clientX < innerWidth * 0.42 && e.clientY > innerHeight * 0.3 && !stick && !ctx.strike?.aiming) {
-      f.kind = 'stick'; f.look = false; stick = f; placeStick(f.x0, f.y0); f.up = () => { stick = null; moveStick(0, 0); placeStick(); };
+    } else if (!stick && !ctx.strike?.aiming && !stickEl.matches('.off') && onStick(e.clientX, e.clientY)) {
+      f.kind = 'stick'; f.look = false; stick = f; if (layout.fixed) { f.x0 = home.x; f.y0 = home.y; } placeStick(f.x0, f.y0); if (layout.fixed) moveStick(f.x - f.x0, f.y - f.y0); f.up = () => { stick = null; moveStick(0, 0); placeStick(); };
     }
     fingers.set(e.pointerId, f);
   }
@@ -141,11 +144,19 @@ export function createTouch(ctx) {
 
   // ---------------------------------------------------------------- stick
   let stick = null, slow = 1, runKey = false;
+  const home = { x: 0, y: 0 }; // its resting place
+  // does a finger landing there take the stick? Fixed: on it. Otherwise anywhere on its side of the screen, and the stick comes to the finger
+  function onStick(x, y) {
+    const r = stickEl.getBoundingClientRect(); home.x = r.left; home.y = r.top;
+    if (layout.fixed) return Math.hypot(x - home.x, y - home.y) < STICK_R * layout.stickScale() + 26;
+    return (home.x < innerWidth / 2 ? x < Math.max(innerWidth * 0.42, home.x + 70) : x > Math.min(innerWidth * 0.58, home.x - 70)) && y > Math.min(innerHeight * 0.3, home.y - 110);
+  }
   function placeStick(x, y) { // no argument: back to its resting place (touch.css)
     stickEl.classList.toggle('held', x != null);
     stickEl.style.left = x == null ? '' : `${x}px`; stickEl.style.top = x == null ? '' : `${y}px`; stickEl.style.bottom = x == null ? '' : 'auto';
   }
   function moveStick(dx, dy) {
+    const size = layout.stickScale(); dx /= size; dy /= size; // a larger stick has a longer way to go
     const d = Math.hypot(dx, dy), far = d / STICK_R, k = d > STICK_R ? STICK_R / d : 1, on = far > 0.15;
     nub.style.transform = `translate(${(dx * k).toFixed(1)}px, ${(dy * k).toFixed(1)}px)`;
     const run = on && far > SPRINT_AT && -dy > Math.abs(dx);
@@ -175,6 +186,7 @@ export function createTouch(ctx) {
   const mark = (b, v) => { if (b.lit !== v) { b.lit = v; b.el.classList.toggle('lit', v); } };
   const pickup = () => !!body.querySelector(':scope > .nv-pickup.on');
   return {
+    layout,
     get playing() { return input.touchLocked; },
     update() {
       if (!input.touchLocked) return;

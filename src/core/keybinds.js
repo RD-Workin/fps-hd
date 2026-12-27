@@ -20,9 +20,17 @@ const AZERTY = { KeyQ: 'A', KeyA: 'Q', KeyW: 'Z', KeyZ: 'W', KeyM: ',', Semicolo
 const NAMED = { Space: 'Espace', Tab: 'Tab', ShiftLeft: 'Maj', ShiftRight: 'Maj D', ControlLeft: 'Ctrl', ControlRight: 'Ctrl D', AltLeft: 'Alt', AltRight: 'Alt Gr', CapsLock: 'Verr. maj', Enter: 'Entrée',
   Backspace: 'Retour', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', IntlBackslash: '<', Backquote: '²' };
 
-export function createKeybinds() {
-  let map = {}, layout = null, capture = null;
+// name of a physical key, for the player; layout: the browser's own map of the keyboard, when it gives one
+export const keyName = (p, layout) => NAMED[p] || layout?.get(p)?.toUpperCase() || AZERTY[p] || p.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'Pavé ');
+// the keys the player changed: { canonical: physical }
+export function savedKeys() {
+  const map = {};
   try { const s = JSON.parse(localStorage.getItem(LS)) || {}; for (const k in s) if (CODES.has(k) && typeof s[k] === 'string') map[k] = s[k]; } catch { /* private mode */ }
+  return map;
+}
+
+export function createKeybinds() {
+  let map = savedKeys(), layout = null, capture = null;
   const save = () => { try { localStorage.setItem(LS, JSON.stringify(map)); } catch { /* private mode */ } };
   const keyOf = c => map[c] ?? c;                                   // physical key of an action
   const actionOf = p => { for (const c of CODES) if (keyOf(c) === p) return c; return null; };
@@ -30,9 +38,7 @@ export function createKeybinds() {
     actions: ACTIONS, keyOf,
     onChange: null, // set by the HUD
     label(c) {
-      const p = keyOf(c); if (NAMED[p]) return NAMED[p];
-      const l = layout?.get(p); if (l) return l.toUpperCase();
-      return AZERTY[p] || p.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'Pavé ');
+      return keyName(keyOf(c), layout);
     },
     // bind an action; a key already used by another action is swapped with it
     set(c, p) {
