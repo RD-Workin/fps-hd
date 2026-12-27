@@ -59,6 +59,9 @@ const LABELS = [['Phare', 0, 7], ...BASES.map(b => ['Île ' + b.id, ...b.center]
   ...[['Village nord-est', 1, -1], ['Village sud-est', 1, 1], ['Village sud-ouest', -1, 1], ['Village nord-ouest', -1, -1]].map(([n, x, z]) => [n, x * 34, z * 34])];
 const C2 = near(2, 31, -36), A2 = near(6, 31, -36);
 
+// Escouade: the relay looks at the lagoon; small islands, so a team comes back anywhere on its own
+const escBase = id => { const b = base(id); return { relay: [b.x, b.z], yaw: Math.round(yawTo(b.x, b.z, 0, 0) / (Math.PI / 2)) * (Math.PI / 2), near: 4, far: 15, centre: b.center, starts: b.spawns }; };
+
 export const ARCHIPEL = {
   // noon on the lagoon: high white sun, blue sky, hardly any haze
   LIGHT: { elev: 47, az: 309, fog: 0x9fcbe6, haze: 0.0013, sun: 0xffedcf, sunPower: 3.7, sky: 0xb4d8f5, ground: 0xe6d3a8, bounce: 0xfff0d0, groundPower: 0.9, turbidity: 2.2, rayleigh: 1.05, env: 'sky', sat: 1.2, contrast: 1.2 },
@@ -69,6 +72,7 @@ export const ARCHIPEL = {
   HUTS: all(HUTS), GARDENS: all(GARDENS), ROCKS: all(ROCKS), SHELTERS: all(SHELTERS), BRIDGES_AT: all(BRIDGES), LAND: all([...ISLANDS, ...SANDBANK]), TOWER,
   // Escouade: teams, their antenna (x, z) and spawns, the supply drops
   BASES, FOUR, DROPS,
+  ESCOUADE: { hp: 800, hpMany: 1000, bases: [{ team: 'ATK', ...escBase(6) }, { team: 'DEF', ...escBase(2) }], more: { 4: FOUR.map(escBase), 8: BASES.map(b => escBase(b.id)) }, parcels: DROPS.map(d => [d.x, d.z]) },
   DOMINATION: [{ name: 'A', x: A2[0], z: A2[1], radius: 5.5, zone: 'Village sud-ouest' }, { name: 'B', x: 0, z: 0, y: 3, radius: 9, zone: 'Phare' }, { name: 'C', x: C2[0], z: C2[1], radius: 5.5, zone: 'Village nord-est' }],
   SITES: [{ name: 'A', x: 38, z: -72, radius: 5, zone: 'Île 2' }, { name: 'B', x: 31, z: -36, radius: 4.5, zone: 'Village nord-est' }], // no bombs here, but the game modules expect two sites
   NAV: { routes: { A: [], B: [] }, holds: { A: [], B: [] }, chokes: CHOKES, zones: ZONES, posts: POSTS, reach: 1 },

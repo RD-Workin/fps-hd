@@ -48,7 +48,7 @@ export function createBots(ctx) {
     level: 'normal',
     skillForTeam(team) { const pt = ctx.player?.team; return pt && team !== pt ? SKILLS[this.level] : SKILLS.normal; },
     skillFor(bot) { return this.skillForTeam(bot.team); },
-    report(team, enemy) { this.intel[team].set(enemy, { pos: enemy.position.clone(), t: ctx.time }); },
+    report(team, enemy) { (this.intel[team] ||= new Map()).set(enemy, { pos: enemy.position.clone(), t: ctx.time }); },
     // nearest walkable point (≤ 10 m) hidden from the threat, preferably hugging cover
     findCover(bot, threat) {
       const nav = this.nav; if (!nav) return null;
@@ -82,7 +82,7 @@ export function createBots(ctx) {
     brain.spotCache.clear();
   }
 
-  ctx.events?.on?.('round:start', () => { ensureNav(); assignWeapons(mgr.list, ctx); brain.roundStart(); mgr.intel.ATK.clear(); mgr.intel.DEF.clear(); });
+  ctx.events?.on?.('round:start', () => { ensureNav(); assignWeapons(mgr.list, ctx); brain.roundStart(); for (const m of Object.values(mgr.intel)) m.clear(); });
   ctx.events?.on?.('actor:killed', e => { if (ctx.game?.mode === 'sd' && ctx.game.phase === 'live') brain.roles.onKill(e?.killer, e?.victim); });
   ctx.events?.on?.('weapon:hit', e => e?.actor?.isBot && e.actor.onHit(ctx.player));
   ctx.events?.on?.('sides:swap', () => { brain.spotCache.clear(); });

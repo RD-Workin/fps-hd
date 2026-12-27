@@ -5,6 +5,7 @@
 // phase-synced, strafing by hips twist) + procedural upper body (combat stance, aim pitch, weapon placement, 2-bone arm
 // IK and finger poses from hands.js, recoil, and a reload that depends on the weapon), death clip oriented away from the
 // killer. While the assets load (or if they fail) the procedural model from bots/model.js is shown.
+import { uniform } from '../core/teams.js';
 import { PHONE } from '../core/device.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -551,7 +552,7 @@ export class SoldierModel {
   }
   body() { // the body to show: the side's soldier, or a zombie for an infected player
     if (isInfected(this.team, this.ctx) && !zombieAssets()) loadZombies(this.ctx.renderer)?.then(Z => Z && this.impl.A !== this.body() && this.upgrade(this.assets));
-    return infectedBody(this.team, this.ctx, this.variant) || this.assets[this.team];
+    return infectedBody(this.team, this.ctx, this.variant) || this.assets[uniform(this.team)];
   }
   get hips() { return this.impl.hips; } get spine() { return this.impl.spine; } get neck() { return this.impl.neck; }
   get arms() { return this.impl.arms; } get legs() { return this.impl.legs; } get muzzle() { return this.impl.muzzle; }

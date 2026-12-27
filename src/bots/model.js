@@ -1,6 +1,7 @@
 // Procedural soldier model (zero external assets): rigid-bone hierarchy, geometries merged per bone and shared
 // by every bot, ONE material per team (atlas texture: camo | gear | metal | accent | vest regions + ORM map).
 // Pose is fully procedural (2-bone IK for arms/legs, walk cycle, crouch, aim, recoil, reload, death fall).
+import { uniform } from '../core/teams.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -91,6 +92,7 @@ function buildShared() {
   return { orm, normal, geos: buildGeometries(), mats: {} };
 }
 export function getMaterial(team) {
+  team = uniform(team);
   shared ||= buildShared();
   if (!shared.mats[team]) {
     shared.mats[team] = new THREE.MeshStandardMaterial({

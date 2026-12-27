@@ -3,7 +3,7 @@
 // opens stays there, MAX of them at once. See docs/decisions/escouade.md.
 import { createParcelVisuals } from './parcelModel.js';
 
-export const PARCELS = { FIRST: 45, EVERY: 60, WARN: 10, OPEN: 2, MAX: 3, REACH: 1.7 }; // s, s, s, s, -, m
+export const PARCELS = { FIRST: 45, EVERY: { 2: 60, 4: 45, 8: 45 }, TWICE: 8, WARN: 10, OPEN: 2, MAX: 3, REACH: 1.7 }; // s, s between two by number of teams, teams from which two fall at once, s, s, -, m
 // Weight of each reward in the draw (game/streaks.js ids; never the nuke): the more kills it costs in the other modes, the rarer. One that is not listed here counts for OTHER.
 export const ODDS = { drone: 20, rcxd: 18, supply: 16, vest: 15, strike: 13, lightning: 7, pack: 6, heli: 5 };
 const OTHER = 10;
@@ -27,9 +27,10 @@ export function createParcels(ctx, { visuals: draws = true } = {}) {
     clear() { list.forEach(release); list.length = 0; visuals?.update(0, list); },
     tick(dt, elapsed) {
       now = elapsed;
-      if (elapsed >= nextAt - P.WARN && !list.some(c => !c.here)) {
+      const teams = ctx.game.relays?.length || 2, each = teams >= P.TWICE ? 2 : 1;
+      for (let k = 0; k < each && elapsed >= nextAt - P.WARN && list.filter(c => !c.here).length < each; k++) {
         const free = (ctx.world?.escouade?.parcels || []).filter(p => !list.some(c => c.position === p)), other = free.filter(p => p !== before), from = other.length ? other : free;
-        if (list.length >= P.MAX || !from.length) nextAt = elapsed + P.WARN; // as soon as there is room again
+        if (list.length >= P.MAX || !from.length) { if (!k) nextAt = elapsed + P.WARN; } // as soon as there is room again
         else {
           const c = { position: before = from[Math.random() * from.length | 0], at: nextAt, here: false, id: draw(), user: null, t: 0, usedAt: 0 };
           list.push(c); ev('parcel:coming', { parcel: c, left: nextAt - elapsed });
@@ -37,7 +38,7 @@ export function createParcels(ctx, { visuals: draws = true } = {}) {
       }
       for (const c of list) {
         c.left = Math.max(0, c.at - elapsed);
-        if (!c.here && elapsed >= c.at) { c.here = true; nextAt = c.at + P.EVERY; ev('parcel:landed', { parcel: c }); }
+        if (!c.here && elapsed >= c.at) { c.here = true; nextAt = Math.max(nextAt, c.at + (P.EVERY[teams] || 60)); ev('parcel:landed', { parcel: c }); }
         if (c.user && (ctx.time - c.usedAt > 0.1 || !c.user.alive)) release(c); // let go
       }
       if (ctx.input?.use && ctx.player?.alive) this.open(ctx.player, dt);

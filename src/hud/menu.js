@@ -45,7 +45,7 @@ const MAP_TEXT = {
   port: ['Grande carte', 'Un port de pêche, ses ruelles et sa citadelle. Des combats longs, jusqu’à 40 contre 40.'],
   ruines: ['Petite carte', 'Des rues barricadées autour d’une tour d’horloge. Ça se joue vite et de près, jusqu’à 10 contre 10.'],
   ville: ['Carte moyenne', 'Un centre-ville au coucher du soleil, trois passerelles et une voie rapide où l’on passe dessous. Jusqu’à 20 contre 20.'],
-  archipel: ['Très grande carte', 'Huit îles autour d’un lagon, des pontons, des bancs de sable et un phare au milieu. Jusqu’à 20 contre 20.'],
+  archipel: ['Très grande carte', 'Huit îles autour d’un lagon, des pontons, des bancs de sable et un phare au milieu. Jusqu’à 20 contre 20, ou 8 équipes en Escouade.'],
 };
 const GONE = { comp: 'Compétitif' }; // removed modes, still in the results of the profiles
 export const modeName = id => MODES.find(m => m.id === id)?.name || GONE[id] || '';
@@ -149,6 +149,7 @@ export function menuMarkup() {
           ${row(TEAMS, 'Taille des équipes', seg('preset', [5, 6, 8, 10, 12, 16, 20, 40].map(n => [n, `${n} c ${n}`])) + '<div class="nv-perfwarn"></div>')}
           ${row('tdm', 'Score à atteindre', seg('tscore', [[3000, '3 000'], [5000, '5 000'], [7500, '7 500'], [10000, '10 000']]))}
           ${row('dom', 'Score à atteindre', seg('dscore', [[250, '250'], [500, '500'], [750, '750'], [1000, '1 000']]))}
+          ${row('esc', 'Nombre d\'équipes', seg('escT', [[2, '2'], [4, '4'], [8, '8']]))}
           ${row('esc', 'Taille des équipes', range('escN', 4, 10, 1))}
           ${row('esc', 'Retour en jeu après', range('escBack', 8, 20, 1))}
           ${row('ctf', 'Captures pour gagner', range('ccaps', 1, 7, 1))}
@@ -290,8 +291,10 @@ export function createMenu(ctx, root, h) {
   // ---------------------------------------------------------------- what will be played
   const mapsOf = m => MAPS.filter(x => !x.modes || x.modes.includes(m));
   const label = (set, v) => $(`[data-set="${set}"] [data-v="${v}"]`)?.textContent || '';
+  // Escouade: the number of teams only where the map has room for more than two, and then no side to choose
+  const fits = r => { const many = mode === 'esc' && mapFor('esc', settings.map).squads, has = k => r.querySelector(`[data-set="${k}"]`); return !(mode === 'esc' && ((has('escT') && !many) || (has('side') && many && +settings.escT > 2))); };
   function layoutRows() {
-    const live = paused(), uses = r => r.dataset.for.split(' ').includes(mode) && (!live || r.dataset.live != null), count = {};
+    const live = paused(), uses = r => r.dataset.for.split(' ').includes(mode) && fits(r) && (!live || r.dataset.live != null), count = {};
     for (const r of rows) { r.hidden = !uses(r); if (!r.hidden) { const g = r.parentElement.dataset.group; count[g] = (count[g] || 0) + 1; } }
     if (!count[group]) group = 'game';
     for (const b of $$('[data-rules]')) { b.hidden = !count[b.dataset.rules]; const on = b.dataset.rules === group; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
@@ -304,7 +307,7 @@ export function createMenu(ctx, root, h) {
     if (s.mode === 'zombie') out.push(`${s.zallies} allié${s.zallies > 1 ? 's' : ''}`);
     else if (s.mode === 'ffa' || s.mode === 'gun') out.push(`${sz.fbots} adversaire${sz.fbots > 1 ? 's' : ''}`);
     else if (s.mode === 'inf') out.push(`${s.infN} survivant${s.infN > 1 ? 's' : ''}`);
-    else if (s.mode === 'esc') out.push(`${s.escN} contre ${s.escN}`);
+    else if (s.mode === 'esc') { const T = mapFor('esc', s.map).squads ? +s.escT : 2, n = Math.min({ 2: 10, 4: 8, 8: 4 }[T], s.escN); out.push(T > 2 ? `${T} équipes de ${n}` : `${n} contre ${n}`); }
     else out.push(`${sz.allies + 1} contre ${sz.enemies}`);
     if (s.mode !== 'zombie') out.push(label('skill', s.skill).toLowerCase());
     if (s.night === 'night') out.push('nuit'); if (s.weather !== 'clear') out.push(s.weather === 'random' ? 'météo au hasard' : label('weather', s.weather).toLowerCase());

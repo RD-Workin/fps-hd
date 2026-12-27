@@ -3,8 +3,10 @@
 // health; hurt, it smokes; destroyed, it is a dark wreck. A faint beam shows it from afar. Rules: escouade.js.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { squadOf } from '../core/teams.js';
 import { makeBeam, ALLY, ENEMY } from './flagModel.js';
 
+const col2 = new THREE.Color();
 const DARK = new THREE.Color(0x0a0c0e), SHIELD = new THREE.Color('#ffcf4d'), STRIPS = 5;
 
 function box(w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) { const g = new THREE.BoxGeometry(w, h, d); g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz)).setPosition(x, y, z)); return g; }
@@ -70,7 +72,7 @@ export function createRelayVisuals(ctx) {
       parts.forEach((p, i) => {
         const r = relays[i]; p.root.visible = !!r; if (!r) return;
         p.root.position.copy(r.position); p.root.rotation.y = r.yaw;
-        const k = r.hp / r.max, side = r.team === mine ? ALLY : ENEMY, hit = ctx.time - r.hitAt < 0.12, alarm = ctx.time - r.hitAt < 3;
+        const k = r.hp / r.max, side = r.team === mine ? ALLY : relays.length > 2 ? col2.set(squadOf(r.team).color) : ENEMY, hit = ctx.time - r.hitAt < 0.12, alarm = ctx.time - r.hitAt < 3;
         if (p.dead !== !r.alive) { p.dead = !r.alive; p.body.color.setHex(p.dead ? 0x3a3632 : 0xffffff); p.pale.color.setHex(p.dead ? 0x3b3937 : 0xb9bcb2); p.dark.color.setHex(p.dead ? 0x121212 : 0x24272a); }
         col.copy(shielded ? SHIELD : side);
         p.strips.forEach((s, j) => { const on = r.alive ? Math.max(0, Math.min(1, k * STRIPS - j)) : 0; s.material.emissive.copy(hit ? col.clone().lerp(new THREE.Color(1, 1, 1), 0.6) : col); s.material.emissiveIntensity = on > 0 ? (0.5 + 1.8 * on) * (alarm && Math.sin(t * 18) < 0 ? 0.35 : 1) : 0; });

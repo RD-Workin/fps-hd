@@ -14,7 +14,7 @@ const sniper = () => (Math.random() < 0.3 ? QUICK : HEAVY);
 
 // each team usually fields one sniper (sometimes two)
 export function armTeams(bots) {
-  for (const team of ['ATK', 'DEF']) {
+  for (const team of new Set(bots.map(b => b.team))) {
     const next = dealer(DECK);
     shuffle(bots.filter(b => b.team === team)).forEach((b, i) => b.setWeapon?.(Math.random() < (i === 0 ? 0.85 : i === 1 ? 0.2 : 0) ? sniper() : next()));
   }

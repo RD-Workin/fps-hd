@@ -10,3 +10,15 @@ export function swapTeams(ctx) {
 }
 // Spectator mode: one more bot, in the player's place
 export const seat = ctx => (ctx.spectator?.on ? 1 : 0);
+
+// Escouade with more than two teams: the player's one is always 'ATK', the others come from this list. Name in French, feminine
+// (« équipe verte »), and colour on the screen; the player's own team is always the blue of the allies.
+export const SQUADS = [
+  { id: 'ATK', name: 'bleue', color: '#40d9ff' }, { id: 'DEF', name: 'orange', color: '#ff8a3c' }, { id: 'E3', name: 'verte', color: '#6fe06a' }, { id: 'E4', name: 'violette', color: '#b48cff' },
+  { id: 'E5', name: 'rouge', color: '#ff4b55' }, { id: 'E6', name: 'rose', color: '#ff93d2' }, { id: 'E7', name: 'blanche', color: '#eef3f6' }, { id: 'E8', name: 'jaune', color: '#f2ee5c' },
+];
+export const squadOf = team => SQUADS.find(s => s.id === team) || SQUADS[1];
+// the soldiers have two uniforms: one for the player's side, one for everybody else
+export const uniform = team => (team === 'ATK' || team === 'ZOM' ? team : 'DEF');
+// colour of a team on the player's screen while more than two are playing, null otherwise (allies blue, enemies red)
+export const squadColor = (ctx, team) => (ctx.game?.mode === 'esc' && ctx.game.relays?.length > 2 ? squadOf(team).color : null);

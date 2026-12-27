@@ -12,7 +12,8 @@ const shuffle = arr => { const a = [...arr]; for (let i = a.length - 1; i > 0; i
 
 // spec: { mode, rules: { FREEZE, RESPAWN, SCORE, MIN_SCORE, MAX_SCORE, STEP }, spawnBias?(actor, cell) -> score added to a respawn
 // spot, spawnArea?(actor, cells) -> the cells he may come back on, respawnAt?(victim) -> time of his return or null (default: RESPAWN s later),
-// score?(team) -> number shown for a team (default: its points), starts?() -> { ATK, DEF } start points (default: world.spawns), onStart?(), onKill?(killer, victim) (enemies only), tick?(dt) while live, onLeave?(), after?(dt) every frame }
+// score?(team) -> number shown for a team (default: its points), starts?() -> { ATK, DEF } start points (default: world.spawns), teams?() -> ids of the teams (default: ATK and DEF), split?() -> cuts the enemies
+// in several teams before the start; true: done, the player's side is ATK, onStart?(), onKill?(killer, victim) (enemies only), tick?(dt) while live, onLeave?(), after?(dt) every frame }
 // The mode gives points with game.addPoints(team, n), or ends the match itself with game.win(team, reason). Actors carry actor[mode] = { respawnAt } during the match.
 export function createTeamScore(ctx, sd, spec) {
   const R = spec.rules, MODE = spec.mode;
@@ -29,7 +30,7 @@ export function createTeamScore(ctx, sd, spec) {
     bomb: { state: 'none', carrier: null, position: null, site: null, timeLeft: 0, planter: null, defuser: null },
     useProgress: 0, useLabel: '', useAction: null, lastResult: null, history: [],
     siteAt: () => null, isMatchPoint: false,
-    get score() { const me = ctx.player?.team || 'ATK', of = spec.score || (t => Math.floor(points[t])); return { us: of(me), them: of(other(me)) }; },
+    get score() { const me = ctx.player?.team || 'ATK', of = spec.score || (t => Math.floor(points[t])); return { us: of(me), them: spec.teams ? spec.teams().reduce((n, t) => n + (t === me ? 0 : of(t)), 0) : of(other(me)) }; },
     // target score, in points; during a match it applies to the next one
     settings: { score: R.SCORE },
     setTarget(score) {
@@ -64,11 +65,11 @@ export function createTeamScore(ctx, sd, spec) {
       this.started = true; sd.phase = 'off'; // stops the S&D menu camera orbit
       points = { ATK: 0, DEF: 0 }; winner = null; this.elapsed = 0; this.scoreToWin = this.settings.score;
       this.lastResult = null; this.history = [];
-      const side = sd.resolveSide();
+      const side = spec.split?.() ? 'ATK' : sd.resolveSide();
       if (ctx.player.team !== side) {
         swapTeams(ctx);
-        ctx.bots?.list?.forEach(b => b.model?.setTeam?.(b.team));
       }
+      ctx.bots?.list?.forEach(b => b.model?.setTeam?.(b.team));
       this.phase = 'freeze'; this.phaseTimeLeft = R.FREEZE;
       for (const a of actors()) { a.stats = null; ensureStats(a); a[MODE] = { respawnAt: null }; }
       spawnTeams();
@@ -113,7 +114,7 @@ export function createTeamScore(ctx, sd, spec) {
   }
   // opening: each team on its own side of the map; crowded teams spread around the spawn points
   function spawnTeams() {
-    for (const team of ['ATK', 'DEF']) {
+    for (const team of spec.teams?.() || ['ATK', 'DEF']) {
       const list = shuffle((spec.starts?.() || world().spawns)?.[team] || []);
       actors().filter(a => a.team === team).forEach((a, i) => {
         const s = list.length ? list[i % list.length] : { pos: new THREE.Vector3(), yaw: 0 }, pos = s.pos.clone();
