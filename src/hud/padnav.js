@@ -3,7 +3,7 @@
 // On a slider ← → change the value. Reads ctx.gamepad.nav (edge-triggered, core/gamepad.js).
 export function createPadNav(ctx, root, h) {
   // where the focus starts on each page
-  const START = { home: '.nv-play, .nv-acts .go', arms: '.nv-ctabs .on', career: '.nv-career .acts button', keys: '.nv-mouse input', opts: '.nv-tabs .on' };
+  const START = { home: '.nv-play, .nv-acts .go', career: '.nv-career .views .on', gun: '.nv-places .on' }, FIRST = ['.nv-page.on .on', '.nv-page.on button:not(.nv-bk)', '.nv-page.on input'];
   let focus = null;
   const shown = el => el.offsetParent !== null && getComputedStyle(el).visibility !== 'hidden';
   function layer() {
@@ -22,7 +22,7 @@ export function createPadNav(ctx, root, h) {
   }
   function move(dir) {
     const list = items(); if (!list.length) return;
-    if (!focus || !list.includes(focus)) { setFocus(list.find(e => e.matches('.nv-gate .ok, .nv-gate [data-id]')) || list.find(e => e.matches(START[h.page()] || START.home)) || list[0]); return; }
+    if (!focus || !list.includes(focus)) { setFocus(list.find(e => e.matches('.nv-gate .ok, .nv-gate [data-id]')) || [START[h.page()], ...FIRST].map(s => s && list.find(e => e.matches(s))).find(Boolean) || list[0]); return; }
     const r0 = focus.getBoundingClientRect(), cx = r0.left + r0.width / 2, cy = r0.top + r0.height / 2;
     const vert = dir === 'up' || dir === 'down';
     let best = null, bs = Infinity;
@@ -52,6 +52,8 @@ export function createPadNav(ctx, root, h) {
   // the mouse takes over: no focus ring left behind
   addEventListener('mousedown', e => { if (focus && e.isTrusted) setFocus(null); });
   return {
+    // another page is on screen: the focus, if there is one, goes to its first choice
+    moved() { if (focus) { setFocus(null); move('down'); } },
     update() {
       const n = ctx.gamepad?.nav; if (!n || ctx.input?.locked) { if (focus && ctx.input?.locked) setFocus(null); return; }
       if (!layer()) return;

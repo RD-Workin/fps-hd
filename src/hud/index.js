@@ -331,11 +331,12 @@ export function createHud(ctx) {
   }
   ev.on('gamepad:connected', reflectPad); ev.on('gamepad:disconnected', reflectPad);
   let career = null;
-  const menu = createMenu(ctx, root, { act: menuAct, reflectPad, career: () => career?.render() });
+  let padNav = null;
+  const menu = createMenu(ctx, root, { act: menuAct, reflectPad, career: () => career?.render(), moved: () => padNav?.moved() });
   career = createCareerUi(ctx, root, { modeName });
-  const padNav = createPadNav(ctx, root, { page: () => menu.page, tab: d => menu.cycle(d),
+  padNav = createPadNav(ctx, root, { page: () => menu.page, tab: d => menu.cycle(d),
     modal: () => career.open,
-    back: () => { if (career.open) career.back(); else if (E.sbEnd.classList.contains('on')) pinEnd(false); else if (menu.page !== 'home') menu.goto('home'); else if (menuMode === 'pause') menuAct('resume'); },
+    back: () => { if (career.open) career.back(); else if (E.sbEnd.classList.contains('on')) pinEnd(false); else if (!menu.back() && menuMode === 'pause') menuAct('resume'); },
     play: () => menuAct(menuMode === 'pause' ? 'resume' : menuMode === 'end' ? 'replay' : 'play') });
   E.side.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { settings.side = v; save(settings); applySettings(); if (ctx.game?.started) systemToast('Camp appliqué à la prochaine partie'); } });
   E.skill.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { settings.skill = b.dataset.v; save(settings); applySettings(); if (ctx.game?.started) systemToast(`Difficulté des ennemis : ${b.textContent}`); } });
@@ -1011,5 +1012,5 @@ export function createHud(ctx) {
   }
   let matchExitScheduled = false;
 
-  return { update, toast, banner, showMenu, killcam, get coversScene() { return menu.covers; } };
+  return { update, toast, banner, showMenu, killcam, menu, get coversScene() { return menu.covers; } };
 }
