@@ -44,6 +44,7 @@ export function orderOf(ctx, b) {
     }
     case 'ctf': return b.hasFlag ? 'Rapporter le drapeau' : P.ctf?.role.get(b) === 'def' ? 'Défendre son drapeau' : 'Prendre le drapeau adverse';
     case 'dom': { const z = brain.zonePlay.job.get(b)?.zone; return z ? `Zone ${z.name}, ${z.owner === b.team ? 'à tenir' : 'à prendre'}` : ''; }
+    case 'esc': { const j = brain.relayPlay.job.get(b)?.what; return j === 'guard' ? 'Protéger son antenne' : j === 'fetch' ? 'Aller chercher un colis' : g.relays.some(r => r.team !== b.team && r.alive) ? 'Attaquer l\'antenne adverse' : 'Éliminer les survivants'; }
     case 'inf': return b.team === 'DEF' ? 'Éliminer les survivants' : 'Tenir avec son groupe';
     case 'zombie': return 'Tenir la position du groupe';
     default: return 'Trouver un adversaire';

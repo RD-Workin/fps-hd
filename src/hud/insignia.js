@@ -75,6 +75,7 @@ const GLYPHS = {
   tdm: `<path d="M8 6 34 32M40 6 14 32" ${st}/><path d="m4 32 12 12-4 2-4-4-4 4-2-2 4-4-4-4Zm40 0L32 44l4 2 4-4 4 4 2-2-4-4 4-4Z"/>`,
   dom: '<path d="M24 2 38 26H10Z"/><path d="m12 29 10 17H2Zm24 0 10 17H26Z"/>',
   ctf: '<path d="M9 3h5v42H9z"/><path d="M16 6c9-5 14 5 25 0v20c-11 5-16-5-25 0Z"/>',
+  esc: '<path d="M20 18h8l9 27h-7l-2-7h-8l-2 7h-7Zm4 7-2 7h4Z" fill-rule="evenodd"/><circle cx="24" cy="12" r="4"/><path d="M13 2a15 15 0 0 0 0 20M35 2a15 15 0 0 1 0 20" fill="none" stroke="currentColor" stroke-width="4"/>',
   ffa: `<circle cx="24" cy="24" r="7"/><path d="M24 2l5 9h-10ZM24 46l5-9h-10ZM2 24l9-5v10ZM46 24l-9-5v10Z"/>`,
   gun: '<path d="M4 44V32h10V22h10V12h10V3h10v41Z"/>',
   zombie: '<path fill-rule="evenodd" d="M12 46V31L4 20l5-3 6 7V7h5v13h2V2h5v18h2V5h5v17l4-7 5 2-6 15v14Z"/>',

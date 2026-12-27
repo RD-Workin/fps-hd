@@ -13,6 +13,7 @@ const SCENES = [
   {id: 'dom', map: 'ville', fov: 42, cam: [-14, 1.2, 5], look: [2, 3.6, -1.5], zone: 'B', bots: [{team: 'ATK', x: -9.6, z: 3.4, at: [-14, -2], crouch: 1}, {team: 'ATK', x: -7.4, z: 1.6, at: [-14, 8]}, {team: 'ATK', x: -6.6, z: -1.6, at: [4, -8], run: 4, ph: 5}]},
   {id: 'sd', map: 'port', fov: 38, cam: [-52.6, 1.25, -21], look: [-56.2, 1.4, -8], bots: [{team: 'ATK', x: -53.9, z: -16.9, at: [-52, -23], crouch: 1}, {team: 'ATK', x: -55.6, z: -15.4, at: [-53.5, -22]}, {team: 'ATK', x: -52.9, z: -14.4, at: [-58, -19], run: 4, ph: 7}]},
   {id: 'ctf', map: 'port', layers: 1, fov: 40, cam: [1.4, 1.1, -38.2], look: [-6.4, 2.1, -56], bots: [{team: 'DEF', x: -2.2, z: -43, at: [4, -34], crouch: 1}, {team: 'DEF', x: 1.2, z: -43.4, at: [2, -34]}, {team: 'DEF', x: -3.6, z: -45.6, at: [-8, -36]}], flags: [[-20, -52], [-0.6, -44]]},
+  {id: 'esc', map: 'port', fov: 42, cam: [-13.6, 1.25, 44.6], look: [-6, 2.1, 53], relay: [-8, 52, 0], bots: [{team: 'ATK', x: -10.4, z: 48.4, at: [-20, 40], crouch: 1}, {team: 'ATK', x: -6.2, z: 48.8, at: [2, 38]}, {team: 'ATK', x: -10.8, z: 52.6, at: [-22, 44], run: 4, ph: 5}]},
   {id: 'ffa', map: 'ruines', fov: 44, cam: [-24, 1.2, 4.4], look: [-10, 2.6, 4], bots: [{team: 'DEF', x: -20, z: 4.4, at: [-24, 3.6]}, {team: 'ATK', x: -17.4, z: 2.6, at: [-20, 4]}, {team: 'DEF', x: -16.4, z: 5.4, at: [-24, 4]}]},
   {id: 'gun', map: 'ville', fov: 38, cam: [3.2, 1.15, -27], look: [1.8, 1.8, -10], bots: [{team: 'DEF', w: 'p9', x: 3.6, z: -22.8, at: [3.6, -28]}, {team: 'ATK', w: 'brisant', x: 2.3, z: -22.6, at: [2.8, -28]}, {team: 'DEF', w: 'kr7', x: 1.1, z: -22, at: [2, -28]}, {team: 'ATK', w: 'enclume', x: 4.6, z: -21.4, at: [4.4, -28]}, {team: 'DEF', w: 'sniper', x: 0, z: -20.8, at: [1.6, -28]}]},
   {id: 'inf', map: 'ruines', fov: 42, cam: [-27, 1.2, -21.6], look: [-10, 1.8, -22.4], weather: 'fog', bots: [{team: 'ATK', w: 'kr7', x: -23.4, z: -21.4, at: [-12, -22.6]}, ...[[-21, -22.9, 4], [-19.6, -21.9, 9], [-18, -23.4, 13], [-17, -22.2, 1], [-15.4, -23, 6], [-14.4, -21.6, 11]].map(([x, z, ph]) => ({team: 'DEF', w: 'knife', x, z, at: [-27, -21.8], run: 6, ph}))]},
@@ -27,7 +28,7 @@ const SCENES = [
   await p.evaluate(async () => {
     const c = __ctx; c.game.setTeamSizes(9, 10); c.game.start(); c.loading = true; // stops the game loop: frames are drawn by hand
     window.__pool = { ATK: c.bots.list.filter(x => x.team === 'ATK'), DEF: c.bots.list.filter(x => x.team === 'DEF') };
-    window.__horde = (await import('/src/zombies/index.js')).createHorde(c); await __horde.ready; Object.defineProperty(c.game, 'mode', { configurable: true, get: () => window.__mode }); window.__flags = (await import('/src/game/flagModel.js')).createFlagVisuals(c); window.__zones = (await import('/src/game/zoneModel.js')).createZoneVisuals(c);
+    window.__horde = (await import('/src/zombies/index.js')).createHorde(c); await __horde.ready; Object.defineProperty(c.game, 'mode', { configurable: true, get: () => window.__mode }); window.__flags = (await import('/src/game/flagModel.js')).createFlagVisuals(c); window.__zones = (await import('/src/game/zoneModel.js')).createZoneVisuals(c); window.__relays = (await import('/src/game/relayModel.js')).createRelayVisuals(c);
   });
   for (const s of SCENES.filter(x => x.map === map && (!only.length || only.includes(x.id)))) {
     const pics = await p.evaluate(async s => {
@@ -43,7 +44,8 @@ const SCENES = [
         bt.spawn(V(d.x, d.z), yaw, d.team); if (d.w) bt.setWeapon(d.w); bt.crouching = !!d.crouch; bt.ready = d.ready ?? 1; bt.pitch = 0; bt.moveSpeed = run; bt.velocity.set(-Math.sin(yaw) * run, 0, -Math.cos(yaw) * run);
         for (let i = 0; i < 40 + (d.ph || 0); i++) bt.model.pose(bt.poseState(1 / 30));
       }
-      __flags.hide(); __zones.hide(); __horde.clear();
+      __flags.hide(); __zones.hide(); __relays.hide(); __horde.clear();
+      if (s.relay) for (let i = 0; i < 3; i++) __relays.update(0.1, [{ team: 'ATK', position: V(s.relay[0], s.relay[1]), yaw: s.relay[2], hp: 1, max: 1, alive: true, hitAt: -99 }], false);
       if (s.zone) for (let i = 0; i < 20; i++) __zones.update(0.05, c.world.domination.filter(z => z.name === s.zone).map(z => ({ ...z, owner: 'ATK', control: 1, contested: false, pull: null })));
       if (s.flags) { const F = (team, q) => ({ team, state: 'base', carrier: null, base: V(...q), position: V(...q), returnLeft: 0 }); for (let i = 0; i < 20; i++) __flags.update(0.05, { flags: { ATK: F('ATK', s.flags[0]), DEF: F('DEF', s.flags[1]) } }); }
       if (s.zombies) {

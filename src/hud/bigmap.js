@@ -5,6 +5,7 @@
 import { modeName } from './menu.js';
 import { viewActor } from './viewactor.js';
 import { drawZone } from './zones.js';
+import { drawEsc } from './escouade.js';
 import { drawBeacon } from './minimap.js';
 import { drawMark } from './marks.js';
 
@@ -14,9 +15,9 @@ export function createBigMap(ctx, root) {
   const el = document.createElement('div');
   el.className = 'nv-bigmap';
   el.innerHTML = `<div class="nv-bm-head"><b>CARTE</b><span class="nv-bm-obj"></span></div><canvas></canvas>
-    <div class="nv-bm-leg"><i class="me"></i><b class="nv-bm-me">Vous</b><i class="al"></i>Alliés<i class="en"></i>Ennemi repéré (tir, drone, détecteur)<i class="si"></i>Site visé<i class="bo"></i>Bombe<span>N : revenir à la minimap</span></div>`;
+    <div class="nv-bm-leg"><i class="me"></i><b class="nv-bm-me">Vous</b><i class="al"></i>Alliés<i class="en"></i>Ennemi repéré (tir, drone, détecteur)<b class="nv-bm-sd"><i class="si"></i>Site visé<i class="bo"></i>Bombe</b><b class="nv-bm-esc"><i class="re"></i>Antenne</b><span>N : revenir à la minimap</span></div>`;
   root.appendChild(el);
-  const cv = el.querySelector('canvas'), g = cv.getContext('2d'), objEl = el.querySelector('.nv-bm-obj'), meEl = el.querySelector('.nv-bm-me');
+  const cv = el.querySelector('canvas'), g = cv.getContext('2d'), objEl = el.querySelector('.nv-bm-obj'), meEl = el.querySelector('.nv-bm-me'), legSd = el.querySelector('.nv-bm-sd'), legEsc = el.querySelector('.nv-bm-esc');
   let open = false, acc = 1, sig = '', off = null, bb = null, W = 0, H = 0, dpr = 1;
   const SS = 4; // offscreen pixels per meter
 
@@ -24,7 +25,7 @@ export function createBigMap(ctx, root) {
 
   const cols = () => ctx.world?.minimap?.colliders || ctx.physics?.colliders || [];
   function bounds() {
-    const b = ['zombie', 'ctf', 'ffa', 'gun', 'tdm', 'dom', 'inf'].includes(ctx.game?.mode) ? (ctx.world?.coreBounds || ctx.world?.bounds) : ctx.world?.bounds;
+    const b = ['zombie', 'ctf', 'ffa', 'gun', 'tdm', 'dom', 'inf', 'esc'].includes(ctx.game?.mode) ? (ctx.world?.coreBounds || ctx.world?.bounds) : ctx.world?.bounds;
     return b && isFinite(b.minX) ? { minX: b.minX - 4, maxX: b.maxX + 4, minZ: b.minZ - 4, maxZ: b.maxZ + 4 } : { minX: -60, maxX: 60, minZ: -50, maxZ: 50 };
   }
   function buildStatic() {
@@ -70,6 +71,7 @@ export function createBigMap(ctx, root) {
     const p = ctx.player; if (!p || !off) return;
     const v = viewActor(ctx), me = v === p ? (ctx.spectator?.on ? 'Caméra' : 'Vous') : v.name || 'Joueur observé'; // arrow: the player, or the actor he spectates once dead
     if (meEl.textContent !== me) meEl.textContent = me;
+    legSd.hidden = ctx.game?.mode !== 'sd'; legEsc.hidden = ctx.game?.mode !== 'esc';
     if (cv.width !== Math.round(cv.getBoundingClientRect().width * dpr)) resize();
     const bw = bb.maxX - bb.minX, bh = bb.maxZ - bb.minZ, k = Math.min(W / bw, H / bh);
     const ox = (W - bw * k) / 2 - bb.minX * k, oz = (H - bh * k) / 2 - bb.minZ * k;
@@ -81,10 +83,10 @@ export function createBigMap(ctx, root) {
     const fs = Math.max(10, Math.min(15, k * 4.2));
     // zone labels
     g.font = `600 ${fs * 0.8}px "Barlow Condensed", Rajdhani, sans-serif`; g.fillStyle = 'rgba(220, 235, 245, .6)';
-    for (const l of ctx.world?.minimap?.labels || []) if (l.x > bb.minX && l.x < bb.maxX && l.z > bb.minZ && l.z < bb.maxZ) g.fillText(String((ctx.game?.mode === 'dom' && l.place) || l.text).toUpperCase(), X(l.x), Y(l.z));
+    for (const l of ctx.world?.minimap?.labels || []) if (l.x > bb.minX && l.x < bb.maxX && l.z > bb.minZ && l.z < bb.maxZ) g.fillText(String((['dom', 'esc'].includes(ctx.game?.mode) && l.place) || l.text).toUpperCase(), X(l.x), Y(l.z));
     // sites: active ones bright, others dimmed
     const active = new Set((ctx.world?.bombSites || []).map(s => s.name));
-    const sites = ['ctf', 'zombie', 'ffa', 'gun', 'tdm', 'dom', 'inf'].includes(ctx.game?.mode) ? [] : (ctx.world?.allSites || ctx.world?.bombSites || []);
+    const sites = ['ctf', 'zombie', 'ffa', 'gun', 'tdm', 'dom', 'inf', 'esc'].includes(ctx.game?.mode) ? [] : (ctx.world?.allSites || ctx.world?.bombSites || []);
     for (const s of sites) {
       const on = active.has(s.name), r = (s.radius || 6) * k;
       g.globalAlpha = on ? 1 : 0.35;
@@ -96,6 +98,7 @@ export function createBigMap(ctx, root) {
       g.globalAlpha = 1;
     }
     if (ctx.game?.mode === 'dom') for (const z of ctx.game.zones || []) drawZone(g, z, p.team, X(z.center.x), Y(z.center.z), z.radius * k, { font: fs * 1.3 });
+    if (ctx.game?.mode === 'esc') drawEsc(ctx, g, p.team, q => [X(q.x), Y(q.z)], 12);
     { const bk = ctx.beacons?.of(p); if (bk) drawBeacon(g, X(bk.at.x), Y(bk.at.z), 7); }
     // smokes
     for (const c of ctx.grenades?.clouds || []) {
@@ -141,7 +144,7 @@ export function createBigMap(ctx, root) {
     }
     // bomb
     const bomb = ctx.game?.bomb;
-    if (bomb && !['ctf', 'zombie', 'ffa', 'gun', 'tdm', 'dom', 'inf'].includes(ctx.game?.mode)) {
+    if (bomb && !['ctf', 'zombie', 'ffa', 'gun', 'tdm', 'dom', 'inf', 'esc'].includes(ctx.game?.mode)) {
       let pos = null;
       if ((bomb.state === 'dropped' && (!bomb.opening || p.team === 'ATK' || ctx.spectator?.on) || bomb.state === 'planted') && bomb.position) pos = bomb.position;
       else if (bomb.state === 'planted' && bomb.site) pos = ctx.world?.bombSites?.find(s => s.name === bomb.site)?.center;
@@ -200,6 +203,7 @@ export function createBigMap(ctx, root) {
     if (mode === 'ctf') return 'Capture du drapeau';
     if (mode === 'zombie') return 'Survie';
     if (mode === 'ffa') return 'Mêlée générale — chacun pour soi';
+    if (mode === 'esc') return ctx.game.setupLeft > 0 ? 'Escouade — les antennes sont protégées, prenez position' : 'Escouade — détruisez l\'antenne ennemie, protégez la vôtre';
     if (mode === 'dom') return `Domination — premier à ${ctx.game.scoreToWin}`;
     if (mode === 'inf') return p?.team === 'DEF' ? (ctx.game.last ? `Infecté — dernier survivant : ${ctx.game.last.name}` : 'Infecté — éliminez tous les survivants') : 'Infecté — restez en vie jusqu\'à la fin du temps';
     if (mode === 'gun') return 'Course aux armes — chaque élimination donne l\'arme suivante';

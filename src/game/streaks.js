@@ -5,6 +5,7 @@
 // A reward is kept until used, even after a death; only the count restarts. This file owns the count, the stock and the
 // keys. Not in Zombies nor in Course aux armes (game.noStreaks).
 // A mode may keep only some of them, for some players: game.rewardFor(id, actor) (Infecté: the nuke, for the survivors). HUD: hud/streaks.js.
+// game.noKillRewards (Escouade): kills give nothing, the rewards come from elsewhere through streaks.give.
 // See docs/decisions/streaks.md.
 import { foes } from '../core/teams.js';
 import { REWARDS, CHOICES, PICKS, isStreakKill } from './streakInfo.js';
@@ -58,6 +59,7 @@ export function createStreaks(ctx) {
     if (!streaks.enabled || !killer?.alive || !foes(killer, victim)) return; // e.g. own grenade going off after death
     if (isStreakKill(weapon)) return; // a strike does not pay for the next one
     const s = of(killer); s.count++;
+    if (ctx.game?.noKillRewards) return;
     if (s.count >= REWARDS.find(r => r.id === 'pack').kills - PACK.WARM && chosen('pack', killer) && streaks.allowed('pack', killer)) ctx.pack.warm(); // fetches the models
     for (const r of REWARDS) if (s.count % r.kills === 0 && chosen(r.id, killer) && streaks.allowed(r.id, killer)) {
       s.stock[r.id]++; s.at = ctx.time;

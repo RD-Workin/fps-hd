@@ -78,6 +78,8 @@ export const RUINS = {
   // B turns around the clock tower: the exact centre, so neither side is closer. Its middle is inside the tower (floor 0):
   // the street and the Perchoir (+1.5 m) both count. A and C fit inside the walls of their Atelier.
   DOMINATION: [{ name: 'A', x: -20, z: -14, radius: 5, zone: 'Atelier ouest' }, { name: 'B', x: 0, z: 0, radius: 7, zone: 'Tour de l’horloge' }, { name: 'C', x: 20, z: 14, radius: 5, zone: 'Atelier est' }],
+  // Escouade: each relay behind the low wall of its base; the parcels fall around the clock tower, 40 to 45 m on foot from both
+  ESCOUADE: { bases: [{ team: 'ATK', relay: [-32.6, 0], yaw: -Math.PI / 2 }, { team: 'DEF', relay: [32.6, 0], yaw: Math.PI / 2 }], centre: [[0, -10], [0, 10], [-3, -14], [3, 14]] },
   // Recherche & Destruction: both sites on the defenders' side (24 and 33 m from their base, 65 and 69 m for the attackers).
   // The radius of B stops at the wall of the Galerie, so the bomb cannot be planted upstairs. marks: painted letters,
   // [x, height, z, size, facing] on the ground (up) or on a wall, shown in this mode only (maps/sitemarks.js).

@@ -230,6 +230,13 @@ export function createAudio(ctx) {
   // domination: a zone taken by us rings up, one lost or under attack rings down
   E.on('zone:captured', p => { const ours = p?.team === P()?.team; play(ours ? 'pickup' : 'keypad', { bus: 'ui', prio: 4, rate: ours ? 1 : 0.6 }); });
   E.on('zone:attacked', p => { if (p?.team !== P()?.team) play('keypad', { bus: 'ui', prio: 4, rate: 0.8, gain: 0.8 }); });
+  // escouade: two low rings when our relay is hit, a blast when one falls, a call for the parcels
+  E.on('relay:attacked', p => { if (p?.relay?.team === P()?.team) for (const d of [0, 0.22, 0.44]) play('keypad', { bus: 'ui', prio: 6, rate: 0.55, gain: 1.1, delay: d, max: 3 }); });
+  E.on('relay:destroyed', p => { play('explosion', { pos: p.relay.position.clone(), gain: 1.3, prio: 8, send: 0.4, max: 2 }); play('shatterJar', { pos: p.relay.position.clone(), rate: 0.6, gain: 1, prio: 5 }); stinger(p.team === P()?.team ? 'mus:roundLoss' : 'mus:roundWin', { gain: 0.6, delay: 0.3 }); });
+  E.on('relay:open', () => stinger('mus:planted', { gain: 0.6 }));
+  E.on('parcel:coming', () => { for (const d of [0, 0.15]) play('keypad', { bus: 'ui', prio: 4, rate: 1.5, delay: d, max: 2 }); });
+  E.on('parcel:landed', p => play('crackCrate', { pos: p.parcel.position.clone(), gain: 1, rate: 0.7, prio: 5 }));
+  E.on('parcel:opened', p => { play('magIn', { pos: p.parcel.position.clone(), rate: 0.7, prio: 4 }); if (me(p.actor)) play('pickup', { bus: 'ui', prio: 5 }); });
   // météo: thunder (delay = distance / speed of sound), debris (jars, crates)
   E.on('weather:thunder', p => { const close = (p?.dist ?? 1000) < 700; play('thunder', { variant: close ? 1 : 0, gain: close ? 1.2 : 0.8, delay: p?.delay ?? 1, prio: 7, send: 0.35, max: 2 }); });
   E.on('world:debris', p => play(p?.sound === 'crate' ? 'crackCrate' : 'shatterJar', { pos: p?.position || null, gain: 0.9, prio: 3, max: 4, send: 0.2, pitchVar: 0.08 }));

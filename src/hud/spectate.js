@@ -146,7 +146,7 @@ export function createSpectate(ctx, root, h) {
   ev('round:start', ({ round, mode }) => {
     const G = ctx.game, n = S.actors.length, both = (t, sub = '') => say('gold', 'SPECTATEUR', t, sub || `${B(S.actors.filter(blue).length)} contre ${B(S.actors.filter(o => !blue(o)).length)}`, 2.8);
     if (mode === 'ffa' || mode === 'gun') both(mode === 'gun' ? 'COURSE AUX ARMES' : 'MÊLÉE GÉNÉRALE', `${B(n)} bots, chacun pour soi`);
-    else if (mode === 'tdm') both('MATCH À MORT'); else if (mode === 'dom') both('DOMINATION'); else if (mode === 'zombie') both('ZOMBIES', `${B(n)} bots contre la horde`);
+    else if (mode === 'tdm') both('MATCH À MORT'); else if (mode === 'dom') both('DOMINATION'); else if (mode === 'esc') both('ESCOUADE'); else if (mode === 'zombie') both('ZOMBIES', `${B(n)} bots contre la horde`);
     else if (mode === 'inf') both('INFECTÉ', `Un infecté dans ${B(G.rules.PICK)} s · arme des survivants : ${B(esc(WEAPONS[G.gun]?.name || ''))}`);
     else say('gold', `MANCHE ${round ?? G.round}`, `BLEUS : ${sideName(ctx.player.team).toUpperCase()}`, mode === 'ctf' || G.mode === 'ctf' ? `Premier à ${B(G.capsToWin)} captures` : `Sites en jeu : ${B(esc(sites()))}`, 2.8);
   });
@@ -175,7 +175,7 @@ export function createSpectate(ctx, root, h) {
     if (solo()) return { title: `${G.winner?.name || '?'} GAGNE`.toUpperCase(), us: R.score?.us ?? 0, them: R.score?.them ?? 0, note: `Scores du vainqueur et du deuxième${nuke}`, blue: true };
     if (G.mode === 'zombie') return { title: 'SUBMERGÉS', us: G.zombie.wave, them: G.zombie.kills, note: 'Vague atteinte · zombies éliminés', blue: false };
     if (G.mode === 'inf') return { title: R.winner === 'ATK' ? 'LES SURVIVANTS GAGNENT' : 'LES INFECTÉS GAGNENT', us: R.survivors ?? 0, them: G.infectedCount, note: `Survivants et infectés à la fin${nuke}`, blue: R.winner === 'ATK' };
-    return { title: won ? 'LES BLEUS GAGNENT' : 'LES ORANGE GAGNENT', us: G.score.us, them: G.score.them, note: `Score des bleus et des orange${nuke}`, blue: won };
+    return { title: won ? 'LES BLEUS GAGNENT' : 'LES ORANGE GAGNENT', us: G.score.us, them: G.score.them, note: `${G.mode === 'esc' ? 'Joueurs encore en jeu' : 'Score des bleus et des orange'}${nuke}`, blue: won };
   }
   const score = o => stat(o).score ?? 0;
 

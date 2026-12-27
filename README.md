@@ -1,6 +1,6 @@
 # Opération Nova — FPS Recherche & Destruction (navigateur)
 
-FPS original jouable dans le navigateur : quatre cartes (Port-Cassis, et trois autres pour la Recherche & Destruction, le Match à mort par équipe, la Domination, la Mêlée générale, la Course aux armes et Infecté : Ville en ruine, petite, Centre-ville, moyenne, et L'Archipel, très grande), huit modes (Recherche & Destruction, Capture du drapeau, Match à mort par équipe, Domination, Zombies, Mêlée générale, Course aux armes et Infecté, jusqu'à 40c40 contre des bots).
+FPS original jouable dans le navigateur : quatre cartes (Port-Cassis, et trois autres pour la Recherche & Destruction, le Match à mort par équipe, la Domination, la Mêlée générale, la Course aux armes et Infecté : Ville en ruine, petite, Centre-ville, moyenne, et L'Archipel, très grande), neuf modes (Escouade, Recherche & Destruction, Capture du drapeau, Match à mort par équipe, Domination, Zombies, Mêlée générale, Course aux armes et Infecté, jusqu'à 40c40 contre des bots).
 Three.js 0.170 + Vite 5, 100 % gratuit (code open source, assets procéduraux ou CC0/MIT).
 
 ```bash
@@ -62,6 +62,8 @@ Modes (au choix dans le menu). La santé remonte après 6 s sans dégât :
   (5000 par défaut), sans manches ni limite de temps. Voir [docs/decisions/tdm.md](docs/decisions/tdm.md).
 - Domination : trois zones A, B et C à prendre en restant dedans ; chaque zone tenue rapporte 1 point par seconde, la première équipe au
   score cible gagne (500 par défaut), réapparitions illimitées. Voir [docs/decisions/domination.md](docs/decisions/domination.md).
+- Escouade : chaque équipe a une antenne dans sa base. Tant qu'elle est debout, l'équipe revient en jeu ; détruite, ses morts sont définitives.
+  La dernière équipe en vie gagne. Voir [docs/decisions/escouade.md](docs/decisions/escouade.md).
 
 ## Architecture
 Contrat complet : [ARCHITECTURE.md](ARCHITECTURE.md). Chaque module expose `createX(ctx)` et ne lit les autres que via `ctx`.

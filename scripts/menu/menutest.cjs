@@ -18,7 +18,7 @@ const { chromium } = require('playwright');
   await ev(() => { __ctx.world.render = () => {}; }); // the menus are DOM: no software rendering while testing them
 
   // the path to a mode: Jouer > Mode de jeu > family > mode (> map, when there is a choice); then back home
-  const FAM = { tdm: 'team', dom: 'team', sd: 'team', ctf: 'team', ffa: 'solo', gun: 'solo', inf: 'horde', zombie: 'horde' }, at = () => ev(() => document.querySelector('.nv-menu').dataset.page), home = async () => { if (await at() !== 'home') await p.click('.nv-nav [data-page=home]'); };
+  const FAM = { tdm: 'team', dom: 'team', esc: 'team', sd: 'team', ctf: 'team', ffa: 'solo', gun: 'solo', inf: 'horde', zombie: 'horde' }, at = () => ev(() => document.querySelector('.nv-menu').dataset.page), home = async () => { if (await at() !== 'home') await p.click('.nv-nav [data-page=home]'); };
   const mode = async (m, map) => { await home(); await p.click('.lk-mode'); await p.click(`.nv-fams [data-fam=${FAM[m]}]`); await p.click(`.nv-modes [data-v=${m}]`); const asked = await at() === 'map'; if (map) await p.click(`[data-set=map] [data-v=${map}]`); await home(); return asked; };
   const pickMap = async m => { await home(); await p.click('.lk-map'); await p.click(`[data-set=map] [data-v=${m}]`); };
   const rules = async (tab = 'game') => { await home(); await p.click('.lk-rules'); await p.click(`[data-rules=${tab}]`); };
@@ -30,7 +30,7 @@ const { chromium } = require('playwright');
     ok('map asked after the mode', await mode('tdm')); ok('Port-Cassis first', await loaded() === 'port' && await play() === 'Jouer' && await presets() === '5,10,20,40');
     await pickMap('ruines'); ok('other map: loads first', await play() === 'Charger la carte' && await presets() === '5,6,8,10'); await shot('carte');
     await load(); ok('small map loaded, 6 v 6', await loaded() === 'ruines' && await play() === 'Jouer' && await ev(() => __ctx.game.mode === 'tdm' && __ctx.game.allyCount === 5 && __ctx.game.enemyCount === 6));
-    for (const m of ['sd', 'dom', 'gun', 'tdm']) { const asked = await mode(m); ok(m + ' on the same map', asked && await play() === 'Jouer' && await p.evaluate(m => __ctx.game.mode === m, m)); }
+    for (const m of ['sd', 'dom', 'esc', 'gun', 'tdm']) { const asked = await mode(m); ok(m + ' on the same map', asked && await play() === 'Jouer' && await p.evaluate(m => __ctx.game.mode === m, m)); }
     await p.click('.nv-play'); await p.waitForFunction(() => __ctx.game.started && !__ctx.paused, null, { timeout: 20000 }); ok('game started', true);
     await ev(() => document.exitPointerLock()); await p.waitForSelector('.nv-acts [data-act=modes]', { state: 'visible' }); await p.click('.nv-pause [data-act=modes]');
     await mode('ffa'); ok('ffa on the same map, 19 bots at most', await play() === 'Jouer' && await ev(() => document.querySelector('[data-set=fbots]').max === '19'));
@@ -41,7 +41,7 @@ const { chromium } = require('playwright');
   }
   if (part === 'mouse') {
     await p.waitForTimeout(1000); await shot('accueil');
-    for (const m of ['tdm', 'dom', 'ctf', 'ffa', 'gun', 'inf', 'zombie', 'sd']) { await mode(m); ok(`mode ${m}`, await p.evaluate(m => __ctx.game.mode === m && document.querySelector('.nv-lm').textContent.length > 3 && document.querySelector('.lk-mode b').textContent === document.querySelector('.nv-lm').textContent, m)); }
+    for (const m of ['tdm', 'dom', 'esc', 'ctf', 'ffa', 'gun', 'inf', 'zombie', 'sd']) { await mode(m); ok(`mode ${m}`, await p.evaluate(m => __ctx.game.mode === m && document.querySelector('.nv-lm').textContent.length > 3 && document.querySelector('.lk-mode b').textContent === document.querySelector('.nv-lm').textContent, m)); }
     ok('every picture is there', await ev(async () => { const all = [...document.querySelectorAll('.nv-strips img')].map(i => i.src).flatMap(u => (/maps\/|ctf|zombie/.test(u) ? [u, u.replace('.jpg', '-back.jpg'), u.replace('.jpg', '-front.webp')] : [u])); return (await Promise.all(all.map(u => fetch(u).then(r => /^image/.test(r.headers.get('content-type')))))).every(Boolean); }));
     await p.click('.lk-mode'); await shot('familles'); await p.click('.nv-fams [data-fam=team]'); await shot('modes'); await p.click('.nv-bk:visible'); ok('Retour goes up one page', await at() === 'fam'); await p.keyboard.press('Escape'); ok('Escape too', await at() === 'home');
     await rules(); await p.click('[data-set=preset] [data-v="20"]'); ok('20 v 20', await ev(() => __ctx.game.allyCount === 19 && __ctx.game.enemyCount === 20)); await p.click('[data-set=preset] [data-v="5"]');

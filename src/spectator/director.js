@@ -52,6 +52,7 @@ export function createDirector(ctx) {
     let d = 30; for (const b of all) if (b.alive && foes(a, b)) d = Math.min(d, b.position.distanceTo(a.position)); // about to meet
     s += (30 - d) / 10 + (meets.get(a) || 0);
     if (g.bomb?.state === 'planted' && g.bomb.position?.distanceTo(a.position) < 14) s += 2;
+    if (g.mode === 'esc' && a.act === 'siege') s += 5;
     if (g.mode === 'dom') for (const z of g.zones || []) if (z.contested && z.center.distanceTo(a.position) < 12) s += 2;
     if (alone(a)) s += 3;
     if (clock - (shown.get(a) ?? -99) < 9 && a !== shot?.actor) s -= 1.5; // others too
@@ -62,7 +63,8 @@ export function createDirector(ctx) {
   function why(a) {
     const g = ctx.game, n = series(a), e = a.target;
     if (!a.alive) return 'Éliminé';
-    if (a.act === 'use') return a.goal?.kind === 'defuse' ? 'Désamorce la bombe' : 'Pose la bombe';
+    if (a.act === 'siege') return 'Tire sur l\'antenne';
+    if (a.act === 'use') return a.goal?.kind === 'parcel' ? 'Ouvre un colis' : a.goal?.kind === 'defuse' ? 'Désamorce la bombe' : 'Pose la bombe';
     if (n > 1) return `${n} éliminations de suite`;
     if (a.hasFlag) return 'Porte le drapeau';
     if (alone(a)) return g.mode === 'inf' ? 'Dernier survivant' : `Seul contre ${actors().filter(b => b.alive && foes(a, b)).length}`;

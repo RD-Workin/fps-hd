@@ -24,6 +24,8 @@ export const MODES = [
     text: s => `Trois zones à prendre en restant dedans. Chaque zone tenue rapporte 1 point par seconde à votre équipe, les éliminations ne rapportent rien. La première équipe à ${fmt(s.dscore)} points gagne.` },
   { id: 'ctf', name: 'Capture du drapeau', tag: 'Volez leur drapeau, protégez le vôtre.',
     text: s => `Ramenez le drapeau adverse à votre base pour marquer. ${s.ccaps} capture${s.ccaps > 1 ? 's' : ''} ou le meilleur score après ${s.cmin} min gagnent la manche, en deux manches gagnantes. Chaque mort coûte une vie.` },
+  { id: 'esc', name: 'Escouade', tag: 'Détruisez leur antenne, protégez la vôtre.',
+    text: s => `Chaque équipe a une antenne dans sa base. Tant qu'elle est debout, vous revenez ${s.escBack} s après chaque mort. Détruite, plus personne ne revient. La dernière équipe en vie gagne.` },
   { id: 'ffa', name: 'Mêlée générale', tag: 'Chacun pour soi, le premier au score gagne.',
     text: s => `Chacun pour soi, bots compris. Chaque élimination rapporte 100 points et vous réapparaissez quelques secondes après chaque mort. Le premier joueur à ${fmt(s.fscore)} points gagne.` },
   { id: 'gun', name: 'Course aux armes', tag: 'Chaque élimination vous donne l\'arme suivante.',
@@ -35,7 +37,7 @@ export const MODES = [
 ];
 // kinds of game, first page of the choice of the mode. pic: mode whose picture stands for the family
 const FAMILIES = [
-  { id: 'team', name: 'En équipe', tag: 'Deux camps, un objectif ou un score.', pic: 'dom', modes: ['tdm', 'dom', 'sd', 'ctf'] },
+  { id: 'team', name: 'En équipe', tag: 'Deux camps, un objectif ou un score.', pic: 'dom', modes: ['tdm', 'dom', 'esc', 'sd', 'ctf'] },
   { id: 'solo', name: 'Chacun pour soi', tag: 'Tout le monde est votre ennemi.', pic: 'ffa', modes: ['ffa', 'gun'] },
   { id: 'horde', name: 'Survie', tag: 'Tenez face aux infectés ou aux morts.', pic: 'zombie', modes: ['inf', 'zombie'] },
 ];
@@ -147,6 +149,8 @@ export function menuMarkup() {
           ${row(TEAMS, 'Taille des équipes', seg('preset', [5, 6, 8, 10, 12, 16, 20, 40].map(n => [n, `${n} c ${n}`])) + '<div class="nv-perfwarn"></div>')}
           ${row('tdm', 'Score à atteindre', seg('tscore', [[3000, '3 000'], [5000, '5 000'], [7500, '7 500'], [10000, '10 000']]))}
           ${row('dom', 'Score à atteindre', seg('dscore', [[250, '250'], [500, '500'], [750, '750'], [1000, '1 000']]))}
+          ${row('esc', 'Taille des équipes', range('escN', 4, 10, 1))}
+          ${row('esc', 'Retour en jeu après', range('escBack', 8, 20, 1))}
           ${row('ctf', 'Captures pour gagner', range('ccaps', 1, 7, 1))}
           ${row('ffa gun', 'Adversaires', range('fbots', 1, 39, 1))}
           ${row('inf', 'Survivants au départ', range('infN', 1, 39, 1))}
@@ -154,16 +158,16 @@ export function menuMarkup() {
           ${row('inf', 'Tenir pendant', range('infMin', 1, 20, 1))}
           ${row('ffa', 'Score à atteindre', seg('fscore', [[1000, '1 000'], [2000, '2 000'], [3000, '3 000'], [5000, '5 000']]))}
           ${row('zombie', 'La difficulté monte par', seg('zprog', [['count', 'Nombre'], ['speed', 'Vitesse'], ['both', 'Les deux']]))}
-          ${row(TEAMS + ' ffa gun inf', 'Niveau des ennemis', seg('skill', [['easy', 'Recrue'], ['normal', 'Normal'], ['veteran', 'Vétéran']]), true)}
+          ${row(TEAMS + ' esc ffa gun inf', 'Niveau des ennemis', seg('skill', [['easy', 'Recrue'], ['normal', 'Normal'], ['veteran', 'Vétéran']]), true)}
           ${row(TEAMS + ' zombie', '<span class="al">Bots alliés</span>', range('allies', 0, 39, 1))}
         </div>
         <div data-group="mood">
-          ${row(TEAMS + ' ffa gun inf zombie', 'Moment', seg('night', [['day', 'Jour'], ['night', 'Nuit']]), true)}
-          ${row(TEAMS + ' ffa gun inf zombie', 'Météo', seg('weather', [['clear', 'Dégagé'], ['rain', 'Pluie'], ['storm', 'Orage'], ['fog', 'Brouillard'], ['random', 'Au hasard']]), true)}
+          ${row(TEAMS + ' esc ffa gun inf zombie', 'Moment', seg('night', [['day', 'Jour'], ['night', 'Nuit']]), true)}
+          ${row(TEAMS + ' esc ffa gun inf zombie', 'Météo', seg('weather', [['clear', 'Dégagé'], ['rain', 'Pluie'], ['storm', 'Orage'], ['fog', 'Brouillard'], ['random', 'Au hasard']]), true)}
         </div>
         <div data-group="adv">
           ${row(TEAMS, 'Bots adverses', range('enemies', 1, 40, 1))}
-          ${row(TEAMS, 'Camp de départ', seg('side', [['ATK', 'Attaque'], ['DEF', 'Défense'], ['RND', 'Au hasard']]))}
+          ${row(TEAMS + ' esc', 'Camp de départ', seg('side', [['ATK', 'Attaque'], ['DEF', 'Défense'], ['RND', 'Au hasard']]))}
           ${row('sd', 'Durée d\'une manche', range('rtime', 45, 300, 15))}
           ${row('sd', 'Minuterie de la bombe', range('btime', 20, 90, 5))}
           ${row('ctf', 'Durée d\'une manche', range('cmin', 3, 20, 1))}
@@ -300,6 +304,7 @@ export function createMenu(ctx, root, h) {
     if (s.mode === 'zombie') out.push(`${s.zallies} allié${s.zallies > 1 ? 's' : ''}`);
     else if (s.mode === 'ffa' || s.mode === 'gun') out.push(`${sz.fbots} adversaire${sz.fbots > 1 ? 's' : ''}`);
     else if (s.mode === 'inf') out.push(`${s.infN} survivant${s.infN > 1 ? 's' : ''}`);
+    else if (s.mode === 'esc') out.push(`${s.escN} contre ${s.escN}`);
     else out.push(`${sz.allies + 1} contre ${sz.enemies}`);
     if (s.mode !== 'zombie') out.push(label('skill', s.skill).toLowerCase());
     if (s.night === 'night') out.push('nuit'); if (s.weather !== 'clear') out.push(s.weather === 'random' ? 'météo au hasard' : label('weather', s.weather).toLowerCase());
