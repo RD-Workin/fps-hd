@@ -28,7 +28,7 @@ export const MODES = [
   { id: 'ffa', name: 'Mêlée générale', tag: 'Chacun pour soi, le premier au score gagne.',
     text: s => `Chacun pour soi, bots compris. Chaque élimination rapporte 100 points et vous réapparaissez quelques secondes après chaque mort. Le premier joueur à ${fmt(s.fscore)} points gagne.` },
   { id: 'gun', name: 'Course aux armes', tag: 'Chaque élimination vous donne l\'arme suivante.',
-    text: () => 'Chacun pour soi, bots compris. Tout le monde commence avec la même arme et chaque élimination donne la suivante. Mourir ne fait rien perdre. Le premier à réussir une élimination avec chacune des 12 armes gagne.' },
+    text: () => 'Chacun pour soi, bots compris. Tout le monde commence avec la même arme et chaque élimination donne la suivante. Au couteau, vous ne gagnez pas d\'arme mais votre victime recule d\'une. Sinon, mourir ne fait rien perdre. Le premier à réussir une élimination avec chacune des 12 armes gagne.' },
   { id: 'inf', name: 'Infecté', tag: 'Survivez, ou rejoignez-les.',
     text: s => `Tout le monde commence survivant. Après 10 secondes, ${s.infK > 1 ? s.infK + ' joueurs deviennent infectés' : "l'un de vous devient infecté"}, contre ${s.infN} survivant${s.infN > 1 ? 's' : ''}. Chaque mort passe chez les infectés, avec couteau, couteau à lancer et balise. Un seul survivant encore debout après ${s.infMin} min suffit pour gagner.` },
   { id: 'zombie', name: 'Zombies', tag: 'Tenez le plus de vagues possible.',

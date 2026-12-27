@@ -44,7 +44,7 @@ const { chromium } = require('playwright'), fs = require('fs');
       ahead(f, 2.4, d); key('IntlBackslash'); step(70); const far = f.alive && f.health === 100;
       ahead(f, 1.3, d); let how; const off = c.events.on('actor:killed', e => { how = e.weapon; }); key('IntlBackslash'); let n = 1; while (f.alive && n < 40) { step(1); n++; } off?.();
       const r = { mode: c.game.mode, far, alive: f.alive, how, gun, now: w.current, ammo: w.mag === was.mag, kills: (c.player.stats?.kills ?? 0) - (k0 ?? 0), n, feed: !!document.querySelector('.nv-kf-e.me') }; return r; }, mode);
-    ok(`${mode}: out of reach nothing, then one blow kills, ${mode === 'gun' ? 'next weapon' : 'gun kept'}`, r.mode === mode && r.far && !r.alive && r.how === 'knife' && (mode === 'gun' ? r.now !== r.gun : r.now === r.gun && r.ammo) && r.kills === 1 && r.feed, r);
+    ok(`${mode}: out of reach nothing, then one blow kills, gun kept`, r.mode === mode && r.far && !r.alive && r.how === 'knife' && r.now === r.gun && r.ammo && r.kills === 1 && r.feed, r);
     if (mode !== 'tdm') continue;
     if (pics) { await ev(() => { const d = open(6); step(70); ahead(foe(), 1.35, d); key('IntlBackslash'); step(7); __ctx.camera.updateMatrixWorld(); }); await shot('1_coup'); }
     r = await ev(() => { const c = __ctx, d = open(6), a = c.bots.list.find(x => x.alive && x.team === c.player.team); step(80); ahead(a, 1.2, d); key('IntlBackslash'); step(40); return a.health; }); ok('an ally is not hurt', r === 100, r);

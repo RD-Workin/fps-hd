@@ -482,7 +482,7 @@ export function createHud(ctx) {
   // ---------------------------------------------------------------- feedback: hitmarkers, kills, points
   const anim = (el, frames, opts) => { try { return el.animate(frames, opts); } catch { return null; } };
   ev.on('weapon:fire', () => { me.shots++; kick = Math.min(kick + 5, 18); });
-  ev.on('weapon:hit', ({ actor, headshot, killed } = {}) => {
+  ev.on('weapon:hit', ({ actor, headshot, killed, weapon } = {}) => {
     me.hits++;
     const hm = E.hm;
     hm.classList.toggle('kill', !!killed); hm.classList.toggle('hs', !!headshot);
@@ -504,12 +504,14 @@ export function createHud(ctx) {
       anim(s, [{ opacity: 0, letterSpacing: '.6em' }, { opacity: 1, letterSpacing: '.3em', offset: 0.15 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: 2400 })
         ?.finished.then(() => s.remove(), () => {});
     }
+    if (isGun() && weapon === 'knife') { showPoints(0, '', gunBack ? `−1 ARME<small>${esc(actor?.name || 'Ennemi')}</small>` : 'DÉJÀ À LA PREMIÈRE ARME'); return; }
     showPoints(headshot && !isTdm() && !isFfa() && !isInf() ? 150 : 100, isInf() && ctx.player.team === 'ATK' ? 'MUNITIONS' : headshot ? 'TÊTE' : '');
   });
-  function showPoints(n, label = '') {
+  let gunBack = false; ev.on('gun:back', e => { if (e.by?.isPlayer) gunBack = e.back; }); // just before 'weapon:hit'
+  function showPoints(n, label = '', text = '') {
     const pt = document.createElement('div');
     pt.className = 'nv-pt';
-    pt.innerHTML = isGun() ? (ctx.game.scoreOf(ctx.player) < ctx.game.scoreToWin ? gunName(ctx.game.weaponFor(ctx.player)) : '') : `+${n}${label ? `<small>${label}</small>` : ''}`;
+    pt.innerHTML = text ? text : isGun() ? (ctx.game.scoreOf(ctx.player) < ctx.game.scoreToWin ? gunName(ctx.game.weaponFor(ctx.player)) : '') : `+${n}${label ? `<small>${label}</small>` : ''}`;
     E.points.appendChild(pt);
     anim(pt, [{ opacity: 0, transform: 'translate(-6px, 6px) scale(.7)' }, { opacity: 1, transform: 'scale(1.15)', offset: 0.12 },
       { opacity: 1, transform: 'translateY(-14px)', offset: 0.7 }, { opacity: 0, transform: 'translateY(-26px)' }], { duration: 1300, easing: 'ease-out' })
@@ -604,7 +606,7 @@ export function createHud(ctx) {
     for (const d of dmg) { d.from = null; op(d.el, 0); }
     if (mode === 'ffa') { banner('gold', 'MÊLÉE GÉNÉRALE', `PREMIER À ${g.scoreToWin}`, `<b>${(ctx.actors || []).length}</b> joueurs, chacun pour soi · <b>${g.rules.KILL}</b> points par élimination`, 3); return; }
     if (mode === 'dom') { banner('gold', 'DOMINATION', `PREMIER À ${g.scoreToWin}`, 'Restez dans les zones <b>A</b>, <b>B</b> et <b>C</b> pour les prendre · <b>1</b> point par seconde et par zone', 3.4); return; }
-    if (mode === 'gun') { banner('gold', 'COURSE AUX ARMES', `${g.scoreToWin} ARMES À FINIR`, `<b>${(ctx.actors || []).length}</b> joueurs, chacun pour soi · une élimination = l'arme suivante`, 3); return; }
+    if (mode === 'gun') { banner('gold', 'COURSE AUX ARMES', `${g.scoreToWin} ARMES À FINIR`, `<b>${(ctx.actors || []).length}</b> joueurs, chacun pour soi · une élimination = l'arme suivante · au couteau, la victime recule d'une arme`, 3); return; }
     if (mode === 'inf') {
       banner('gold', 'INFECTÉ', `${g.settings.infected > 1 ? g.settings.infected + ' INFECTÉS' : 'UN INFECTÉ'} DANS ${g.rules.PICK} S`, `Trouvez des alliés, puis tenez <b>${settings.infMin} min</b> · tout le monde a l'arme <b>${esc(ARSENAL[g.gun]?.name || '')}</b>`, 4);
       return;

@@ -91,5 +91,5 @@
   au-dessus de Tab (certains navigateurs Mac échangent les deux codes), boutons latéraux de la souris, R3 à la manette (maintenu : équipement létal).
 - Main gauche au couteau, arme écartée à droite. Même portée et mêmes dégâts que le couteau de l'Infecté (`MELEE`) : un coup tue, un par seconde (`QUICK`).
   Annule un rechargement, bloque tir, visée et grenade 0,5 s. Couteau déjà en main (Infecté) : la touche donne le coup normal.
-- Zombies : pris dans `horde.nearest`, ils ne sont pas dans `ctx.actors`. Course aux armes : une victime au couteau compte pour un niveau.
+- Zombies : pris dans `horde.nearest`, ils ne sont pas dans `ctx.actors`. Course aux armes : une victime au couteau recule d'une arme, le tueur n'avance pas (gungame.md).
 - Les bots ne s'en servent pas. Action de la partie : le coup est rejoué arme en main (hud/fpview.js). Test : `scripts/weapons/knifetest.cjs`.
