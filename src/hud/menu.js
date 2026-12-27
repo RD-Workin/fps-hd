@@ -2,12 +2,14 @@
 // saving, applying to the game) stay in hud/index.js, which finds its controls through [data-set]. See docs/decisions/menu.md.
 //   JOUER      modes on the left, the selected mode's picture behind, its settings and the big JOUER button on the right
 //   CLASSES    the player's five classes, used in every mode except Course aux armes and Infecté (hud/classes.js)
+//   CAMOUFLAGES camouflages of each weapon and their challenges (hud/camos.js)
 //   CARRIÈRE   level and combat statistics of the profile (hud/career.js)
 //   COMMANDES  mouse settings + every key, click to rebind
 //   RÉGLAGES   image / crosshair / gamepad / sound
 import './menu.css';
 import { ICONS } from './icons.js';
 import { classPick, classesPage, createClassesUi } from './classes.js';
+import { camosPage, createCamosUi } from './camos.js';
 import { careerPage, careerChip, profileGate } from './career.js';
 import { MAPS, MAP, mapFor } from '../world/maps/index.js';
 
@@ -59,6 +61,7 @@ export function menuMarkup() {
     <nav class="nv-nav">
       <button data-page="home" class="on"><span>Jouer</span></button>
       <button data-page="arms">Classes</button>
+      <button data-page="camos">Camouflages</button>
       <button data-page="career">Carrière</button>
       <button data-page="keys">Commandes</button>
       <button data-page="opts">Réglages</button>
@@ -134,6 +137,8 @@ export function menuMarkup() {
 
     ${classesPage}
 
+    ${camosPage}
+
     ${careerPage}
 
     <section class="nv-page nv-keysp" data-page="keys">
@@ -198,7 +203,7 @@ export function createMenu(ctx, root, h) {
   const el = root.querySelector('.nv-menu'), $ = s => el.querySelector(s), $$ = s => [...el.querySelectorAll(s)];
   const nav = $$('.nv-nav button'), pages = $$('.nv-page'), rows = $$('.nv-row'), more = $('.nv-more');
   const [imgA, imgB] = $$('.nv-menu-bg img');
-  let page = 'home', state = null, settings = {}, mode = 'sd', open = false, front = null, shownMode = '';
+  let camos = null, page = 'home', state = null, settings = {}, mode = 'sd', open = false, front = null, shownMode = '';
 
   // ---------------------------------------------------------------- pages
   function goto(p) {
@@ -207,7 +212,7 @@ export function createMenu(ctx, root, h) {
     for (const b of nav) { const on = b.dataset.page === p; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); }
     for (const s of pages) s.classList.toggle('on', s.dataset.page === p);
     el.classList.toggle('root', p === 'home' && state !== 'pause');
-    if (p === 'opts') h.reflectPad(); else if (p === 'career') h.career();
+    if (p === 'opts') h.reflectPad(); else if (p === 'career') h.career(); else if (p === 'camos') camos?.open();
   }
   const cycle = d => { const list = nav.filter(b => !b.hidden), i = list.findIndex(b => b.dataset.page === page); goto(list[(i + d + list.length) % list.length].dataset.page); };
   let armed = null, armedT = 0; // « Recommencer » asks for a second click: it throws the current game away
@@ -270,6 +275,7 @@ export function createMenu(ctx, root, h) {
   }
   const pad = () => el.classList.toggle('pad', !!ctx.gamepad?.connected);
   ctx.events.on('gamepad:connected', pad); ctx.events.on('gamepad:disconnected', pad); pad();
+  camos = createCamosUi(ctx, el);
   goto('home');
   if (typeof requestIdleCallback === 'function') requestIdleCallback(preloadPictures, { timeout: 8000 }); else setTimeout(preloadPictures, 4000);
 

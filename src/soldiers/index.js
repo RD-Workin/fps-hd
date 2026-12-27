@@ -176,7 +176,7 @@ const _frustum = new THREE.Frustum(), _pm = new THREE.Matrix4();
 const live = new Set();
 // weapons.glb usually lands after the soldiers: those already armed swap the stand-in (the
 // procedural model) for the real weapon right away instead of at the next round
-hdWeapons.then(L => { if (L) for (const s of live) if (s.weaponId) s.setWeapon(s.weaponId); });
+hdWeapons.then(L => { if (L) for (const s of live) if (s.weaponId) s.setWeapon(s.weaponId, s.camo); });
 function passLod(mode) {
   for (const s of live) {
     if (!s.root.parent?.parent) { live.delete(s); continue; } // disposed bot
@@ -254,8 +254,8 @@ class HDSoldier {
   enlist() { live.add(this); this.crowd?.add(this); }
 
   // weapon in hand (weapons3p.js) and the way it is held
-  setWeapon(id) {
-    this.weaponId = id; const t = weapon3p(id);
+  setWeapon(id, camo = null) {
+    this.weaponId = id; this.camo = camo; const t = weapon3p(id, camo);
     if (this.w3) this.w3.group.visible = false;
     this.wt = t; this.w3 = null; this.mag = null; this.holds = t ? holdsFor(t) : null; this.cyc = -1; this.stale = true; // posed again on the next frame
     if (t) {
@@ -562,10 +562,10 @@ export class SoldierModel {
     else if (!same) this.impl.setTeam?.(team);
   }
   // id: 'rifle' | 'sniper' | an arsenal id (weapon/arsenal.js)
-  setWeapon(id) { this.weaponId = id; this.applyWeapon(); }
+  setWeapon(id, camo = null) { this.weaponId = id; this.camo = camo; this.applyWeapon(); }
   applyWeapon() {
     const id = this.weaponId; if (!id) return;
-    if (this.isHD) this.impl.setWeapon(id);
+    if (this.isHD) this.impl.setWeapon(id, this.camo);
     else this.impl.setWeapon?.(id === 'sniper' || id === 'sr3' ? 'sniper' : 'rifle');
   }
   reset() { this.deadYaw = null; this.impl.reset(); if (!this.isHD && this.impl.gun) this.impl.gun.visible = true; }

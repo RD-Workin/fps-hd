@@ -19,7 +19,7 @@ const RED = 0xff2a1a, SIGHT_UP = 0.009;
 let glow = null, own = null;
 // smooth black housings, on top of the weapons' materials
 const materials = () => (own ||= { ...getMaterials(),
-  matte: patchViewmodel(new THREE.MeshStandardMaterial({ color: 0x141517, roughness: 0.52, metalness: 0.35 })) });
+  matte: patchViewmodel(new THREE.MeshStandardMaterial({ name: 'matte', color: 0x141517, roughness: 0.52, metalness: 0.35 })) });
 const glowMat = () => (glow ||= patchDepthOnly(new THREE.MeshBasicMaterial({ color: new THREE.Color(RED).multiplyScalar(1.6), toneMapped: false, side: THREE.DoubleSide })));
 const lathe = (pts, seg = 32) => { const g = genericAttrs(new THREE.LatheGeometry(pts.map(([r, z]) => new THREE.Vector2(r, z)), seg)); return g.rotateX(Math.PI / 2); }; // profile [radius, z]
 const flat = (geo, z, parent) => { const m = new THREE.Mesh(geo, glowMat()); m.position.z = z; m.frustumCulled = false; m.renderOrder = 12; parent.add(m); return m; };

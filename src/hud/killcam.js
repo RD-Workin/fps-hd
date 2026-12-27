@@ -69,7 +69,7 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
       const s = stands[key] ||= Object.assign(new SoldierModel(team, ctx), {});
       if (!s.root.parent) ctx.scene.add(s.root);
       s.variant = who?.model?.variant ?? 0; // same zombie as the actor he plays (mode Infecté); the player is the first one, like his arms
-      s.setTeam(team); s.reset(); s.setWeapon?.(weapon); s.root.visible = false;
+      s.setTeam(team); s.reset(); s.setWeapon?.(weapon, who?.isPlayer ? ctx.career?.camoOf(weapon) : null); s.root.visible = false;
       return s;
     } catch (e) { console.warn('[killcam] soldier', e); return null; }
   };
@@ -440,7 +440,7 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
   function eyesOf(K) {
     const wid = K.gun?.wid || (K.frag || K.melee ? /* melee: the knife, or the gun he kept in hand (weapon/quickknife.js) */ K.clip.wids.get(K.killer) : K.wid);
     K.mine = K.shots.filter(s => s.shooter === K.killer); K.vy = K.k.yaw; K.vp = K.k.pitch;
-    return rig.newState(rig.widOf({ weaponId: wid }), K.team, K.mine.findLast(s => s.wid === wid)?.att ?? null);
+    return rig.newState(rig.widOf({ weaponId: wid }), K.team, K.mine.findLast(s => s.wid === wid)?.att ?? null, K.killer.isPlayer);
   }
   const barrel = (K, out) => { // muzzle on screen; through the scope the bullet leaves from just under the eye
     const m = K.fp.kit?.vm?.muzzle; if (m && !K.fp.scoped) return rig.vmWorld(m, out);

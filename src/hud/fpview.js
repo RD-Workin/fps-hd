@@ -9,6 +9,7 @@ import { WEAPONS, MELEE } from '../weapon/index.js';
 import { QUICK, gunAside, createQuickKnife } from '../weapon/quickknife.js';
 import { createScope } from '../weapon/scope.js';
 import { hdWeapons, skinViewmodel, aimFit } from '../weapon/hdskin.js';
+import { setCamo } from '../weapon/camoskin.js';
 import { withAttach } from '../weapon/attachments.js';
 import { dress } from '../weapon/attachparts.js';
 import { createArms, armHolds, hideKitHands } from '../weapon/arms.js';
@@ -36,7 +37,7 @@ export function createFpView(ctx, hudRoot) {
       if (f.palm) K.holds = armHolds(id, K.def, f.palm, f);
       const aim = aimFit(K.def, f);
       if (aim) { K.ads = aim.ads; K.adsR = aim.pitch; } else if (!K.def?.ads) K.ads = [0, -f.sightY, K.def?.adsZ ?? -0.15];
-      K.own = { def: K.def, ads: K.ads, adsR: K.adsR, fit: f, palm: f.palm || new THREE.Vector3(...K.def.palm) }; wear(id, K, K.att);
+      K.own = { def: K.def, ads: K.ads, adsR: K.adsR, fit: f, palm: f.palm || new THREE.Vector3(...K.def.palm) }; wear(id, K, K.att); setCamo(K.vm, K.camo);
     }).catch(e => console.warn('[fpview] HD', id, e));
     return K;
   };
@@ -82,9 +83,10 @@ export function createFpView(ctx, hudRoot) {
     return out.applyMatrix4(cam.matrixWorld);
   }
 
-  const dressed = (wid, att) => { const K = kitFor(wid) || getKits()[wid] || null; if (K) wear(wid, K, att); return K; };
+  // the player's own actions replayed: his attachments and his camouflage; anyone else has a bare weapon. Kits are shared: set at each new view
+  const dressed = (wid, att, mine) => { const K = kitFor(wid) || getKits()[wid] || null; if (K) { K.camo = mine ? ctx.career?.camoOf(wid) : null; setCamo(K.vm, null); wear(wid, K, att); setCamo(K.vm, K.camo); } return K; };
   // per-view state (killcam replay or one spectated teammate)
-  const newState = (wid, team = 'ATK', att = null) => ({ wid, team, kit: dressed(wid, att), ads: 0, kick: 0, kickYaw: 0, vmKick: 0, flashF: 0, bob: 0, bobAmp: 0, dip: 0, swing: -1, scoped: false });
+  const newState = (wid, team = 'ATK', att = null, mine = false) => ({ wid, team, kit: dressed(wid, att, mine), ads: 0, kick: 0, kickYaw: 0, vmKick: 0, flashF: 0, bob: 0, bobAmp: 0, dip: 0, swing: -1, scoped: false });
   const swing = S => { S.swing = 0; };
   function show(S) { if (S?.kit) { S.kit.vm.rifle.visible = true; S.kit.vm.flash.visible = false; vmRoot.visible = true; } }
   function hide(S) {
