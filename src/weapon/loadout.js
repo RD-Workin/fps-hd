@@ -1,4 +1,4 @@
-// Player's classes, outside Compétitif and the modes that impose their weapon: five of them, each with a name, a primary
+// Player's classes, outside the modes that impose their weapon: five of them, each with a name, a primary
 // weapon and its attachments (attachments.js), a pistol, a lethal and a tactical item (gear/items.js). Edited in the menu (hud/classes.js), chosen there or in the
 // in-game picker (round countdown, and while waiting to respawn: wheel, ← → , left click during the countdown, D-pad).
 // Remembered in localStorage 'nova.classes'. The choice applies at every round start / respawn.

@@ -4,7 +4,7 @@ Demande de Romain (27 déc. 2026) : silencieux, viseurs, poignée et grand charg
 Les réglages sont de Claude. Le même jour : viseurs jugés trop cubiques et trop peu nombreux, d'où huit modèles détaillés au lieu de trois. Le déblocage par niveau est un autre chantier.
 ## Règles
 - Un accessoire par emplacement (bouche, viseur, poignée, chargeur), sur l'arme principale de la classe. Champ `attach` de `nova.classes`.
-- Partout où l'on joue avec sa classe : ni en Compétitif, ni en Course aux armes, ni en Infecté. Les bots n'en ont pas.
+- Partout où l'on joue avec sa classe : ni en Course aux armes, ni en Infecté. Les bots n'en ont pas.
 - `FITS` : les snipers n'ont que silencieux et grand chargeur (ils ont leur lunette) ; la Vega a déjà sa poignée. Le choix reste enregistré si l'on change d'arme.
 - Silencieux : ni flamme, ni point sur la carte des ennemis ; `player.quietShotTime` remplace `lastShotTime`, les bots l'entendent à 10 m (`QUIET.hear`)
   au lieu de 38. Dégâts entiers jusqu'à 15 m, -20 % à 45 m. Son `silenced`.
