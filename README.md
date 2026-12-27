@@ -69,7 +69,7 @@ Contrat complet : [ARCHITECTURE.md](ARCHITECTURE.md). Chaque module expose `crea
 | Mode de jeu | `src/game/` | manches, bombe, scores, changement de camp |
 | HUD | `src/hud/` | menus, réticule, hitmarkers, minimap, killfeed |
 | Carrière | `src/career/` | profils, niveaux, défis, médailles, statistiques (`localStorage`) |
-| Son | `src/audio/` | synthèse Web Audio, voix de l'annonceuse et des bots, mute (M) |
+| Son | `src/audio/` | synthèse Web Audio, voix de l'annonceur et des bots, mute (M) |
 
 ## Règles de collaboration (économie de tokens)
 - Chaque partie ne modifie que son dossier (+ `public/assets/<module>/`). Le socle passe par l'intégrateur.

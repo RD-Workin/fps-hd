@@ -30,11 +30,11 @@
 - Mix: music bus 0.55*musicVolume, amb 0.22; ducks: player shot -> amb -4 dB 80 ms, stinger -> amb -7 dB, explosion -> music -9 dB / amb -14 dB.
 - API extra: musicVolume, setMusicVolume(v) (localStorage nova.audio.music, emits 'audio:music'). Mute (M) still cuts everything (master).
 - Bots planting/defusing ('bomb:planting'/'bomb:defusing') -> positional keypad / clicks (<30 m) until planted/cancel.
-## Voix (voices.js, announcer.js, callouts.js), en français
-- `lines.json` (textes) -> `scripts/audio/voices.py` (Supertonic 3, hors ligne, gratuit ; chaque phrase relue par Whisper) -> un MP3 par voix dans
+## Voix (voices.js, announcer.js, callouts.js), en anglais (choix de Romain : plus dans le feu de l'action)
+- `lines.json` (textes) -> `scripts/audio/voices.py` (Supertonic 3, hors ligne, gratuit ; `shout()` en fait un cri (hauteur, timbre) ; relu par Whisper) -> un MP3 par voix dans
   `public/assets/audio/voices` + `src/audio/voiceSprites.json` (découpe). Chargés après la carte ; absents, personne ne parle.
-- Bus `ann` (annonceuse, jamais étouffé) et `vox` (soldats, en 3D, étouffés comme les effets) ; `voiceVolume`, `setVoiceVolume(v)` (nova.audio.voice), réglage « Voix ».
-- Annonceuse : `voices.announcer.say(phrase, {prio, delay, ttl, about})`. Une phrase à la fois, la plus importante d'abord ; une phrase plus récente
+- Bus `ann` (annonceur, jamais étouffé) et `vox` (soldats, en 3D, étouffés comme les effets) ; `voiceVolume`, `setVoiceVolume(v)` (nova.audio.voice), réglage « Voix ».
+- Annonceur : `voices.announcer.say(phrase, {prio, delay, ttl, about})`. Une phrase à la fois, la plus importante d'abord ; une phrase plus récente
   sur le même sujet (`about`) remplace l'ancienne ; trop tard (`ttl`), elle est oubliée. Rien après la fin du match. Spectateur : seulement ce qui vaut pour les deux camps (`NEUTRAL`).
 - Soldats : `voices.callouts.shout(bot, sujet, {line, delay, odds})`, réglages dans `CALLOUTS` : entendus à 38 m (alliés) ou 22 m (ennemis), deux à la fois,
   un sujet par camp toutes les 3 à 9 s. Nos voix ne sont jamais celles d'en face. Muets : infectés, joueur, scène derrière la killcam. Test : `scripts/audio/voicetest.cjs`.
