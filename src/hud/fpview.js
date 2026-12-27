@@ -6,6 +6,7 @@ import { buildSniper } from '../weapon/sniper.js';
 import { buildModel } from '../weapon/models/index.js';
 import { ARSENAL } from '../weapon/arsenal.js';
 import { WEAPONS, MELEE } from '../weapon/index.js';
+import { QUICK, gunAside, createQuickKnife } from '../weapon/quickknife.js';
 import { createScope } from '../weapon/scope.js';
 import { hdWeapons, skinViewmodel, aimFit } from '../weapon/hdskin.js';
 import { setCamo } from '../weapon/camoskin.js';
@@ -19,7 +20,7 @@ export function createFpView(ctx, hudRoot) {
   const THREE = ctx.THREE;
   const vmRoot = new THREE.Group(); vmRoot.visible = false; ctx.camera.add(vmRoot);
   const mInv = new THREE.Matrix4();
-  const arms = createArms(ctx, ctx.camera), ast = { h: new THREE.Vector3() }; // arms of the watched soldier's side
+  const arms = createArms(ctx, ctx.camera), ast = { h: new THREE.Vector3() }, blade = createQuickKnife(ctx.camera); // arms of the watched soldier's side
   let kits = null, scope = null;
 
   // attachments of the player's class (his own actions replayed); null = the bare weapon. Kits are shared: set at each new view.
@@ -90,7 +91,7 @@ export function createFpView(ctx, hudRoot) {
   function show(S) { if (S?.kit) { S.kit.vm.rifle.visible = true; S.kit.vm.flash.visible = false; vmRoot.visible = true; } }
   function hide(S) {
     if (S?.kit) { S.kit.vm.rifle.visible = false; S.kit.vm.flash.visible = false; }
-    vmRoot.visible = arms.group.visible = false; scope?.setK(0);
+    vmRoot.visible = arms.group.visible = false; blade.hide(); scope?.setK(0);
     const cam = ctx.camera;
     const F = ctx.spectator?.shot?.fov ?? ctx.fovHip ?? FOV; if (cam.fov !== F) { cam.fov = F; cam.updateProjectionMatrix(); } // weapon.update owns the fov again from the next frame
   }
@@ -121,7 +122,9 @@ export function createFpView(ctx, hudRoot) {
       const bx = Math.sin(S.bob) * 0.011 * S.bobAmp * m, by = -Math.abs(Math.cos(S.bob)) * 0.009 * S.bobAmp * m;
       vmRoot.position.set(B[0] + (A[0] - B[0]) * a + bx, B[1] + (A[1] - B[1]) * a + by - d * 0.09, B[2] + (A[2] - B[2]) * a + S.vmKick * 0.035);
       vmRoot.rotation.set(R[0] * m + (S.kit.adsR || 0) * a + S.vmKick * 0.05 * m - d * 0.35, R[1] * m + Math.sin(S.bob * 0.5) * 0.008 * S.bobAmp * m, R[2] * m + d * 0.5);
-      if (S.swing >= 0) { // blow of the knife, as the player's (weapon/index.js)
+      blade.hide(); const quick = S.swing >= 0 && !def.melee; // gun in hand: the blow of the other one
+      if (quick) { S.swing += dt; if (S.swing > QUICK.end) S.swing = -1; else gunAside(S.swing, vmRoot); }
+      else if (S.swing >= 0) { // blow of the knife, as the player's (weapon/index.js)
         const sm = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
         const u = (S.swing += dt) / MELEE.swing, back = sm(0, 0.14, u) * (1 - sm(0.14, 0.34, u)), c = sm(0.12, 0.42, u) * (1 - sm(0.55, 1, u)), reach = Math.sin(Math.min(1, u / 0.6) * Math.PI);
         vmRoot.position.x += 0.07 * back - 0.34 * c; vmRoot.position.y += 0.07 * back + 0.03 * reach - 0.05 * c; vmRoot.position.z -= 0.17 * reach;
@@ -132,7 +135,7 @@ export function createFpView(ctx, hudRoot) {
       if (arms.ready(S.team)) { // reload seen by a spectator: the left hand goes down to the belt and back
         if (!vm.armed) { vm.armed = true; hideKitHands(vm); }
         ast.h.set(-0.12, -0.26, 0.2).multiplyScalar(d); ast.mag = Math.min(1, d * 2); ast.pouch = d;
-        arms.pose(S.kit.holds, vmRoot, vm.rifle, ast);
+        arms.pose(S.kit.holds, vmRoot, vm.rifle, ast); if (quick && S.swing >= 0) blade.pose(S.swing, arms, S.kit.holds, vmRoot, vm.rifle);
       }
       arms.group.visible = vmRoot.visible && !!vm.armed;
     }

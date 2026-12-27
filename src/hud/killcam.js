@@ -288,6 +288,7 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
     K.cast = new Map(); if (!ally(K.killer)) K.col = { foe: COL.killer, you: COL.player }; else K.col = { foe: COL.player, you: COL.killer };
     const guns = K.kills.filter(k => !k.frag && !k.melee).at(-1); K.blastFrom = guns ? guns.t + 0.4 : -1;
     if (guns && K.blast) { K.gun = guns; K.fp = eyesOf(K); } // shots, then a blast
+    K.blows = K.kills.slice(0, -1).filter(k => k.melee);
     K.cuts = []; // dead time of a slow run
     for (let i = 1; i < K.kills.length; i++) {
       const from = K.kills[i - 1].t + BEST.AFTER, to = K.kills[i].t - (K.kills[i].frag ? KC.LEAD_FRAG : BEST.BEFORE);
@@ -407,6 +408,7 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
     // --- the two stand-ins
     const you = K.you, foe = K.foe;
     // no pose while the world is frozen: with dt = 0 the mixer leaves the bones alone and the pose would add up on itself
+    while (K.blows?.length && K.T >= K.blows[0].t - 0.13) { K.blows.shift(); if (K.eyes && !frozen) rig.swing(K.fp); } // earlier kills of the run
     if (K.melee && !K.swung && K.t1 - K.T < 0.13) { K.swung = K.foeFired = true; if (K.eyes) rig.swing(K.fp); } // the arm starts before the blow lands
     if (foe && (!frozen || !K.still || K.melee)) {
       K.still = frozen; foe.root.visible = !K.eyes && !K.self; foe.pose(poseOf(K.k, Math.max(K.melee && frozen ? dt * 0.6 : rdt, 1e-3), K.foeFired || (frozen && !K.frag && !K.melee), stFoe)); K.foeFired = false;
@@ -436,7 +438,7 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
 
   // ---------------------------------------------------------------- the killer's eyes
   function eyesOf(K) {
-    const wid = K.gun?.wid || (K.frag ? K.clip.wids.get(K.killer) : K.wid);
+    const wid = K.gun?.wid || (K.frag || K.melee ? /* melee: the knife, or the gun he kept in hand (weapon/quickknife.js) */ K.clip.wids.get(K.killer) : K.wid);
     K.mine = K.shots.filter(s => s.shooter === K.killer); K.vy = K.k.yaw; K.vp = K.k.pitch;
     return rig.newState(rig.widOf({ weaponId: wid }), K.team, K.mine.findLast(s => s.wid === wid)?.att ?? null, K.killer.isPlayer);
   }

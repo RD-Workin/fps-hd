@@ -4,8 +4,9 @@
 ## Règles
 - Demande de Romain (23 déc. 2026) : « chaque kill te donne l'arme suivante, et le premier à finir la liste gagne », avec les 12 armes. Le reste a été choisi par Claude.
 - Ordre (`LADDER`) : Vega, Frelon, Brisant, C-2, NV-4, KR-7, Enclume, SR-3, SR-8, M50, G45, P9. Les armes faciles d'abord, les pistolets à la fin.
-- Le niveau est le nombre d'éliminations : mourir ne fait rien perdre, deux éliminations d'un coup font avancer de deux armes.
-- Une seule arme en main, munitions illimitées (rechargement normal). Ni grenade explosive ni séries de kills : chaque élimination vient de l'arme
+- Couteau rapide (Romain, 27 déc. 2026) : une victime au couteau ne donne pas d'arme, elle recule d'un niveau (jamais sous le premier). `gun:back {actor, by, back}`.
+- Le niveau (`a.ffa.steps`) monte d'un par élimination à l'arme : mourir autrement ne fait rien perdre, deux éliminations d'un coup font avancer de deux armes.
+- Une seule arme en main, munitions illimitées (rechargement normal). Ni grenade explosive ni séries de kills : chaque élimination qui compte vient de l'arme
   imposée. Fumigène et flash gardés.
 - Repère (12 bots de niveau Normal) : 5 min 40 à 6 min 50 sur 3 parties.
 ## Technique

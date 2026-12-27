@@ -5,6 +5,7 @@ export const ACTIONS = [
   { code: 'KeyW', label: 'Avancer' }, { code: 'KeyS', label: 'Reculer' }, { code: 'KeyA', label: 'Aller à gauche' }, { code: 'KeyD', label: 'Aller à droite' },
   { code: 'ShiftLeft', label: 'Sprinter' }, { code: 'KeyZ', label: 'Marcher sans bruit' }, { code: 'KeyC', label: 'S\'accroupir' }, { code: 'Space', label: 'Sauter' },
   { code: 'KeyR', label: 'Recharger' }, { code: 'KeyE', label: 'Poser / désamorcer / ramasser' },
+  { code: 'IntlBackslash', label: 'Coup de couteau' },
   { code: 'KeyV', label: 'Équipement létal · mort : vue FPS' }, { code: 'KeyG', label: 'Équipement tactique · fumigène' }, { code: 'KeyT', label: 'Équipement tactique · flash' }, { code: 'KeyQ', label: 'Drone (3 éliminations d\'affilée)' },
   { code: 'KeyY', label: 'Caisse de ravitaillement (5 éliminations)' }, { code: 'KeyU', label: 'Frappe de mortier (7 éliminations)' }, { code: 'KeyI', label: 'Nuke (25 éliminations)' },
   { code: 'KeyF', label: 'Lampe (nuit)' }, { code: 'KeyN', label: 'Dézoomer la carte' }, { code: 'KeyB', label: 'Boutique (compétitif)' },
