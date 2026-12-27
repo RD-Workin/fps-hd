@@ -24,6 +24,7 @@ const DEF = {
   cast: { tex: 'quay', grime: 0.35 }, brick: { tex: 1, dir: './assets/world/ruins/' }, hesco: { tex: 1, dir: './assets/world/ruins/' }, burlap: { tex: 1, dir: './assets/world/ruins/' }, dark: { rough: 1, color: 0xffffff }, far: { tex: 'quay', dust: 2.2 }, far_dark: { rough: 1, color: 0xffffff, dust: 2.2 }, // « Ville en ruine »
   panel: { tex: 1, dir: './assets/world/ville/' }, tole: { tex: 1, dir: './assets/world/ville/' },
   dalle: { tex: 1, dir: './assets/world/ville/' }, beton: { tex: 1, dir: './assets/world/ville/', grime: 0.2 }, haie: { tex: 1, dir: './assets/world/ville/' }, road: { tex: 'bitume', dir: './assets/world/ville/' }, sol: { tex: 1, dir: './assets/world/ville/' }, // « Centre-ville »
+  ...Object.fromEntries(['planche', 'ecorce', 'natte', 'bambou', 'peint', 'marche', 'sable'].map(n => [n, { tex: 1, dir: './assets/world/archipel/' }])), corail: { tex: 1, dir: './assets/world/archipel/', grime: 0.12 }, chaume: { tex: 1, dir: './assets/world/archipel/', side: 2 }, chaux: { tex: 'plaster_white', grime: 0.12 }, uni: { color: 0xffffff, rough: 0.6 }, // « L'Archipel »
   zellige_band: { tex: 1 }, zellige_green: { tex: 1 }, pool: { color: 0x1b4044, rough: 0.03, metal: 0.25 }, // Moorish fountains
   awning_red: { color: 0x9a2a20, rough: 0.85, side: 2 }, awning_green: { color: 0x255a3a, rough: 0.85, side: 2 }, awning_blue: { color: 0x22406e, rough: 0.85, side: 2 },
 };
@@ -140,6 +141,7 @@ const GROUND = {
   cobble: { ground: 1, puddles: 0.7, stains: 0.3, macro: 0.2, sand: 1, warm: 0.8 }, quay: { ground: 1, puddles: 0.9, stains: 0.6, macro: 0.2, sand: 0.6 },
   stone_trim: { macro: 0.16, ledge: 0.75 }, stone: { macro: 0.14, ledge: 0.5 }, plaster_peel: { macro: 0.18, breakup: 1 }, plaster_worn: { macro: 0.18, breakup: 1 }, plaster_red: { macro: 0.18, breakup: 1 },
   dalle: { ground: 1, puddles: 0.8, stains: 0.35, macro: 0.16 }, road: { ground: 1, puddles: 1, stains: 0.9, macro: 0.2 }, beton: { macro: 0.14 }, haie: { macro: 0.1 },
+  sable: { macro: 0.1, breakup: 1 }, chaume: { macro: 0.2 }, planche: { macro: 0.16 }, corail: { macro: 0.14 },
   sol: { macro: 0.08 }, tole: { macro: 0.12 }, panel: { macro: 0.1 },
   cast: { macro: 0.2, ledge: 0.85 }, brick: { macro: 0.16 },
 };

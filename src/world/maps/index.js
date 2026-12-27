@@ -5,6 +5,7 @@
 // ALT = the data of the loaded map when it is not Port-Cassis (null there): see maps/ruins.js and docs/decisions/carte2.md.
 import { RUINS } from './ruins.js';
 import { CITY } from './ville.js';
+import { ARCHIPEL } from './archipel.js';
 
 // modes: the game modes a map is made for (absent = all). teams: its own team sizes (players per side; key: where the
 // player's choice is kept in the settings, hud/index.js), ffa: opponents.
@@ -12,6 +13,7 @@ export const MAPS = [
   { id: 'port', name: 'Port-Cassis' },
   { id: 'ruines', name: 'Ville en ruine', modes: ['sd', 'tdm', 'dom', 'ffa', 'gun', 'inf'], teams: { key: 'small', presets: [5, 6, 8, 10], max: 10 }, ffaMax: 19, data: RUINS },
   { id: 'ville', name: 'Centre-ville', modes: ['sd', 'tdm', 'dom', 'ffa', 'gun', 'inf'], teams: { key: 'polar', presets: [8, 10, 12, 16], max: 20 }, ffaMax: 31, data: CITY }, // ('polar': the key of the team sizes players already saved)
+  { id: 'archipel', name: 'L’Archipel', modes: ['tdm', 'dom', 'ffa', 'gun', 'inf'], teams: { key: 'grand', presets: [8, 10, 12, 16], max: 20 }, ffaMax: 31, data: ARCHIPEL },
 ];
 const OLD = { polaire: 'ville' }; // maps that were replaced: links and saved settings lead to the new one
 export const currentId = id => OLD[id] || id;
