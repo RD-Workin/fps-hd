@@ -1,25 +1,28 @@
-// Audio module: procedural Web Audio sound design (no files). See docs/decisions/audio.md.
+// Audio module: procedural Web Audio sound design (no files, except the spoken voices: voices.js). See docs/decisions/audio.md.
 import { buildSfx, windLoop, rainLoop } from './sounds.js';
 import { buildMusic } from './music.js';
 import MusicWorker from './music.worker.js?worker&inline';
 import { impulseResponse } from './dsp.js';
+import { createVoices } from './voices.js';
 
-const LS_MUTED = 'nova.audio.muted', LS_VOL = 'nova.audio.volume', LS_MUS = 'nova.audio.music';
-const MUSIC_GAIN = 0.55, AMB_GAIN = 0.22;
+const LS_MUTED = 'nova.audio.muted', LS_VOL = 'nova.audio.volume', LS_MUS = 'nova.audio.music', LS_VOICE = 'nova.audio.voice';
+const MUSIC_GAIN = 0.55, AMB_GAIN = 0.22, ANN_GAIN = 0.75, VOX_GAIN = 1;
 const MAX_VOICES = 32;
 const lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, String(v)); } catch { /* ignore */ } };
 
 export function createAudio(ctx) {
-  const vol0 = parseFloat(lsGet(LS_VOL)), mus0 = parseFloat(lsGet(LS_MUS));
+  const vol0 = parseFloat(lsGet(LS_VOL)), mus0 = parseFloat(lsGet(LS_MUS)), voice0 = parseFloat(lsGet(LS_VOICE));
   const audio = {
     muted: lsGet(LS_MUTED) === '1', volume: Number.isFinite(vol0) ? Math.min(1, Math.max(0, vol0)) : 0.8,
     musicVolume: Number.isFinite(mus0) ? Math.min(1, Math.max(0, mus0)) : 1,
-    ready: false, ac: null,
+    voiceVolume: Number.isFinite(voice0) ? Math.min(1, Math.max(0, voice0)) : 1,
+    ready: false, ac: null, voices: null,
     setMuted(m) { this.muted = !!m; lsSet(LS_MUTED, this.muted ? 1 : 0); applyMaster(); ctx.events?.emit?.('audio:muted', { muted: this.muted }); },
     toggleMute() { this.setMuted(!this.muted); },
     setVolume(v) { this.volume = Math.min(1, Math.max(0, +v || 0)); lsSet(LS_VOL, this.volume); applyMaster(); ctx.events?.emit?.('audio:volume', { volume: this.volume }); },
     setMusicVolume(v) { this.musicVolume = Math.min(1, Math.max(0, +v || 0)); lsSet(LS_MUS, this.musicVolume); if (buses) buses.music.gain.setTargetAtTime(MUSIC_GAIN * this.musicVolume, ac.currentTime, 0.05); ctx.events?.emit?.('audio:music', { volume: this.musicVolume }); },
+    setVoiceVolume(v) { this.voiceVolume = Math.min(1, Math.max(0, +v || 0)); lsSet(LS_VOICE, this.voiceVolume); if (buses) { const t = ac.currentTime; buses.ann.gain.setTargetAtTime(ANN_GAIN * this.voiceVolume, t, 0.05); buses.vox.gain.setTargetAtTime(VOX_GAIN * this.voiceVolume, t, 0.05); } },
     play: () => null, playUi: () => null, stinger: () => null, update() {},
   };
 
@@ -54,7 +57,8 @@ export function createAudio(ctx) {
     const mk = (dest, g) => { const n = ac.createGain(); n.gain.value = g; n.connect(dest); return n; };
     // duck nodes: gunfire/explosions briefly lower music + ambience so the action stays punchy
     const musicDuck = mk(master, 1), ambDuck = mk(muffle, 1);
-    buses = { sfx: mk(muffle, 0.9), ui: mk(master, 0.7), music: mk(musicDuck, MUSIC_GAIN * audio.musicVolume), amb: mk(ambDuck, AMB_GAIN), muffle, musicDuck, ambDuck };
+    buses = { sfx: mk(muffle, 0.9), ui: mk(master, 0.7), music: mk(musicDuck, MUSIC_GAIN * audio.musicVolume), amb: mk(ambDuck, AMB_GAIN),
+      ann: mk(master, ANN_GAIN * audio.voiceVolume), vox: mk(muffle, VOX_GAIN * audio.voiceVolume), muffle, musicDuck, ambDuck };
     bank.wind = [toBuffer(windLoop(sr, makeWindRng()))];
     bank.rain = [toBuffer(rainLoop(sr, makeWindRng()))];
     const ir = impulseResponse(sr); const irb = ac.createBuffer(2, ir[0].length, sr); irb.copyToChannel(ir[0], 0); irb.copyToChannel(ir[1], 1);
@@ -143,6 +147,7 @@ export function createAudio(ctx) {
     const g = (which === 'music' ? buses.musicDuck : buses.ambDuck).gain, now = ac.currentTime;
     g.cancelScheduledValues(now); g.setTargetAtTime(Math.min(level, g.value), now, 0.015); g.setTargetAtTime(1, now + hold, rec);
   }
+  const speech = audio.voices = createVoices(ctx, { ac, bank, play, duck, volume: () => audio.voiceVolume }); // announcer and bots
   // looping beds: menu pad (music bus) and wind ambience (amb bus, muffled with sfx)
   function makeLoop(name, dest) {
     const g = ac.createGain(); g.gain.value = 0; g.connect(dest);
@@ -358,6 +363,7 @@ export function createAudio(ctx) {
       { const W = ctx.world?.weather, r = W?.rain || 0; // météo: rain bed, quieter under a roof (world/weather.js)
         const v = r ? (0.9 + 0.9 * r) * (1 - 0.55 * (W.covered || 0)) * (inMenu ? 0.55 : ctx.paused ? 0.5 : 1) : 0;
         rainBed.set(Math.round(v * 20) / 20, 1.2); rainBed.tick(dt); }
+      speech.update(dt);
       if (ctx.paused) return;
       probeRoom(dt); if (!inMenu) farBattle(dt);
 
