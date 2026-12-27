@@ -1,6 +1,6 @@
 // Do the bots use their kill streak rewards (game/botStreaks.js), and how often? Bots-only matches without rendering (the
 // player stays out). Needs vite on :5199.
-// node scripts/bots/streaks.cjs <sd|comp|tdm|dom|ctf|ffa> <perSide> <simulated seconds> [seed] [off: bots never use them]
+// node scripts/bots/streaks.cjs <sd|tdm|dom|ctf|ffa> <perSide> <simulated seconds> [seed] [off: bots never use them]
 // earned / used: rewards per kind · wait: mean s between earning and use · left: still unused at the end (owners alive or not) ·
 // droneShare: share of the live time with a drone up, per side · best: longest streak · nukes, wins ATK/DEF, strike kills.
 const { chromium } = require('playwright');
@@ -15,7 +15,7 @@ const { chromium } = require('playwright');
   const r = await p.evaluate(async ([mode, side, secs, seed, off]) => {
     window.requestAnimationFrame = () => 0;
     let s = seed * 7919 + 13; Math.random = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-    const c = window.__ctx, g = c.game, DT = 1 / 30, sd = mode === 'sd' || mode === 'comp';
+    const c = window.__ctx, g = c.game, DT = 1 / 30, sd = mode === 'sd';
     g.setMode(mode); g.setTeamSizes(side - (sd ? 1 : 0), side); g.setFfaSettings?.({ bots: side * 2, score: 20000 }); g.setTdmSettings?.({ score: 50000 }); g.setDomSettings?.({ score: 5000 }); g.start();
     if (off) for (const id of ['nuke', 'strike', 'supply']) c[id].can = () => false; if (off) { c.drone.can = () => false; c.strike.callFor = () => false; }
     const earned = {}, used = {}, waits = [], n = { kills: 0, strikeKills: 0, best: 0, nukes: [], atk: 0, def: 0, matches: 0 }, up = { ATK: 0, DEF: 0 }; let live = 0;

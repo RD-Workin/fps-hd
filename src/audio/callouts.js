@@ -43,7 +43,7 @@ export function createCallouts(ctx, { ac, play, has, count, volume }) {
 
   function spotted(b, e) {
     if (e.isZombie) return shout(b, 'zombie', { odds: 0.5, delay: 0.2 });
-    const place = ctx.game?.zoneAt?.(e)?.name || (ctx.game?.mode === 'sd' || ctx.game?.mode === 'comp' ? ctx.game.siteAt?.(e.position)?.name ?? ctx.game.siteAt?.(e.position) : null);
+    const place = ctx.game?.zoneAt?.(e)?.name || (ctx.game?.mode === 'sd' ? ctx.game.siteAt?.(e.position)?.name ?? ctx.game.siteAt?.(e.position) : null);
     const up = e.position.y - b.position.y; // a roof or a window, not the top of a sloping street
     const line = e.weapon === 'sniper' || e.isPlayer && ctx.weapon?.def?.cat === 'sniper' ? 'sniper' : up > 3 && up > e.position.distanceTo(b.position) * 0.2 ? 'above' : /^[ABC]$/.test(place) ? 'contact' + place : 'contact';
     return shout(b, 'contact', { line, delay: 0.15 + Math.random() * 0.2 });

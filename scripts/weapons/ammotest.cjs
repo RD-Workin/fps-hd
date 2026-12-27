@@ -15,7 +15,7 @@ const { chromium } = require('playwright');
     if (shot) c.world.render(dt);
   }, [n, shot]);
   let bad = 0; const ok = (c, m, x) => { if (!c) bad++; console.log(c ? 'OK  ' : 'FAIL', m, JSON.stringify(x)); };
-  for (const m of ['tdm', 'sd', 'comp']) {
+  for (const m of ['tdm', 'sd']) {
     await p.evaluate(m => { const c = window.__ctx; c.game.setMode(m); c.game.setTeamSizes?.(1, 14); if (c.game.started) c.game.restart(); else c.game.start(); document.querySelector('.nv-menu')?.classList.remove('on'); }, m);
     await step(2); await p.evaluate(() => { window.__ctx.game.phaseTimeLeft = 0.01; }); await step(5);
     // kills one enemy next to the player holding each weapon in turn; `same`: always the same bot, brought back each time

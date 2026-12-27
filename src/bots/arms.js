@@ -1,4 +1,4 @@
-// Weapons handed to the bots outside Compétitif (there they come from their purchases, game/comp.js).
+// Weapons handed to the bots.
 // Dealt from a shuffled deck rather than drawn one by one, so that even a squad of four shows different silhouettes.
 // Same deck for both teams: the mix must not tilt the attack / defence balance.
 const DECK = ['rifle', 'kr7', 'c2', 'rifle', 'kr7', 'c2', 'frelon', 'vega', 'brisant', 'enclume'];

@@ -8,8 +8,8 @@ export const TIER_NAMES = ['', 'Bronze', 'Argent', 'Or', 'Diamant'], TIER_XP = [
 export const DAILY_XP = 400, DAILY_BONUS = 600; // each, and once the three are done
 
 // Name of each mode after « en » / as a sentence: « Terminer 2 parties en Domination »
-const IN_MODE = { sd: 'en Recherche & Destruction', comp: 'en Compétitif', tdm: 'en Match à mort par équipe', dom: 'en Domination', ctf: 'en Capture du drapeau', ffa: 'en Mêlée générale', gun: 'en Course aux armes', inf: 'en Infecté', zombie: 'en Zombies' };
-const MODE_NAMES = { sd: 'Artificier', comp: 'Compétiteur', tdm: 'Équipier', dom: 'Conquérant', ctf: 'Porte-drapeau', ffa: 'Loup solitaire', gun: 'Armurier', inf: 'Patient zéro' };
+const IN_MODE = { sd: 'en Recherche & Destruction', tdm: 'en Match à mort par équipe', dom: 'en Domination', ctf: 'en Capture du drapeau', ffa: 'en Mêlée générale', gun: 'en Course aux armes', inf: 'en Infecté', zombie: 'en Zombies' };
+const MODE_NAMES = { sd: 'Artificier', tdm: 'Équipier', dom: 'Conquérant', ctf: 'Porte-drapeau', ffa: 'Loup solitaire', gun: 'Armurier', inf: 'Patient zéro' };
 
 // value(p, t): progress, from the profile and its totals (every mode but Zombies)
 const kills = id => p => p.weapons[id]?.kills || 0;
@@ -38,7 +38,7 @@ const isKill = e => (e.type === 'kill' ? 1 : 0), pistol = id => WEAPONS[id]?.cat
 const finish = (m, n) => ({ glyph: m, text: n > 1 ? `Terminer ${n} parties ${IN_MODE[m]}` : `Terminer une partie ${IN_MODE[m]}`, need: n, on: e => (e.type === 'match' && e.mode === m ? 1 : 0) });
 const win = m => ({ glyph: m, text: `Gagner une partie ${IN_MODE[m]}`, need: 1, on: e => (e.type === 'match' && e.mode === m && e.won ? 1 : 0) });
 const POOLS = [
-  [finish('sd', 1), finish('comp', 1), finish('tdm', 2), finish('dom', 2), finish('ctf', 1), finish('ffa', 2), finish('gun', 1), win('tdm'), win('dom'), win('sd'), win('ctf'),
+  [finish('sd', 1), finish('inf', 1), finish('tdm', 2), finish('dom', 2), finish('ctf', 1), finish('ffa', 2), finish('gun', 1), win('tdm'), win('dom'), win('sd'), win('ctf'),
     { glyph: 'zombie', text: 'Atteindre la vague 5 en Zombies', need: 5, best: true, on: e => (e.type === 'wave' ? e.n : 0) }],
   [...PRIMARIES.map(id => { const n = ['sniper', 'sr3', 'brisant'].includes(id) ? 10 : 15; return { glyph: id, level: weaponLevel(id), text: `${n} éliminations avec l'arme ${WEAPONS[id].name}`, need: n, on: e => (isKill(e) && e.weapon === id ? 1 : 0) }; }),
     { glyph: 'p9', text: '8 éliminations au pistolet', need: 8, on: e => (isKill(e) && pistol(e.weapon) ? 1 : 0) }, { glyph: 'frag', text: '3 éliminations à la grenade', need: 3, on: e => (isKill(e) && e.weapon === 'frag' ? 1 : 0) }],

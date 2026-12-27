@@ -12,15 +12,15 @@
 - Scope: ADS ramps FOV 75->40 (adsK<0.6) then overlay fades in and FOV -> 13 (scopeK = smooth(0.55,0.95,adsK)); viewmodel hidden
   when scopeK > 0.97; weapon.scoped when scopeK > 0.9. Thin black duplex reticle, 2 px dark-red centre dot, no glow.
 - weapon.sensScale (read by core/player.js): rifle 1-0.3*adsK, sniper scoped 0.24.
-## Loadout (every mode except Compétitif, loadout.js): the player's classes, see classes.md
+## Loadout (loadout.js): the player's classes, see classes.md
 - `weapon.carried` is set by resetForRound(): every mode must call it at round start and at each respawn of the player.
-  `weapon.slots` = carried, or player.kit in comp. Keyboard 1 / 2 and the wheel out of the picker switch slots, ammo kept in `weapon.ammo`.
+  `weapon.slots` = carried. Keyboard 1 / 2 and the wheel out of the picker switch slots, ammo kept in `weapon.ammo`.
 - Ammo from corpses: walking over any corpse feeds the weapon in hand, whatever it is and whatever the dead carried (`loot`). Every weapon
   holds at least 3 corpses more than its starting reserve (`LOOTS`), once per death. Test: `scripts/weapons/ammotest.cjs`.
 - Weapons on the ground (game/drops.js, `ctx.game.drops`, asked by Romain on 24 Dec 2026): in every mode except Zombies and Course aux
-  armes the dead drop their weapon and E swaps yours for the one in the crosshair, as in Compétitif. Kept until the next round / death
-  (resetForRound). X, walk-over pickup and bots picking up stay Compétitif only. Test: `scripts/weapons/pickuptest.cjs`.
-- The chosen kit and both pistols are built at load so that the loading screen prepares them. Weapon speeds (moveMul) stay Compétitif only.
+  armes the dead drop their weapon and E swaps yours for the one in the crosshair (~30° cone, 2.6 m), with the ammo it had. Kept until the next round / death
+  (resetForRound), 24 at most. Bots do not pick weapons up. Test: `scripts/weapons/pickuptest.cjs`.
+- The chosen kit and both pistols are built at load so that the loading screen prepares them.
 - Test: `node scripts/weapons/loadouttest.cjs [outdir]` (dev server on :5199), all modes.
 - Bots (bots/index.js assignWeapons on setup + round:start): per team 1 sniper (85 %), sometimes a 2nd (20 %). Bot.setWeapon(id),
   Bot.wstats = SNIPER | DIFFICULTY (SNIPER: 85 body / 150 head, 1 shot ~1.8 s, mag 5, reload 3 s, accurate at range, x0.7 < 8 m).
@@ -75,14 +75,23 @@
   canon (sinon il éclaire l'arme par derrière). Toujours présent la nuit (intensité 0 éteinte) : pas de recompilation.
 - Petit boîtier + lentille sous le garde-main du fusil et du fusil de précision (matériaux du viewmodel).
 - `ctx.player.lampOn` est lu par les bots (une lampe allumée se voit de loin) ; événement `'flashlight' {on}`.
-## Arsenal (mode Compétitif)
-- arsenal.js : ARSENAL (prix, prime, pen, rangeMod, vitesse, dispersion/recul, plombs, pompe, recharge cartouche par cartouche,
-  verrou, lunette, sons), GEAR, SHOP, ECONOMY. Les defs avec `model` sont fusionnées dans WEAPONS ; NV-4 et SR-8 n'y prennent que
-  les champs boutique. Kits construits à la demande (kitFor). models/ : pistol.js (P9, G45, M50), smg.js (Frelon, Vega),
+## Arsenal
+- Le mode Compétitif (économie, boutique, gilet) a été retiré le 27 déc. 2026 à la demande de Romain : hors de la direction artistique. Ses armes sont restées ;
+  prix, prime, pen et vitesse dans arsenal.js ne servent plus.
+- arsenal.js : ARSENAL (rangeMod, dispersion/recul, plombs, pompe, recharge cartouche par cartouche,
+  verrou, lunette, sons). Les defs avec `model` sont fusionnées dans WEAPONS ; NV-4 et SR-8 n'y prennent que
+  la catégorie et l'emplacement. Kits construits à la demande (kitFor). models/ : pistol.js (P9, G45, M50), smg.js (Frelon, Vega),
   heavy.js (Brisant, Enclume), rifles.js (KR-7, C-2, SR-3) ; materials bois/olive/bronzé/alliage dans viewmodel.js.
-- Emplacements 1 = principale, 2 = pistolet (molette aussi) ; moveMul = vitesse/225. Evts 'weapon:bolt' {pump}, 'weapon:shell'.
+- Emplacements 1 = principale, 2 = pistolet (molette aussi). Evts 'weapon:bolt' {pump}, 'weapon:shell'.
 ## Jouabilité (sprint, recul, cadence)
 - Mouvement : constantes `MOVE` dans core/player.js, lissages en 1 - exp(-k dt) : mêmes vitesses à 30, 60 et 144 i/s.
   Course 5,6 m/s, sprint 7,1 (7 s d'endurance, arme baissée `sprintK`, ni tir ni visée), saut accepté 0,1 s après un bord et 0,13 s avant le sol.
 - Recul : tirer la souris contre le recul consomme d'abord le recul ; la vue ne plonge plus sous la cible en fin de rafale.
 - Clic mémorisé 0,16 s ; rechargement automatique si on garde la détente sur un chargeur vide ; dispersion circulaire, plus dense au centre.
+## Couteau rapide (quickknife.js, tous les modes)
+- Demandé par Romain (27 déc. 2026) : frapper au corps à corps sans ranger son arme. Touche `<` (`IntlBackslash`, modifiable), aussi la touche
+  au-dessus de Tab (certains navigateurs Mac échangent les deux codes), boutons latéraux de la souris, R3 à la manette (maintenu : équipement létal).
+- Main gauche au couteau, arme écartée à droite. Même portée et mêmes dégâts que le couteau de l'Infecté (`MELEE`) : un coup tue, un par seconde (`QUICK`).
+  Annule un rechargement, bloque tir, visée et grenade 0,5 s. Couteau déjà en main (Infecté) : la touche donne le coup normal.
+- Zombies : pris dans `horde.nearest`, ils ne sont pas dans `ctx.actors`. Course aux armes : une victime au couteau recule d'une arme, le tueur n'avance pas (gungame.md).
+- Les bots ne s'en servent pas. Action de la partie : le coup est rejoué arme en main (hud/fpview.js). Test : `scripts/weapons/knifetest.cjs`.

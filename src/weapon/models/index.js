@@ -1,4 +1,4 @@
-// Arsenal viewmodels (competitive mode). buildModel(id) -> kit {rifle, mag, magFresh, charger, leftHand, muzzle, flash, star, eject, ...}
+// Arsenal viewmodels. buildModel(id) -> kit {rifle, mag, magFresh, charger, leftHand, muzzle, flash, star, eject, ...}
 import { buildPistol } from './pistol.js';
 import { buildFrelon, buildVega } from './smg.js';
 import { buildBrisant, buildEnclume } from './heavy.js';

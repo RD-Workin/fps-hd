@@ -80,7 +80,7 @@ export function createStrike(ctx) {
     callFor(bot, at) { if (calls.length || !ctx.streaks.ready('strike', bot)) return false; call(bot, at); return true; },
     launch() {
       if (aiming) { close(); return false; }
-      if (!this.canLaunch || ctx.grenades?.busy || ctx.shop?.open) return false;
+      if (!this.canLaunch || ctx.grenades?.busy) return false;
       aiming = true; ctx.input.aimDown = false;
       cursor.x = ctx.player.position.x; cursor.z = ctx.player.position.z;
       events.emit('strike:aim', {});

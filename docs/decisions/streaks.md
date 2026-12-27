@@ -15,7 +15,6 @@ et « s'assurer que les bots utilisent bien leur killstreak » (jusque-là, seul
 Tous les ennemis vivants en direct sur la minimap (petit point au bord si hors de portée) et la carte (N). Une mort n'arrête pas le vol.
 ## Caisse — `SUPPLY = { DURATION: 25, RADIUS: 2.6, HEAL: 30 }`
 - Posée devant le joueur. Une fois par caisse : munitions et grenades au complet. Dans le cercle : 30 PV/s, pour lui et ses alliés.
-- Compétitif : munitions, gilet et casque ; ni soin ni grenades (pas de régénération dans ce mode, grenades en boutique).
 ## Frappe — `STRIKE = { SHELLS: 6, DELAY: 2.5, GAP: 0.45, SPREAD: 7, RADIUS: 7.5, CORE: 2.5, DAMAGE: 150 }`
 - La touche ouvre la carte entière : souris ou stick droit déplace la cible, on peut encore marcher ; clic gauche tire, clic droit ou la touche
   annule (récompense gardée). Mourir pendant la visée ferme la carte.
@@ -43,5 +42,5 @@ Tous les ennemis vivants en direct sur la minimap (petit point au bord si hors d
 Quatre pastilles au-dessus de la santé (progression « 2 / 5 », touche dorée si prête avec ×N, compte à rebours en cours). Caisse et zone de frappe sur les cartes.
 ## API
 - `ctx.streaks` : `list, enabled, count, stock, ready(id), spend(id), next, update(dt)` ; `ctx.drone`, `ctx.supply`, `ctx.strike`, `ctx.nuke` : `active, canLaunch, launch(actor), cancel(), update(dt)`.
-- Événements : `streak:ready {id, streak, stock}` (joueur seul), `drone:launch {actor}`, `drone:end {actor}`, `supply:drop {actor, pos}`, `supply:taken {comp}`, `strike:aim`, `strike:call {actor, pos, close}`, `strike:shell`, `strike:impact`, `nuke:launch {actor}`, `nuke:tick {left}`, `nuke:blast {actor, pos}`.
-- Test : `node scripts/game/streaktest.cjs [dossier de captures|-] [parties]`, parties `sd,comp,ctf,tdm,dom,ffa,rules,bots,perf` (serveur vite sur :5199).
+- Événements : `streak:ready {id, streak, stock}` (joueur seul), `drone:launch {actor}`, `drone:end {actor}`, `supply:drop {actor, pos}`, `supply:taken`, `strike:aim`, `strike:call {actor, pos, close}`, `strike:shell`, `strike:impact`, `nuke:launch {actor}`, `nuke:tick {left}`, `nuke:blast {actor, pos}`.
+- Test : `node scripts/game/streaktest.cjs [dossier de captures|-] [parties]`, parties `sd,ctf,tdm,dom,ffa,rules,bots,perf` (serveur vite sur :5199).

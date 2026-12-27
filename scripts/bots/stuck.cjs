@@ -1,7 +1,7 @@
 // Where do bots get stuck? Full games without rendering, bots only (the player is killed at each round start).
 // Grenades only live while the game is not paused: the loop un-pauses just around their update.
 // npx vite build && npx vite preview --port 4173, then
-// node scripts/bots/stuck.cjs http://localhost:4173/ <sd|ctf|ffa|zombie|comp> <perSide> <simulated seconds>
+// node scripts/bots/stuck.cjs http://localhost:4173/ <sd|ctf|ffa|zombie> <perSide> <simulated seconds>
 // A bot is "stuck" when it wants to move (goal farther than its tolerance, no enemy in sight, not planting / throwing / holding a cover)
 // and stays within 0.35 m for 2.5 s. Prints the share of travel time lost, the longest cases and the 2 m cells involved.
 const { chromium } = require('playwright');
