@@ -5,8 +5,8 @@
 // Plan, measures and rules: docs/decisions/archipel.md. Look: maps/archipellook.js.
 const H = 90;
 // [a, b, c, d]: (x, z) -> (ax + bz, cx + dz). The first four of TURNS are plain rotations, the others are mirrored
-const SYM = [[1, 0, 0, 1], [-1, 0, 0, 1], [1, 0, 0, -1], [-1, 0, 0, -1], [0, 1, 1, 0], [0, -1, 1, 0], [0, 1, -1, 0], [0, -1, -1, 0]];
-const ap = (m, x, z) => [m[0] * x + m[1] * z + 0, m[2] * x + m[3] * z + 0]; // + 0: no -0
+export const SYM = [[1, 0, 0, 1], [-1, 0, 0, 1], [1, 0, 0, -1], [-1, 0, 0, -1], [0, 1, 1, 0], [0, -1, 1, 0], [0, 1, -1, 0], [0, -1, -1, 0]];
+export const ap = (m, x, z) => [m[0] * x + m[1] * z + 0, m[2] * x + m[3] * z + 0]; // + 0: no -0
 const box = (m, [a, b, p, q]) => { const [x0, z0] = ap(m, a, p), [x1, z1] = ap(m, b, q); return [Math.min(x0, x1), Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1)]; };
 const uniq = l => [...new Map(l.map(r => [r.join(), r])).values()];
 const all = l => uniq(l.flatMap(([a, b, p, q, ...o]) => SYM.map(m => [...box(m, [a, b, p, q]), ...o])));
@@ -61,11 +61,12 @@ const C2 = near(2, 31, -36), A2 = near(6, 31, -36);
 
 export const ARCHIPEL = {
   // noon on the lagoon: high white sun, blue sky, hardly any haze
-  LIGHT: { elev: 47, az: 309, fog: 0xc4e0ec, haze: 0.0016, sun: 0xfff1d8, sunPower: 5.2, sky: 0xcfe6f5, ground: 0xe6d3a8, bounce: 0xfff0d0, groundPower: 1.2, turbidity: 2.2, rayleigh: 1.05, env: 'sky' },
+  LIGHT: { elev: 47, az: 309, fog: 0x9fcbe6, haze: 0.0013, sun: 0xffedcf, sunPower: 3.7, sky: 0xb4d8f5, ground: 0xe6d3a8, bounce: 0xfff0d0, groundPower: 0.9, turbidity: 2.2, rayleigh: 1.05, env: 'sky', sat: 1.2, contrast: 1.2 },
+  NIGHT: { hemi: 0.5, hemiSky: 0x8fa8dc, hemiGround: 0x6f6a5c, env: 0.17 }, // moonlight on pale sand
   CELL: 1, GX0: -H, GZ0: -H, GW: 2 * H, GH: 2 * H, BOUNDS: { minX: -H, maxX: H, minZ: -H, maxZ: H },
   CARVES, WALLS: [], COVERS, SPAWNS, LABELS, HIGH: 9,
-  // drawn and made solid by archipellook.js
-  HUTS: all(HUTS), GARDENS: all(GARDENS), ROCKS: all(ROCKS), SHELTERS: all(SHELTERS), BRIDGES_AT: all(BRIDGES), TOWER,
+  // made solid by archipellook.js, drawn by map.glb (scripts/gfx/archipel/build.py): after a change here, build it again
+  HUTS: all(HUTS), GARDENS: all(GARDENS), ROCKS: all(ROCKS), SHELTERS: all(SHELTERS), BRIDGES_AT: all(BRIDGES), LAND: all([...ISLANDS, ...SANDBANK]), TOWER,
   // Escouade: teams, their antenna (x, z) and spawns, the supply drops
   BASES, FOUR, DROPS,
   DOMINATION: [{ name: 'A', x: A2[0], z: A2[1], radius: 5.5, zone: 'Village sud-ouest' }, { name: 'B', x: 0, z: 0, y: 3, radius: 9, zone: 'Phare' }, { name: 'C', x: C2[0], z: C2[1], radius: 5.5, zone: 'Village nord-est' }],
