@@ -9,12 +9,12 @@ import { FITS } from '../weapon/attachments.js';
 // Not listed: available from the start. An id the game does not have (yet) is ignored.
 export const WEAPON_LEVELS = {
   brisant: 2, sr3: 4, vega: 6, g45: 8, c2: 10, guepard: 12, lynx: 14, faucon: 15, orage: 17, m50: 18, enclume: 20,
-  rafale: 22, guepe: 23, kr7: 25, tonnerre: 28, sniper: 30, rempart: 32, mistral: 35, colosse: 40,
+  rafale: 22, guepe: 23, kr7: 25, tonnerre: 28, sniper: 30, rempart: 32, mistral: 35, colosse: 40, vipere: 50,
 };
 // weapon carried by a class while the one it asks for is locked: the closest one, down to those of the start
 const STAND_IN = {
   sniper: 'sr3', colosse: 'sniper', orage: 'sr3', sr3: 'rifle', mistral: 'kr7', kr7: 'c2', faucon: 'c2', c2: 'rifle', rempart: 'enclume', enclume: 'rifle',
-  tonnerre: 'brisant', brisant: 'frelon', rafale: 'vega', guepard: 'vega', vega: 'frelon', guepe: 'g45', lynx: 'g45', m50: 'g45', g45: 'p9',
+  tonnerre: 'brisant', brisant: 'frelon', vipere: 'rafale', rafale: 'vega', guepard: 'vega', vega: 'frelon', guepe: 'g45', lynx: 'g45', m50: 'g45', g45: 'p9',
 };
 export const weaponLevel = id => WEAPON_LEVELS[id] || 1;
 export const WEAPON_UNLOCKS = Object.entries(WEAPON_LEVELS).map(([id, level]) => ({ id, level })).filter(u => ARSENAL[u.id]).sort((a, b) => a.level - b.level);

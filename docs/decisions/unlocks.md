@@ -18,7 +18,7 @@ Remplace son choix du 23 déc. (« rien ne se débloque »). Les niveaux choisis
   Vega 0,27 0,36 0,45 0,72 · Enclume 0,24 partout, 100 coups · SR-3 2 balles, 1,0 · SR-8 1 balle au torse · Brisant 1 coup de près, rien à 30 m ·
   P9 0,45 0,60 0,60 0,90 · G45 0,34 0,51 0,51 0,68 · M50 0,45 0,45 0,68 0,90.
 - D'où l'ordre : d'abord un style de jeu nouveau à chaque fois (pompe 2, précision 4, second PM 6), puis des armes un peu meilleures (C-2 10),
-  puis les plus fortes (Enclume 20, KR-7 25, SR-8 30). Les dix nouvelles armes sont intercalées selon leur puissance, le Colosse en dernier (40).
+  puis les plus fortes (Enclume 20, KR-7 25, SR-8 30). Les dix nouvelles armes sont intercalées selon leur puissance, le Colosse à 40. La Vipère (dessin de la MP7) est au niveau maximum, 50, comme Romain l'a demandé : environ 108 parties.
 - Rythme estimé (20 éliminations par partie, une sur deux gagnée, défis et médailles compris) : niveau 10 en 6 parties, 20 en 20, 30 en 41, 40 en 72.
   Avec 12 éliminations par partie : 9, 28, 60, 101. Ce sont des calculs, pas des mesures.
 ## Analyse : les accessoires
