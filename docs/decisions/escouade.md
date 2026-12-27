@@ -9,8 +9,8 @@
 - Les 45 premières secondes, les antennes sont protégées (installation). À partir de 4 min, +25 % de dégâts chaque minute, annoncé à l'écran.
 - Retour en jeu après 12 s (8 à 20 s au menu), dans sa base, de 15 à 30 m de l'antenne. La balise tactique marche, et disparaît avec l'antenne.
 - Plus aucune antenne debout : tous les survivants apparaissent sur la carte 3 s toutes les 10 s.
-- Points de vie : 1500 par membre de l'équipe (9000 à 6 contre 6). `ESCOUADE.hp` d'une carte le change : 800 sur Port-Cassis, où les bases sont à
-  100 m l'une de l'autre et où les attaquants arrivent deux fois moins souvent, 800 sur L'Archipel à 2 équipes (`hpMany` : 1000 à 4 et 8 équipes).
+- Points de vie : 2000 par membre de l'équipe (12 000 à 6 contre 6). `ESCOUADE.hp` d'une carte le change : L'Archipel, 800 à 2 équipes
+  et 1000 (`hpMany`) à 4 et 8, parce qu'on y arrive de loin et moins souvent.
 - 6 contre 6 par défaut, 4 à 10 au menu, équipes toujours égales.
 ## 4 et 8 équipes
 - Seulement sur les cartes qui ont les bases pour (`squads: [2, 4, 8]` dans `maps/index.js`, `ESCOUADE.more`) : L'Archipel. 4 équipes par défaut, 32 soldats au
@@ -31,7 +31,7 @@
   se rencontrent pendant l'installation. Rien dans les règles ne compte sur deux équipes.
 - L'antenne est une boîte à part dans `physics.solids` : avec les décors détaillés, les balles testent les triangles dessinés, pas les boîtes.
 ## Bots (src/bots/escouade.js)
-- Un tiers de l'équipe garde l'antenne, davantage quand elle est attaquée, le reste attaque ; un seul va à chaque colis.
+- Un sixième de l'équipe garde l'antenne, davantage quand elle est attaquée, le reste attaque ; un seul va à chaque colis.
 - Les attaquants prennent des rues différentes, se placent à moins de 12 m et vident leur chargeur sur l'antenne. 60 % tirent dessus avant de s'occuper des
   défenseurs. Ils gardent leurs explosifs pour elle.
 - Réglages (`PLAY`) comparés en faisant jouer une équipe de bots avec un réglage contre une équipe sans : `DUEL='{"save":1}' node scripts/bots/escouade.cjs …`.
@@ -42,9 +42,12 @@
   | Tous tirent d'abord sur l'antenne (`zeal: 1`) | 10 sur 23 | non |
   | Fumigène à l'entrée (`smoke`) | 5 sur 12 | non |
   | Repartir par vagues de trois (`wave`) | 4 sur 12, parties bien plus longues | non |
-  | Un seul garde (`guards: 0.17`) | 10 sur 20 | non |
+  | Un seul garde à six (`guards: 0.17`), courir quand personne n'est là (`dash`), répondre sans s'arrêter aux ennemis à plus de 14 m (`drive`), ensemble | 20 sur 31 sur les trois premières cartes ; sur L'Archipel, 10 min au lieu de plus de 25 | oui |
+  | Éviter les rues où l'on vient de mourir (`wary`) | 1,5 sur 5 à 4 équipes | non |
+  | Toute l'équipe sur la même antenne (`focus`) | parties plus longues à 4 équipes | non |
   | S'attendre plus près, à 32 m (`rally`) | 5 sur 14 | non |
-- Durée moyenne à 6 contre 6 entre bots : Ville en ruine 8 min 30, Centre-ville 10 min, Port-Cassis 13 min. 0 bot bloqué.
+- Durée moyenne à 6 contre 6 entre bots : Ville en ruine 8 min, Centre-ville 8 min 30, Port-Cassis 11 min (mesuré à 1600 et 2200 de vie par membre), L'Archipel
+  14 min à 2 équipes, 11 min à 4 équipes de 6 et à 8 équipes de 4. 0 bot bloqué. Les deux camps gagnent autant.
 - Un garde tournait sans fin contre l'antenne : il cherchait un poste qui voie son centre, caché par elle-même (`guardAround`, `solid`).
 ## API
 - `game.relays[] = { team, position, yaw, hp, max, alive, hitAt }`, `relayOf(team)`, `power()`, `setupLeft`, `bare`, `revealed(actor)`, `parcels[]`, `setEscSettings({ respawn, squads })`,

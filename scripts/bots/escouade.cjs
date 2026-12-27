@@ -30,6 +30,7 @@ const { chromium } = require('playwright');
       const RP = c.bots.brain.relayPlay; const half = squads === 2 ? [vt] : ['ATK', 'DEF', 'E3', 'E4', 'E5', 'E6', 'E7', 'E8'].slice(0, squads).filter((t, i) => (i % 2 === 0) === (vt === 'ATK')); RP.plays = duel ? Object.fromEntries(half.map(t => [t, { ...RP.play('?'), ...duel }])) : {}; if (play) for (const r of ['ATK', 'DEF', 'E3', 'E4', 'E5', 'E6', 'E7', 'E8']) RP.plays[r] = { ...RP.play('?'), ...play, ...(duel && half.includes(r) ? duel : {}) };
       window.L = { fell: {}, dmg: 0, boom: 0, parcels: {}, got: {}, kills: 0, late: 0 };
       first ? g.start() : g.restart();
+      { const E = Math.min(...g.relays.map(r => r.max)); for (const r of g.relays) r.max = r.hp = E; } // the player stays out, his team's relay must not count him
       let stuck = 0; const pos = new Map(), t0 = performance.now(), acts = {}, where = {}, jobs = {};
       for (let f = 0; f < 1500 / DT && g.phase !== 'over'; f++) {
         c.time += DT; c.player.alive = false; if (c.player.esc) c.player.esc.respawnAt = null; c.player.position.set(0, -50, 0);

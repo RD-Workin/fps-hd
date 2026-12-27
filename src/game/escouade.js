@@ -28,7 +28,7 @@ export const ESC_RULES = {
   ALERT: 8,          // s without damage before the team is warned again
   HIT_SCORE: 40, KILL_SCORE: 300, // individual score: a point per 40 damage, and for the last blow
 };
-const HP_EACH = 1500;
+const HP_EACH = 2000;
 const BLASTS = { frag: FRAG, sticky: STICKY, claymore: CLAYMORE };
 const SIZE = { w: 1, h: 2.2, d: 0.9 };
 const hd = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
