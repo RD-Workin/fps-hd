@@ -122,7 +122,7 @@ export function createHud(ctx) {
     mode: $('[data-set="mode"]'), map: $('[data-set="map"]'), tscore: $('[data-set="tscore"]'), dscore: $('[data-set="dscore"]'), zprog: $('[data-set="zprog"]'), ccaps: $('[data-set="ccaps"]'), cmin: $('[data-set="cmin"]'), cstep: $('[data-set="cstep"]'), clives: $('[data-set="clives"]'), fbots: $('[data-set="fbots"]'), infN: $('[data-set="infN"]'), infK: $('[data-set="infK"]'), infMin: $('[data-set="infMin"]'), fscore: $('[data-set="fscore"]'),
     flags: $('.nv-flags'), flagUs: $('.nv-flags .us'), flagThem: $('.nv-flags .them'), deathK: $('.nv-death .k'), deathR: $('.nv-death .r'),
     weather: $('[data-set="weather"]'), rscale: $('[data-set="rscale"]'), fov: $('[data-set="fov"]'), invY: $('[data-set="invY"]'), padSens: $('[data-set="padSens"]'),
-    assist: $('[data-set="assist"]'), vib: $('[data-set="vib"]'), music: $('[data-set="music"]'), opts: $('.nv-opts'), padSt: $('.nv-padst'),
+    assist: $('[data-set="assist"]'), vib: $('[data-set="vib"]'), music: $('[data-set="music"]'), voice: $('[data-set="voice"]'), opts: $('.nv-opts'), padSt: $('.nv-padst'),
     bombLb: $('.nv-bombpill .lb'), legObj: $('.nv-sb-leg .obj'),
   };
   const RC = 2 * Math.PI * 26;
@@ -302,7 +302,7 @@ export function createHud(ctx) {
     for (const b of E.mutes) b.classList.toggle('muted', muted);
     E.sound.classList.toggle('muted', muted); E.sound.classList.toggle('on', muted);
     E.vol.value = v; E.vol.nextElementSibling.value = v; E.vol.style.setProperty('--p', v + '%');
-    const mv = Math.round((a?.musicVolume ?? 1) * 100); E.music.value = mv; E.music.nextElementSibling.value = mv; E.music.style.setProperty('--p', mv + '%');
+    for (const k of ['music', 'voice']) { const v = Math.round((a?.[k + 'Volume'] ?? 1) * 100); E[k].value = v; E[k].nextElementSibling.value = v; E[k].style.setProperty('--p', v + '%'); }
   }
   E.fps.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { ctx.perf?.set(v === '1'); applySettings(); } });
   ctx.events?.on?.('perf:toggle', () => { for (const b of E.fps.children) b.classList.toggle('on', b.dataset.v === (ctx.perf?.on ? '1' : '0')); });
@@ -316,6 +316,7 @@ export function createHud(ctx) {
     E[k].addEventListener('change', () => { settings[k] = +E[k].value; save(settings); applySettings(); }); // resolution: re-allocates the render targets, only on release
   }
   E.music.addEventListener('input', () => { ctx.audio?.setMusicVolume?.(E.music.value / 100); reflectAudio(); });
+  E.voice.addEventListener('input', () => { ctx.audio?.setVoiceVolume?.(E.voice.value / 100); reflectAudio(); });
   // ---------------------------------------------------------------- settings panel (RÉGLAGES): tabs, open / close
   const tabs = $$('.nv-tabs [data-tab]'), panes = $$('.nv-opts [data-pane]');
   function setTab(t) { for (const b of tabs) b.classList.toggle('on', b.dataset.tab === t); for (const p of panes) p.classList.toggle('on', p.dataset.pane === t); }
