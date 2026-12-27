@@ -14,6 +14,8 @@ import { opticsLib, vmMat } from './hdskin.js';
 const PLACE = {
   rifle: { optic: -0.035 }, kr7: { optic: -0.03 }, c2: { optic: -0.045, clip: [-0.012, 0.05, 0.0215] }, frelon: { optic: -0.03, ext: 'x' },
   vega: { optic: 0.005, k: 1.9 }, brisant: { optic: -0.09 }, enclume: { optic: -0.03, ext: 'all', k: 1.18 }, sr3: { k: 1.45 }, sniper: { k: 1.45 },
+  faucon: { optic: -0.03 }, mistral: { optic: -0.05 }, guepard: { optic: -0.03 }, rafale: { optic: -0.06, clip: [0.015, 0.11, 0.0725], k: 1.2 }, vipere: { optic: -0.03, k: 1.5 }, tonnerre: { optic: -0.05 }, rempart: { optic: -0.04, ext: 'all', k: 1.15 },
+  orage: { k: 1.35 }, colosse: { k: 1.4 },
 };
 const RED = 0xff2a1a, SIGHT_UP = 0.009;
 let glow = null, own = null;

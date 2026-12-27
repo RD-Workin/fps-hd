@@ -54,7 +54,7 @@ const { chromium } = require('playwright');
   ok('gold on every rifle gives them the diamond', ['rifle', 'kr7', 'c2'].every(w => r.diamond.includes(`${w}:diamant`)) && !/nova/.test(r.diamond), r.diamond); ok('everything gives Nova', r.nova);
   ok('knife: in the back only when he looks away', !r.front && r.back === 3 && /knife:tigre/.test(r.kb), r); ok('thrown knives chained under 10 s', /throwknife:carbone/.test(r.thrown), r.thrown); ok('Nova of the guns does not ask for the knives', r.guns);
 
-  for (const [w, c] of [['rifle', 'or'], ['kr7', 'nova'], ['sniper', 'diamant'], ['vega', 'cranes'], ['m50', 'or'], ['brisant', 'braise'], ['sr3', 'cerisier'], ['frelon', 'ecailles'], ['enclume', 'tigre'], ['p9', 'ruche'], ['g45', 'foudre'], ['c2', 'carbone'], ['knife', 'or'], ['throwknife', 'nova'], ['knife', 'cerisier'], ['throwknife', 'ecailles'], ['knife', 'diamant']]) {
+  for (const [w, c] of [['rifle', 'or'], ['kr7', 'nova'], ['sniper', 'diamant'], ['vega', 'cranes'], ['m50', 'or'], ['brisant', 'braise'], ['sr3', 'cerisier'], ['frelon', 'ecailles'], ['enclume', 'tigre'], ['p9', 'ruche'], ['g45', 'foudre'], ['c2', 'carbone'], ['faucon', 'foret'], ['mistral', 'nova'], ['guepard', 'cranes'], ['rafale', 'foudre'], ['vipere', 'or'], ['orage', 'braise'], ['colosse', 'diamant'], ['tonnerre', 'tigre'], ['rempart', 'desert'], ['guepe', 'cerisier'], ['lynx', 'ecailles'], ['knife', 'or'], ['throwknife', 'nova'], ['knife', 'cerisier'], ['throwknife', 'ecailles'], ['knife', 'diamant']]) {
     await open(w); await p.click(`.nv-camos [data-c=${c}]`); await p.waitForTimeout(700); await p.locator('.nv-gunpic').screenshot({ path: `${out}/arme_${w}_${c}.png` });
     if (await ev(w => __ctx.career.camoOf(w), w) !== c) ok(`${w} wears ${c}`, false);
   }
@@ -65,7 +65,7 @@ const { chromium } = require('playwright');
   // in the game, in the scene's light
   await p.click('.nv-nav [data-page=home]'); await p.click('.nv-play'); await p.waitForFunction(() => __ctx.game.started, null, { timeout: 20000 }); await p.waitForTimeout(1500);
   await ev(() => { window.requestAnimationFrame = () => 0; });
-  for (const w of ['rifle', 'kr7', 'sniper', 'vega', 'm50', 'enclume']) {
+  for (const w of ['rifle', 'kr7', 'sniper', 'vega', 'm50', 'vipere', 'enclume']) {
     await ev(async w => { const c = __ctx; c.paused = false; c.weapon.give(w); await new Promise(r => setTimeout(r, 50)); for (let i = 0; i < 45; i++) { c.time += 1 / 30; c.player.update(1 / 30); c.weapon.update(1 / 30); } c.world.render = __render; c.world.render(1 / 30); }, w); await shot(`jeu_${w}`);
   }
   // knives: quick one, then the thrown one and the blade of the infected; bots
