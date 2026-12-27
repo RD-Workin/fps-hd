@@ -30,7 +30,7 @@ et manette, axe vertical inversé, volume, musique et voix. Météo au choix dan
 Carrière : un pseudo au premier lancement, puis un niveau (50), un grade et les statistiques de combat de ce profil, page Carrière du menu. Trois défis par jour, 32 médailles à quatre paliers et un insigne qui s'embellit à chaque grade. Rien ne se débloque. Voir [docs/decisions/career.md](docs/decisions/career.md).
 Jusqu'à 8 profils par navigateur, choisis au lancement. Rien ne se débloque, les niveaux sont là pour le suivi. Voir [docs/decisions/career.md](docs/decisions/career.md).
 
-Classes : hors Course aux armes et Infecté, on joue avec l'une de ses cinq classes, à composer dans la page Classes : nom, arme principale, pistolet,
+Classes : hors Course aux armes et Infecté, on joue avec l'une de ses cinq classes, à composer dans la page Classes : nom, arme principale et ses accessoires (silencieux, viseur, poignée, grand chargeur, voir [docs/decisions/attachments.md](docs/decisions/attachments.md)), pistolet,
 un équipement létal (grenade, grenade collante, Claymore, couteau de lancer) et un tactique (fumigène, flash, détecteur, seringue, balise tactique). Elle se choisit avant la partie, pendant le compte à rebours
 ou en attendant de réapparaître (molette ou ← →). Voir [docs/decisions/classes.md](docs/decisions/classes.md). L'arme d'un mort reste au sol : la viser et appuyer sur E l'échange contre la sienne, jusqu'à la fin de la manche ou de la vie.
 

@@ -40,6 +40,17 @@ function rifleShot(sr, rng, o = {}) {
   return finish(out, sr, 0.97, 1.6);
 }
 
+// shot through a silencer: a short breathy thud, no crack, then the mechanism, which is now the loudest part of the tail
+function silencedShot(sr, rng) {
+  const L = N(sr, 0.34), out = new Float32Array(L);
+  mix(out, bp(envExp(noise(L, rng), sr, 0.012 * rng.range(0.9, 1.15), 0.0006), sr, 1250 * rng.range(0.92, 1.08), 0.8), 1.5);
+  mix(out, lp(envExp(noise(L, rng), sr, 0.035, 0.0015), sr, 620, 0.8), 1.3);
+  const body = new Float32Array(L); addTone(body, sr, 0, 0.12, t => 135 * Math.exp(-t / 0.03) + 60, 1, 0.035, { att: 0.0015 }); mix(out, body, 0.8);
+  mix(out, hp(envExp(noise(L, rng), sr, 0.05, 0.004), sr, 3200), 0.12); // gas leaking out
+  const mech = new Float32Array(L); addRing(mech, sr, 0.028 + rng() * 0.006, [[2700, 1, 0.008], [4300, 0.6, 0.006], [1600, 0.6, 0.012]], 0.3, rng); mix(out, mech, 1);
+  return finish(out, sr, 0.62, 0.8);
+}
+
 // heavy bolt-action shot: deeper body, sharper supersonic crack, long rolling tail, no auto mechanism
 function sniperShot(sr, rng, o = {}) {
   const dur = 1.4, L = N(sr, dur), out = new Float32Array(L);
@@ -490,6 +501,7 @@ export function buildSfx(sr) {
   const v = (n, f) => Array.from({ length: n }, (_, i) => f(i));
   const bank = {
     rifle: v(5, () => rifleShot(sr, rng)),
+    silenced: v(4, () => silencedShot(sr, rng)),
     rifleEnemy: v(4, () => rifleShot(sr, rng, { crack: 1900, body: 125 })),
     rifleFar: v(3, () => rifleFar(sr, rng)),
     sniper: v(3, () => sniperShot(sr, rng)),

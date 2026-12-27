@@ -163,9 +163,10 @@ export function createAudio(ctx) {
   const E = ctx.events, P = () => ctx.player, me = a => a && a === ctx.player;
   let lastKillSfx = -1;
   E.on('weapon:fire', (e) => {
-    duck('amb', 0.6, 0.08, 0.35);
+    if (!e?.quiet) duck('amb', 0.6, 0.08, 0.35);
     const snd = e?.sound; // arsenal: shot sound + playback rate per weapon (weapon/arsenal.js)
-    if (snd?.rate) play(snd.name, { gain: snd.gain ?? 1, rate: snd.rate, prio: 5, max: 4, send: snd.name === 'sniper' ? 0.4 : 0.28, pitchVar: 0.03 });
+    if (e?.quiet) play('silenced', { gain: 0.8 * Math.min(1, snd?.gain ?? 1), rate: snd?.name === 'sniper' ? 0.82 : snd?.rate ?? 1, prio: 5, max: 4, send: 0.1, pitchVar: 0.03 });
+    else if (snd?.rate) play(snd.name, { gain: snd.gain ?? 1, rate: snd.rate, prio: 5, max: 4, send: snd.name === 'sniper' ? 0.4 : 0.28, pitchVar: 0.03 });
     else if (e?.weapon === 'sniper') play('sniper', { gain: 1, prio: 5, max: 2, send: 0.4, pitchVar: 0.02 });
     else play('rifle', { gain: 1, prio: 4, max: 5, send: 0.28, pitchVar: 0.03 });
     if (Math.random() < 0.6) play('casing', { gain: 0.25, delay: 0.35 + Math.random() * 0.25, prio: 0, max: 2, send: 0.05, pitchVar: 0.1 });

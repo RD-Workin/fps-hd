@@ -1,5 +1,5 @@
 // Player's classes, outside Compétitif and the modes that impose their weapon: five of them, each with a name, a primary
-// weapon, a pistol, a lethal and a tactical item (gear/items.js). Edited in the menu (hud/classes.js), chosen there or in the
+// weapon and its attachments (attachments.js), a pistol, a lethal and a tactical item (gear/items.js). Edited in the menu (hud/classes.js), chosen there or in the
 // in-game picker (round countdown, and while waiting to respawn: wheel, ← → , left click during the countdown, D-pad).
 // Remembered in localStorage 'nova.classes'. The choice applies at every round start / respawn.
 // API: ctx.weapon.loadout = { classes, index, current, active (the class of this life), select(i), edit(i, patch), on (classes
@@ -7,6 +7,7 @@
 // Event 'loadout:change' {index, primary}. Also draws the two weapon slots above the ammo panel (1 / 2).
 import { DEFAULT_PISTOL } from './arsenal.js';
 import { iconFor } from '../hud/weaponicons.js';
+import { ATTACH, SLOTS, cleanAttach, fitAttach } from './attachments.js';
 import { ITEMS, LETHALS, TACTICALS, ITEM_ICONS } from '../gear/items.js';
 
 const KEY = 'nova.classes', OLD = 'nova.weapon'; // OLD: the single weapon chosen before the classes existed
@@ -24,7 +25,7 @@ export const pistolFor = team => DEFAULT_PISTOL[team] || 'p9';
 const FIELDS = { primary: PRIMARIES, secondary: PISTOLS, lethal: LETHALS, tactical: TACTICALS };
 const cleanName = v => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
 // a saved class with an unknown item (other version of the game) falls back on the default one, field by field
-const clean = (c, d) => { const o = { name: cleanName(c?.name) || d.name }; for (const f in FIELDS) o[f] = FIELDS[f].includes(c?.[f]) ? c[f] : d[f]; return o; };
+const clean = (c, d) => { const o = { name: cleanName(c?.name) || d.name }; for (const f in FIELDS) o[f] = FIELDS[f].includes(c?.[f]) ? c[f] : d[f]; o.attach = cleanAttach(c?.attach); return o; };
 function load() {
   let s = null, old = null;
   try { s = JSON.parse(localStorage.getItem(KEY)); old = localStorage.getItem(OLD); } catch { /* private mode or damaged */ }
@@ -69,13 +70,14 @@ export function createLoadout(ctx, defs, weapon, onPick) {
   const slots = document.createElement('div'); slots.className = 'nv-hud nv-slots';
   document.body.append(el, slots); // not #hud: the HUD rewrites its own markup after we are created
   const cards = [...el.querySelectorAll('.c')], hint = el.querySelector('.h');
+  const worn = k => { const f = fitAttach(k.primary, k.attach), l = SLOTS.map(([s]) => f[s]).filter(Boolean); return l.length ? ` (${l.map(a => ATTACH[a].name.toLowerCase()).join(', ')})` : ''; };
   const paint = () => {
     cards.forEach((c, i) => {
       const k = classes[i]; c.classList.toggle('sel', i === index);
       c.firstChild.textContent = k.name; c.lastChild.innerHTML = iconFor(k.primary) + ITEM_ICONS[k.lethal] + ITEM_ICONS[k.tactical];
     });
     const k = classes[index];
-    hint.innerHTML = `${dead ? 'À la réapparition : ' : ''}<b>${defs[k.primary].name}</b> · ${defs[k.secondary].name} · ${ITEMS[k.lethal].name} · ${ITEMS[k.tactical].name} (${dead ? 'molette ou ← →' : 'molette, clic ou ← →'})`;
+    hint.innerHTML = `${dead ? 'À la réapparition : ' : ''}<b>${defs[k.primary].name}</b>${worn(k)} · ${defs[k.secondary].name} · ${ITEMS[k.lethal].name} · ${ITEMS[k.tactical].name} (${dead ? 'molette ou ← →' : 'molette, clic ou ← →'})`;
   };
   const changed = () => {
     try { localStorage.setItem(KEY, JSON.stringify({ index, list: classes })); } catch { /* private mode */ }
@@ -93,7 +95,7 @@ export function createLoadout(ctx, defs, weapon, onPick) {
     edit(i, patch) {
       if (!classes[i]) return;
       const c = clean({ ...classes[i], ...patch }, DEFAULTS[i]);
-      if (Object.keys(c).every(k => c[k] === classes[i][k])) return;
+      if (Object.keys(c).every(k => JSON.stringify(c[k]) === JSON.stringify(classes[i][k]))) return;
       classes[i] = c; changed();
     },
     get primary() { return classes[index].primary; },
