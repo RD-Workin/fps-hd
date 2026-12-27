@@ -5,7 +5,7 @@ import { foes } from '../core/teams.js';
 import { WEAPONS } from '../weapon/index.js';
 import { MAP } from '../world/maps/index.js';
 import { XP, levelOf } from './levels.js';
-import { gunOf } from './unlocks.js';
+import { gunOf, createUnlocks } from './unlocks.js';
 import { MEDALS, TIER_XP, tierOf, DAILY_XP, DAILY_BONUS, dailyFor, dayKey } from './challenges.js';
 import { createStore, blank, COUNTERS, MAXED } from './store.js';
 
@@ -137,6 +137,7 @@ export function createCareer(ctx) {
       return t;
     },
   };
+  ctx.unlocks = createUnlocks(() => profile);
   const { list, last } = store;
   if (last && (list.length === 1 || chosen())) enter(last); else if (list.length === 1) enter(list[0]);
   return career;

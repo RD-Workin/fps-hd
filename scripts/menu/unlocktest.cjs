@@ -40,12 +40,14 @@ const out = process.argv[2]; if (out) require('fs').mkdirSync(out, { recursive: 
     const before = c.weapon.current, e = c.bots.list.find(x => x.team !== c.player.team && x.alive); e.protectedUntil = 0; c.combat.applyDamage(e, 999, c.player, { weapon: 'rifle' }); step(2);
     const alive = c.weapon.current, next = c.weapon.loadout.current.primary; return { before, alive, next, level: c.weapon.loadout.level, card: document.querySelector('.nv-earn').textContent }; });
   ok('levels in a match: announced, the life goes on with its weapon, the class has the SR-3', s.before === 'rifle' && s.alive === 'rifle' && s.next === 'sr3' && s.level === 4 && /Niveau 4/.test(s.card) && /SR-3/.test(s.card), s);
-  await p.waitForTimeout(500); if (out) { await ev(() => { document.querySelector('.nv-hud').classList.remove('is-mainmenu'); __ctx.world.render(1 / 30); }); await shot('annonce'); } await p.waitForTimeout(3400); s = await p.textContent('.nv-earn'); ok('then the level of the weapon', /NV-4 · niveau 4Débloqué/.test(s), s);
+  await p.waitForTimeout(500); if (out) { await ev(() => { document.querySelector('.nv-hud.is-mainmenu')?.classList.remove('is-mainmenu'); __ctx.world.render(1 / 30); }); await shot('annonce'); } await p.waitForTimeout(3400); s = await p.textContent('.nv-earn'); ok('then the level of the weapon', /NV-4 · niveau 4Débloqué/.test(s), s);
   s = await ev(() => { const c = __ctx; c.player.protectedUntil = 0; c.combat.applyDamage(c.player, 999, c.bots.list[0], {}); for (let k = 0; k < 60 && !c.player.alive || k < 2; k++) step(15); step(3); return { alive: c.player.alive, cur: c.weapon.current }; });
   ok('next life: SR-3 in hand', s.alive && s.cur === 'sr3', s);
   s = await ev(() => { const c = __ctx; c.weapon.take('kr7', null, true); step(2); return c.weapon.current; }); ok('locked weapon picked up from a body: usable', s === 'kr7', s);
   s = await ev(() => { const c = __ctx; c.events.emit('match:end', { weWon: true, score: { us: 1, them: 0 } }); c.hud.showMenu('end'); return document.querySelector('.nv-xpwon').innerText; });
   ok('end screen: what was unlocked', /Débloqué/.test(s) && /SR-3/.test(s) && /\(NV-4\)/.test(s), s); await p.waitForTimeout(1200); await shot('fin_de_partie');
+  s = await ev(() => { const U = __ctx.unlocks; return [U.lock('weapon', 'kr7'), U.lock('weapon', 'sr3'), U.lock('attach', 'grip', 'rifle'), U.lock('attach', 'grip', 'c2'), U.lock('item', 'frag')]; });
+  ok('ctx.unlocks for the menus', s[0]?.need === 25 && s[0].have === 4 && !s[1] && !s[2] && s[3]?.need === 2 && !s[4], s);
   // daily weapon never locked, whatever the day and the level
   s = await ev(async () => { const C = await import('/src/career/challenges.js'), U = await import('/src/career/unlocks.js'); let n = 0; for (let l = 1; l <= 50; l++) for (let i = 0; i < 60; i++) for (const c of C.dailyFor(C.dayKey(new Date(2026, 0, 1 + i, 12)), l)) if (U.weaponLevel(c.glyph) > l) n++; return n; });
   ok('daily challenge: never a locked weapon', s === 0, s);

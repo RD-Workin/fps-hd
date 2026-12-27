@@ -29,6 +29,7 @@ Remplace son choix du 23 déc. (« rien ne se débloque »). Les niveaux choisis
 ## Ajouter une arme ou un accessoire
 - Arme : une ligne dans `WEAPON_LEVELS` et une dans `STAND_IN`. Accessoire : sa place dans `ORDER` (sinon il vient en dernier). Un identifiant absent du jeu est ignoré.
 ## Affichage
+- Les menus demandent `ctx.unlocks.lock(type, id, arme)` : null, ou { text, have, need }. `rules` reçoit la règle des autres types (camouflages).
 - Page Classes : cadenas et niveau, un élément verrouillé se consulte sans se choisir. Carrière, onglet Déblocages. Annonces `career:level` {…, from}
   et `career:weapon` { id, level, from }. Écran de fin : ligne « Débloqué ».
 ## Tests

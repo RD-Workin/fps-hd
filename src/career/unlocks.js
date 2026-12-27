@@ -60,6 +60,17 @@ export function killsTo(profile, id, level) {
   return Math.max(0, Math.ceil(xp / GUN_XP.KILL));
 }
 
+// ctx.unlocks, for the menus. lock(type, id, weapon) -> null when available, else { text, have, need }.
+// type: 'weapon' | 'attach' | 'camo' | 'item'; a type without a rule is open. Other unlocks add theirs to `rules`.
+export function createUnlocks(profile) {
+  const rule = (have, need, text) => (need > have ? { text, have, need } : null);
+  const rules = {
+    weapon: id => rule(playerLevel(profile()), weaponLevel(id), `Niveau ${weaponLevel(id)}`),
+    attach: (id, weapon) => rule(gunOf(profile(), weapon).level, attachLevel(weapon, id), `Niveau d'arme ${attachLevel(weapon, id)}`),
+  };
+  return { rules, lock: (type, id, weapon) => rules[type]?.(id, weapon) || null, gun: id => gunOf(profile(), id), track: trackOf };
+}
+
 // class as it can be played by this profile; the saved one is not touched, its locked choices come back by themselves
 export function classAt(c, profile) {
   const level = playerLevel(profile), primary = openWeapon(c.primary, level), gun = gunOf(profile, primary).level;
