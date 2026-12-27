@@ -13,23 +13,25 @@ const { chromium } = require('playwright');
   await cx.addInitScript(() => {
     if (!localStorage.getItem('nova.hud')) localStorage.setItem('nova.hud', JSON.stringify({ quality: 'low', rscale: 60, allies: 3, enemies: 4, mode: 'tdm', tscore: 5000 }));
     // an old profile: 34 kills with the NV-4, none of the new counters, a damaged entry
-    if (!localStorage.getItem('nova.profiles')) localStorage.setItem('nova.profiles', JSON.stringify({ last: 'm', list: [{ id: 'm', name: 'Maxime', xp: 900, modes: { tdm: { kills: 34 } }, weapons: { rifle: { kills: 34, hs: 2 } }, camos: { kr7: { won: 'x', on: 'or' } } }] }));
+    if (!localStorage.getItem('nova.profiles')) localStorage.setItem('nova.profiles', JSON.stringify({ last: 'm', list: [{ id: 'm', name: 'Maxime', xp: 1e6, modes: { tdm: { kills: 34 } }, weapons: { rifle: { kills: 34, hs: 2 } }, camos: { kr7: { won: 'x', on: 'or' } } }] }));
   });
   const load = async go => { await go(); await p.waitForFunction(() => window.__ctx && !window.__ctx.loading, null, { timeout: 300000 }); await ev(() => { window.__render = __ctx.world.render; __ctx.world.render = () => {}; }); await p.waitForTimeout(800); };
   await load(() => p.goto(process.env.GAME_URL || 'http://localhost:5199/'));
   const won = w => ev(w => __ctx.career.profile.camos[w]?.won.join() || '', w);
   ok('kills made before count, damaged entry ignored', await won('rifle') === 'desert,foret' && await ev(() => __ctx.career.camoOf('kr7') === null), await won('rifle'));
 
-  await p.click('.nv-nav [data-page=camos]'); await p.waitForTimeout(1500);
-  ok('page: 12 weapons or more, 15 camouflages', await p.locator('.nv-camos .arms button').count() >= 12 && await p.locator('.nv-camos .grid button').count() === 16);
-  await p.click('.nv-camos .arms [data-w=rifle]'); await p.click('.nv-camos .grid [data-c=braise]'); await p.waitForTimeout(900);
-  ok('locked one: shown, not worn', await ev(() => __ctx.career.camoOf('rifle') === null) && /40 éliminations d'un tir à la tête \(2 sur 40\)/.test(await p.textContent('.nv-camos .tx')), await p.textContent('.nv-camos .tx')); await shot('1_verrouille');
-  await p.click('.nv-camos .grid [data-c=foret]'); await p.waitForTimeout(900); ok('won one: worn', await ev(() => __ctx.career.camoOf('rifle')) === 'foret'); await shot('2_equipe');
+  // the page of a weapon: Classes > the weapon, or the pistol > Camouflages
+  const open = async w => { await p.click('.nv-nav [data-page=arms]'); if (/knife/.test(w)) { await p.click('.nv-cslots [data-slot=knife]'); if (w === 'throwknife') await p.click('.nv-swap'); return; } const pistol = await ev(w => { const L = __ctx.weapon.loadout, side = !L.items.some(d => d.id === w); L.edit(L.index, { [side ? 'secondary' : 'primary']: w }); return side; }, w); await p.click(pistol ? '.nv-cslots [data-slot=secondary]' : '.nv-cmain'); await p.click('[data-tab-gun=camo]'); };
+  await open('rifle'); await p.waitForTimeout(1500); ok('tab: 15 camouflages, the weapon in 3D', await p.locator('.nv-camos button').count() === 16 && await p.locator('.nv-gunpic.three').count() === 1);
+  await p.click('.nv-camos [data-c=braise]'); await p.waitForTimeout(900);
+  ok('locked one: shown, not worn', await ev(() => __ctx.career.camoOf('rifle') === null) && /40 éliminations d'un tir à la tête \(2 sur 40\)/.test(await p.textContent('.box > p')), await p.textContent('.box > p')); await shot('1_verrouille');
+  await p.click('.nv-camos [data-c=foret]'); await p.waitForTimeout(900); ok('won one: worn', await ev(() => __ctx.career.camoOf('rifle')) === 'foret'); await shot('2_equipe');
   const painted = () => ev(() => { const n = []; __ctx.weapon.viewmodel.rifle.traverse(o => { if (o.isMesh && o.visible && /\+/.test(o.material.name)) n.push(o.material.name.split('+')[1]); }); return [...new Set(n)].join(); });
   ok('weapon in hand painted', await painted() === 'foret', await painted());
   await load(() => p.reload()); ok('kept after reloading', await ev(() => __ctx.career.camoOf('rifle')) === 'foret' && await painted() === 'foret');
 
   // challenges: events only, the career is what is tested
+  await ev(async () => { window.__arms = (await import('/src/career/camos.js')).CAMO_WEAPONS; });
   const r = await ev(() => {
     const c = __ctx, P = c.player, E = c.events, got = []; E.on('career:camo', e => got.push(`${e.weapon}:${e.camo.id}`)); c.hud.banner = () => {};
     const only = (n, d) => { for (const f of [...E.map.get(n)]) if (/match|profile|hurt|progress/.test(f) && !/banner|roundKills|bomb|ensureStats/.test(f)) f(d); };
@@ -39,7 +41,7 @@ const { chromium } = require('playwright');
     kill('kr7'); kill('kr7', false, 3); kill('kr7', false, 3); kill('kr7', false, 5); take('b'); die(); kill('kr7', false, 9); kill('kr7', false, 2); take('double'); die();
     for (let i = 0; i < 5; i++) { kill('kr7', true); die(); } take('heads');
     for (let i = 0; i < 200; i++) kill('kr7', true, 2); take('gold');
-    const all = [...document.querySelectorAll('.nv-camos .arms button')].map(b => b.dataset.w);
+    const all = window.__arms;
     for (const w of all.filter(w => c.weapon.defs[w]?.cat === 'rifle')) for (let i = 0; i < 160; i++) kill(w, true, 2); take('diamond');
     const K = () => c.career.profile.weapons.knife; for (let i = 0; i < 3; i++) kill('knife', false, 20, true); S.front = K().back; take('k0'); for (let i = 0; i < 3; i++) kill('knife', false, 20); S.back = K().back; S.kb = got.splice(0).join();
     die(); kill('throwknife', false, 9); kill('throwknife', false, 9); kill('throwknife', false, 9); take('thrown');
@@ -52,9 +54,8 @@ const { chromium } = require('playwright');
   ok('gold on every rifle gives them the diamond', ['rifle', 'kr7', 'c2'].every(w => r.diamond.includes(`${w}:diamant`)) && !/nova/.test(r.diamond), r.diamond); ok('everything gives Nova', r.nova);
   ok('knife: in the back only when he looks away', !r.front && r.back === 3 && /knife:tigre/.test(r.kb), r); ok('thrown knives chained under 10 s', /throwknife:carbone/.test(r.thrown), r.thrown); ok('Nova of the guns does not ask for the knives', r.guns);
 
-  await p.click('.nv-nav [data-page=camos]'); await p.waitForTimeout(1200);
   for (const [w, c] of [['rifle', 'or'], ['kr7', 'nova'], ['sniper', 'diamant'], ['vega', 'cranes'], ['m50', 'or'], ['brisant', 'braise'], ['sr3', 'cerisier'], ['frelon', 'ecailles'], ['enclume', 'tigre'], ['p9', 'ruche'], ['g45', 'foudre'], ['c2', 'carbone'], ['faucon', 'foret'], ['mistral', 'nova'], ['guepard', 'cranes'], ['rafale', 'foudre'], ['vipere', 'or'], ['orage', 'braise'], ['colosse', 'diamant'], ['tonnerre', 'tigre'], ['rempart', 'desert'], ['guepe', 'cerisier'], ['lynx', 'ecailles'], ['knife', 'or'], ['throwknife', 'nova'], ['knife', 'cerisier'], ['throwknife', 'ecailles'], ['knife', 'diamant']]) {
-    await p.click(`.nv-camos .arms [data-w=${w}]`); await p.click(`.nv-camos .grid [data-c=${c}]`); await p.waitForTimeout(700); await p.locator('.nv-camos .show').screenshot({ path: `${out}/arme_${w}_${c}.png` });
+    await open(w); await p.click(`.nv-camos [data-c=${c}]`); await p.waitForTimeout(700); await p.locator('.nv-gunpic').screenshot({ path: `${out}/arme_${w}_${c}.png` });
     if (await ev(w => __ctx.career.camoOf(w), w) !== c) ok(`${w} wears ${c}`, false);
   }
   await shot('3_tout_debloque');

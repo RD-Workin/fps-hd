@@ -95,3 +95,5 @@
 @media (max-height: 800px) { .nv-career .tiles { margin-bottom: 14px; } .nv-career .tiles .nv-stat { padding: 7px 12px; } .nv-career .tiles .v { font-size: 27px; } .nv-career .arms li { min-height: 36px; } .nv-career ul { margin-bottom: 14px; } }
 @media (max-width: 860px) { .nv-chip .n { display: none; } .nv-career .side { display: block; } .nv-career .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .nv-gate form { flex-direction: column; } .nv-menu .nv-gate .ok { padding: 12px; text-align: center; } }
 @media (prefers-reduced-motion: reduce) { .nv-ins .sh { animation: none; } .nv-earn { transition: opacity .2s; transform: none; } }
+/* a camouflage just won, among the medals (hud/career.js) */
+.nv-earn img[src^="data:"], .nv-xpwon li img { flex: none; width: 76px; height: 48px; object-fit: cover; } .nv-xpwon li img { grid-row: 1 / 3; align-self: center; width: 46px; height: 34px; }
