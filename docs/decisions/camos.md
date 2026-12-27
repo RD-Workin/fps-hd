@@ -1,4 +1,4 @@
-# Décisions — Camouflages (src/career/camos.js, src/weapon/camoskin.js, src/hud/camos.js)
+# Décisions — Camouflages (src/career/camos.js, src/weapon/camoskin.js, src/hud/armory/camo.js)
 
 Demande de Romain (27 déc. 2026) : « des camouflages sur les armes qu'on pourrait débloquer avec des défis (comme Black Ops 2) » :
 « tire dans la tête, série sans mourir, éliminations, etc. ». Dessins, noms et seuils : choix de Claude, dessins originaux.

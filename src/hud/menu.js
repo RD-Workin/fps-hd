@@ -1,15 +1,14 @@
-// Menus (home, pause, end of match): markup, game-mode list, pages and weapon choice. The settings themselves (values,
-// saving, applying to the game) stay in hud/index.js, which finds its controls through [data-set]. See docs/decisions/menu.md.
-//   JOUER      modes on the left, the selected mode's picture behind, its settings and the big JOUER button on the right
-//   CLASSES    the player's five classes, used in every mode except Course aux armes and Infecté (hud/classes.js)
-//   CAMOUFLAGES camouflages of each weapon and their challenges (hud/camos.js)
+// Menus (home, pause, end of match): markup, pages, moving background, choice of the mode, of the map and of the rules. The
+// settings themselves (values, saving, applying to the game) stay in hud/index.js, which finds its controls through
+// [data-set]. One decision per page, « back » = one step. See docs/decisions/menu.md.
+//   JOUER      home (JOUER + what will be played) > fam (kind of game) > mode > map, and home > rules
+//   CLASSES    arms > gun (the weapon) > slot (what a slot can hold): hud/classes.js, hud/armory/
 //   CARRIÈRE   level and combat statistics of the profile (hud/career.js)
-//   COMMANDES  mouse settings + every key, click to rebind
-//   RÉGLAGES   image / crosshair / gamepad / sound
+//   RÉGLAGES   image / controls and keys / crosshair / gamepad / sound
 import './menu.css';
 import { ICONS } from './icons.js';
-import { classPick, classesPage, createClassesUi } from './classes.js';
-import { camosPage, createCamosUi } from './camos.js';
+import { classesPages, createClassesUi } from './classes.js';
+import { createBackdrop } from './backdrop.js';
 import { careerPage, careerChip, profileGate } from './career.js';
 import { MAPS, MAP, mapFor } from '../world/maps/index.js';
 
@@ -34,6 +33,17 @@ export const MODES = [
   { id: 'zombie', name: 'Zombies', tag: 'Tenez le plus de vagues possible.',
     text: () => 'Les morts sortent de la mer par vagues de plus en plus dures. Munitions illimitées, et vos alliés tiennent la position avec vous.' },
 ];
+// kinds of game, first page of the choice of the mode. pic: mode whose picture stands for the family
+const FAMILIES = [
+  { id: 'team', name: 'En équipe', tag: 'Deux camps, un objectif ou un score.', pic: 'dom', modes: ['tdm', 'dom', 'sd', 'ctf'] },
+  { id: 'solo', name: 'Chacun pour soi', tag: 'Tout le monde est votre ennemi.', pic: 'ffa', modes: ['ffa', 'gun'] },
+  { id: 'horde', name: 'Survie', tag: 'Tenez face aux infectés ou aux morts.', pic: 'zombie', modes: ['inf', 'zombie'] },
+];
+const MAP_TEXT = {
+  port: ['Grande carte', 'Un port de pêche, ses ruelles et sa citadelle. Des combats longs, jusqu’à 40 contre 40.'],
+  ruines: ['Petite carte', 'Des rues barricadées autour d’une tour d’horloge. Ça se joue vite et de près, jusqu’à 10 contre 10.'],
+  ville: ['Carte moyenne', 'Un centre-ville au coucher du soleil, trois passerelles et une voie rapide où l’on passe dessous. Jusqu’à 20 contre 20.'],
+};
 const GONE = { comp: 'Compétitif' }; // removed modes, still in the results of the profiles
 export const modeName = id => MODES.find(m => m.id === id)?.name || GONE[id] || '';
 const fmt = n => Number(n || 0).toLocaleString('fr-FR');
@@ -41,8 +51,12 @@ const fmt = n => Number(n || 0).toLocaleString('fr-FR');
 const seg = (set, opts, cls = '') => `<div class="nv-seg ${cls}" data-set="${set}">${opts.map(([v, l]) => `<button data-v="${v}">${l}</button>`).join('')}</div>`;
 const range = (set, min, max, step) => `<div class="nv-range"><input type="range" data-set="${set}" min="${min}" max="${max}" step="${step}"><output></output></div>`;
 const TEAMS = 'sd tdm dom ctf';
-// one setting of the game panel. for: modes that use it; adv: modes where it sits under « Plus d'options »; live: also in the pause menu
-const row = (modes, label, control, { adv = '', live = false } = {}) => `<div class="nv-row" data-for="${modes}" data-adv="${adv}"${live ? ' data-live' : ''}><label>${label}</label>${control}</div>`;
+// one setting of the page « Règles de la partie ». modes: the ones that use it; live: applied at once, so also offered during a game
+const row = (modes, label, control, live = false) => `<div class="nv-row" data-for="${modes}"${live ? ' data-live' : ''}><label>${label}</label>${control}</div>`;
+// a choice made with pictures: the strip under the mouse (or the focus) opens and shows its text
+const strip = (attrs, img, name, tag, text) => `<button ${attrs}><img alt="" loading="lazy" src="${img}"><span class="tx"><b>${name}</b><small>${tag}</small>${text ? `<span class="more"><span>${text}</span></span>` : ''}</span></button>`;
+const link = (page, label, cls) => `<button data-act="goto" data-page="${page}" class="${cls}"><small>${label}</small><b></b></button>`;
+const back = '<button class="nv-bk" data-act="back">Retour</button>';
 const set = (label, control, hint = '') => `<label>${label}${hint ? `<small>${hint}</small>` : ''}</label>${control}`;
 
 const PAD_KEYS = [
@@ -54,16 +68,14 @@ const PAD_KEYS = [
 export function menuMarkup() {
   return `
 <div class="nv-menu" data-page="home">
-  <div class="nv-menu-bg"><img class="a" alt=""><img class="b" alt=""><i></i></div>
+  <div class="nv-menu-bg"></div>
   <header class="nv-mtop">
     <div class="nv-logo">${ICONS.emblem}<span>OPÉRATION <b>NOVA</b></span></div>
     <kbd class="nv-pk">LB</kbd>
     <nav class="nv-nav">
       <button data-page="home" class="on"><span>Jouer</span></button>
       <button data-page="arms">Classes</button>
-      <button data-page="camos">Camouflages</button>
       <button data-page="career">Carrière</button>
-      <button data-page="keys">Commandes</button>
       <button data-page="opts">Réglages</button>
     </nav>
     <kbd class="nv-pk">RB</kbd>
@@ -73,35 +85,64 @@ export function menuMarkup() {
 
   <main class="nv-mbody">
     <section class="nv-page nv-home" data-page="home">
-      <div class="nv-left">
-        <div class="nv-modes" data-set="mode">${MODES.map(m => `<button data-v="${m.id}"><b>${m.name}</b><small>${m.tag}</small></button>`).join('')}</div>
-        <div class="nv-pause">
-          <h1>Pause</h1>
-          <div class="nv-pinfo"></div>
-          <div class="nv-acts">
-            <button class="go" data-act="resume">Reprendre</button>
-            <button data-act="goto" data-page="arms">Changer de classe</button>
-            <button data-act="goto" data-page="keys">Commandes</button>
-            <button data-act="goto" data-page="opts">Réglages</button>
-            <button data-act="restart">Recommencer la partie</button>
-            <button data-act="modes">Changer de mode</button>
-          </div>
-        </div>
-        <div class="nv-end">
-          <div class="nv-result"><h1 class="r"></h1><div class="fs nv-num"><span class="u">0</span><span class="sep">—</span><span class="t">0</span></div><div class="note"></div></div>
-          <div class="nv-statgrid"></div>
-          <div class="nv-xpwon" hidden></div>
-          <div class="nv-acts">
-            <button class="go" data-act="replay">Rejouer</button>
-            <button data-act="scores" data-sfx>Tableau des scores</button>
-            <button data-act="modes">Changer de mode</button>
-          </div>
+      <div class="nv-lobby">
+        <h1 class="nv-lm"></h1>
+        <p class="nv-lp"></p>
+        <button class="nv-play" data-act="play">Jouer</button>
+        <button class="nv-back" data-act="resume">Reprendre la partie en cours</button>
+        <div class="nv-links">
+          ${link('fam', 'Mode de jeu', 'lk-mode')}
+          ${link('map', 'Carte', 'lk-map')}
+          ${link('rules', 'Règles de la partie', 'lk-rules')}
+          ${link('arms', 'Votre classe', 'lk-arms')}
+          <button class="nv-watch" data-act="watch"><small>Regarder les bots jouer</small></button>
         </div>
       </div>
-      <aside class="nv-panel">
-        <div class="nv-ph"><h2></h2><p></p></div>
-        <div class="nv-rows">
-          ${row('sd tdm dom ffa gun inf', 'Carte', seg('map', MAPS.map(m => [m.id, m.name])) + '<div class="nv-mapnote"></div>')}
+      <div class="nv-pause">
+        <h1>Pause</h1>
+        <div class="nv-pinfo"></div>
+        <div class="nv-acts">
+          <button class="go" data-act="resume">Reprendre</button>
+          <button data-act="goto" data-page="arms">Changer de classe</button>
+          <button data-act="goto" data-page="rules">Difficulté et météo</button>
+          <button data-act="goto" data-page="opts" data-to="keys">Commandes</button>
+          <button data-act="goto" data-page="opts" data-to="gfx">Réglages</button>
+          <button data-act="restart">Recommencer la partie</button>
+          <button data-act="modes">Quitter vers l'accueil</button>
+        </div>
+      </div>
+      <div class="nv-end">
+        <div class="nv-result"><h1 class="r"></h1><div class="fs nv-num"><span class="u">0</span><span class="sep">—</span><span class="t">0</span></div><div class="note"></div></div>
+        <div class="nv-statgrid"></div>
+        <div class="nv-xpwon" hidden></div>
+        <div class="nv-acts">
+          <button class="go" data-act="replay">Rejouer</button>
+          <button data-act="scores" data-sfx>Tableau des scores</button>
+          <button data-act="modes">Retour à l'accueil</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="nv-page nv-pick" data-page="fam">
+      <div class="nv-hd">${back}<h2>Mode de jeu</h2></div>
+      <div class="nv-strips nv-fams">${FAMILIES.map(f => strip(`data-fam="${f.id}"`, ASSET(`modes/${f.pic}.jpg`), f.name, f.tag, f.modes.map(modeName).join(', '))).join('')}</div>
+    </section>
+
+    <section class="nv-page nv-pick" data-page="mode">
+      <div class="nv-hd">${back}<h2></h2></div>
+      <div class="nv-modes" data-set="mode">${FAMILIES.map(f => `<div class="nv-strips" data-fam="${f.id}">${f.modes.map(id => MODES.find(m => m.id === id)).map(m => strip(`data-v="${m.id}"`, ASSET(`modes/${m.id}.jpg`), m.name, m.tag, ' ')).join('')}</div>`).join('')}</div>
+    </section>
+
+    <section class="nv-page nv-pick" data-page="map">
+      <div class="nv-hd">${back}<h2>Carte</h2><p></p></div>
+      <div class="nv-strips" data-set="map">${MAPS.map(m => strip(`data-v="${m.id}"`, ASSET(`maps/${m.id}.jpg`), m.name, MAP_TEXT[m.id]?.[0] || '', MAP_TEXT[m.id]?.[1] || '')).join('')}</div>
+    </section>
+
+    <section class="nv-page nv-rules" data-page="rules">
+      <div class="nv-hd">${back}<h2>Règles de la partie</h2><p></p></div>
+      <div class="nv-tabs"><button data-rules="game">Partie</button><button data-rules="mood">Ambiance</button><button data-rules="adv">Avancé</button></div>
+      <div class="nv-rows">
+        <div data-group="game">
           ${row(TEAMS, 'Taille des équipes', seg('preset', [5, 6, 8, 10, 12, 16, 20, 40].map(n => [n, `${n} c ${n}`])) + '<div class="nv-perfwarn"></div>')}
           ${row('tdm', 'Score à atteindre', seg('tscore', [[3000, '3 000'], [5000, '5 000'], [7500, '7 500'], [10000, '10 000']]))}
           ${row('dom', 'Score à atteindre', seg('dscore', [[250, '250'], [500, '500'], [750, '750'], [1000, '1 000']]))}
@@ -112,60 +153,53 @@ export function menuMarkup() {
           ${row('inf', 'Tenir pendant', range('infMin', 1, 20, 1))}
           ${row('ffa', 'Score à atteindre', seg('fscore', [[1000, '1 000'], [2000, '2 000'], [3000, '3 000'], [5000, '5 000']]))}
           ${row('zombie', 'La difficulté monte par', seg('zprog', [['count', 'Nombre'], ['speed', 'Vitesse'], ['both', 'Les deux']]))}
-          ${row(TEAMS + ' ffa gun inf', 'Niveau des ennemis', seg('skill', [['easy', 'Recrue'], ['normal', 'Normal'], ['veteran', 'Vétéran']]), { live: true })}
-          ${row(TEAMS + ' zombie', '<span class="al">Bots alliés</span>', range('allies', 0, 39, 1), { adv: TEAMS })}
-          ${row(TEAMS + ' ffa gun inf zombie', 'Moment', seg('night', [['day', 'Jour'], ['night', 'Nuit']]), { live: true })}
-          ${row(TEAMS + ' ffa gun inf zombie', 'Météo', seg('weather', [['clear', 'Dégagé'], ['rain', 'Pluie'], ['storm', 'Orage'], ['fog', 'Brouillard'], ['random', 'Au hasard']], 'tight'), { live: true })}
-          <button class="nv-more" data-act="more" data-sfx aria-expanded="false">Plus d'options</button>
-          ${row(TEAMS, 'Bots adverses', range('enemies', 1, 40, 1), { adv: TEAMS })}
-          ${row(TEAMS, 'Camp de départ', seg('side', [['ATK', 'Attaque'], ['DEF', 'Défense'], ['RND', 'Au hasard']]), { adv: TEAMS })}
-          ${row('sd', 'Durée d\'une manche', range('rtime', 45, 300, 15), { adv: 'sd' })}
-          ${row('sd', 'Minuterie de la bombe', range('btime', 20, 90, 5), { adv: 'sd' })}
-          ${row('ctf', 'Durée d\'une manche', range('cmin', 3, 20, 1), { adv: 'ctf' })}
-          ${row('ctf', 'Attente en plus à chaque mort', range('cstep', 0, 12, 1), { adv: 'ctf' })}
-          ${row('ctf', 'Vies par manche', range('clives', 0, 15, 1), { adv: 'ctf' })}
+          ${row(TEAMS + ' ffa gun inf', 'Niveau des ennemis', seg('skill', [['easy', 'Recrue'], ['normal', 'Normal'], ['veteran', 'Vétéran']]), true)}
+          ${row(TEAMS + ' zombie', '<span class="al">Bots alliés</span>', range('allies', 0, 39, 1))}
         </div>
-        ${classPick}
-        <p class="nv-shopnote"></p>
-        <div class="nv-go">
-          <button class="nv-play" data-act="play">Jouer</button>
-          <button class="nv-watch" data-act="watch">Regarder les bots jouer</button>
-          <button class="nv-back" data-act="resume">Reprendre la partie en cours</button>
+        <div data-group="mood">
+          ${row(TEAMS + ' ffa gun inf zombie', 'Moment', seg('night', [['day', 'Jour'], ['night', 'Nuit']]), true)}
+          ${row(TEAMS + ' ffa gun inf zombie', 'Météo', seg('weather', [['clear', 'Dégagé'], ['rain', 'Pluie'], ['storm', 'Orage'], ['fog', 'Brouillard'], ['random', 'Au hasard']]), true)}
         </div>
-      </aside>
+        <div data-group="adv">
+          ${row(TEAMS, 'Bots adverses', range('enemies', 1, 40, 1))}
+          ${row(TEAMS, 'Camp de départ', seg('side', [['ATK', 'Attaque'], ['DEF', 'Défense'], ['RND', 'Au hasard']]))}
+          ${row('sd', 'Durée d\'une manche', range('rtime', 45, 300, 15))}
+          ${row('sd', 'Minuterie de la bombe', range('btime', 20, 90, 5))}
+          ${row('ctf', 'Durée d\'une manche', range('cmin', 3, 20, 1))}
+          ${row('ctf', 'Attente en plus à chaque mort', range('cstep', 0, 12, 1))}
+          ${row('ctf', 'Vies par manche', range('clives', 0, 15, 1))}
+        </div>
+      </div>
     </section>
 
-    ${classesPage}
-
-    ${camosPage}
+    ${classesPages}
 
     ${careerPage}
 
-    <section class="nv-page nv-keysp" data-page="keys">
-      <div class="nv-mouse">
-        <h2>Souris et visée</h2>
-        <div class="nv-set">
-          ${set('Sensibilité de la souris', range('sens', 0.4, 6, 0.1))}
-          ${set('Sensibilité en visée', range('adsSens', 40, 200, 5), 'S\'ajoute au ralentissement normal du zoom')}
-          ${set('Viser (clic droit)', seg('aimT', [[0, 'Maintenir'], [1, 'Basculer']]))}
-          ${set('S\'accroupir', seg('crouchT', [[0, 'Maintenir'], [1, 'Basculer']]))}
-          ${set('Inverser l\'axe vertical', seg('invY', [[0, 'Non'], [1, 'Oui']]), 'Souris et manette')}
-        </div>
-      </div>
-      <div class="nv-keysr">
-        <div class="hd"><h2>Touches</h2><p>Cliquez sur une touche pour la changer.</p><button class="nv-bind-reset" data-sfx>Touches par défaut</button></div>
-        <div class="nv-binds"></div>
-      </div>
-    </section>
-
     <section class="nv-page nv-opts" data-page="opts">
-      <div class="nv-tabs"><button data-tab="gfx" class="on">Image</button><button data-tab="xh">Réticule</button><button data-tab="pad">Manette</button><button data-tab="snd">Son</button><button data-act="goto" data-page="keys">Commandes</button></div>
+      <div class="nv-tabs"><button data-tab="gfx" class="on">Image</button><button data-tab="keys">Commandes</button><button data-tab="xh">Réticule</button><button data-tab="pad">Manette</button><button data-tab="snd">Son</button></div>
       <div class="nv-panes">
         <div class="nv-set" data-pane="gfx">
           ${set('Qualité graphique', seg('quality', [['low', 'Basse'], ['medium', 'Moyenne'], ['high', 'Haute']]), 'Basse : ombres fixes, sans halo lumineux. Moyenne : sans occlusion ambiante. Haute : tout')}
           ${set('Résolution de rendu', range('rscale', 50, 100, 5), 'En dessous de 100 %, l\'image est agrandie : plus fluide sur un PC portable')}
           ${set('Champ de vision', range('fov', 60, 100, 1))}
           ${set('Compteur d\'images par seconde', seg('fps', [[0, 'Masqué'], [1, 'Affiché']]), 'Aussi avec F3 en jeu')}
+        </div>
+        <div class="nv-keysp" data-pane="keys">
+          <div class="nv-mouse">
+            <h2>Souris et visée</h2>
+            <div class="nv-set">
+              ${set('Sensibilité de la souris', range('sens', 0.4, 6, 0.1))}
+              ${set('Sensibilité en visée', range('adsSens', 40, 200, 5), 'S\'ajoute au ralentissement normal du zoom')}
+              ${set('Viser (clic droit)', seg('aimT', [[0, 'Maintenir'], [1, 'Basculer']]))}
+              ${set('S\'accroupir', seg('crouchT', [[0, 'Maintenir'], [1, 'Basculer']]))}
+              ${set('Inverser l\'axe vertical', seg('invY', [[0, 'Non'], [1, 'Oui']]), 'Souris et manette')}
+            </div>
+          </div>
+          <div class="nv-keysr">
+            <div class="hd"><h2>Touches</h2><p>Cliquez sur une touche pour la changer.</p><button class="nv-bind-reset" data-sfx>Touches par défaut</button></div>
+            <div class="nv-binds"></div>
+          </div>
         </div>
         <div class="nv-set" data-pane="xh">
           ${set('Aperçu', '<div class="nv-xhp"><div class="nv-xh"><i class="v"></i><i class="v"></i><i class="h"></i><i class="h"></i><i class="dot"></i></div></div>')}
@@ -198,100 +232,119 @@ export function menuMarkup() {
 </div>`;
 }
 
-// h: { act(name) } actions handled by the HUD (play, resume, replay, restart, modes, scores), { reflectPad(), career() } refreshed when their page opens
+// h: { act(name) } actions handled by the HUD (play, resume, replay, restart, modes, scores), { reflectPad(), career() } refreshed
+// when their page opens, { moved() } after every change of page (the focus of the gamepad follows)
 export function createMenu(ctx, root, h) {
   const el = root.querySelector('.nv-menu'), $ = s => el.querySelector(s), $$ = s => [...el.querySelectorAll(s)];
-  const nav = $$('.nv-nav button'), pages = $$('.nv-page'), rows = $$('.nv-row'), more = $('.nv-more');
-  const [imgA, imgB] = $$('.nv-menu-bg img');
-  let camos = null, page = 'home', state = null, settings = {}, mode = 'sd', open = false, front = null, shownMode = '';
+  const nav = $$('.nv-nav button'), pages = $$('.nv-page'), rows = $$('.nv-row');
+  const ROOT = { fam: 'home', mode: 'home', map: 'home', rules: 'home', gun: 'arms', slot: 'arms' }; // tab of the top bar a page belongs to
+  let page = 'home', trail = [], state = null, settings = {}, mode = 'sd', fam = 'team', group = 'game';
+  const backdrop = createBackdrop($('.nv-menu-bg'), ASSET);
+  const paused = () => state === 'pause';
 
-  // ---------------------------------------------------------------- pages
-  function goto(p) {
-    if (p === 'arms' && !ctx.weapon?.loadout?.items) p = 'home';
-    page = p; el.dataset.page = p;
-    for (const b of nav) { const on = b.dataset.page === p; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); }
-    for (const s of pages) s.classList.toggle('on', s.dataset.page === p);
-    el.classList.toggle('root', p === 'home' && state !== 'pause');
-    if (p === 'opts') h.reflectPad(); else if (p === 'career') h.career(); else if (p === 'camos') camos?.open();
+  // ---------------------------------------------------------------- pages. trail: the pages « back » goes through
+  function show(p, dir) {
+    page = p; el.dataset.page = p; el.dataset.dir = dir;
+    const top = ROOT[p] || p;
+    for (const b of nav) { const on = b.dataset.page === top; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); }
+    for (const s of pages) { const on = s.dataset.page === p; s.classList.toggle('on', on); if (on) s.scrollTop = 0; }
+    el.classList.toggle('root', p === 'home' && !paused());
+    if (p === 'opts') h.reflectPad(); else if (p === 'career') h.career(); else if (p === 'rules') layoutRows(); else if (classes?.pages.includes(p)) classes.open(p);
+    h.moved?.();
   }
-  const cycle = d => { const list = nav.filter(b => !b.hidden), i = list.findIndex(b => b.dataset.page === page); goto(list[(i + d + list.length) % list.length].dataset.page); };
+  function goto(p, to) {
+    if (ROOT[p] === 'arms' || p === 'arms') { if (!classes) p = 'home'; }
+    if (p === 'mode') { fam = to || fam; for (const s of $$('.nv-modes .nv-strips')) s.hidden = s.dataset.fam !== fam; $('[data-page="mode"] h2').textContent = FAMILIES.find(f => f.id === fam).name; }
+    if (p === 'opts' && to) $(`.nv-tabs [data-tab="${to}"]`)?.click();
+    if (p === page) return;
+    const sub = ROOT[p] && p !== 'home'; // a page of the top bar starts a new trail
+    trail = sub ? [...trail, page] : p === 'home' ? [] : ['home'];
+    show(p, 'fwd');
+  }
+  const home = () => { trail = []; show('home', 'back'); };
+  function back() { if (page === 'home') return false; show(trail.pop() || 'home', 'back'); if (page === 'home') trail = []; return true; }
+  const cycle = d => { const list = nav.filter(b => !b.hidden), top = ROOT[page] || page, i = list.findIndex(b => b.dataset.page === top); goto(list[(i + d + list.length) % list.length].dataset.page); };
+
   let armed = null, armedT = 0; // « Recommencer » asks for a second click: it throws the current game away
   const disarm = () => { if (armed) { armed.textContent = armed.dataset.l; armed.classList.remove('sure'); armed = null; } };
+  // the settings listen on their own boxes (hud/index.js), so they are already saved when a click gets here
   el.addEventListener('click', e => {
     const b = e.target.closest('button'); if (b !== armed) disarm(); if (!b) return;
-    if (b.parentElement?.classList.contains('nv-nav') || b.dataset.act === 'goto') { goto(b.dataset.page); return; }
+    if (b.parentElement?.classList.contains('nv-nav') || b.dataset.act === 'goto') { goto(b.dataset.page, b.dataset.to); return; }
+    if (b.closest('.nv-fams')) { goto('mode', b.dataset.fam); return; }
+    if (b.closest('.nv-modes')) { if (mapsOf(mode).length > 1) goto('map'); else home(); return; }
+    if (b.parentElement?.dataset.set === 'map') { home(); return; }
+    if (b.dataset.rules) { group = b.dataset.rules; layoutRows(); return; }
     const a = b.dataset.act; if (!a) return;
-    if (a === 'more') { open = !open; layoutRows(); if (open) more.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
+    if (a === 'back') { back(); return; }
     if (a === 'restart' && armed !== b) { armed = b; b.dataset.l = b.textContent; b.textContent = 'Confirmer : recommencer à zéro ?'; b.classList.add('sure'); clearTimeout(armedT); armedT = setTimeout(disarm, 4000); return; }
     disarm(); h.act(a);
   });
-  addEventListener('keydown', e => { if (e.code === 'Escape' && state && page !== 'home' && !root.querySelector('.nv-sb-end.on')) goto('home'); });
+  addEventListener('keydown', e => { if (e.code === 'Escape' && state && !e.defaultPrevented && !root.querySelector('.nv-sb-end.on, .nv-gate.on')) back(); });
 
-  // ---------------------------------------------------------------- picture of the mode (cross-fade), home menu only
-  function picture() {
-    if (state !== 'main' || shownMode === mode) return;
-    shownMode = mode;
-    const next = front === imgA ? imgB : imgA, want = mode;
-    next.src = ASSET(`modes/${mode}.jpg`);
-    next.decode().then(() => { if (want !== shownMode) return; next.classList.add('on'); front?.classList.remove('on'); front = next; }, () => { /* the live view of the map stays visible */ });
-  }
-  function preloadPictures() { for (const m of MODES) new Image().src = ASSET(`modes/${m.id}.jpg`); }
-
-  // ---------------------------------------------------------------- settings of the selected mode
+  // ---------------------------------------------------------------- what will be played
+  const mapsOf = m => MAPS.filter(x => !x.modes || x.modes.includes(m));
+  const label = (set, v) => $(`[data-set="${set}"] [data-v="${v}"]`)?.textContent || '';
   function layoutRows() {
-    const paused = state === 'pause', uses = (r, k) => r.dataset[k].split(' ').includes(mode);
-    let adv = 0;
-    for (const r of rows) {
-      const isAdv = uses(r, 'adv'); if (isAdv && uses(r, 'for')) adv++;
-      r.hidden = !uses(r, 'for') || (paused ? r.dataset.live == null : isAdv && !open);
-      r.style.order = isAdv ? 2 : 0;
-    }
-    more.hidden = paused || !adv; more.textContent = open ? 'Moins d\'options' : 'Plus d\'options'; more.setAttribute('aria-expanded', String(open)); more.classList.toggle('open', open);
+    const live = paused(), uses = r => r.dataset.for.split(' ').includes(mode) && (!live || r.dataset.live != null), count = {};
+    for (const r of rows) { r.hidden = !uses(r); if (!r.hidden) { const g = r.parentElement.dataset.group; count[g] = (count[g] || 0) + 1; } }
+    if (!count[group]) group = 'game';
+    for (const b of $$('[data-rules]')) { b.hidden = !count[b.dataset.rules]; const on = b.dataset.rules === group; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
+    for (const g of $$('[data-group]')) g.hidden = !live && g.dataset.group !== group;
+    $('.nv-rules').classList.toggle('live', live);
+    $('.nv-rules h2').textContent = live ? 'Difficulté et météo' : 'Règles de la partie'; $('.nv-rules .nv-hd p').textContent = live ? 'Appliqué tout de suite.' : modeName(mode);
+  }
+  function summary(s) { // « 10 contre 10, Normal », then the mood only when it is not the plain one
+    const T = mapFor(s.mode, s.map).teams, sz = (T && s[T.key]) || s, out = [];
+    if (s.mode === 'zombie') out.push(`${s.zallies} allié${s.zallies > 1 ? 's' : ''}`);
+    else if (s.mode === 'ffa' || s.mode === 'gun') out.push(`${sz.fbots} adversaire${sz.fbots > 1 ? 's' : ''}`);
+    else if (s.mode === 'inf') out.push(`${s.infN} survivant${s.infN > 1 ? 's' : ''}`);
+    else out.push(`${sz.allies + 1} contre ${sz.enemies}`);
+    if (s.mode !== 'zombie') out.push(label('skill', s.skill).toLowerCase());
+    if (s.night === 'night') out.push('nuit'); if (s.weather !== 'clear') out.push(s.weather === 'random' ? 'météo au hasard' : label('weather', s.weather).toLowerCase());
+    return out.join(', ');
   }
   function refresh(s = settings) {
-    settings = s; mode = state === 'pause' ? ctx.game?.mode ?? s.mode : s.mode;
-    const M = MODES.find(m => m.id === mode) || MODES[0];
-    for (const b of $('.nv-modes').children) { const on = b.dataset.v === s.mode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
-    $('.nv-ph h2').textContent = state === 'pause' ? 'Pendant la partie' : M.name;
-    $('.nv-ph p').textContent = state === 'pause' ? 'Ces réglages changent tout de suite.' : M.text(s);
+    settings = s; mode = paused() ? ctx.game?.mode ?? s.mode : s.mode;
+    const M = MODES.find(m => m.id === s.mode) || MODES[0], maps = mapsOf(M.id), m = mapFor(M.id, s.map), other = m !== MAP; // the map chosen may not be the one loaded: JOUER then loads it first (hud/index.js)
+    for (const b of $$('.nv-modes button')) { const on = b.dataset.v === M.id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.querySelector('.more span').textContent = MODES.find(x => x.id === b.dataset.v).text(s); }
+    for (const b of $('.nv-fams').children) b.classList.toggle('on', FAMILIES.find(f => f.id === b.dataset.fam).modes.includes(M.id));
+    for (const b of $('[data-set="map"]').children) b.hidden = !maps.some(x => x.id === b.dataset.v);
+    $('[data-page="map"] .nv-hd p').textContent = M.name;
+    $('.nv-lm').textContent = M.name; $('.nv-lp').textContent = M.tag;
+    $('.lk-mode b').textContent = M.name; $('.lk-map b').textContent = m.name; $('.lk-map').disabled = maps.length < 2; $('.lk-rules b').textContent = summary(s);
+    $('.nv-play').textContent = other ? 'Charger la carte' : 'Jouer'; $('.nv-watch').hidden = other;
     $('.nv-row .al').textContent = mode === 'zombie' ? 'Alliés avec vous' : 'Bots alliés';
-    el.classList.toggle('night', s.night === 'night');
-    { // the map chosen here may not be the one loaded: JOUER then loads it first (hud/index.js)
-      const m = mapFor(mode, s.map), other = m !== MAP && state !== 'pause';
-      $('.nv-play').textContent = other ? 'Charger la carte' : 'Jouer'; $('.nv-watch').hidden = other;
-      $('.nv-mapnote').textContent = { ruines: 'Petite carte nerveuse : des rues barricadées autour d’une tour d’horloge.', ville: 'Carte moyenne : un centre-ville au coucher du soleil, trois passerelles et une voie rapide où l’on passe dessous.' }[m.id] || '';
-    }
-    layoutRows(); picture(); weapon();
+    backdrop.set(maps.length > 1 ? `maps/${m.id}` : `modes/${M.id}`, s); // a mode with its own map has its own picture
+    layoutRows(); weapon();
   }
 
   // ---------------------------------------------------------------- classes (hud/classes.js)
-  const classes = ctx.weapon?.loadout?.items ? createClassesUi(ctx, el) : null;
+  const classes = ctx.weapon?.loadout?.items ? createClassesUi(ctx, el, { goto, back }) : null;
   nav.find(b => b.dataset.page === 'arms').hidden = !classes;
   function weapon() {
-    const gun = mode === 'gun', inf = mode === 'inf', own = !gun && !inf;
-    $('.nv-cpick').hidden = !classes || !own || state === 'pause'; $('.nv-shopnote').hidden = own || state === 'pause';
-    $('.nv-shopnote').textContent = inf ? 'L\'arme des survivants est tirée au hasard à chaque partie, la même pour tous.' : 'Les armes sont imposées, dans le même ordre pour tout le monde. Munitions illimitées.';
+    const own = mode !== 'gun' && mode !== 'inf', b = $('.lk-arms');
+    b.disabled = !classes || !own; b.querySelector('b').textContent = !own ? (mode === 'inf' ? 'Arme tirée au hasard' : 'Armes imposées') : classes ? classes.name() : '';
     $('.nv-acts [data-page="arms"]').hidden = !classes || !own || !!ctx.spectator?.on;
   }
+  ctx.events.on('loadout:change', weapon);
   const pad = () => el.classList.toggle('pad', !!ctx.gamepad?.connected);
   ctx.events.on('gamepad:connected', pad); ctx.events.on('gamepad:disconnected', pad); pad();
-  camos = createCamosUi(ctx, el);
-  goto('home');
-  if (typeof requestIdleCallback === 'function') requestIdleCallback(preloadPictures, { timeout: 8000 }); else setTimeout(preloadPictures, 4000);
+  home();
 
   return {
-    goto, cycle, refresh,
+    goto, back, cycle, refresh,
     get page() { return page; },
     // the home menu hides the whole map behind a picture: main.js then stops drawing it at full speed
-    get covers() { return state === 'main' && !!front; },
+    get covers() { return state === 'main' && backdrop.ready; },
     // state: 'main' | 'pause' | 'end' | null (closed)
     show(s) {
       disarm();
       document.body.classList.toggle('nv-menuopen', !!s);
-      state = s; el.classList.remove('main', 'pause', 'end'); el.classList.toggle('on', !!s); if (!s) return;
+      state = s; el.classList.remove('main', 'pause', 'end'); el.classList.toggle('on', !!s); backdrop.run(s === 'main'); if (!s) return;
       el.classList.add(s); el.classList.toggle('running', s === 'main' && !!ctx.game?.started && ctx.game.phase !== 'over');
       nav[0].firstElementChild.textContent = s === 'pause' ? 'Partie' : s === 'end' ? 'Résultat' : 'Jouer';
-      goto('home'); refresh();
+      home(); refresh();
     },
   };
 }

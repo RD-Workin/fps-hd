@@ -14,11 +14,12 @@ par `.github/workflows/pages.yml` ; activer une fois Settings > Pages > Source =
 
 Contrôles : ZQSD (AZERTY) se déplacer · souris viser · clic gauche tirer · clic droit viser · R recharger · E poser/désamorcer · passer sur un cadavre = munitions ·
 Maj sprinter (endurance limitée) · W marcher sans bruit · Espace sauter · C s'accroupir · V équipement létal · G ou T équipement tactique (Course aux armes : V grenade, G fumigène, T flash) · A drone, J RC-XD, Y caisse, B veste, U frappe, K foudroiement, O meute, L hélicoptère, I nuke (séries de kills) · 1 arme principale, 2 pistolet (ou molette) · Tab scores · mort : maintenir X = avance rapide · H lâcher la bombe · E ramasser l'arme visée (adversaire mort, tous les modes sauf Zombies et Course aux armes) · mort : clic/Espace allié suivant, V ou clic droit vue FPS de l'allié · M couper le son · F3 compteur de perfs · Échap pause.
-Toutes les touches du clavier se changent sur la page Commandes du menu.
+Toutes les touches du clavier se changent dans Réglages, onglet Commandes.
 
 Manette (Xbox, PlayStation, la plupart des manettes USB / Bluetooth) : stick gauche se déplacer (incliner peu = marcher) · stick droit viser · RT tirer ·
 LT viser · A sauter · B s'accroupir · X recharger · Y poser/désamorcer · LB / RB équipement tactique · R3 équipement létal · L3 en courant sprint · croix ←/→ arme, ↑ carte, ↓ récompense de série prête, sinon (ou appui long) lampe · Vue scores · Menu pause.
-Menus : six pages (Jouer, Classes, Camouflages, Carrière, Commandes pour changer les touches, Réglages), à la souris, aux flèches + Entrée ou à la manette (A choisir, B retour). Voir [docs/decisions/menu.md](docs/decisions/menu.md). Aide à la visée et vibrations réglables.
+Menus : quatre pages (Jouer, Classes, Carrière, Réglages) et leurs sous-menus, à la souris, aux flèches + Entrée ou à la manette (A choisir, B retour). Voir [docs/decisions/menu.md](docs/decisions/menu.md). Aide à la visée et vibrations réglables.
+Camouflages : 15 par arme, à gagner avec des défis propres à chacune (éliminations, tirs à la tête, séries sans mourir, éliminations enchaînées), puis l'or, le diamant et Nova. Ils se choisissent dans Classes, sur la page de l'arme. Voir [docs/decisions/camos.md](docs/decisions/camos.md).
 
 Mode spectateur : le bouton « Regarder les bots jouer », sous JOUER, lance la partie choisie sans vous, dans tous les modes et sur toutes les cartes. K : vue cinématique, qui choisit seule les plans sur les actions importantes · clic gauche / droit : bot suivant / précédent · V : de ses yeux ou de l'extérieur ·
 F : caméra libre (ZQSD, Espace / C, Maj, molette) · L : liste des bots · P : figer · X : accélérer · G : masquer l'analyse. Voir [docs/decisions/spectator.md](docs/decisions/spectator.md).
@@ -30,7 +31,7 @@ et manette, axe vertical inversé, volume, musique et voix. Météo au choix dan
 Carrière : un pseudo au premier lancement, puis un niveau (50), un grade et les statistiques de combat de ce profil, page Carrière du menu. Trois défis par jour, 32 médailles à quatre paliers et un insigne qui s'embellit à chaque grade. Votre niveau débloque les armes des classes, et le niveau de chaque arme ses accessoires. Voir [docs/decisions/career.md](docs/decisions/career.md) et [docs/decisions/unlocks.md](docs/decisions/unlocks.md).
 Jusqu'à 8 profils par navigateur, choisis au lancement, chacun avec ses niveaux et ses déblocages. Voir [docs/decisions/career.md](docs/decisions/career.md).
 
-Camouflages : 15 par arme et par couteau, à gagner avec des défis propres à chacune (éliminations, tirs à la tête, séries sans mourir, éliminations enchaînées), puis l'or, le diamant et Nova. Ils se choisissent page Camouflages du menu. Les bots en portent aussi, plus rares quand ils sont plus forts. Voir [docs/decisions/camos.md](docs/decisions/camos.md).
+Camouflages : 15 par arme et par couteau, à gagner avec des défis propres à chacune (éliminations, tirs à la tête, séries sans mourir, éliminations enchaînées), puis l'or, le diamant et Nova. Ils se choisissent dans Classes, sur la page de l'arme ou du couteau. Les bots en portent aussi, plus rares quand ils sont plus forts. Voir [docs/decisions/camos.md](docs/decisions/camos.md).
 
 Armes : 23, de cinq familles (fusils d'assaut, mitraillettes, lourdes, précision, pistolets). Elles s'ouvrent avec le niveau du joueur, jusqu'à la Vipère au niveau 50.
 

@@ -26,13 +26,14 @@ const out = process.argv[2]; if (out) require('fs').mkdirSync(out, { recursive: 
   s = await ev(() => __ctx.weapon.loadout.classes.map(c => [c.primary, c.secondary, Object.values(c.attach).filter(Boolean).join()])); // player level 3, NV-4 level 3 (23 kills)
   ok('stand-ins and open attachments only', JSON.stringify(s) === JSON.stringify([['rifle', 'p9', 'reddot,grip'], ['rifle', 'p9', ''], ['rifle', 'p9', ''], ['rifle', 'p9', ''], ['brisant', 'p9', '']]), s);
   const saved = () => ev(() => JSON.parse(localStorage.getItem('nova.classes')).list);
-  await p.click('.nv-nav [data-page=arms]'); await p.click('[data-w=kr7]'); await shot('classes_verrou');
+  await p.click('.nv-nav [data-page=arms]'); await p.click('.nv-cmain'); await p.click('.nv-swap'); await p.click('.nv-cards [data-w=kr7]'); await shot('classes_verrou');
   ok('locked weapon: described, not taken', /niveau 25/.test(await p.innerText('.nv-wview')) && (await saved())[0].primary === 'rifle', await p.innerText('.nv-wview'));
-  ok('locks on the list', (await p.locator('.nv-wlist .lock').count()) === await ev(() => __ctx.weapon.loadout.items.filter(d => __ctx.weapon.loadout.lockOf(d.id)).length), await p.locator('.nv-wlist .lock').count());
-  await p.click('[data-w=frelon]'); ok('open weapon taken', (await saved())[0].primary === 'frelon'); await p.click('[data-w=rifle]');
-  await p.click('[data-slot=attach]'); await p.click('.nv-wlist [data-w=bigmag]'); await shot('accessoires_verrou'); ok('locked attachment: described, not taken', /niveau 1\d|niveau \d.*encore \d+ élimination/.test(await p.innerText('.nv-wview')), await p.innerText('.nv-wview'));
-  await p.click('.nv-wlist [data-part=optic][data-w=""]'); s = await saved(); ok('open attachment removed, the locked ones still wait', !s[0].attach.optic && s[0].attach.grip === 'grip' && s[0].attach.muzzle === 'silencer' && s[0].attach.mag === 'bigmag' && s[0].secondary === 'm50', s[0]);
-  await p.click('.nv-ctabs [data-i="2"]'); await p.click('[data-slot=primary]'); ok('class says what it waits for', /SR-8 au niveau 30/.test(await p.innerText('.nv-cslots')), await p.innerText('.nv-cslots'));
+  ok('locks on the list', (await p.locator('.nv-slot .nv-cards .locked').count()) === await ev(() => __ctx.weapon.loadout.items.filter(d => d.cat === 'rifle' && __ctx.weapon.loadout.lockOf(d.id)).length), await p.locator('.nv-slot .nv-cards .locked').count());
+  await p.click('.nv-cats [data-cat=smg]'); await p.click('.nv-cards [data-w=frelon]'); ok('open weapon taken', (await saved())[0].primary === 'frelon'); await p.click('.nv-swap'); await p.click('.nv-cats [data-cat=rifle]'); await p.click('.nv-cards [data-w=rifle]');
+  ok('level of the weapon on its page', /NV-4/.test(await p.innerText('.nv-gunp .nv-hd')) && /3 \/ 12/.test(await p.innerText('.nv-gside')), await p.innerText('.nv-gside'));
+  await p.click('[data-place=mag]'); await p.click('[data-part=bigmag]'); await shot('accessoires_verrou'); s = await p.innerText('.nv-gtabs .box > p'); ok('locked attachment: described, not taken', /niveau \d+ de cette arme : encore \d+ élimination/.test(s), s);
+  await p.click('[data-place=optic]'); await p.click('.nv-cards.small [data-part=""]'); s = await saved(); ok('open attachment removed, the locked ones still wait', !s[0].attach.optic && s[0].attach.grip === 'grip' && s[0].attach.muzzle === 'silencer' && s[0].attach.mag === 'bigmag' && s[0].secondary === 'm50', s[0]);
+  await p.keyboard.press('Escape'); await p.click('.nv-ctabs [data-i="2"]'); ok('class says what it waits for', /SR-8 au niveau 30/.test(await p.innerText('.nv-cmain')), await p.innerText('.nv-cmain'));
   // unlock in the middle of a match: one kill takes the player to level 4 (SR-3) and the NV-4 to its level 4 (reflex or silencer)
   s = await ev(() => { const c = __ctx; window.requestAnimationFrame = () => 0; Object.defineProperty(c.input, 'locked', { get: () => true, configurable: true });
     window.step = n => { for (let i = 0; i < n; i++) { const dt = 1 / 30; c.paused = false; c.time += dt; c.player.update(dt); c.weapon.update(dt); c.game.update(dt); c.hud.update(dt); c.input.endFrame(); } };
