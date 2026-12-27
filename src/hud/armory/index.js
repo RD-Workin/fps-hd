@@ -9,4 +9,6 @@ export const TABS = [attach];
 // Padlock of something not earned yet, null when it can be used. type: 'weapon' | 'attach' | 'camo' | 'item' (career/unlocks)
 export const lockOf = (ctx, type, id, weapon) => ctx.unlocks?.lock?.(type, id, weapon) || null;
 const PAD = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 7V5a4 4 0 0 1 8 0v2h1v8H3V7zm2 0h4V5a2 2 0 0 0-4 0z"/></svg>';
+// the same in a sentence, for the description
+export const lockLine = lock => (lock ? `<p class="nv-lock">${PAD}Se débloque au niveau ${lock.need}. Vous êtes au niveau ${lock.have}.</p>` : '');
 export const lockTag = lock => (lock ? `<span class="nv-lock">${PAD}${lock.text}</span>` : '');

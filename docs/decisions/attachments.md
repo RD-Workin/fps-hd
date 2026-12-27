@@ -1,7 +1,8 @@
 # Décisions — Accessoires d'armes (src/weapon/attachments.js, src/weapon/attachparts.js)
 
-Demande de Romain (27 déc. 2026) : silencieux, viseurs, poignée et grand chargeur à choisir dans les classes, tous disponibles dès le départ.
-Les réglages sont de Claude. Le même jour : viseurs jugés trop cubiques et trop peu nombreux, d'où huit modèles détaillés au lieu de trois. Le déblocage par niveau est un autre chantier.
+Demande de Romain (27 déc. 2026) : silencieux, viseurs, poignée et grand chargeur à choisir dans les classes.
+Les réglages sont de Claude. Le même jour : viseurs jugés trop cubiques et trop peu nombreux, d'où huit modèles détaillés au lieu de trois.
+Chacun se débloque avec le niveau de l'arme : [unlocks.md](unlocks.md).
 ## Règles
 - Un accessoire par emplacement (bouche, viseur, poignée, chargeur), sur l'arme principale de la classe. Champ `attach` de `nova.classes`.
 - Partout où l'on joue avec sa classe : ni en Course aux armes, ni en Infecté. Les bots n'en ont pas.

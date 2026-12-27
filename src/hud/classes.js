@@ -2,9 +2,9 @@
 // a slot can hold, one category at a time) and « gun » (the weapon alone, with its tabs: hud/armory/). Data: weapon/loadout.js.
 import { WEAPONS } from '../weapon/index.js';
 import { PISTOLS, NAME_MAX } from '../weapon/loadout.js';
-import { namesOf, withAttach } from '../weapon/attachments.js';
+import { namesOf, withAttach, ATTACH } from '../weapon/attachments.js';
 import { ITEMS, ITEM_ICONS, LETHALS, TACTICALS, countFor } from '../gear/items.js';
-import { TABS, lockOf, lockTag } from './armory/index.js';
+import { TABS, lockOf, lockTag, lockLine } from './armory/index.js';
 
 const pic = id => `${import.meta.env?.BASE_URL ?? './'}assets/ui/weapons/${id}.webp`;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -48,6 +48,8 @@ export function createClassesUi(ctx, el, menu) {
     return [['Dégâts par tir', d.pellets ? `${d.pellets} × ${d.dmg}` : dmg, Math.min(1, dmg / 150)], ['Cadence', `${rpm} / min`, Math.min(1, rpm / 800)], ['Chargeur', `${d.magSize} coups`, Math.min(1, d.magSize / 60)], ['Rechargement', `${load.toFixed(1).replace('.', ',')} s`, Math.max(0.08, 1 - load / 7)]];
   };
   const statList = (id, att) => { const base = att ? stats(id) : null; return `<dl class="nv-wstats">${stats(id, att).map(([l, v, k], i) => `<div${base && base[i][1] !== v ? ' class="ch"' : ''}><dt>${l}</dt><dd>${v}</dd><i style="--k:${(k * 100).toFixed(0)}%"></i></div>`).join('')}</dl>`; };
+  // level of the weapon, which gives its attachments (career/unlocks.js)
+  const gunLine = id => { const g = ctx.unlocks?.gun(id); return !g || g.max < 2 ? '' : `<div class="nv-wlvl"><span>Niveau de l'arme</span><b>${g.level} / ${g.max}</b><i style="--k:${(g.k * 100).toFixed(0)}%"></i><small>${g.next ? `Prochain : ${ATTACH[g.next.id].name}` : 'Tous ses accessoires sont débloqués'}</small></div>`; };
   const mark = (b, on) => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); };
 
   // ---------------------------------------------------------------- the five classes
@@ -58,8 +60,11 @@ export function createClassesUi(ctx, el, menu) {
     if (document.activeElement !== name) name.value = c.name;
     const m = $('.nv-cmain'); if (m.dataset.id !== `${i}${c.primary}`) { m.dataset.id = `${i}${c.primary}`; const im = m.querySelector('img'); im.src = pic(c.primary); im.classList.remove('in'); void im.offsetWidth; im.classList.add('in'); }
     m.querySelector('b').textContent = WEAPONS[c.primary].name; m.querySelector('em').textContent = worn.join(', ') || 'Sans accessoire';
-    for (const b of $$('.nv-cslots button')) { const s = b.dataset.slot; b.querySelector('.pic').innerHTML = picOf(s, c[s]); b.querySelector('b').textContent = nameOf(s, c[s]); }
+    for (const b of $$('.nv-cslots button')) { const s = b.dataset.slot; b.querySelector('.pic').innerHTML = picOf(s, c[s]); b.querySelector('b').textContent = nameOf(s, c[s]); b.querySelector('small').textContent = SLOTS[s] + waits(s); }
+    m.querySelector('small').textContent = SLOTS.primary + waits('primary');
   }
+  // the class keeps what it asks for: a locked weapon is replaced by a close one until the level is reached
+  const waits = s => { const w = !isItem(s) && L().wanted?.(L().index)?.[s]; return w && w !== L().current[s] ? ` (${nameOf(s, w)} au niveau ${L().lockOf(w)})` : ''; };
 
   // ---------------------------------------------------------------- what a slot can hold
   const inSlot = () => (slot === 'primary' ? L().items.filter(d => d.cat === cat).map(d => d.id) : slot === 'secondary' ? PISTOLS : slot === 'lethal' ? LETHALS : TACTICALS);
@@ -78,7 +83,7 @@ export function createClassesUi(ctx, el, menu) {
       view.innerHTML = `<div class="big">${ITEM_ICONS[id]}</div><h3>${I.name}</h3><p>${I.text}</p><p class="k">${n} par vie${sd !== n ? `, ${sd} en Recherche & Destruction` : ''}. Touche <kbd>${esc(key)}</kbd></p>`;
     } else {
       const d = WEAPONS[id];
-      view.innerHTML = `<div class="pic"><img alt="" class="in" src="${pic(id)}"></div><h3>${d.name}</h3><p class="k">${cap(d.label)}. ${cap(d.blurb).replaceAll(' · ', ', ')}</p>${statList(id, slot === 'primary' && id === L().current.primary ? L().current.attach : null)}`;
+      view.innerHTML = `<div class="pic"><img alt="" class="in" src="${pic(id)}"></div><h3>${d.name}</h3><p class="k">${cap(d.label)}. ${cap(d.blurb).replaceAll(' · ', ', ')}</p>${lockLine(lockOf(ctx, 'weapon', id)) || gunLine(id)}${statList(id, slot === 'primary' && id === L().current.primary ? L().current.attach : null)}`;
     }
   }
 
@@ -87,9 +92,9 @@ export function createClassesUi(ctx, el, menu) {
     const c = L().current, d = WEAPONS[c.primary], shown = TABS.filter(t => !t.ready || t.ready(ctx)), T = shown.find(t => t.id === tab) || shown[0]; tab = T.id;
     $('.nv-gunp h2').textContent = d.name; $('.nv-gunp .nv-hd p').textContent = `${cap(d.label)}, classe ${c.name}`;
     const g = $('.nv-gunpic'); if (g.dataset.id !== c.primary) { g.dataset.id = c.primary; g.innerHTML = `<img alt="" class="in" src="${pic(c.primary)}">`; }
-    $('.nv-gstats').innerHTML = statList(c.primary, c.attach);
+    $('.nv-gstats').innerHTML = gunLine(c.primary) + statList(c.primary, c.attach);
     gtabs.hidden = shown.length < 2; gtabs.innerHTML = shown.map(t => `<button data-tab-gun="${t.id}" class="${t.id === tab ? 'on' : ''}" aria-pressed="${t.id === tab}">${t.name}</button>`).join('');
-    box.className = `box ${tab}`; box.onclick = null; box.innerHTML = ''; T.render(box, { ctx, weapon: c.primary, index: L().index, changed: drawGun });
+    box.className = `box ${tab}`; box.onclick = box.onpointerover = box.onpointerleave = null; box.innerHTML = ''; T.render(box, { ctx, weapon: c.primary, index: L().index, changed: drawGun });
   }
 
   const draw = () => { if (page === 'slot') drawSlot(); else if (page === 'gun') drawGun(); else drawClass(); };
