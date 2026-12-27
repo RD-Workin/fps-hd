@@ -12,6 +12,7 @@ import { createTeamScore } from './teamScore.js';
 import { createRelayVisuals } from './relayModel.js';
 import { createParcels } from './parcels.js';
 import { FRAG, STICKY } from '../grenades/index.js';
+import { SQUADS } from '../core/teams.js';
 import { CLAYMORE } from '../gear/placed.js';
 
 export const ESC_RULES = {
@@ -38,17 +39,35 @@ export function createEscouade(ctx, sd, options = {}) {
   const visuals = options.noVisuals ? null : createRelayVisuals(ctx);
   const parcels = createParcels(ctx, { visuals: !options.noVisuals });
   const actors = () => ctx.actors || [];
-  let relays = [], step = 0, bareAt = 0, areas = new Map(), last = null;
+  let bases = [], want = 2, places = [], relays = [], step = 0, bareAt = 0, areas = new Map(), last = null;
 
   // ---------------------------------------------------------------- relays
   // solid for the bullets, the soldiers and the bots' grid (boxes of world.nav.colliders sit on the local floor)
+  // ---------------------------------------------------------------- teams
+  // Two teams: the sides of the other modes. More, on a map that has the bases for them: the player's is ATK, his enemies are cut
+  // in equal teams, and each match gives the bases again, in the same order around the map.
+  const count = () => (ctx.world?.escouade?.more?.[want] ? want : 2);
+  function join() { for (const a of actors()) if (a.team !== 'ATK') a.team = 'DEF'; } // back to two sides
+  function split() {
+    const me = ctx.player.team, n = count(); places = [];
+    for (const a of actors()) if (a.team !== me) a.team = me === 'ATK' ? 'DEF' : 'ATK';
+    bases = ctx.world?.escouade?.bases || [];
+    if (n === 2) return false;
+    const foes = actors().filter(a => a.team !== me), list = ctx.world.escouade.more[n], k = Math.random() * n | 0;
+    for (const a of actors()) if (a.team === me) a.team = 'ATK';
+    ctx.player.team = 'ATK'; // (a spectator is not in the list)
+    foes.forEach((a, i) => { a.team = SQUADS[1 + Math.floor(i * (n - 1) / foes.length)].id; });
+    bases = list.map((b, i) => ({ ...b, team: SQUADS[(i + k) % n].id }));
+    return true;
+  }
+
   function build() {
     clear(); const HP = R.HP || ctx.world?.escouade?.hp || HP_EACH;
-    for (const b of ctx.world?.escouade?.bases || []) {
+    for (const b of bases) {
       const n = actors().filter(a => a.team === b.team).length; if (!n) continue;
       const p = b.relay, turned = Math.abs(Math.sin(b.yaw)) > 0.7, x = (turned ? SIZE.d : SIZE.w) / 2, z = (turned ? SIZE.w : SIZE.d) / 2;
       const box = (y0, y1) => new THREE.Box3(new THREE.Vector3(p.x - x, y0, p.z - z), new THREE.Vector3(p.x + x, y1, p.z + z));
-      const r = { team: b.team, position: p, yaw: b.yaw, max: HP * n, hp: HP * n, alive: true, hitAt: -1e9, aim: { x: p.x, y: p.y - 0.1, z: p.z }, // aim: look point of the bots (they add 1.3 m)
+      const r = { team: b.team, base: b, position: p, yaw: b.yaw, max: HP * n, hp: HP * n, alive: true, hitAt: -1e9, aim: { x: p.x, y: p.y - 0.1, z: p.z }, // aim: look point of the bots (they add 1.3 m)
         collider: ctx.physics.add(box(p.y, p.y + SIZE.h), 'metal') };
       ctx.physics.solids.push(r.collider);
       const nav = ctx.world?.nav?.colliders; if (nav) nav.push(r.navBox = { box: box(0, SIZE.h), material: 'metal', mesh: null });
@@ -110,22 +129,29 @@ export function createEscouade(ctx, sd, options = {}) {
   // around the relay, on the team's own side; on a cramped map, closer to it rather than nowhere
   function spawnArea(a, cells) {
     let A = areas.get(a.team); if (A?.from === cells) return A.list;
-    const r = relayOf(a.team), ring = near => cells.filter(c => { const d = hd(c, r.position); return d >= near && d <= R.FAR && relays.every(o => o === r || hd(c, o.position) > d + 10); });
-    let list = r ? ring(R.NEAR) : cells; if (r && list.length < 12) list = ring(4);
+    const r = relayOf(a.team), B = r?.base, ring = near => cells.filter(c => { const d = hd(c, r.position); return d >= near && d <= (B.far || R.FAR) && (!B.centre || hd(c, B.centre) < B.far) && relays.every(o => o === r || hd(c, o.position) > d + 10); });
+    let list = r ? ring(B.near || R.NEAR) : cells; if (r && list.length < 12) list = ring(4);
     areas.set(a.team, A = { from: cells, list: list.length ? list : cells }); return A.list;
   }
   const inPlay = team => actors().filter(a => a.team === team && (a.alive || standing(team))).length;
+  // places: the teams already out, the last one first
   function checkEnd() {
-    const left = relays.filter(r => inPlay(r.team)).map(r => r.team);
+    const left = relays.filter(r => inPlay(r.team)).map(r => r.team), me = ctx.player?.team;
+    for (const r of relays) if (!left.includes(r.team) && !places.includes(r.team)) { places.unshift(r.team); if (relays.length > 2) ev('squad:out', { team: r.team, left: left.length }); }
+    // the player's team is out while others fight on: the match is over for him
+    if (left.length > 1 && places.includes(me) && !ctx.spectator?.on && !game.playOn) {
+      const rank = t => (standing(t) ? 100 : 0) + inPlay(t); return void game.win(left.reduce((x, y) => (rank(y) > rank(x) ? y : x)), 'Votre équipe est éliminée');
+    }
     if (left.length === 1) game.win(left[0], 'Dernière équipe en vie');
     else if (!left.length) game.win(last || relays[0].team, 'Dernière équipe en vie'); // both fell in the same instant: the one whose last man died last
   }
 
   const game = createTeamScore(ctx, sd, {
     mode: 'esc', rules: R, spawnArea, score: inPlay,
-    starts: () => Object.fromEntries((ctx.world?.escouade?.bases || []).map(b => [b.team, b.starts])),
+    starts: () => Object.fromEntries(bases.map(b => [b.team, b.starts])),
+    split, teams: () => (bases.length ? bases : ctx.world?.escouade?.bases || []).map(b => b.team),
     onStart() { step = 0; bareAt = 0; last = null; noteAt = -9; build(); parcels.reset(); game.scoreToWin = Infinity; },
-    onLeave() { clear(); visuals?.hide(); parcels.clear(); game.useProgress = 0; game.useLabel = ''; game.useAction = null; },
+    onLeave() { clear(); join(); bases = []; visuals?.hide(); parcels.clear(); game.useProgress = 0; game.useLabel = ''; game.useAction = null; },
     respawnAt(a) { last = a.team; if (standing(a.team)) return ctx.time + game.respawnDelay; if (a.esc) a.esc.out = true; ctx.beacons?.remove(a); return null; },
     tick(dt) {
       if (game.elapsed >= R.SETUP && game.elapsed - dt < R.SETUP) ev('relay:open', {});
@@ -142,11 +168,13 @@ export function createEscouade(ctx, sd, options = {}) {
     relays, relayOf, power, inPlay, respawnDelay: R.RESPAWN,
     rewardFor: id => id !== 'nuke' || !game.noKillRewards,
     canHurt: (a, r) => r.alive && game.elapsed >= R.SETUP && hd(a.position, r.position) < R.RANGE - 0.3, // bots
-    setEscSettings({ respawn } = {}) { if (Number.isFinite(+respawn) && +respawn > 0) game.respawnDelay = Math.max(R.MIN_RESPAWN, Math.min(R.MAX_RESPAWN, +respawn)); },
+    placeOf: team => { const i = places.indexOf(team); return i < 0 ? 1 : relays.length - places.length + i + 1; },
+    setEscSettings({ respawn, squads } = {}) { if (squads) want = +squads; if (Number.isFinite(+respawn) && +respawn > 0) game.respawnDelay = Math.max(R.MIN_RESPAWN, Math.min(R.MAX_RESPAWN, +respawn)); },
     // no relay left on the map: nobody can hide
     revealed: a => !!a?.alive && bareAt > 0 && game.phase === 'live' && (ctx.time - bareAt) % R.REVEAL < R.SHOWN,
     parcels: parcels.list, parcelFor: parcels.near, actorUse: (a, dt) => (game.phase === 'live' ? parcels.open(a, dt) : 0),
   });
+  Object.defineProperty(game, 'squads', { get: count }); // number of teams of the next match
   Object.defineProperty(game, 'bare', { get: () => bareAt > 0 });
   Object.defineProperty(game, 'noKillRewards', { get: () => !!ctx.world?.escouade?.parcels.length });
   Object.defineProperty(game, 'setupLeft', { get: () => (game.phase === 'live' ? Math.max(0, R.SETUP - game.elapsed) : 0) });
