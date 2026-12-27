@@ -1,24 +1,27 @@
-# Décisions — Menus (src/hud/menu.js, menu.css, padnav.js)
+# Décisions — Menus (src/hud/menu.js, menu.css, backdrop.js, padnav.js)
 
-Demande de Romain (déc. 2026) : menu d'accueil incompréhensible, le refaire en s'inspirant des grands jeux.
+Demandes de Romain (déc. 2026) : un menu facile à comprendre, inspiré des grands jeux ; puis « jeu triple AAA » : des sous-menus,
+ne pas tout afficher à la fois, des images à jour pour les trois cartes, du mouvement.
 ## Principes
-- Lecture de gauche à droite : je choisis un mode (liste), je règle ma partie (panneau), je joue (gros bouton, toujours visible).
-  Une liste et non des vignettes en vrac : c'est ce que les joueurs ont reproché au menu de Modern Warfare 2 (2022).
-- Cinq pages dans la barre du haut : Jouer, Classes, Carrière ([career.md](career.md)), Commandes, Réglages. Les touches ont leur page, avec un lien depuis Réglages.
-- Le panneau ne montre que les réglages du mode choisi ; les plus rares sont sous « Plus d'options ».
-- Une seule couleur d'accent (cyan allié) : l'élément choisi et le bouton Jouer. Textes en français courant, 15 px au minimum.
-## Structure
-- `menu.js` : balisage (`menuMarkup`), liste `MODES` (nom, accroche, description), pages, image de fond, choix de l'arme.
-  Les valeurs, leur sauvegarde (`nova.hud`) et leur envoi au jeu restent dans `index.js`, par `[data-set="…"]`.
-- Une ligne de réglage : `row(modes, libellé, contrôle, { adv, live })`. `adv` = modes où elle est sous « Plus d'options » ;
-  `live` = visible aussi en pause, car appliquée tout de suite.
-- Nouveau mode : une entrée dans `MODES`, ses lignes `row`, une image `public/assets/ui/modes/<id>.jpg`.
-- Ligne « Carte » (Recherche & Destruction, Match à mort par équipe, Domination, Mêlée générale, Course aux armes) : voir [carte2.md](carte2.md). « Jouer » devient « Charger la carte » si besoin.
-- États main / pause / end. « Changer de mode » en pause revient à l'accueil sans perdre la partie (« Reprendre la partie en cours »
-  remet le mode de cette partie). « Recommencer » demande un second clic.
-- Actions des boutons : `data-act`, traitées par `menuAct` (index.js). Menu ouvert : `body.nv-menuopen` cache l'affichage de jeu.
-## Performances
-- À l'accueil, l'image du mode cache la carte : `hud.coversScene`, et main.js ne dessine plus la 3D que 2 fois par seconde.
+- Une page = une décision. L'accueil ne montre que ce qui va être joué, le bouton Jouer et une ligne par chose à changer.
+- Quatre pages dans la barre : Jouer, Classes, Carrière ([career.md](career.md)), Réglages (les touches sont dans son onglet Commandes, lien direct depuis la pause).
+- On descend d'un cran en choisissant, on remonte avec Retour, Échap ou B. Une page neuve arrive de la droite, un retour de la gauche.
+- Une seule couleur d'accent (cyan allié) pour l'élément choisi et Jouer ; l'or pour les niveaux et les verrous. Français courant, 15 px au minimum.
+## Pages (menu.js)
+- `home` > `fam` (3 familles, `FAMILIES`) > `mode` > `map` (sautée si le mode n'a qu'une carte), puis retour à l'accueil. `rules` : onglets Partie / Ambiance / Avancé.
+- `arms` (les 5 classes) > `gun` (l'arme et ses onglets) > `slot` (ce qu'un emplacement peut porter, par catégorie) : hud/classes.js.
+- `goto(page, to)` empile dans `trail`, `back()` dépile. `ROOT` dit à quel onglet de la barre une page appartient.
+- Les valeurs, leur sauvegarde (`nova.hud`) et leur envoi au jeu restent dans `index.js`, par `[data-set="…"]`.
+- Ligne de réglage : `row(modes, libellé, contrôle, live)`, dans un `data-group`. `live` = visible aussi en pause, car appliquée tout de suite.
+- Nouveau mode : une entrée dans `MODES`, son id dans une famille, ses lignes `row`, une image. Nouvelle carte : `MAP_TEXT` et ses trois images. Mode retiré : son nom dans `GONE` (anciens résultats).
+- Nouvel onglet d'arme : un fichier dans `hud/armory/`, ajouté à `TABS` (contrat en tête de `armory/index.js`). Verrous : `lockOf` / `lockTag`, lus dans `ctx.unlocks`.
+- Nouvelle catégorie d'armes : `CATS` dans hud/classes.js ; les armes viennent de `loadout.items`.
+- États main / pause / end. Quitter vers l'accueil garde la partie (« Reprendre la partie en cours »). « Recommencer » demande un second clic.
+## Mouvement
+- Fond en deux plans (le lieu, puis les soldats détourés) : zoom lent, léger décalage à la souris, poussière, pluie, orage ou brume selon la météo choisie, assombri la nuit.
+- Les bandes d'images s'ouvrent au survol ou au focus. Tout est coupé avec `prefers-reduced-motion`.
+- L'image cache la carte : `hud.coversScene`, main.js ne dessine plus la 3D que 2 fois par seconde.
 ## Images et tests
-- `scripts/menu/weapons.cjs` : photos des armes, depuis les modèles du jeu. `scripts/menu/shots.cjs` : images des modes.
-- `scripts/menu/menutest.cjs mouse|flow|ffa|ffalost|pad|map` : parcours réels à la souris, au clavier et à la manette (serveur vite sur :5199).
+- `scripts/menu/shots.cjs <carte>` : photos posées dans les vraies cartes. `modes/<id>.jpg` et `maps/<id>.jpg` pour les bandes ; `-back.jpg` et `-front.webp` pour
+  le fond : une par carte, plus Capture du drapeau et Zombies qui n'ont que Port-Cassis. `scripts/menu/weapons.cjs` : photos des armes.
+- `scripts/menu/menutest.cjs mouse|flow|ffa|ffalost|tdm|tdmlost|pad|map` et `unlocktest.cjs` : parcours réels (serveur vite sur :5199).
