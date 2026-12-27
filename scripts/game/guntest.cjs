@@ -33,7 +33,7 @@ const { chromium } = require('playwright'), fs = require('fs');
   ok('everybody starts with the first one', s.cur === L[0] && await ev(() => __ctx.bots.list.every(b => b.weaponId === __ctx.game.ladder[0])), s);
   await ev(() => step(30)); await shot('2_debut'); await live();
   if (P.includes('rules')) {
-    ok('no picker, no second weapon, no frag, no streaks', await ev(() => { const c = __ctx; dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit2' })); step(2); return !c.weapon.loadout.open && c.weapon.current === c.game.ladder[0] && !c.weapon.slots.secondary && c.grenades.inventory(c.player).frag === 0 && c.bots.list.every(b => !c.grenades.inventory(b).frag) && !c.streaks.enabled; }));
+    ok('no choice of class, no second weapon, no frag, no streaks', await ev(() => { const c = __ctx; dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit2' })); step(2); return !c.classMenu.available && c.weapon.current === c.game.ladder[0] && !c.weapon.slots.secondary && c.grenades.inventory(c.player).frag === 0 && c.bots.list.every(b => !c.grenades.inventory(b).frag) && !c.streaks.enabled; }));
     ok('menu choice ignored', await ev(() => { __ctx.weapon.loadout.setPrimary('sniper'); __ctx.weapon.loadout.setPrimary('rifle'); step(2); return __ctx.weapon.current === __ctx.game.ladder[0]; }));
     // a real shot, for every weapon: enemy put 6 m ahead in the open, trigger pulled until he falls
     const r = await ev(() => {
@@ -52,7 +52,7 @@ const { chromium } = require('playwright'), fs = require('fs');
     });
     ok('one real kill with each of the first 11 weapons gives the next', !r.res.length && r.s.cur === L[11] && r.s.score === 11, r);
     await ev(() => step(5));
-    s = await ev(() => { const c = __ctx; kill(c.player, foe()); step(5); const dead = !c.player.alive && !c.weapon.loadout.open; for (let i = 0; i < 30 && !c.player.alive; i++) step(10); step(2); return { dead, ...state() }; });
+    s = await ev(() => { const c = __ctx; kill(c.player, foe()); step(5); const dead = !c.player.alive && !c.classMenu.available; for (let i = 0; i < 30 && !c.player.alive; i++) step(10); step(2); return { dead, ...state() }; });
     ok('death: no picker, same weapon and score back', s.dead && s.cur === L[11] && s.score === 11, s);
     ok('12th kill wins', await ev(() => { const c = __ctx; kill(foe(), c.player); step(3); return c.game.phase === 'over' && c.game.winner === c.player && c.game.lastResult.weWon; }));
     await start('gun'); await live();
