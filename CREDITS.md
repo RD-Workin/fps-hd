@@ -4,6 +4,7 @@
 - Zombies et joueurs infectés : personnages et captures de mouvement **Microsoft Rocketbox** (licence MIT), transformés en zombies par `scripts/gfx/zombie`. Détails : `public/assets/zombies/LICENSES.md`.
 - Carte Citadelle HD et props : textures scannées et modèles **Poly Haven** (CC0 1.0) ; palmiers, véhicules, conteneurs, arcades, fontaine, grue, gravats, poteries : modèles **Sketchfab sous CC-BY 4.0** (auteurs : evolveduk, rodrigogelmi, Kigha, kryik1023, Sebastian.Hamish.Webster, BeaVex, alsoliman905, oneironauticus, Randonavt, 42manako, lm9241221, zeroual.elmehdi, GameDevNick, PieterSnauwaert). Détails : `public/assets/world/LICENSES.md`.
 - Carte Centre-ville : modèles **Poly Haven** et voiture de **Zuujis**, matières **ambientCG** (CC0 1.0). Détails : `public/assets/world/LICENSES.md`.
+- Carte L'Archipel : modèles et matières **Poly Haven** (CC0 1.0) ; palmiers, sacs de sable et poteries **Sketchfab sous CC-BY 4.0** (les mêmes que la Citadelle). Détails : `public/assets/world/LICENSES.md`.
 - Armes HD : modèles **OpenGameArt** (CC0 1.0). Détails : `public/assets/weapons/LICENSES.md`.
 - Bombe HD : modèle original créé pour le jeu (`scripts/gfx/bomb`).
 - Transcodeur KTX2 : Basis Universal (Apache-2.0) via three.js.
