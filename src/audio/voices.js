@@ -18,11 +18,11 @@ export function createVoices(ctx, au) { // au: { ac, bank, play, duck, volume() 
       b.copyToChannel(part, 0); return b;
     });
   }
-  const soldiers = Object.keys(SPRITES).filter(v => v !== 'announcer');
+  const soldiers = Object.keys(SPRITES).filter(v => !v.startsWith('announcer'));
   let loading = false;
   function loadAll() {
     loading = true;
-    const jobs = [load('announcer', 'ann:'), ...soldiers.map((v, i) => load(v, `vox:${i}:`))];
+    const jobs = [load('announcer', 'ann:'), load('announcer2', 'ann:'), ...soldiers.map((v, i) => load(v, `vox:${i}:`))];
     Promise.allSettled(jobs).then(r => { voices.ready = true; const bad = r.find(x => x.reason); if (bad) console.warn('[audio] voices:', bad.reason); });
   }
   const announcer = createAnnouncer(ctx, { ...au, has }), callouts = createCallouts(ctx, { ...au, has, count: soldiers.length });

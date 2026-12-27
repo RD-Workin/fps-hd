@@ -2,6 +2,7 @@
 // and rebuilt only if the collider set changes. Dynamic layer redrawn at ~30 Hz.
 import { viewActor } from './viewactor.js';
 import { drawZone } from './zones.js';
+import { drawMark } from './marks.js';
 
 const SIZE = 220;           // CSS px
 const PPM0 = 3.3;           // display pixels per meter at zoom 1 (view radius ≈ 33 m)
@@ -173,7 +174,7 @@ export function createMinimap(ctx, canvas, zoneEl) {
     }
     for (const z of ctx.strike?.zones || []) {
       toMini(z.x, z.z, pt);
-      g.fillStyle = z.foe ? 'rgba(255, 60, 60, .28)' : 'rgba(255, 150, 40, .22)'; g.strokeStyle = z.foe ? '#ff4646' : '#ffa028'; g.lineWidth = 2; g.beginPath(); g.arc(pt.x, pt.y, ctx.strike.radius * PPM, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.fillStyle = z.foe ? 'rgba(255, 60, 60, .28)' : 'rgba(255, 150, 40, .22)'; g.strokeStyle = z.foe ? '#ff4646' : '#ffa028'; g.lineWidth = 2; g.beginPath(); g.arc(pt.x, pt.y, z.r * PPM, 0, Math.PI * 2); g.fill(); g.stroke();
     }
     const now = ctx.time || 0, last = ctx.game?.revealed?.(ctx.game.last) ? ctx.game.last : null; // Infecté: the last survivor, seen by the infected
     const actors = ctx.actors || [];
@@ -232,6 +233,8 @@ export function createMinimap(ctx, canvas, zoneEl) {
       g.beginPath(); g.arc(pt.x, pt.y, edge ? 3 : 3.8, 0, Math.PI * 2); g.fill();
       g.strokeStyle = 'rgba(0, 20, 30, .8)'; g.lineWidth = 1; g.stroke();
     }
+    // helicopter, RC-XD, zombies of a pack
+    for (const m of ctx.targets?.marks || []) { toMini(m.x, m.z, pt); if (Math.hypot(pt.x - C, pt.y - C) < R - 6) drawMark(g, pt.x, pt.y, m, m.yaw - yaw); }
     // bomb
     const bomb = ctx.game?.bomb;
     if (bomb) {

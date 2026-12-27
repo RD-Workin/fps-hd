@@ -93,7 +93,7 @@ export function createGamepad(ctx) {
       else if (now[BTN.R3]) { if (r3T >= 0 && (r3T += dt) > 0.18) { r3T = -1; press('KeyV', ''); } }
       else { if (r3T >= 0) { r3T = -1; tap('IntlBackslash'); } release('KeyV', 'v'); }
       // D-pad ↓: tap = next kill streak reward when one is ready (or close the strike map), held or none ready = lamp
-      if (edge(BTN.DOWN)) { downT = 0; downCode = ctx.strike?.aiming ? 'KeyU' : ctx.streaks?.next?.code || ''; if (!downCode) tap('KeyF'); }
+      if (edge(BTN.DOWN)) { downT = 0; downCode = ctx.strike?.aiming ? ctx.streaks.list.find(r => r.id === ctx.strike.aimingId).code : ctx.streaks?.next?.code || ''; if (!downCode) tap('KeyF'); }
       else if (now[BTN.DOWN] && downCode && (downT += dt) > 0.35) { downCode = ''; tap('KeyF'); }
       else if (!now[BTN.DOWN] && downCode) { const c = downCode; downCode = ''; tap(c); }
       for (const [code, on] of [['KeyW', ly < -0.35 * mag && mag > 0], ['KeyS', ly > 0.35 * mag && mag > 0], ['KeyA', lx < -0.35 * mag && mag > 0], ['KeyD', lx > 0.35 * mag && mag > 0], ['KeyZ', mag > 0 && mag < 0.55], ['ShiftLeft', sprint]]) {

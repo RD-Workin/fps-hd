@@ -76,6 +76,22 @@
     "infHeld": ["The survivors made it!"],
     "infWon": ["No survivors left!"]
   },
+  "announcer2": {
+    "readyRcxd": ["Your R C car is ready!"],
+    "readyVest": ["Your armor is ready!"],
+    "readyLightning": ["Your lightning strike is ready!"],
+    "readyHeli": ["Your attack helicopter is ready!"],
+    "readyPack": ["Your zombie pack is ready!"],
+    "rcxdEnemy": ["Enemy R C car! Watch your feet!"],
+    "lightningAlly": ["Friendly lightning strike, on the way!"],
+    "lightningEnemy": ["Enemy jets incoming! Take cover!"],
+    "heliAlly": ["Friendly helicopter on station!"],
+    "heliEnemy": ["Enemy helicopter! Get inside, or shoot it down!"],
+    "heliDown": ["Enemy helicopter destroyed!"],
+    "heliLost": ["We've lost our helicopter!"],
+    "packAlly": ["Our zombies are loose! Let them hunt!"],
+    "packEnemy": ["Zombies incoming! Keep them away from you!"]
+  },
   "soldier": {
     "reload": ["Reloading!", "Cover me! I'm reloading!", "I'm out! Changing mags!"],
     "contact": ["Contact! Contact!", "Enemy spotted!", "I see one! Open fire!"],

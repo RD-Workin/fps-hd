@@ -13,6 +13,7 @@ import { ARSENAL } from './arsenal.js';
 import { withAttach, quietDamage } from './attachments.js';
 import { dress } from './attachparts.js';
 import { foes } from '../core/teams.js';
+import { wound } from '../game/targets.js';
 import { QUICK, gunAside, createQuickKnife } from './quickknife.js';
 import { createArms, armHolds, hideKitHands, pouchTurn } from './arms.js';
 
@@ -358,7 +359,7 @@ export function createWeapon(ctx) {
     },
     canFire() {
       const ph = ctx.game?.phase;
-      return player.alive && !player.frozen && !ctx.grenades?.busy && !ctx.strike?.blocksFire && (ph === undefined || ph === 'live');
+      return player.alive && !player.frozen && !ctx.grenades?.busy && !ctx.strike?.blocksFire && !ctx.rcxd?.blocksFire && (ph === undefined || ph === 'live');
     },
     // quick knife (key `<`, side buttons of the mouse, R3): a blow with the other hand, the gun stays out. Interrupts a reload.
     get knifing() { return quickT >= 0 && quickT < QUICK.busy; },
@@ -375,8 +376,8 @@ export function createWeapon(ctx) {
     meleeTarget(reach, cone = MELEE.cone) {
       player.getEyePosition(_o); player.getForward(_d); let best = null, bd = reach;
       const horde = ctx.game?.zmode && ctx.game.zombie?.horde; // the zombies are not in ctx.actors
-      for (const a of horde ? horde.nearest(player.position, reach + 1, 12) : ctx.actors) {
-        if (!a.alive || !foes(player, a)) continue;
+      for (const a of horde ? horde.nearest(player.position, reach + 1, 12) : [...ctx.actors, ...ctx.targets.against(player)]) {
+        if (!a.alive || !(a.owner ? foes(player, a.owner) : foes(player, a))) continue;
         _v.copy(a.position); const top = a.position.y + (a.height || 1.8), dy = Math.max(a.position.y - _o.y, _o.y - top, 0); _v.y = Math.min(top - 0.25, Math.max(a.position.y + 0.3, _o.y)); // the part of the body at the height of the eyes
         const flat = Math.hypot(_v.x - _o.x, _v.z - _o.z), d = Math.max(0, Math.hypot(flat, dy) - 0.3); if (d > bd) continue;
         _end.subVectors(_v, _o).normalize(); const f = Math.hypot(_d.x, _d.z) || 1; if (flat > 0.6 && (_end.x * _d.x + _end.z * _d.z) / (f * (Math.hypot(_end.x, _end.z) || 1)) < cone) continue;
@@ -390,7 +391,7 @@ export function createWeapon(ctx) {
       if (a) {
         struck = true; const pt = a.position.clone(); pt.y = Math.min(_o.y - 0.2, a.position.y + (a.height || 1.8) * 0.75);
         const dir = pt.clone().sub(_o).normalize(), killed = ctx.combat.applyDamage(a, MELEE.dmg, player, { fromPos: _o.clone(), pen: 1, weapon: 'knife' });
-        ctx.effects?.blood?.(pt, dir); ctx.effects?.shake?.(0.25, 0.12); events.emit('knife:hit', { pos: pt, actor: a });
+        wound(ctx, a, pt, dir); ctx.effects?.shake?.(0.25, 0.12); events.emit('knife:hit', { pos: pt, actor: a });
         events.emit('weapon:hit', { actor: a, headshot: false, killed, point: pt, weapon: 'knife' }); return;
       }
       if (!wall) return; // only if nobody turned up
@@ -431,7 +432,7 @@ export function createWeapon(ctx) {
       if (tracer && firstEnd) ctx.effects?.tracer?.(_mz, firstEnd);
       for (const [actor, h] of hits) {
         const killed = ctx.combat.applyDamage(actor, h.dmg, player, { headshot: h.head, fromPos: _o.clone(), pen: def.pen, part: h.part, weapon: def.id });
-        ctx.effects?.blood?.(h.point, h.dir); if (sniper || h.dmg > 90) ctx.effects?.blood?.(h.point, h.dir);
+        wound(ctx, actor, h.point, h.dir); if (sniper || h.dmg > 90) wound(ctx, actor, h.point, h.dir);
         events.emit('weapon:hit', { actor, headshot: h.head, killed, point: h.point, weapon: def.id });
       }
       _d.copy(player.getForward(_d));
