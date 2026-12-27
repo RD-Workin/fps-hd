@@ -14,7 +14,7 @@ ne pas tout afficher à la fois, des images à jour pour les trois cartes, du mo
 - Les valeurs, leur sauvegarde (`nova.hud`) et leur envoi au jeu restent dans `index.js`, par `[data-set="…"]`.
 - Ligne de réglage : `row(modes, libellé, contrôle, live)`, dans un `data-group`. `live` = visible aussi en pause, car appliquée tout de suite.
 - Nouveau mode : une entrée dans `MODES`, son id dans une famille, ses lignes `row`, une image. Nouvelle carte : `MAP_TEXT` et ses trois images. Mode retiré : son nom dans `GONE` (anciens résultats).
-- Nouvel onglet d'arme : un fichier dans `hud/armory/`, ajouté à `TABS` (contrat en tête de `armory/index.js`). Verrous : `lockOf` / `lockTag`, lus dans `ctx.unlocks`.
+- Nouvel onglet d'arme : un fichier dans `hud/armory/`, ajouté à `TABS` (contrat en tête de `armory/index.js`). L'arme y est en 3D (`preview.js`), la photo restant tant que le modèle n'est pas prêt. Camouflages : [camos.md](camos.md). Verrous : `lockOf` / `lockTag`, lus dans `ctx.unlocks`.
 - Nouvelle catégorie d'armes : `CATS` dans hud/classes.js ; les armes viennent de `loadout.items`.
 - États main / pause / end. Quitter vers l'accueil garde la partie (« Reprendre la partie en cours »). « Recommencer » demande un second clic.
 ## Mouvement

@@ -4,6 +4,7 @@ import { WEAPONS } from '../weapon/index.js';
 import { PISTOLS, NAME_MAX } from '../weapon/loadout.js';
 import { namesOf, withAttach, ATTACH } from '../weapon/attachments.js';
 import { ITEMS, ITEM_ICONS, LETHALS, TACTICALS, countFor } from '../gear/items.js';
+import { createPreview } from './armory/preview.js';
 import { TABS, lockOf, lockTag, lockLine } from './armory/index.js';
 
 const pic = id => `${import.meta.env?.BASE_URL ?? './'}assets/ui/weapons/${id}.webp`;
@@ -30,7 +31,7 @@ export const classesPages = `<section class="nv-page nv-arms" data-page="arms">
 </section>
 <section class="nv-page nv-gunp" data-page="gun">
   <div class="nv-hd">${back}<h2></h2><p></p><button class="nv-swap" data-slot="primary">Changer d'arme</button></div>
-  <div class="nv-gunpic"></div>
+  <div class="nv-gunpic"><img alt=""><canvas></canvas></div>
   <div class="nv-gside"><div class="nv-gstats"></div></div>
   <div class="nv-gtabs"><div class="nv-cats"></div><div class="box"></div></div>
 </section>`;
@@ -39,7 +40,7 @@ export const classesPages = `<section class="nv-page nv-arms" data-page="arms">
 export function createClassesUi(ctx, el, menu) {
   const $ = s => el.querySelector(s), $$ = s => [...el.querySelectorAll(s)], L = () => ctx.weapon.loadout;
   const tabs = $('.nv-ctabs'), name = $('.nv-cname input'), list = $('.nv-slot .nv-cards'), cats = $('.nv-slot .nv-cats'), view = $('.nv-slot .nv-wview'), box = $('.nv-gtabs .box'), gtabs = $('.nv-gtabs .nv-cats');
-  let slot = 'primary', cat = 'rifle', look = null, tab = 'attach', page = ''; // look: card under the mouse or the focus, described before it is chosen
+  let held = 'primary', slot = 'primary', cat = 'rifle', look = null, tab = 'attach', page = ''; // held: slot of the weapon on its page; look: card under the mouse or the focus, described before it is chosen
 
   const isItem = s => s === 'lethal' || s === 'tactical';
   const nameOf = (s, id) => (isItem(s) ? ITEMS[id].name : WEAPONS[id].name), picOf = (s, id) => (isItem(s) ? ITEM_ICONS[id] : `<img alt="" src="${pic(id)}">`);
@@ -88,13 +89,15 @@ export function createClassesUi(ctx, el, menu) {
   }
 
   // ---------------------------------------------------------------- the weapon
+  const shot = $('.nv-gunpic img'), three = createPreview($('.nv-gunpic canvas'), () => $('.nv-gunpic').classList.add('three')); // the photo until the model is there
   function drawGun() {
-    const c = L().current, d = WEAPONS[c.primary], shown = TABS.filter(t => !t.ready || t.ready(ctx)), T = shown.find(t => t.id === tab) || shown[0]; tab = T.id;
-    $('.nv-gunp h2').textContent = d.name; $('.nv-gunp .nv-hd p').textContent = `${cap(d.label)}, classe ${c.name}`;
-    const g = $('.nv-gunpic'); if (g.dataset.id !== c.primary) { g.dataset.id = c.primary; g.innerHTML = `<img alt="" class="in" src="${pic(c.primary)}">`; }
-    $('.nv-gstats').innerHTML = gunLine(c.primary) + statList(c.primary, c.attach);
-    gtabs.hidden = shown.length < 2; gtabs.innerHTML = shown.map(t => `<button data-tab-gun="${t.id}" class="${t.id === tab ? 'on' : ''}" aria-pressed="${t.id === tab}">${t.name}</button>`).join('');
-    box.className = `box ${tab}`; box.onclick = box.onpointerover = box.onpointerleave = null; box.innerHTML = ''; T.render(box, { ctx, weapon: c.primary, index: L().index, changed: drawGun });
+    const c = L().current, id = c[held], d = WEAPONS[id], shown = TABS.filter(t => !t.ready || t.ready(ctx, id)), T = shown.find(t => t.id === tab) || shown[0];
+    $('.nv-gunp h2').textContent = d.name; $('.nv-gunp .nv-hd p').textContent = `${cap(d.label)}, classe ${c.name}`; $('.nv-swap').dataset.slot = held; $('.nv-swap').textContent = held === 'primary' ? "Changer d'arme" : 'Changer de pistolet';
+    if (shot.dataset.id !== id) { shot.dataset.id = id; shot.src = pic(id); shot.parentElement.classList.remove('three'); }
+    three.show(id, ctx.career?.camoOf?.(id) || null); three.run(() => page === 'gun' && $('.nv-gunpic').offsetParent !== null);
+    $('.nv-gstats').innerHTML = gunLine(id) + statList(id, held === 'primary' ? c.attach : null);
+    gtabs.innerHTML = shown.map(t => `<button data-tab-gun="${t.id}" class="${t === T ? 'on' : ''}" aria-pressed="${t === T}">${t.name}${t.note ? ` <small>${t.note(ctx, id)}</small>` : ''}</button>`).join('');
+    box.onclick = box.onpointerover = box.onpointerleave = null; box.innerHTML = ''; T?.render(box, { ctx, weapon: id, index: L().index, changed: drawGun, show: k => { if (page === 'gun' && L().current[held] === id) three.show(id, k); } });
   }
 
   const draw = () => { if (page === 'slot') drawSlot(); else if (page === 'gun') drawGun(); else drawClass(); };
@@ -103,7 +106,8 @@ export function createClassesUi(ctx, el, menu) {
   el.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.parentElement === tabs) L().select(+b.dataset.i);
-    else if (b.dataset.slot) { slot = b.dataset.slot; if (b.classList.contains('nv-cmain')) menu.goto('gun'); else { if (slot === 'primary') cat = WEAPONS[L().current.primary].cat || L().items.find(d => d.id === L().current.primary)?.cat || cat; menu.goto('slot'); } }
+    else if (b.dataset.slot) { const s = b.dataset.slot; // a weapon has a page of its own, an item is chosen at once
+      if (!isItem(s) && !b.classList.contains('nv-swap')) { held = s; menu.goto('gun'); } else { slot = s; if (s === 'primary') cat = L().items.find(d => d.id === L().current.primary)?.cat || cat; menu.goto('slot'); } }
     else if (b.dataset.cat) { cat = b.dataset.cat; drawSlot(); cats.querySelector('.on')?.focus({ preventScroll: true }); }
     else if (b.dataset.tabGun) { tab = b.dataset.tabGun; drawGun(); gtabs.querySelector('.on')?.focus({ preventScroll: true }); }
     else if (b.parentElement === list && !b.classList.contains('locked')) { L().edit(L().index, { [slot]: b.dataset.w }); menu.back(); }

@@ -1,10 +1,12 @@
 // Tabs of the page of a weapon (Classes > the weapon). Each one is a file of this folder:
-//   { id, name, ready(ctx)?, render(box, { ctx, weapon, index, changed }) }
+//   { id, name, ready(ctx, weapon)?, note(ctx, weapon)?, render(box, { ctx, weapon, index, changed, show }) }
 //   box: what to fill (emptied before each call) · weapon: its id · index: the class · changed(): redraws the page after a choice
-// The large picture of the weapon is `.nv-gunpic`, above: a tab may replace what it holds. A tab whose ready() is false is not shown.
+//   show(camo): the weapon in 3D above wears this camouflage, null = none (preview.js) · note: small text beside the name of the tab
+// A tab whose ready() is false is not shown.
 import { attach } from './attach.js';
+import { camo } from './camo.js';
 
-export const TABS = [attach];
+export const TABS = [attach, camo];
 
 // Padlock of something not earned yet, null when it can be used. type: 'weapon' | 'attach' | 'camo' | 'item' (career/unlocks)
 export const lockOf = (ctx, type, id, weapon) => ctx.unlocks?.lock?.(type, id, weapon) || null;

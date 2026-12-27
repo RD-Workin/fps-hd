@@ -8,11 +8,10 @@ let place = null; // place opened
 const icon = k => (k ? ATTACH_ICONS[k] : '<i class="none"></i>');
 
 export const attach = {
-  id: 'attach', name: 'Accessoires',
+  id: 'attach', name: 'Accessoires', ready: (ctx, weapon) => SLOTS.some(([s]) => optionsFor(weapon, s).length),
   render(box, { ctx, weapon, index, changed }) {
     const L = ctx.weapon.loadout, worn = fitAttach(weapon, L.classes[index].attach), places = SLOTS.filter(([s]) => optionsFor(weapon, s).length);
     if (!places.some(([s]) => s === place)) place = places[0]?.[0];
-    if (!place) { box.innerHTML = '<p class="nv-soft">Cette arme ne prend pas d\'accessoire.</p>'; return; }
     const now = worn[place] || null;
     box.innerHTML = `<div class="nv-places">${places.map(([s, n]) => `<button data-place="${s}" class="${s === place ? 'on' : ''}" aria-pressed="${s === place}">${icon(worn[s])}<span><small>${n}</small><b>${worn[s] ? ATTACH[worn[s]].name : 'Aucun'}</b></span></button>`).join('')}</div>
       <div class="nv-cards small">${[null, ...optionsFor(weapon, place)].map(k => { const lock = k && lockOf(ctx, 'attach', k, weapon);
