@@ -15,9 +15,9 @@ export function createBigMap(ctx, root) {
   const el = document.createElement('div');
   el.className = 'nv-bigmap';
   el.innerHTML = `<div class="nv-bm-head"><b>CARTE</b><span class="nv-bm-obj"></span></div><canvas></canvas>
-    <div class="nv-bm-leg"><i class="me"></i><b class="nv-bm-me">Vous</b><i class="al"></i>Alliés<i class="en"></i>Ennemi repéré (tir, drone, détecteur)<i class="si"></i>Site visé<i class="bo"></i>Bombe<span>N : revenir à la minimap</span></div>`;
+    <div class="nv-bm-leg"><i class="me"></i><b class="nv-bm-me">Vous</b><i class="al"></i>Alliés<i class="en"></i>Ennemi repéré (tir, drone, détecteur)<b class="nv-bm-sd"><i class="si"></i>Site visé<i class="bo"></i>Bombe</b><b class="nv-bm-esc"><i class="re"></i>Antenne</b><span>N : revenir à la minimap</span></div>`;
   root.appendChild(el);
-  const cv = el.querySelector('canvas'), g = cv.getContext('2d'), objEl = el.querySelector('.nv-bm-obj'), meEl = el.querySelector('.nv-bm-me');
+  const cv = el.querySelector('canvas'), g = cv.getContext('2d'), objEl = el.querySelector('.nv-bm-obj'), meEl = el.querySelector('.nv-bm-me'), legSd = el.querySelector('.nv-bm-sd'), legEsc = el.querySelector('.nv-bm-esc');
   let open = false, acc = 1, sig = '', off = null, bb = null, W = 0, H = 0, dpr = 1;
   const SS = 4; // offscreen pixels per meter
 
@@ -71,6 +71,7 @@ export function createBigMap(ctx, root) {
     const p = ctx.player; if (!p || !off) return;
     const v = viewActor(ctx), me = v === p ? (ctx.spectator?.on ? 'Caméra' : 'Vous') : v.name || 'Joueur observé'; // arrow: the player, or the actor he spectates once dead
     if (meEl.textContent !== me) meEl.textContent = me;
+    legSd.hidden = ctx.game?.mode !== 'sd'; legEsc.hidden = ctx.game?.mode !== 'esc';
     if (cv.width !== Math.round(cv.getBoundingClientRect().width * dpr)) resize();
     const bw = bb.maxX - bb.minX, bh = bb.maxZ - bb.minZ, k = Math.min(W / bw, H / bh);
     const ox = (W - bw * k) / 2 - bb.minX * k, oz = (H - bh * k) / 2 - bb.minZ * k;

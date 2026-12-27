@@ -32,7 +32,7 @@ export function drawEsc(ctx, g, mine, at, s) {
 
 export function createEscHud(ctx, root, { toast, banner, points, hit }) {
   const host = root.querySelector('.nv-game') || root, bar = document.createElement('div'), layer = document.createElement('div');
-  bar.className = 'nv-esc nv-shadow'; layer.className = 'nv-emarks'; host.append(layer, bar);
+  bar.className = 'nv-esc nv-shadow'; layer.className = 'nv-emarks'; host.prepend(layer); host.append(bar);
   const on = () => ctx.game?.mode === 'esc', mine = t => t === ctx.player?.team, watching = () => !!ctx.spectator?.on;
   let tiles = new Map(), marks = new Map(), dealt = 0, dealtAt = 0;
 

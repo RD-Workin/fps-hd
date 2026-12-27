@@ -1,6 +1,7 @@
 // Escouade: each team has a relay (an armoured radio, « antenne » on the screen) in its base. While it stands, the team comes
 // back; once it is destroyed, its dead stay dead. The last team with somebody alive wins. Match flow: teamScore.js.
-// The kill rewards are not earned by killing: they are in parcels that fall at the centre of the map (parcels.js).
+// On a map with places for them, the kill rewards are in parcels that fall at the centre (parcels.js) and the kills give none, nor
+// is there a nuke. On the others they are earned by killing, nuke included, as in the other modes.
 // See docs/decisions/escouade.md.
 //
 // Damage to a relay: bullets fired from less than RANGE m, and the explosives soldiers carry, BLAST times stronger. Nothing else:
@@ -16,7 +17,7 @@ import { CLAYMORE } from '../gear/placed.js';
 export const ESC_RULES = {
   FREEZE: 4, SCORE: 1, MIN_SCORE: 1, MAX_SCORE: 1, STEP: 1, // (no score in this mode)
   RESPAWN: 12, MIN_RESPAWN: 8, MAX_RESPAWN: 20, // s
-  HP: 1500,          // per member of the team
+  HP: 0,             // per member of the team; 0: what the map says, or HP_EACH
   SETUP: 45,         // s at the start during which the relays cannot be hurt
   RANGE: 12,         // m: a bullet from farther does nothing
   BLAST: 3,          // grenades and mines, on top of their normal damage
@@ -26,6 +27,7 @@ export const ESC_RULES = {
   ALERT: 8,          // s without damage before the team is warned again
   HIT_SCORE: 40, KILL_SCORE: 300, // individual score: a point per 40 damage, and for the last blow
 };
+const HP_EACH = 1500;
 const BLASTS = { frag: FRAG, sticky: STICKY, claymore: CLAYMORE };
 const SIZE = { w: 1, h: 2.2, d: 0.9 };
 const hd = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -41,12 +43,12 @@ export function createEscouade(ctx, sd, options = {}) {
   // ---------------------------------------------------------------- relays
   // solid for the bullets, the soldiers and the bots' grid (boxes of world.nav.colliders sit on the local floor)
   function build() {
-    clear();
+    clear(); const HP = R.HP || ctx.world?.escouade?.hp || HP_EACH;
     for (const b of ctx.world?.escouade?.bases || []) {
       const n = actors().filter(a => a.team === b.team).length; if (!n) continue;
       const p = b.relay, turned = Math.abs(Math.sin(b.yaw)) > 0.7, x = (turned ? SIZE.d : SIZE.w) / 2, z = (turned ? SIZE.w : SIZE.d) / 2;
       const box = (y0, y1) => new THREE.Box3(new THREE.Vector3(p.x - x, y0, p.z - z), new THREE.Vector3(p.x + x, y1, p.z + z));
-      const r = { team: b.team, position: p, yaw: b.yaw, max: R.HP * n, hp: R.HP * n, alive: true, hitAt: -1e9, aim: { x: p.x, y: p.y - 0.1, z: p.z }, // aim: look point of the bots (they add 1.3 m)
+      const r = { team: b.team, position: p, yaw: b.yaw, max: HP * n, hp: HP * n, alive: true, hitAt: -1e9, aim: { x: p.x, y: p.y - 0.1, z: p.z }, // aim: look point of the bots (they add 1.3 m)
         collider: ctx.physics.add(box(p.y, p.y + SIZE.h), 'metal') };
       ctx.physics.solids.push(r.collider);
       const nav = ctx.world?.nav?.colliders; if (nav) nav.push(r.navBox = { box: box(0, SIZE.h), material: 'metal', mesh: null });
@@ -137,15 +139,16 @@ export function createEscouade(ctx, sd, options = {}) {
     },
   });
   Object.assign(game, {
-    relays, relayOf, power, inPlay, noKillRewards: true, respawnDelay: R.RESPAWN,
-    rewardFor: id => id !== 'nuke', // it would end the match on its own
+    relays, relayOf, power, inPlay, respawnDelay: R.RESPAWN,
+    rewardFor: id => id !== 'nuke' || !game.noKillRewards,
     canHurt: (a, r) => r.alive && game.elapsed >= R.SETUP && hd(a.position, r.position) < R.RANGE - 0.3, // bots
     setEscSettings({ respawn } = {}) { if (Number.isFinite(+respawn) && +respawn > 0) game.respawnDelay = Math.max(R.MIN_RESPAWN, Math.min(R.MAX_RESPAWN, +respawn)); },
     // no relay left on the map: nobody can hide
     revealed: a => !!a?.alive && bareAt > 0 && game.phase === 'live' && (ctx.time - bareAt) % R.REVEAL < R.SHOWN,
-    get bare() { return bareAt > 0; },
     parcels: parcels.list, parcelFor: parcels.near, actorUse: (a, dt) => (game.phase === 'live' ? parcels.open(a, dt) : 0),
   });
+  Object.defineProperty(game, 'bare', { get: () => bareAt > 0 });
+  Object.defineProperty(game, 'noKillRewards', { get: () => !!ctx.world?.escouade?.parcels.length });
   Object.defineProperty(game, 'setupLeft', { get: () => (game.phase === 'live' ? Math.max(0, R.SETUP - game.elapsed) : 0) });
   return game;
 }

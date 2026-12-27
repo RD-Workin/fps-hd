@@ -301,8 +301,8 @@ export function createWorld(ctx) {
     ctf: { bases: { ATK: V3(...CTF.bases.ATK), DEF: V3(...CTF.bases.DEF) }, lanes: CTF.lanes }, // Capture du drapeau
     domination: DOMINATION.map(z => ({ name: z.name, center: V3(z.x, z.z, z.y), radius: z.radius, zone: z.zone })),
     dominationStarts: { ATK: DOMINATION_STARTS.ATK.map(toSpawn), DEF: DOMINATION_STARTS.DEF.map(toSpawn) },
-    // Escouade (game/escouade.js): bases [{team, relay, yaw, starts}], parcels [Vector3]
-    escouade: ESCOUADE && { bases: ESCOUADE.bases.map(b => ({ team: b.team, relay: V3(...b.relay), yaw: b.yaw, starts: (b.starts || DOMINATION_STARTS[b.team]).map(toSpawn) })), parcels: ESCOUADE.parcels.map(p => V3(...p)) },
+    // Escouade (game/escouade.js): bases [{team, relay, yaw, starts}], centre [Vector3]: where the teams meet first, parcels [Vector3]: where they fall (none: the kills earn the rewards, as in the other modes)
+    escouade: ESCOUADE && { hp: ESCOUADE.hp, bases: ESCOUADE.bases.map(b => ({ team: b.team, relay: V3(...b.relay), yaw: b.yaw, starts: (b.starts || DOMINATION_STARTS[b.team]).map(toSpawn) })), parcels: (ESCOUADE.parcels || []).map(p => V3(...p)), centre: (ESCOUADE.centre || ESCOUADE.parcels).map(p => V3(...p)) },
     minimap: { labels: LABELS, colliders: navColliders, floorAt },
     // storeys: per house {house, layers:[{k, y, rect, blocks}], portals:[{k, bottom, top}]} (bots/nav.js setLayers)
     // highHolds: window / roof positions {x, z, y, yaw, high, roof?, house} ; holdsHigh[site] = those within 50 m of a site

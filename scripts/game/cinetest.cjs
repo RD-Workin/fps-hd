@@ -3,7 +3,7 @@
 // node scripts/game/cinetest.cjs [outdir|-] [port|ruines|ville] [seconds=60] [mode,mode…]   (vite dev server on :5199; outdir: one picture per kind of shot)
 const { chromium } = require('playwright');
 const [dir, carte = 'port', sec = '60', only] = process.argv.slice(2), out = dir && dir !== '-' ? dir : '';
-const MODES = only ? only.split(',') : carte === 'port' ? ['sd', 'tdm', 'dom', 'ctf', 'ffa', 'gun', 'inf', 'zombie'] : ['sd', 'tdm', 'dom', 'ffa', 'gun', 'inf'];
+const MODES = only ? only.split(',') : carte === 'port' ? ['sd', 'tdm', 'dom', 'esc', 'ctf', 'ffa', 'gun', 'inf', 'zombie'] : ['sd', 'tdm', 'dom', 'esc', 'ffa', 'gun', 'inf'];
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-proxy-server'] });
   const p = await b.newPage({ viewport: out ? { width: 1600, height: 900 } : { width: 1280, height: 720 } }), errs = []; let fails = 0;

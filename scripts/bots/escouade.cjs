@@ -3,6 +3,8 @@
 // node scripts/bots/escouade.cjs http://localhost:4173/ <perSide> <matches> [HP per member] [respawn s]   (another map: http://localhost:4173/?carte=ville)
 // Per match: winner, duration (s), when each relay fell, its health at the end, share of the damage by explosives, kills, parcels opened
 // per side, jobs: % of the time per job and distance to the enemy relay (x 12 m, 5: 60 m or more), kills while a relay was still up / after, stuck: bots alive that did not move for 20 s outside a base or a parcel.
+// DUEL='{"guards":0.5}': one team, by turns, plays with these settings instead of those of PLAY (src/bots/escouade.js); prints for each match
+// 1 if it won and how much more damage it did to the enemy relay (part of its health). PARCELS=1: parcels at the centre, rewards only from them.
 const { chromium } = require('playwright');
 (async () => {
   const [url, side = '6', matches = '2', hp = '', respawn = ''] = process.argv.slice(2);
@@ -13,7 +15,7 @@ const { chromium } = require('playwright');
   await p.waitForFunction(() => window.__ctx?.bots && window.__ctx.game && !window.__ctx.loading, null, { timeout: 120000 });
   await p.evaluate(() => { window.__ctx.world.render = () => {}; window.requestAnimationFrame = () => 0; });
   for (let m = 0; m < +matches; m++) {
-    const r = await p.evaluate(([side, hp, respawn, first]) => {
+    const r = await p.evaluate(([side, hp, respawn, first, duel, parcels, vt]) => {
       const c = window.__ctx, g = c.game, DT = 1 / 30, hd = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
       if (first) {
         window.L = null; const on = (n, f) => c.events.on(n, e => window.L && f(e, window.L));
@@ -22,6 +24,8 @@ const { chromium } = require('playwright');
         const frag = c.events.emit.bind(c.events); c.events.emit = (n, e) => { if (window.L) window.L.blast = n === 'grenade:frag' ? 1 : window.L.blast; const x = frag(n, e); if (window.L && n === 'grenade:frag') window.L.blast = 0; return x; };
         g.setMode('esc'); g.setTeamSizes(side, side); if (hp) g.rules.HP = hp; if (respawn) g.setEscSettings({ respawn });
       }
+      if (parcels) c.world.escouade.parcels = c.world.escouade.centre;
+      const RP = c.bots.brain.relayPlay; RP.plays = duel ? { [vt]: { ...RP.play('?'), ...duel } } : {};
       window.L = { fell: {}, dmg: 0, boom: 0, parcels: { ATK: 0, DEF: 0 }, got: {}, kills: 0, late: 0 };
       first ? g.start() : g.restart();
       let stuck = 0; const pos = new Map(), t0 = performance.now(), acts = {}, where = {}, jobs = {};
@@ -35,10 +39,12 @@ const { chromium } = require('playwright');
           if (!q || hd(q, a.position) > 0.5 || base) pos.set(a, { x: a.position.x, z: a.position.z, t: c.time }); else if (c.time - q.t > 20) { stuck++; const k = Math.round(a.position.x / 4) * 4 + ',' + Math.round(a.position.z / 4) * 4; where[k] = (where[k] || 0) + 1; pos.set(a, { x: q.x, z: q.z, t: c.time }); }
         }
       }
-      const L = window.L; window.L = null; const n = Object.values(acts).reduce((x, y) => x + y, 0);
+      const L = window.L; window.L = null;
+      if (duel) { const lost = t => { const r = g.relayOf(t); return 1 - r.hp / r.max; }, o = vt === 'ATK' ? 'DEF' : 'ATK'; return { won: g.lastResult?.winner ? +(g.lastResult.winner === vt) : 0.5, edge: +(lost(o) - lost(vt)).toFixed(2), secs: Math.round(g.elapsed), side: vt }; }
+      const n = Object.values(acts).reduce((x, y) => x + y, 0);
       return { winner: g.lastResult?.winner, secs: Math.round(g.elapsed), fell: L.fell, hp: Object.fromEntries(g.relays.map(r => [r.team, Math.round(r.hp / r.max * 100) + '%'])), boom: Math.round(100 * L.boom / (L.dmg || 1)) + '%', kills: L.kills, late: L.late, parcels: L.parcels, got: L.got, stuck, where, jobs: Object.fromEntries(Object.entries(jobs).sort().map(([k, v]) => [k, Math.round(1000 * v / n) / 10])),
         acts: Object.fromEntries(Object.entries(acts).map(([k, v]) => [k, Math.round(100 * v / n)])), wall: Math.round((performance.now() - t0) / 1000) };
-    }, [+side, +hp, +respawn, m === 0]);
+    }, [+side, +hp, +respawn, m === 0, process.env.DUEL ? JSON.parse(process.env.DUEL) : null, !!process.env.PARCELS, m % 2 ? 'DEF' : 'ATK']);
     console.log(new URL(url).search || '?carte=port', side + 'c' + side, JSON.stringify(r));
   }
   if (errs.length) console.log('ERRORS', [...new Set(errs)].slice(0, 6));

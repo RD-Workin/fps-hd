@@ -165,7 +165,7 @@ export class Bot {
     }
     // frag: an enemy dug in behind something, a few seconds after losing sight of him, no teammate around
     const nade = inv.frag ? 'frag' : 'sticky';
-    if (!engaged && inv[nade] && this.lastKnown && t - this.lastKnownT < 4 && G.teamReady(this.team, 'frag', 5) && Math.random() < 0.35) {
+    if (!engaged && !this.ctx.bots.brain.relayPlay.saves(this) && inv[nade] && this.lastKnown && t - this.lastKnownT < 4 && G.teamReady(this.team, 'frag', 5) && Math.random() < 0.35) {
       const lk = this.lastKnown, d = Math.hypot(lk.x - this.position.x, lk.z - this.position.z);
       if (d > 11 && d < 28 && !this.ctx.physics.lineOfSight(this.getEyePosition(_a), _b.set(lk.x, (lk.y || 0) + 1.5, lk.z)) &&
         !this.ctx.actors.some(a => a.alive && friends(this, a) && a.position.distanceTo(lk) < 9) && this.requestThrow(nade, lk)) return;

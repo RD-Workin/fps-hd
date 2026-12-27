@@ -3,7 +3,7 @@
 // (vite dev server on :5199). Steps the game by hand, draw loop stopped.
 const { chromium } = require('playwright');
 const out = process.argv[2] && process.argv[2] !== '-' ? process.argv[2] : '', carte = process.argv[3] || 'port';
-const MODES = carte === 'port' ? ['sd', 'tdm', 'dom', 'ctf', 'ffa', 'gun', 'inf', 'zombie'] : ['sd', 'tdm', 'dom', 'ffa', 'gun', 'inf'];
+const MODES = carte === 'port' ? ['sd', 'tdm', 'dom', 'esc', 'ctf', 'ffa', 'gun', 'inf', 'zombie'] : ['sd', 'tdm', 'dom', 'esc', 'ffa', 'gun', 'inf'];
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-proxy-server'] });
   const p = await b.newPage(out ? { viewport: { width: 1600, height: 900 } } : { viewport: { width: 1280, height: 720 } }), errs = []; let fails = 0;

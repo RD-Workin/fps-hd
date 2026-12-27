@@ -303,6 +303,7 @@ export function createMenu(ctx, root, h) {
     if (s.mode === 'zombie') out.push(`${s.zallies} allié${s.zallies > 1 ? 's' : ''}`);
     else if (s.mode === 'ffa' || s.mode === 'gun') out.push(`${sz.fbots} adversaire${sz.fbots > 1 ? 's' : ''}`);
     else if (s.mode === 'inf') out.push(`${s.infN} survivant${s.infN > 1 ? 's' : ''}`);
+    else if (s.mode === 'esc') out.push(`${s.escN} contre ${s.escN}`);
     else out.push(`${sz.allies + 1} contre ${sz.enemies}`);
     if (s.mode !== 'zombie') out.push(label('skill', s.skill).toLowerCase());
     if (s.night === 'night') out.push('nuit'); if (s.weather !== 'clear') out.push(s.weather === 'random' ? 'météo au hasard' : label('weather', s.weather).toLowerCase());

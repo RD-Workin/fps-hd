@@ -460,6 +460,8 @@ body.nv-finalcam > div:not(#app, #hud, #loading, [style]), body.nv-finalcam > .n
 .nv-bm-leg i.si { border: 2px dashed #ffcf4d; background: transparent; } .nv-bm-leg i.bo { background: #ffcf4d; border-radius: 2px; }
 .nv-bm-leg span { opacity: .55; margin-left: 8px; }
 .nv-bm-me { font-weight: inherit; }
+.nv-bm-leg b { font-weight: inherit; display: flex; gap: 14px; align-items: center; } .nv-bm-leg b[hidden] { display: none; }
+.nv-bm-leg i.re { border: 2px solid #b8cfdd; }
 
 /* Mêlée générale (mode 'ffa'): no team widgets, single ranking board */
 .nv-hud.is-ffa .nv-wins, .nv-hud.is-ffa .nv-bombpill, .nv-hud.is-ffa .nv-flags { display: none; }
@@ -496,7 +498,7 @@ body.nv-finalcam > div:not(#app, #hud, #loading, [style]), body.nv-finalcam > .n
 .nv-kc .info [hidden] { display: none; }
 
 /* Escouade: health of the relays under the score, their markers and those of the parcels in the world */
-.nv-esc { position: absolute; top: 96px; left: 50%; transform: translateX(-50%); display: none; gap: 10px; font-size: 12px; letter-spacing: .14em; font-weight: 600; white-space: nowrap; }
+.nv-esc { position: absolute; top: 104px; left: 50%; transform: translateX(-50%); display: none; gap: 10px; font-size: 12px; letter-spacing: .14em; font-weight: 600; white-space: nowrap; }
 .nv-esc.on { display: flex; }
 .nv-hud.is-mainmenu .nv-esc, .nv-hud.is-killcam .nv-esc { display: none; }
 .nv-esc .r { --c: var(--ally); --k: 100%; position: relative; display: flex; align-items: center; gap: 8px; min-width: 220px; padding: 4px 10px 8px; background: var(--panel); color: var(--dim); box-sizing: border-box; }

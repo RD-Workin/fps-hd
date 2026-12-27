@@ -7,19 +7,31 @@ import { LETHALS } from '../gear/items.js';
 
 const hd = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const rand = (a, b) => a + Math.random() * (b - a);
-const GUARDS = 0.34;   // share of the team that stays home
 const KEEP = 22;       // m: how much closer somebody else must be to take a job over
 const NEAR = 22;       // m from the enemy relay: the bot looks for a firing spot instead of travelling
 const HOME = 45;       // m from its relay: a bot that comes back when it is attacked
 const EARLY = 14;      // s before the end of the installation: the attackers leave the centre
 const FETCH = 60;      // m: farther than that a parcel is left to the others
 const RALLY = 46;      // m from the enemy relay (less on a small map): attackers wait there for one another
-const GROUP = 3, LAG = 14; // how many go in together, s after which one goes anyway
-const ZEAL = 0.6;      // share of the attackers who shoot at the relay before the enemies around it
 const NADE = [6, 20];  // m from the relay at which a bot throws what it has at it
 
+// What was tuned by making teams of bots play each other: scripts/bots/escouade.cjs, `duel`
+export const PLAY = {
+  guards: 0.34,          // share of the team that stays home
+  group: 3, lag: 14,     // how many go in together, s after which one goes anyway
+  zeal: 0.6,             // share of the attackers who shoot at the relay before the enemies around it
+  save: 1,               // 1: the attackers keep their explosives for the relay
+  smoke: 0,              // 1: smoke on the relay's defenders when the group goes in
+  wave: 0,               // those who come back wait at home for this many others,
+  waveLag: 8,            // s at most
+  lead: 0,               // guards sent to attack when the enemy's relay is this much weaker than theirs (share of its health), 0: never
+};
+
 export class RelayPlay {
-  constructor(brain) { this.brain = brain; this.reset(); }
+  constructor(brain) { this.brain = brain; this.plays = {}; this.reset(); }
+  play(team) { return this.plays[team] || PLAY; }
+  // explosives of an attacker: for the relay, not for the soldiers around it
+  saves(b) { return this.play(b.team).save > 0 && this.job.get(b)?.what === 'attack' && !!this.job.get(b).goal?.alive; }
   reset() { this.job = new Map(); this.trips = new Map(); this.posts = new Map(); this.spots = new Map(); this.goals = new Map(); }
 
   assign(all) {
@@ -44,12 +56,13 @@ export class RelayPlay {
 
   // jobs: 'guard' | 'fetch' | 'attack', kept as long as nobody else is clearly better placed
   share(bots, r, enemies, seen) {
-    const { ctx } = this.brain, g = ctx.game, t = ctx.time, now = b => { const j = this.job.get(b); return j && j.at === b.spawnedAt ? j.what : null; };
+    const { ctx } = this.brain, g = ctx.game, t = ctx.time, P = this.play(r.team), now = b => { const j = this.job.get(b); return j && j.at === b.spawnedAt ? j.what : null; };
     const set = (b, what, parcel = null) => { const j = this.job.get(b); if (!j || j.at !== b.spawnedAt || j.what !== what || j.parcel !== parcel) { this.job.set(b, { what, parcel, at: b.spawnedAt }); this.trips.delete(b); this.posts.delete(b); } };
     const free = new Set(bots), pick = (n, score, what, parcel) => { for (const b of [...free].sort((x, y) => score(x) - score(y)).slice(0, n)) { free.delete(b); set(b, what, parcel); } };
     if (r.alive) {
       const near = seen.filter(p => hd(p, r.position) < 26).length, hit = t - r.hitAt < 7;
-      let n = Math.max(1, Math.round(bots.length * GUARDS)); if (!enemies.length) n = Math.max(1, Math.round(n / 2));
+      let n = Math.max(1, Math.round(bots.length * P.guards)); if (!enemies.length) n = Math.max(1, Math.round(n / 2));
+      if (P.lead && enemies.some(e => e.hp / e.max < r.hp / r.max - P.lead)) n = 1; // about to win the race
       if (hit || near) { const back = bots.filter(b => hd(b.position, r.position) < HOME).length; n = Math.min(bots.length, Math.max(n, Math.min(back, hit ? near + 3 : near + 2))); }
       pick(n, b => hd(b.position, r.position) - (now(b) === 'guard' ? KEEP : 0), 'guard');
     }
@@ -107,20 +120,35 @@ export class RelayPlay {
 
   attack(b, r, mates) {
     const { ctx } = this.brain, d = hd(b.position, r.position);
+    if (d > NEAR && this.wave(b, r, d, mates)) return;
     if (d > NEAR) { if (!this.rally(b, r, d, mates)) this.travel(b, r.position, mates); return; }
     this.trips.delete(b);
     const p = this.post(b, r, this.firing(r), rand(9, 16)), G = ctx.grenades, inv = G?.inventory(b);
-    if (inv && !b.throwPlan && !b.target && d > NADE[0] && d < NADE[1] && ctx.time - b.lastThrowT > 3) { const k = LETHALS.find(x => inv[x] > 0 && (x === 'frag' || x === 'sticky')); if (k && ctx.game.setupLeft < 2) b.requestThrow(k, r.position); }
-    b.goal = { x: p.x, z: p.z, tol: 0.8, speed: 'run', look: r.aim, shoot: r, zeal: (this.job.get(b).zeal ??= Math.random() < ZEAL), push: d > ctx.game.rules.RANGE - 1, anchor: r.position, huntRange: 9, exact: true };
+    if (inv && !b.throwPlan && (!b.target || this.play(b.team).save) && d > NADE[0] && d < NADE[1] && ctx.time - b.lastThrowT > 3) { const k = LETHALS.find(x => inv[x] > 0 && (x === 'frag' || x === 'sticky')); if (k && ctx.game.setupLeft < 2) b.requestThrow(k, r.position); }
+    b.goal = { x: p.x, z: p.z, tol: 0.8, speed: 'run', look: r.aim, shoot: r, zeal: (this.job.get(b).zeal ??= Math.random() < this.play(b.team).zeal), push: d > ctx.game.rules.RANGE - 1, anchor: r.position, huntRange: 9, exact: true };
+  }
+
+  // just back in the game: leaves with the others who are back too. True while waiting.
+  wave(b, r, d, mates) {
+    const P = this.play(b.team), { ctx } = this.brain, j = this.job.get(b), own = ctx.game.relayOf(b.team), t = ctx.time;
+    if (!P.wave || j.off || !own?.alive || ctx.game.setupLeft > 0) return false;
+    if (hd(b.position, own.position) > 32 || t - b.spawnedAt > P.waveLag) { j.off = true; return false; }
+    const here = mates.filter(o => { const k = this.job.get(o); return k?.what === 'attack' && !k.off && hd(o.position, own.position) < 34; });
+    if (here.length >= P.wave) { for (const o of here) this.job.get(o).off = true; return false; }
+    const s = this.post(b, 'home', this.brain.guardAround(own.position, 'def'), 20, false); b.goal = { x: s.x, z: s.z, tol: 1.5, speed: 'run', anchor: s, huntRange: 16 }; return true;
   }
 
   // alone in front of a base one dies for nothing: wait out of sight of it until the others are there. True while waiting.
   rally(b, r, d, mates) {
-    const { ctx, mgr } = this.brain, t = ctx.time, j = this.job.get(b), own = ctx.game.relayOf(b.team), far = Math.min(RALLY, hd(own.position, r.position) * 0.55);
+    const { ctx, mgr } = this.brain, t = ctx.time, P = this.play(b.team), j = this.job.get(b), own = ctx.game.relayOf(b.team), far = Math.min(RALLY, hd(own.position, r.position) * 0.55);
     if (j.gone || d > far) return false;
     const pack = mates.filter(o => { const k = this.job.get(o); return k?.what === 'attack' && k.goal === r && hd(o.position, r.position) < far + 6; }), all = mates.filter(o => this.job.get(o)?.what === 'attack').length;
     j.since ??= t;
-    if (pack.length >= Math.min(GROUP, all) || t - j.since > LAG) { for (const o of pack) this.job.get(o).gone = true; return false; }
+    if (pack.length >= Math.min(P.group, all) || t - j.since > P.lag) {
+      for (const o of pack) this.job.get(o).gone = true;
+      const s = P.smoke && pack.find(o => ctx.grenades?.inventory(o).smoke && !o.throwPlan && !o.target); if (s) s.requestThrow('smoke', { x: r.position.x + (s.position.x - r.position.x) * 0.3, y: r.position.y, z: r.position.z + (s.position.z - r.position.z) * 0.3 });
+      return false;
+    }
     j.hold ||= mgr.nav.randomPointNear(b.position.x, b.position.z, 5, Math.random, 1) || { x: b.position.x, z: b.position.z };
     b.goal = { x: j.hold.x, z: j.hold.z, tol: 1, speed: 'tac', look: r.aim, crouch: true, anchor: j.hold, huntRange: 14 }; return true;
   }
@@ -143,7 +171,7 @@ export class RelayPlay {
     return true;
   }
   wait(b, mates) {
-    const places = this.brain.ctx.world.escouade.parcels, j = this.job.get(b), p = (j.place ||= places[Math.random() * places.length | 0]);
+    const places = this.brain.ctx.world.escouade.centre, j = this.job.get(b), p = (j.place ||= places[Math.random() * places.length | 0]);
     if (hd(b.position, p) > 16) { this.travel(b, p, mates); return; }
     const s = this.post(b, p, this.brain.guardAround(p, 'atk'), rand(8, 14)); b.goal = { x: s.x, z: s.z, tol: 1, speed: 'tac', look: { x: 2 * s.x - p.x, z: 2 * s.z - p.z }, anchor: p, huntRange: 16 };
   }

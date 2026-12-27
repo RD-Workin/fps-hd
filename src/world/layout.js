@@ -159,11 +159,12 @@ export const DOMINATION = ALT ? ALT.DOMINATION : [
   { name: 'B', x: 4, z: 1, radius: 6.5, zone: 'Médina' },
   { name: 'C', x: 58, z: -32, radius: 7, zone: 'Bastion' },
 ];
-// Escouade: one base per team, with the place of its relay (yaw: where its front looks), and the places where the parcels fall,
-// about as far on foot from every relay. A map for more teams lists more bases.
+// Escouade: one base per team, with the place of its relay (yaw: where its front looks), and the central places the teams go to first.
+// `parcels`, on a map that has them: where they fall, about as far on foot from every relay. A map for more teams lists more bases.
 export const ESCOUADE = ALT ? ALT.ESCOUADE : {
+  hp: 800, // health of the relays per member of the team: twice as far apart as on the other maps, they are reached less often
   bases: [{ team: 'ATK', relay: [-8, 52], yaw: 0 }, { team: 'DEF', relay: [0, -50], yaw: Math.PI }],
-  parcels: [[3, -1], [11.5, 1], [7, 4.5]],
+  centre: [[3, -1], [11.5, 1], [7, 4.5]],
 };
 // Start of a Domination match: from the usual places the citadel would be 10 m closer to B, and it holds the high ground. So the
 // port side starts at the front of the quay and the citadel at the back of its yard.
