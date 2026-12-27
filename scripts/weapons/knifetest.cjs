@@ -2,7 +2,7 @@
 // (vite dev server on :5199). Pictures of the blow and of its replay in the final killcam if outdir.
 const { chromium } = require('playwright'), fs = require('fs');
 (async () => {
-  const [out = '-', list = 'tdm,sd,comp,ctf,dom,ffa,gun,inf,zombie'] = process.argv.slice(2), pics = out !== '-'; if (pics) fs.mkdirSync(out, { recursive: true });
+  const [out = '-', list = 'tdm,sd,ctf,dom,ffa,gun,inf,zombie'] = process.argv.slice(2), pics = out !== '-'; if (pics) fs.mkdirSync(out, { recursive: true });
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-proxy-server'] });
   const p = await b.newPage({ viewport: { width: 1280, height: 720 } }); let bad = 0;
   p.on('pageerror', e => { bad++; console.log('PAGE ERROR', e.message, (e.stack || '').split('\n')[1]); });

@@ -1,4 +1,4 @@
-// Procedural first-person submachine guns (competitive mode). Conventions: see viewmodel.js (barrel -Z, grip at (0,-0.1,0.1)).
+// Procedural first-person submachine guns. Conventions: see viewmodel.js (barrel -Z, grip at (0,-0.1,0.1)).
 // 'frelon' — Frelon 9 mm machine pistol: stamped steel box receiver, magazine through the pistol grip, top cocking knob,
 //            collapsing wire stock, front hand strap.
 // 'vega'   — Vega .45: polymer receiver, straight 25-round magazine ahead of the guard, left-side cocking tube,

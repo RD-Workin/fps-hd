@@ -77,8 +77,8 @@ const { chromium } = require('playwright');
     const c = __ctx, P = c.player, E = c.events, C = c.career, foe = () => ({ team: 'x', stats: {}, position: P.position }), earned = []; E.on('career:earned', e => earned.push({ daily: !!e.daily, title: e.title, xp: e.xp })); c.hud.banner = () => {};
     let mode = 'sd'; Object.defineProperty(c.game, 'mode', { get: () => mode, configurable: true }); // the game itself stays in the menu: only the career is tested
     const own = Object.getOwnPropertyDescriptor(c, 'game'), fake = new Proxy({}, { get: (t, k) => (k === 'mode' ? mode : k === 'phase' ? 'live' : undefined) }); c.game = fake;
-    const only = (n, d) => { for (const f of [...E.map.get(n)]) if (/match|profile|hurt|progress/.test(f) && !/banner|roundKills|bomb|ensureStats/.test(f)) f(d); };
-    for (const m of ['sd', 'comp', 'tdm', 'dom', 'ctf', 'ffa', 'gun', 'zombie']) for (let k = 0; k < 2; k++) {
+    const only = (n, d) => { for (const f of [...E.map.get(n)]) if (/match|profile|hurt|progress|objective/.test(f) && !/banner|roundKills|bomb|ensureStats/.test(f)) f(d); };
+    for (const m of ['sd', 'tdm', 'dom', 'ctf', 'ffa', 'gun', 'inf', 'zombie']) for (let k = 0; k < 2; k++) {
       mode = m; only('round:start', { round: 1 });
       if (m === 'tdm' && !k) { for (const w of ['rifle', 'kr7', 'c2', 'frelon', 'vega', 'brisant', 'enclume', 'sr3', 'sniper', 'p9', 'frag']) for (let i = 0; i < 15; i++) only('actor:killed', { killer: P, victim: foe(), headshot: true, weapon: w });
         for (let i = 0; i < 6; i++) { const v = foe(); only('weapon:hit', { actor: v, weapon: 'rifle' }); only('actor:killed', { killer: { team: P.team }, victim: v }); only('flag:returned', { actor: P }); } }
@@ -91,7 +91,7 @@ const { chromium } = require('playwright');
   ok('the three of the day are done', r.daily.every(d => d[1] === d[2]) && r.paid, r.daily); ok('each paid once, then the bonus', r.earned.filter(e => e.daily).map(e => e.xp).sort().join() === '400,400,400,600', r.earned.filter(e => e.daily));
   ok('medals of weapons, modes, clean win, wave', r.medals['arme-p9'] === undefined && r.medals['arme-frag'] === 1 && r.medals.clean >= 1 && r.medals['mode-zombie'] === 1 && r.medals.streak === 4 && r.medals.kills === 1, r.medals);
   ok('saved with the profile', (await stored()).list[0].daily.paid === true && (await stored()).list[0].medals.streak === 4);
-  await p.click('.nv-chip'); ok('page: three done', (await p.locator('.nv-career .daily .ok').count()) === 3 && (await p.locator('.nv-chip .days .on').count()) === 3); await p.click('[data-view=medals]'); ok('medals page', (await p.locator('.nv-career .medals > div').count()) === 29); await shot('6_medailles');
+  await p.click('.nv-chip'); ok('page: three done', (await p.locator('.nv-career .daily .ok').count()) === 3 && (await p.locator('.nv-chip .days .on').count()) === 3); await p.click('[data-view=medals]'); ok('medals page', (await p.locator('.nv-career .medals > div').count()) === await ev(async () => (await import('/src/career/challenges.js')).MEDALS.length)); await shot('6_medailles');
   await p.click('[data-view=ranks]'); ok('ranks page', (await p.locator('.nv-career .ranks > div').count()) === 11); await shot('7_grades');
   await ev(() => { __ctx.career.profile.daily.day = '2020-01-01'; document.querySelector('[data-view=stats]').click(); }); ok('new day: three new challenges from zero', (await p.locator('.nv-career .daily .ok').count()) === 0 && await ev(() => __ctx.career.daily().every(c => c.done === 0)));
   }

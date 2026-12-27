@@ -28,3 +28,5 @@ Assets: `public/assets/soldiers/soldier_{atk,def}.glb` (7.8 + 6.9 MB, meshopt + 
 - 40v40 against v3: same draw calls for soldiers, near view 2.9M instead of 4.0M triangles, bots' CPU time not higher (cpu.cjs).
 - Weapon shown = `setWeapon(id)`, always, even when weapons.glb arrives late; the crowd has one InstancedMesh per kind of weapon.
 - Checks: `node scripts/gfx/soldier4/lab.cjs outdir shots.json` (vite on :5199), soldiers alone in any pose / weapon / reload step.
+- Third-person weapons (weapons3p.js): the procedural first-person models without the hands nor the depth patch, scale 0.88, merged by
+  material up close (< 10 m), a single vertex-coloured mesh beyond and for the shadow / AO passes. HDSoldier.setWeapon(id).

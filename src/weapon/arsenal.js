@@ -1,10 +1,9 @@
-// Competitive-mode arsenal ("Compétitif"): every weapon the shop sells, with its price, kill reward and handling.
-// Prices, rewards, damage, armour penetration, fire rates, magazines, reload times, range modifiers and movement speeds follow
-// the usual tactical-shooter economy balance (see docs/decisions/competitive.md); names and models are this game's own.
+// Arsenal: every weapon of the game with its handling. Damage, fire rates, magazines, reload times and range modifiers follow
+// the usual tactical-shooter balance; names and models are this game's own.
+// price, reward, pen and speed come from the former Compétitif mode: nothing reads them any more, new weapons do without.
 // Fields used by weapon/index.js on top of the legacy NV-4 / SR-8 ones:
 //   cat 'pistol'|'smg'|'heavy'|'rifle'|'sniper', slot 'primary'|'secondary', side 'ATK'|'DEF'|undefined (both),
-//   price $, reward $ per kill, pen = armour ratio (share of the damage that goes through a vest), rangeMod (damage x per 12.7 m),
-//   speed (move speed, 225 = rifle baseline), spread {base, move, air, bloom, maxBloom, recover, ads}, recoil {pitch, yaw, climb},
+//   rangeMod (damage x per 12.7 m), spread {base, move, air, bloom, maxBloom, recover, ads}, recoil {pitch, yaw, climb},
 //   pellets + pelletCone (shotgun), pump (s, pump-action cycle), shell {start, per, end} (shell-by-shell reload), bolt (s), scope,
 //   scopeFov, model (models/index.js), adsZ (ADS depth; ADS height comes from the model's sightY), chargeHand / chargePull,
 //   (left hand offset to the charging handle / slide during a reload), chargeTravel, lockBack (slide stays back when empty),
@@ -97,7 +96,7 @@ export const ARSENAL = {
     magHand: [0, -0.137, 0.19], palm: [0, -0.053, -0.29], chargeHand: [0.05, 0.066, 0.278], chargePull: 0.08, chargeTravel: 0.08,
     sound: { name: 'rifle', rate: 0.9, gain: 1.1 }, bot: { accuracy: 0.55, rangeK: 55 },
   },
-  // NV-4 and SR-8 keep their own handling (weapon/index.js WEAPONS); only the shop data lives here
+  // NV-4 and SR-8 keep their own handling (weapon/index.js WEAPONS); only the category, the slot and the bot data live here
   rifle: { id: 'rifle', cat: 'rifle', slot: 'primary', side: 'DEF', price: 3100, reward: 300, pen: 0.7, speed: 225, bot: { accuracy: 0.55, rangeK: 55 } },
   sr3: {
     id: 'sr3', name: 'SR-3 Éclair', label: 'FUSIL DE PRÉCISION LÉGER', blurb: 'Verrou · 10 coups · mobile', cat: 'sniper', slot: 'primary',
@@ -111,31 +110,4 @@ export const ARSENAL = {
   sniper: { id: 'sniper', cat: 'sniper', slot: 'primary', price: 4750, reward: 100, pen: 0.975, speed: 200, bot: { sniper: true } },
 };
 
-// Equipment sold by the shop (not weapons). Grenade limits match grenades/index.js.
-export const GEAR = {
-  vest: { id: 'vest', name: 'Gilet pare-balles', blurb: '100 de blindage', price: 650 },
-  vesthelm: { id: 'vesthelm', name: 'Gilet + casque', blurb: 'Protège aussi la tête', price: 1000 },
-  defuser: { id: 'defuser', name: 'Kit de désamorçage', blurb: 'Désamorçage en 5 s au lieu de 10', price: 400, side: 'DEF' },
-  frag: { id: 'frag', name: 'Grenade', blurb: 'À fragmentation · 1 max', price: 300, max: 1 },
-  flash: { id: 'flash', name: 'Grenade flash', blurb: '2 max', price: 200, max: 2 },
-  smoke: { id: 'smoke', name: 'Fumigène', blurb: '1 max', price: 300, max: 1 },
-};
-
-// Shop layout (columns of the buy menu, in order)
-export const SHOP = [
-  { id: 'pistol', label: 'PISTOLETS', items: ['p9', 'g45', 'm50'] },
-  { id: 'smg', label: 'PISTOLETS-MITRAILLEURS', items: ['frelon', 'vega'] },
-  { id: 'heavy', label: 'LOURDES', items: ['brisant', 'enclume'] },
-  { id: 'rifle', label: 'FUSILS', items: ['c2', 'kr7', 'rifle', 'sr3', 'sniper'] },
-  { id: 'gear', label: 'ÉQUIPEMENT', items: ['vest', 'vesthelm', 'defuser', 'flash', 'smoke', 'frag'] },
-];
-
-export const ECONOMY = {
-  START: 800, MAX: 16000,
-  WIN_ELIM: 3250, WIN_TIME: 3250, WIN_BOMB: 3500, WIN_DEFUSE: 3500,
-  LOSS_BASE: 1400, LOSS_STEP: 500, LOSS_MAX_STEPS: 4, // 1400 / 1900 / 2400 / 2900 / 3400
-  PLANT_BONUS: 300, DEFUSE_BONUS: 300, LOST_PLANT_TEAM: 800, TEAMKILL: -300, OTHER_KILL: 300,
-  BUY_TIME: 20, BUY_RADIUS: 14,
-};
 export const DEFAULT_PISTOL = { ATK: 'p9', DEF: 'g45' };
-export const isGear = id => Object.hasOwn(GEAR, id);

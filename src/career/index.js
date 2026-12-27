@@ -6,6 +6,7 @@ import { foes } from '../core/teams.js';
 import { WEAPONS } from '../weapon/index.js';
 import { MAP } from '../world/maps/index.js';
 import { XP, levelOf } from './levels.js';
+import { gunOf, createUnlocks } from './unlocks.js';
 import { MEDALS, TIER_XP, tierOf, DAILY_XP, DAILY_BONUS, dailyFor, dayKey } from './challenges.js';
 import { claimCamos, challenge, hasCamo, CAMOS, DOUBLE_TIME } from './camos.js';
 import { createStore, blank, COUNTERS, MAXED } from './store.js';
@@ -28,14 +29,14 @@ export function createCareer(ctx) {
     if (!profile) return;
     const before = levelOf(profile.xp).level; profile.xp += n;
     if (match) { match.xp += n; match.gains[kind] = (match.gains[kind] || 0) + n; }
-    const now = levelOf(profile.xp); if (now.level > before) ev.emit('career:level', now);
+    const now = levelOf(profile.xp); if (now.level > before) ev.emit('career:level', { ...now, from: before });
   }
   // ---------------------------------------------------------------- challenges (challenges.js)
   const earned = (what, xp, kind) => { gain(kind, xp); what.xp = xp; match?.earned.push(what); ev.emit('career:earned', what); };
   function today() { // a new day replaces the three challenges
     const d = profile.daily, key = dayKey();
-    if (d.day !== key) { d.day = key; d.done = [0, 0, 0]; d.paid = false; }
-    return dailyFor(key).map((c, i) => ({ ...c, i, done: Math.min(c.need, d.done[i]) }));
+    if (d.day !== key) { d.day = key; d.done = [0, 0, 0]; d.paid = false; d.level = levelOf(profile.xp).level; } // level: the weapon asked for does not change during the day
+    return dailyFor(key, d.level).map((c, i) => ({ ...c, i, done: Math.min(c.need, d.done[i]) }));
   }
   function progress(e) {
     if (!profile) return;
@@ -77,7 +78,7 @@ export function createCareer(ctx) {
 
   ev.on('round:start', ({ round } = {}) => {
     hurt.clear(); if (ctx.spectator?.on) { match = null; return; } if (round !== 1) return; // watching bots earns nothing
-    match = { mode: mode(), xp: 0, gains: {}, from: profile?.xp || 0, earned: [], camos: [], deaths: 0, kills: 0, over: false }; streak = 0; run = {}; lastKill = {}; timeAt = ctx.time; seen = null; syncStats();
+    match = { mode: mode(), xp: 0, gains: {}, from: profile?.xp || 0, earned: [], camos: [], guns: {}, deaths: 0, kills: 0, over: false }; streak = 0; run = {}; lastKill = {}; timeAt = ctx.time; seen = null; syncStats();
   });
   ev.on('weapon:fire', () => count('shots'));
   ev.on('weapon:hit', ({ actor, killed, weapon } = {}) => { if (WEAPONS[weapon] && !WEAPONS[weapon].melee) count('hits'); if (!killed) hurt.add(actor); });
@@ -86,9 +87,10 @@ export function createCareer(ctx) {
     if (victim === me) { count('deaths'); match.deaths++; streak = 0; run = {}; } else if (foes(me, victim)) {
       if (killer === me) {
         const w = victim.isZombie ? null : (profile && (profile.weapons[weapon || 'autre'] ||= { kills: 0, hs: 0, streak: 0, doubles: 0 }));
-        count('kills'); count('streak', ++streak); if (w) w.kills++;
+        count('kills'); count('streak', ++streak); const from = w && gunOf(profile, weapon).level; if (w) w.kills++;
         if (headshot) { count('hs'); if (w) w.hs++; } if (w) camoKill(weapon || 'autre', w);
         gain('Éliminations', victim.isZombie ? XP.ZOMBIE : XP.KILL + (headshot ? XP.HEADSHOT : 0));
+        const level = w && gunOf(profile, weapon).level; if (w && level > from) { match.guns[weapon] ??= from; ev.emit('career:weapon', { id: weapon, level, from }); }
         match.kills++; if (!victim.isZombie) { progress({ type: 'kill', weapon, hs: headshot }); progress({ type: 'streak', n: streak }); }
       } else if (hurt.has(victim) && !victim.isZombie) { count('assists'); gain('Assistances', XP.ASSIST); progress({ type: 'assist' }); }
     }
@@ -119,7 +121,7 @@ export function createCareer(ctx) {
   function enter(p) {
     if (profile && !match?.over) flush();
     profile = p; streak = 0; run = {}; lastKill = {}; hurt.clear(); me.name = p.name; store.use(p);
-    if (match) { match.xp = 0; match.gains = {}; match.earned = []; match.camos = []; match.from = p.xp; timeAt = ctx.time; seenDamage = syncStats()?.damage || 0; }
+    if (match) { match.xp = 0; match.gains = {}; match.earned = []; match.guns = {}; match.camos = []; match.from = p.xp; timeAt = ctx.time; seenDamage = syncStats()?.damage || 0; }
     claimCamos(p); // kills made before the camouflages existed
     today(); medalsWon(true); if (match) match.gains = {}, match.xp = 0, match.from = p.xp; // medals already deserved when they were added to the game
     try { sessionStorage.setItem(SESSION, '1'); } catch { /* private mode */ }
@@ -128,7 +130,7 @@ export function createCareer(ctx) {
   const career = {
     get profile() { return profile; },
     get list() { return store.list; },
-    get match() { return match; }, // current or last match: { mode, xp, gains: { label: xp }, earned: [challenge or medal], from: xp before it, over }
+    get match() { return match; }, // current or last match: { mode, xp, gains: { label: xp }, earned: [challenge or medal], guns: { weapon: its level before }, from: xp before it, over }
     // the menu asks who is playing: first launch, or several profiles on this browser
     get needsChoice() { return !profile; },
     check: (name, self) => store.check(name, self),
@@ -150,6 +152,7 @@ export function createCareer(ctx) {
       return t;
     },
   };
+  ctx.unlocks = createUnlocks(() => profile);
   const { list, last } = store;
   if (last && (list.length === 1 || chosen())) enter(last); else if (list.length === 1) enter(list[0]);
   return career;

@@ -86,7 +86,7 @@ export class Player {
     if (this.ctx.spectator?.on) return; // not in the match: the camera is spectator/index.js's
     if (this.alive) {
       const sens = input.sensitivity * (this.ctx.weapon?.sensScale ?? (1 - 0.3 * (this.ctx.weapon?.adsK || 0))); // ADS x0.7, sniper scope x0.24
-      if (!this.ctx.shop?.open && !this.ctx.strike?.aiming) { // buy menu or strike map open: the mouse drives its cursor
+      if (!this.ctx.strike?.aiming) { // strike map open: the mouse drives its cursor
         // pulling against the recoil eats the kick itself: the view does not dip below the target once the burst is over
         let dy = -input.mouseDX * sens, dp = -input.mouseDY * sens;
         if (dp * this.recoilPitch < 0) { const k = Math.sign(dp) * Math.min(Math.abs(dp), Math.abs(this.recoilPitch)); this.recoilPitch += k; dp -= k; }
@@ -106,7 +106,7 @@ export class Player {
       let speed = crouch ? MOVE.crouch : this.sprinting ? MOVE.sprint : input.walk ? MOVE.walk : MOVE.run;
       if (this.ctx.weapon?.aiming) speed *= 0.8;
       speed *= this.speedMul ?? 1; // game mode: e.g. flag carrier (no sprint)
-      speed *= this.ctx.weapon?.moveMul ?? 1; // competitive: weapon weight (pistol / SMG faster, LMG / big sniper slower)
+      speed *= this.ctx.weapon?.moveMul ?? 1; // weapon in hand
       const fx = input.forward - input.back, sx = input.right - input.left;
       const wish = new THREE.Vector3();
       if (!this.frozen && (fx || sx)) {

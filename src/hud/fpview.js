@@ -56,7 +56,7 @@ export function createFpView(ctx, hudRoot) {
     return kits;
   }
 
-  // competitive arsenal viewmodels (weapon/models), built the first time a bot carrying one is watched
+  // arsenal viewmodels (weapon/models), built the first time a bot carrying one is watched
   function kitFor(id) {
     const K = getKits();
     if (K[id] !== undefined || !WEAPONS[id]?.model) return K[id] || null;
@@ -69,7 +69,7 @@ export function createFpView(ctx, hudRoot) {
     } catch (e) { console.warn('[fpview] viewmodel', id, e); }
     return K[id];
   }
-  // actor -> weapon id shown in first person (competitive: the bought weapon)
+  // actor -> weapon id shown in first person
   const widOf = a => (a?.weaponId && (a.weaponId === 'rifle' || a.weaponId === 'sniper' || WEAPONS[a.weaponId]?.model) ? a.weaponId : a?.weapon === 'sniper' ? 'sniper' : 'rifle');
   const isScoped = S => S.wid === 'sniper' || !!S.kit?.def?.scope;
 
