@@ -49,6 +49,14 @@ const SCENES = {
       const cv = document.createElement('canvas'); cv.width = 1280; cv.height = 720; cv.getContext('2d').drawImage(c.renderer.domElement, 0, 0); return { url: cv.toDataURL('image/jpeg', 0.9), all };
     });
     fs.writeFileSync(path.join(out, 'infected.jpg'), Buffer.from(r.url.split(',')[1], 'base64')); console.log('infected', JSON.stringify(r.all));
+    const url = await p.evaluate(async () => { // three infected players on the left, three zombies of the horde on the right
+      const c = __ctx, h = (await import('/src/zombies/index.js')).createHorde(c), fl = (x, z) => c.world.nav?.floorAt?.(x, z) ?? 0; await h.ready;
+      c.bots.list.forEach((x, i) => { x.position.set(-24.4 + (i - 1) * 0.95, i > 0 && i < 4 ? fl(-24, 47.5) : -80, 47.5); for (let k = 0; k < 20; k++) x.model.pose({ dt: 1 / 30, pos: x.position, yaw: 0, pitch: 0, speed: 0, moveX: 0, moveZ: -1, crouch: 0, ready: 1, reload: -1, headYaw: 0 }); });
+      for (let i = 0; i < 3; i++) { const z = h.spawn(0, { speed: 6 }); Object.assign(z, { state: 'walk', yaw: 0, moveSpeed: 0, td: 50 }); z.position.set(-21.4 + i, fl(-21, 47.5), 47.5); for (let k = 0; k < 30; k++) { z.t = 1 + k / 30; h.look().pose(z, 1 / 30, true, 5); } }
+      h.look().commit(); for (let i = 0; i < 4; i++) { c.world.update(1 / 30); c.world.render(1 / 60); }
+      const cv = document.createElement('canvas'); cv.width = 1280; cv.height = 720; cv.getContext('2d').drawImage(c.renderer.domElement, 0, 0); return cv.toDataURL('image/jpeg', 0.9);
+    });
+    fs.writeFileSync(path.join(out, 'compare.jpg'), Buffer.from(url.split(',')[1], 'base64')); console.log('compare');
   }
   await b.close();
 })();
