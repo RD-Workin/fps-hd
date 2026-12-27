@@ -24,7 +24,7 @@ Mode spectateur : le bouton « Regarder les bots jouer », sous JOUER, lance la 
 F : caméra libre (ZQSD, Espace / C, Maj, molette) · L : liste des bots · P : figer · X : accélérer · G : masquer l'analyse. Voir [docs/decisions/spectator.md](docs/decisions/spectator.md).
 
 Menu RÉGLAGES : qualité graphique (basse, moyenne, haute), résolution de rendu, champ de vision, compteur d'i/s, réticule (couleur, taille, point), viser et s'accroupir en maintenant ou en basculant, sensibilité en visée, sensibilité souris
-et manette, axe vertical inversé, volume et musique. Météo au choix dans la partie : dégagé, pluie, orage, brouillard ou aléatoire
+et manette, axe vertical inversé, volume, musique et voix. Météo au choix dans la partie : dégagé, pluie, orage, brouillard ou aléatoire
 (le brouillard et la pluie réduisent aussi la vue des bots). Jarres, pots et caisses le long des murs se brisent sous les balles.
 
 Carrière : un pseudo au premier lancement, puis un niveau (50), un grade et les statistiques de combat de ce profil, page Carrière du menu. Trois défis par jour, 29 médailles à quatre paliers et un insigne qui s'embellit à chaque grade. Votre niveau débloque les armes des classes, et le niveau de chaque arme ses accessoires. Voir [docs/decisions/career.md](docs/decisions/career.md) et [docs/decisions/unlocks.md](docs/decisions/unlocks.md).
@@ -69,7 +69,7 @@ Contrat complet : [ARCHITECTURE.md](ARCHITECTURE.md). Chaque module expose `crea
 | Mode de jeu | `src/game/` | manches, bombe, scores, changement de camp |
 | HUD | `src/hud/` | menus, réticule, hitmarkers, minimap, killfeed |
 | Carrière | `src/career/` | profils, niveaux, défis, médailles, statistiques (`localStorage`) |
-| Son | `src/audio/` | synthèse Web Audio, mute (M) |
+| Son | `src/audio/` | synthèse Web Audio, voix de l'annonceur et des bots, mute (M) |
 
 ## Règles de collaboration (économie de tokens)
 - Chaque partie ne modifie que son dossier (+ `public/assets/<module>/`). Le socle passe par l'intégrateur.
