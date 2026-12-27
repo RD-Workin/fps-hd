@@ -33,7 +33,7 @@ export function createAnnouncer(ctx, { ac, play, duck, has, volume }) {
 
   // ---------------------------------------------------------------- match flow
   let S = {}; // what has been said or seen since the start of the round
-  const sd = () => ['sd', 'comp'].includes(g()?.mode);
+  const sd = () => g()?.mode === 'sd';
   E.on('sides:swap', () => { queue = []; say('sides', { prio: PRIO.key, delay: 0.6 }); });
   E.on('round:start', ({ round = 1 } = {}) => {
     closed = false; queue = queue.filter(q => q.line === 'sides'); said = new Map(); S = { lost: {}, attack: {}, lead: 0, leadAt: -1e9, time: Infinity, bomb: Infinity };

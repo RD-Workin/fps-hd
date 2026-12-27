@@ -1,4 +1,4 @@
-// Weapons of the dead picked up with E, in every mode; none in Zombies and Course aux armes; Compétitif: see dropstest.cjs.
+// Weapons of the dead picked up with E, in every mode; none in Zombies and Course aux armes.
 // node scripts/weapons/pickuptest.cjs [outdir] ['' | map] [modes: sd,tdm,dom,ffa,ctf,rest]   (vite dev server on :5199). Steps the game by hand, draw loop stopped.
 const { chromium } = require('playwright');
 const [out, map, only] = process.argv.slice(2), modes = only ? only.split(',') : ['sd', 'tdm', 'dom', 'ffa', 'ctf', 'rest'];

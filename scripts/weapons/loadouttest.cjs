@@ -1,4 +1,4 @@
-// Class choice outside Compétitif: pick, slots, ammo kept, next round / respawn, in every mode; Compétitif unchanged.
+// Class choice: pick, slots, ammo kept, next round / respawn, in every mode.
 // node scripts/weapons/loadouttest.cjs [outdir]   (vite dev server on :5199). Steps the game by hand, draw loop stopped.
 const { chromium } = require('playwright');
 const out=process.argv[2];
@@ -17,7 +17,7 @@ const out=process.argv[2];
  const step=(n,shot)=>p.evaluate(([n,shot])=>{const c=window.__ctx,dt=1/30;for(let i=0;i<n;i++){c.paused=false;c.time+=dt;c.player.update(dt);c.weapon.update(dt);c.game.update(dt);c.hud.update(dt);c.input.endFrame();}if(shot)c.world.render(dt);return 0;},[n,shot]);
  const st=()=>p.evaluate(()=>{const c=window.__ctx,w=c.weapon;return {mode:c.game.mode,ph:c.game.phase,alive:c.player.alive,team:c.player.team,pref:w.loadout.primary,cur:w.current,mag:w.mag,res:w.reserve,slots:{...(w.slots||{})},open:w.loadout.open,ls:JSON.parse(localStorage.getItem('nova.classes')).index};});
  const ok=(c,m,x)=>console.log(c?'OK  ':'FAIL',m,c?'':JSON.stringify(x));
- const start=m=>p.evaluate(m=>{const c=window.__ctx;if(c.game.started)c.game.stop?.();c.game.setMode(m);if(m==='sd'||m==='comp')c.game.setTeamSizes?.(3,3);if(c.game.started)c.game.restart();else c.game.start();document.querySelector('.nv-menu')?.classList.remove('on');},m);
+ const start=m=>p.evaluate(m=>{const c=window.__ctx;if(c.game.started)c.game.stop?.();c.game.setMode(m);if(m==='sd')c.game.setTeamSizes?.(3,3);if(c.game.started)c.game.restart();else c.game.start();document.querySelector('.nv-menu')?.classList.remove('on');},m);
  let s;
  for(const m of ['sd','ctf','ffa','tdm','zombie']){
   await p.evaluate(()=>window.__ctx.weapon.loadout.select(0));await start(m);await step(2);
@@ -44,9 +44,5 @@ const out=process.argv[2];
   if(m==='zombie')await p.evaluate(()=>{const c=window.__ctx;c.zombies?.clear?.();c.player.spawn(c.player.position.clone(),0,'ATK');c.weapon.resetForRound();});
   for(let k=0;k<40&&!(await st()).alive;k++)await step(15);await step(3);s=await st();ok(s.alive&&s.cur==='brisant'&&s.mag===8&&!s.open,m+' respawn with Brisant, full',s);
  }
- await start('comp');await step(3);s=await st();ok(!s.open&&['p9','g45'].includes(s.cur)&&!s.slots.primary,'comp: pistol only, no picker',s);
- await p.evaluate(()=>window.__ctx.weapon.loadout.setPrimary('sniper'));await step(3);s=await st();ok(['p9','g45'].includes(s.cur),'comp ignores the choice',s);
- ok(await p.evaluate(()=>!document.querySelector('.nv-slots').classList.contains('on')),'comp: no slot panel');
- await p.evaluate(()=>{const c=window.__ctx;c.player.money=9000;c.game.buy(c.player,'kr7');});await p.keyboard.press('Digit2');await step(3);s=await st();ok(s.cur!=='kr7','comp: 2 = pistol',s);await p.keyboard.press('Digit1');await step(3);s=await st();ok(s.cur==='kr7','comp: 1 = bought weapon',s);
  console.log('errors',JSON.stringify([...new Set(errs)].slice(0,8)));await b.close();
 })();

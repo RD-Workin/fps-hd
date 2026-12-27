@@ -9,7 +9,6 @@ import { createGunGame } from './gungame.js';
 import { createTdm } from './tdm.js';
 import { createDomination } from './domination.js';
 import { createInfected } from './infected.js';
-import { createCompetitive } from './comp.js';
 import { createDrops } from './drops.js';
 import { createRespawnRules } from './respawn.js';
 import { foes, seat, swapTeams } from '../core/teams.js';
@@ -48,10 +47,10 @@ export function createGame(ctx, options = {}) {
   const tdm = createTdm(ctx, sd, options);
   const dom = createDomination(ctx, sd, options);
   const inf = createInfected(ctx, sd, options);
-  const modes = { sd, ctf, zombie: sd, ffa, gun, tdm, dom, inf, comp: sd };
+  const modes = { sd, ctf, zombie: sd, ffa, gun, tdm, dom, inf };
   let active = sd;
   const facade = {
-    get mode() { return active === ctf ? 'ctf' : active === ffa ? 'ffa' : active === gun ? 'gun' : active === tdm ? 'tdm' : active === dom ? 'dom' : active === inf ? 'inf' : sd.zmode ? 'zombie' : sd.cmode ? 'comp' : 'sd'; },
+    get mode() { return active === ctf ? 'ctf' : active === ffa ? 'ffa' : active === gun ? 'gun' : active === tdm ? 'tdm' : active === dom ? 'dom' : active === inf ? 'inf' : sd.zmode ? 'zombie' : 'sd'; },
     pendingMode: null,
     setMode(m) {
       m = Object.hasOwn(modes, m) ? m : 'sd';
@@ -72,20 +71,15 @@ export function createGame(ctx, options = {}) {
   function switchTo(m) {
     drops.clear();
     const next = modes[m];
-    if (next === sd && active === sd) { // R&D <-> Zombies <-> Compétitif: same object
-      if (m === 'zombie') { sd.setComp(false); sd.setZombie(true); } else { sd.setZombie(false); sd.setComp(m === 'comp'); }
-      return;
-    }
+    if (next === sd && active === sd) { sd.setZombie(m === 'zombie'); return; } // R&D <-> Zombies: same object
     if (next === active) return;
     if (active === sd && sd.zmode) { sd.started = false; sd.setZombie(false); }
-    if (active === sd && sd.cmode) { sd.started = false; sd.setComp(false); }
     if (active === ctf) ctf.leave(); else if ([ffa, gun, tdm, dom, inf].includes(active)) active.leave(); else sd.resetVisuals?.();
     active = next;
     if (active === ctf) { if (sd.phase === 'off') sd.init(); ctf.enter(); }
     else if (active === tdm || active === dom) { if (sd.phase === 'off') sd.init(); active.enter(); }
     else if (active === ffa || active === gun || active === inf) active.enter();
     else if (m === 'zombie') sd.setZombie(true);
-    else if (m === 'comp') { if (sd.phase === 'off') sd.init(); sd.setComp(true); }
     else if (!sd.started || sd.phase === 'off') sd.init();
   }
   facade.setTdmSettings = ({ score } = {}) => tdm.setTarget(score);
@@ -97,20 +91,19 @@ export function createGame(ctx, options = {}) {
     set(t, k, v) { if (k in t) t[k] = v; else active[k] = v; return true; },
     has(t, k) { return k in t || k in active; },
   });
-  const drops = createDrops(ctx, game, a => sd.comp.kitOf(a));
+  const drops = createDrops(ctx, game);
   return game;
 }
 
 function createSearchDestroy(ctx, options = {}) {
   const R = { ...RULES, ...(options.rules || {}) };
-  const BASE_R = { ...R };
   const ev = (n, p) => ctx.events?.emit?.(n, p);
   const toast = text => ev('hud:toast', { text });
   const visuals = options.noVisuals ? null : createBombVisuals(ctx);
-  // H: drop the bomb (Recherche & Destruction and Compétitif)
+  // H: drop the bomb (Recherche & Destruction)
   if (!options.noVisuals) addEventListener('keydown', e => {
     if (e.code !== 'KeyH' || e.repeat || ctx.paused || !ctx.player?.alive) return;
-    const m = ctx.game?.mode; if (m === 'sd' || m === 'comp') ctx.game.throwBomb?.(ctx.player);
+    if (ctx.game?.mode === 'sd') ctx.game.throwBomb?.(ctx.player);
   });
 
   const uses = new Map(); // actor -> { kind: 'plant'|'defuse', t, frame }
@@ -151,24 +144,6 @@ function createSearchDestroy(ctx, options = {}) {
     setZombieAllies(n) { const was = zombie.allies; zombie.setAllies(n); if (!this.started && this.zmode && was !== zombie.allies) this.init(); },
     setZombieProgression(p) { zombie.setProgression(p); },
     get zombie() { return zombie; },
-    // Compétitif (comp.js): same rules + economy and buy menu. game.mode 'comp' (facade). compFormat = rounds to win.
-    cmode: false, compFormat: 7,
-    setComp(on) {
-      on = !!on; if (on === this.cmode) return;
-      this.cmode = on;
-      if (!on) comp.leave();
-      this.applyCompRules();
-      if (!this.started) this.init();
-    },
-    setCompFormat(n) { this.compFormat = n === 13 ? 13 : n === 4 ? 4 : 7; if (this.cmode && !this.started) this.applyCompRules(); },
-    applyCompRules() {
-      if (this.cmode) { R.FREEZE = 12; R.DEFUSE = 10; R.ROUNDS_TO_WIN = this.compFormat; R.SWAP_AFTER = this.compFormat - 1; }
-      else { R.FREEZE = BASE_R.FREEZE; R.DEFUSE = BASE_R.DEFUSE; R.ROUNDS_TO_WIN = BASE_R.ROUNDS_TO_WIN; R.SWAP_AFTER = BASE_R.SWAP_AFTER; }
-      this.roundsToWin = R.ROUNDS_TO_WIN;
-    },
-    get comp() { return comp; },
-    get economy() { return this.cmode ? comp : null; },
-    // H: drop the bomb in front of you (both Recherche & Destruction and Compétitif)
     // brain.js: several bots in a row could not get to the bomb on the ground: it is moved under this one
     rescueBomb(actor) {
       if (bomb.state !== 'dropped' || !actor?.alive || actor.team !== 'ATK') return;
@@ -176,9 +151,6 @@ function createSearchDestroy(ctx, options = {}) {
       visuals?.placeAt(bomb.position, Math.random() * 6.28);
     },
     throwBomb(actor = ctx.player) { if (this.phase === 'live' || this.phase === 'freeze') dropBomb(actor, true); },
-    buy(actor, id) { return this.cmode ? comp.buy(actor, id) : { ok: false }; },
-    grenadeKit(actor) { return this.cmode ? comp.kitOf(actor).nades : null; },
-    defuseTime(actor) { return this.cmode ? comp.defuseTime(actor) : R.DEFUSE; },
     allyCount: TEAM_SIZE - 1, enemyCount: TEAM_SIZE,
     // round / bomb timers in seconds; null = automatic, scaled with team size (see autoTimings)
     roundTimeSetting: null, bombTimeSetting: null,
@@ -247,7 +219,6 @@ function createSearchDestroy(ctx, options = {}) {
       for (const a of actors()) { a.stats = null; ensureStats(a); }
       applySide(this.resolveSide());
       this.applyTimings();
-      if (this.cmode) { this.applyCompRules(); comp.matchStart(); }
       nextRound();
     },
 
@@ -274,7 +245,7 @@ function createSearchDestroy(ctx, options = {}) {
       if (u.frame !== frame) { u.t += Math.max(0, dt || 0); u.frame = frame; }
       actor.frozen = true;
       if (actor.velocity) { actor.velocity.x = 0; actor.velocity.z = 0; }
-      const dur = kind === 'plant' ? R.PLANT : this.defuseTime(actor);
+      const dur = kind === 'plant' ? R.PLANT : R.DEFUSE;
       const p = Math.min(1, u.t / dur);
       if (p >= 1) { kind === 'plant' ? completePlant(actor) : completeDefuse(actor); return 1; }
       return p;
@@ -320,8 +291,7 @@ function createSearchDestroy(ctx, options = {}) {
   };
 
   const zombie = createZombieMode(ctx, game, { names: ALLY_NAMES });
-  const comp = createCompetitive(ctx, game, R);
-  const health = createRespawnRules(ctx, () => ctx.game?.mode === 'sd'); // health comes back out of combat, never in Compétitif
+  const health = createRespawnRules(ctx, () => ctx.game?.mode === 'sd'); // health comes back out of combat
 
   // Put the player's squad on `side` (swaps every actor's team if needed).
   function applySide(side) {
@@ -359,7 +329,6 @@ function createSearchDestroy(ctx, options = {}) {
     if (game.round === R.SWAP_AFTER + 1 && !game.halftimeDone) {
       game.halftimeDone = true;
       swapTeams(ctx);
-      if (game.cmode) comp.halftime(); // money back to the start amount, kits reset
       ev('sides:swap', { playerTeam: ctx.player.team });
       toast(`Changement de camp — vous êtes en ${ctx.player.team === 'ATK' ? 'attaque' : 'défense'}`);
     }
@@ -368,7 +337,6 @@ function createSearchDestroy(ctx, options = {}) {
     visuals?.reset();
     const obj = pickObjective();
     spawnAll(true);
-    if (game.cmode) comp.roundStart(); // kits of the survivors kept, bots buy (before the player's weapon is reset)
     try { ctx.weapon?.resetForRound?.(); } catch (e) { console.warn(e); }
     // bomb
     Object.assign(bomb, { state: 'dropped', carrier: null, position: null, site: null, timeLeft: 0, planter: null, defuser: null, noPick: null, opening: true, playerUntil: 0 });
@@ -402,7 +370,6 @@ function createSearchDestroy(ctx, options = {}) {
     // the player gets first refusal on the bomb laid next to him; the bots take it as soon as the delay is over
     const p = ctx.player;
     bomb.playerUntil = bomb.opening && p?.alive && p.team === 'ATK' && hdist(p.position, bomb.position) < 15 ? ctx.time + R.PLAYER_FIRST : 0;
-    if (game.cmode) comp.goLive();
     ev('round:live', { round: game.round });
   }
 
@@ -417,7 +384,6 @@ function createSearchDestroy(ctx, options = {}) {
     if (mvp) { ensureStats(mvp); mvp.stats.mvps = (mvp.stats.mvps || 0) + 1; }
     if (game.score.us >= game.roundsToWin) matchWinner = 'us';
     else if (game.score.them >= game.roundsToWin) matchWinner = 'them';
-    if (game.cmode) comp.roundEnd(winner, reason);
     const result = { round: game.round, winner, weWon, reason, mvp, score: { ...game.score }, matchOver: !!matchWinner };
     game.lastResult = result; game.history.push({ round: game.round, winner, weWon, reason, mvp: mvp?.name || null });
     ev('round:end', result);
@@ -635,7 +601,7 @@ function createSearchDestroy(ctx, options = {}) {
     const u = p && uses.get(p);
     if (u) {
       game.useAction = u.kind;
-      game.useProgress = Math.min(1, u.t / (u.kind === 'plant' ? R.PLANT : game.defuseTime(p)));
+      game.useProgress = Math.min(1, u.t / (u.kind === 'plant' ? R.PLANT : R.DEFUSE));
       game.useLabel = u.kind === 'plant' ? 'Pose de la bombe…' : 'Désamorçage…';
       return;
     }

@@ -1,5 +1,5 @@
 # Grenades — à fragmentation, fumigène et flash (décisions & état)
-Depuis les classes (classes.md), le joueur a un seul équipement létal (V) et un seul tactique (G / T) ; les quantités sont dans src/gear/items.js. Compétitif et Course aux armes gardent les touches ci-dessous.
+Depuis les classes (classes.md), le joueur a un seul équipement létal (V) et un seul tactique (G / T) ; les quantités sont dans src/gear/items.js. Course aux armes garde les touches ci-dessous.
 Statut : FAIT (build vert). Fichiers : `src/grenades/index.js` (inventaire, lancer, physique, détonations, cécité, overlays,
 widget d'inventaire), `src/grenades/smoke.js` (rendu des nuages). Branchements : `main.js` (création + update),
 `weapon/index.js` (arme rangée pendant un lancer, `weapon.redraw()`), `weapon/effects.js` (`flashbang`, `smokePop`),
@@ -51,7 +51,7 @@ widget d'inventaire), `src/grenades/smoke.js` (rendu des nuages). Branchements :
 
 ## Grenade à fragmentation (V ou 5, manette R3)
 - `FRAG` : mèche 2,6 s dès le lancer, 130 dégâts à moins de 2 m puis linéaire jusqu'à 0 à 8,5 m, bloquée par les murs. Blesse aussi le lanceur
-  et les alliés là où le tir allié existe. Quantité : R&D 1, CTF et FFA 2, zombies 3 (rendues entre les vagues), compétitif 300 $.
+  et les alliés là où le tir allié existe. Quantité : R&D 1, CTF et FFA 2, zombies 3 (rendues entre les vagues).
 - Indicateur `.gr-warn` : flèche vers une grenade à moins de 10 m, rouge dans la zone mortelle.
 - Bots : 1 sur 2 en a une ; ils fuient une grenade proche selon la difficulté (`skill.dodge`). Événement `grenade:frag {pos, thrower}` ;
   `actor:killed` porte `weapon: 'frag'`. Banc 5c5, environ 48 manches par version : 63 % ATK avant, 62 % après.

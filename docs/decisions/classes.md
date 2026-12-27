@@ -7,7 +7,7 @@ classes personnalisées qu'on peut choisir avant la partie ; pour les bots ça s
   arme choisie (`nova.weapon`) devient celle de la première classe. Un champ inconnu reprend la valeur par défaut.
 - Choix : accueil, page Classes (édition), compte à rebours (appliqué tout de suite), attente de réapparition (vie suivante).
 - `loadout.current` = classe choisie, `loadout.active` = celle de cette vie (`begin()`, appelé par `weapon.resetForRound`).
-- Pas en Compétitif ni dans un mode qui impose l'arme (`game.weaponFor`). `game.grenadeKit(actor)` garde toujours la priorité.
+- Pas dans un mode qui impose l'arme (`game.weaponFor`). `game.grenadeKit(actor)` garde toujours la priorité.
 ## Équipement (src/gear/items.js : noms, textes, quantités, icônes)
 - V = létal, G et T = tactique (manette R3, LB / RB). Avant les classes, le joueur avait grenade, fumigène et flash à la fois.
 - Nouvel objet : une entrée dans `ITEMS`, sa règle dans grenades/index.js (lancé) ou gear/placed.js (posé), son modèle.

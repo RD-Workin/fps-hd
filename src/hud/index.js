@@ -11,7 +11,6 @@ import { createBigMap } from './bigmap.js';
 import { createKillcam } from './killcam.js';
 import { createSpecView } from './specview.js';
 import { createPadNav } from './padnav.js';
-import { createShop } from './shop.js';
 import { createZonesHud } from './zones.js';
 import { createGunHud, gunName } from './gungame.js';
 import { createStreaksHud } from './streaks.js';
@@ -20,7 +19,7 @@ import { createSpectate } from './spectate.js';
 import { createFastForward } from './fastforward.js';
 import { foes } from '../core/teams.js';
 import { createCareerUi } from './career.js';
-import { createMenu, menuMarkup, modeName } from './menu.js';
+import { createMenu, menuMarkup, modeName, MODES } from './menu.js';
 import { LS_HUD as LS_KEY, MAP, FORCED, mapFor, reloadMap, currentId } from '../world/maps/index.js';
 
 const WX_LABEL = { rain: 'PLUIE', storm: 'ORAGE', fog: 'BROUILLARD' };
@@ -44,8 +43,8 @@ function arcPath() {
 
 // menu COMMANDES: keys that cannot be changed, and the groups of the ones that can (canonical codes of core/keybinds.js,
 // anything not listed goes to the last group)
-const FIXED_KEYS = [['Clic gauche', 'Tirer'], ['Clic droit', 'Viser · grenade en main : lancer court'], ['1 / 2 / molette', 'Arme principale / pistolet'], ['M', 'Couper le son'], ['Échap', 'Pause']];
-const KEY_GROUPS = [['Déplacement', ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ShiftLeft', 'KeyZ', 'KeyC', 'Space']], ['Combat', ['KeyR', 'KeyE', 'KeyV', 'KeyG', 'KeyT', 'KeyX', 'KeyH']], ['Équipement et affichage', []]];
+const FIXED_KEYS = [['Clic gauche', 'Tirer'], ['Clic droit', 'Viser · grenade en main : lancer court'], ['1 / 2 / molette', 'Arme principale / pistolet'], ['Bouton latéral souris', 'Coup de couteau'], ['M', 'Couper le son'], ['Échap', 'Pause']];
+const KEY_GROUPS = [['Déplacement', ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ShiftLeft', 'KeyZ', 'KeyC', 'Space']], ['Combat', ['KeyR', 'KeyE', 'IntlBackslash', 'KeyV', 'KeyG', 'KeyT', 'KeyX', 'KeyH']], ['Équipement et affichage', []]];
 const XH_COLORS = { white: '#ffffff', green: '#4dff7c', cyan: '#4fe3ff', yellow: '#ffe14d', pink: '#ff5cc8' };
 
 function markup() {
@@ -120,7 +119,7 @@ export function createHud(ctx) {
     sbEnd: $('.nv-sb-end'), sbEndMeta: $('.nv-sb-end .meta'), sbEndTb: $('.nv-sb-end .tb'),
     result: $('.nv-result'), statgrid: $('.nv-statgrid'),
     mutes: $$('.nv-mute'), sens: $('[data-set="sens"]'), vol: $('[data-set="vol"]'), quality: $('[data-set="quality"]'), fps: $('[data-set="fps"]'), side: $('[data-set="side"]'), skill: $('[data-set="skill"]'), night: $('[data-set="night"]'), lamp: $('.nv-lamp'), allies: $('[data-set="allies"]'), enemies: $('[data-set="enemies"]'), perfwarn: $('.nv-perfwarn'), preset: $('[data-set="preset"]'), rtime: $('[data-set="rtime"]'), btime: $('[data-set="btime"]'),
-    mode: $('[data-set="mode"]'), map: $('[data-set="map"]'), tscore: $('[data-set="tscore"]'), dscore: $('[data-set="dscore"]'), cformat: $('[data-set="cformat"]'), zprog: $('[data-set="zprog"]'), ccaps: $('[data-set="ccaps"]'), cmin: $('[data-set="cmin"]'), cstep: $('[data-set="cstep"]'), clives: $('[data-set="clives"]'), fbots: $('[data-set="fbots"]'), infN: $('[data-set="infN"]'), infK: $('[data-set="infK"]'), infMin: $('[data-set="infMin"]'), fscore: $('[data-set="fscore"]'),
+    mode: $('[data-set="mode"]'), map: $('[data-set="map"]'), tscore: $('[data-set="tscore"]'), dscore: $('[data-set="dscore"]'), zprog: $('[data-set="zprog"]'), ccaps: $('[data-set="ccaps"]'), cmin: $('[data-set="cmin"]'), cstep: $('[data-set="cstep"]'), clives: $('[data-set="clives"]'), fbots: $('[data-set="fbots"]'), infN: $('[data-set="infN"]'), infK: $('[data-set="infK"]'), infMin: $('[data-set="infMin"]'), fscore: $('[data-set="fscore"]'),
     flags: $('.nv-flags'), flagUs: $('.nv-flags .us'), flagThem: $('.nv-flags .them'), deathK: $('.nv-death .k'), deathR: $('.nv-death .r'),
     weather: $('[data-set="weather"]'), rscale: $('[data-set="rscale"]'), fov: $('[data-set="fov"]'), invY: $('[data-set="invY"]'), padSens: $('[data-set="padSens"]'),
     assist: $('[data-set="assist"]'), vib: $('[data-set="vib"]'), music: $('[data-set="music"]'), voice: $('[data-set="voice"]'), opts: $('.nv-opts'), padSt: $('.nv-padst'),
@@ -139,7 +138,9 @@ export function createHud(ctx) {
   const op = (el, v) => { v = Math.round(v * 100) / 100; if (memo(el, 'op', v)) el.style.opacity = v; };
 
   // ---------------------------------------------------------------- state
-  const settings = { obj: 'auto', night: 'day', skill: 'normal', mode: 'sd', map: 'port', small: { allies: 5, enemies: 6, fbots: 11 }, polar: { allies: 9, enemies: 10, fbots: 15 }, zallies: 3, zprog: 'both', ccaps: 3, cmin: 10, cstep: 0, clives: 0, fbots: 11, fscore: 2000, infMin: 5, cformat: 7, tscore: 5000, dscore: 500, rtime: 0, btime: 0, allies: 9, enemies: 10, side: 'ATK', quality: 'high', weather: 'clear', rscale: 100, fov: 75, invY: 0, padSens: 3.2, assist: 1, vib: 1, adsSens: 100, aimT: 0, crouchT: 0, xhColor: 'white', xhLen: 9, xhThick: 2, xhDot: 1, xhDyn: 1, sens: +((input?.sensitivity ?? 0.0022) * 1000).toFixed(1), ...load() };
+  const settings = { obj: 'auto', night: 'day', skill: 'normal', mode: 'sd', map: 'port', small: { allies: 5, enemies: 6, fbots: 11 }, polar: { allies: 9, enemies: 10, fbots: 15 }, zallies: 3, zprog: 'both', ccaps: 3, cmin: 10, cstep: 0, clives: 0, fbots: 11, fscore: 2000, infMin: 5, tscore: 5000, dscore: 500, rtime: 0, btime: 0, allies: 9, enemies: 10, side: 'ATK', quality: 'high', weather: 'clear', rscale: 100, fov: 75, invY: 0, padSens: 3.2, assist: 1, vib: 1, adsSens: 100, aimT: 0, crouchT: 0, xhColor: 'white', xhLen: 9, xhThick: 2, xhDot: 1, xhDyn: 1, sens: +((input?.sensitivity ?? 0.0022) * 1000).toFixed(1), ...load() };
+  if (!MODES.some(m => m.id === settings.mode)) settings.mode = 'sd'; // the last mode played has been removed since (Compétitif)
+  delete settings.cformat;
   // Map: sd, tdm, dom, ffa and gun can be played on the other maps, which keep their own team sizes (settings.small, settings.polar)
   settings.map = FORCED ? MAP.id : currentId(settings.map); // ?carte= (tests)
   const mapNow = () => mapFor(settings.mode, settings.map), size = () => (settings[mapNow().teams?.key] || settings);
@@ -155,7 +156,6 @@ export function createHud(ctx) {
   const killcam = (() => { try { return createKillcam(ctx, root, { esc, ICONS }); } catch (e) { console.warn('[hud] killcam', e); return null; } })();
   const specView = (() => { try { return createSpecView(ctx, root, { esc, ICONS }); } catch (e) { console.warn('[hud] specview', e); return null; } })();
   const ff = (() => { try { return createFastForward(ctx); } catch (e) { console.warn('[hud] fast-forward', e); return null; } })(); // X held while dead
-  const shop = (() => { try { return createShop(ctx); } catch (e) { console.warn('[hud] shop', e); return null; } })(); // competitive buy menu (B)
   const minimap = (() => { try { return createMinimap(ctx, $('.nv-mm canvas'), $('.nv-mm-zone')); } catch (e) { console.warn('[hud] minimap', e); return null; } })();
   const bigmap = (() => { try { return createBigMap(ctx, $('.nv-game') || root); } catch (e) { console.warn('[hud] bigmap', e); return null; } })();
   // N: minimap zoom cycle — close → wide → whole map (bigmap panel) → close
@@ -293,9 +293,7 @@ export function createHud(ctx) {
     try { ctx.game?.setInfSettings?.({ survivors: infN(), infected: infK(), minutes: settings.infMin }); } catch (e) { console.warn('[hud] inf', e); }
     E.infN.max = MAXF(); E.infK.max = infKMax();
     for (const [el, v, mn, mx, f] of [[E.infN, infN(), 1, MAXF(), v => v], [E.infK, infK(), 1, infKMax(), v => v], [E.infMin, settings.infMin, 1, 20, v => v + ' min']]) { el.value = v; el.nextElementSibling.value = f(v); el.style.setProperty('--p', ((v - mn) / (mx - mn) * 100) + '%'); }
-    // Compétitif: format · Match à mort: target score
-    try { ctx.game?.setCompFormat?.(settings.cformat); } catch (e) { console.warn('[hud] comp', e); }
-    // (Compétitif removed)
+    // Match à mort, Domination: target score
     for (const k of ['tscore', 'dscore']) for (const b of E[k].children) b.classList.toggle('on', +b.dataset.v === settings[k]);
     menu?.refresh(settings);
   }
@@ -483,7 +481,7 @@ export function createHud(ctx) {
   // ---------------------------------------------------------------- feedback: hitmarkers, kills, points
   const anim = (el, frames, opts) => { try { return el.animate(frames, opts); } catch { return null; } };
   ev.on('weapon:fire', () => { me.shots++; kick = Math.min(kick + 5, 18); });
-  ev.on('weapon:hit', ({ actor, headshot, killed } = {}) => {
+  ev.on('weapon:hit', ({ actor, headshot, killed, weapon } = {}) => {
     me.hits++;
     const hm = E.hm;
     hm.classList.toggle('kill', !!killed); hm.classList.toggle('hs', !!headshot);
@@ -505,12 +503,14 @@ export function createHud(ctx) {
       anim(s, [{ opacity: 0, letterSpacing: '.6em' }, { opacity: 1, letterSpacing: '.3em', offset: 0.15 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: 2400 })
         ?.finished.then(() => s.remove(), () => {});
     }
+    if (isGun() && weapon === 'knife') { showPoints(0, '', gunBack ? `−1 ARME<small>${esc(actor?.name || 'Ennemi')}</small>` : 'DÉJÀ À LA PREMIÈRE ARME'); return; }
     showPoints(headshot && !isTdm() && !isFfa() && !isInf() ? 150 : 100, isInf() && ctx.player.team === 'ATK' ? 'MUNITIONS' : headshot ? 'TÊTE' : '');
   });
-  function showPoints(n, label = '') {
+  let gunBack = false; ev.on('gun:back', e => { if (e.by?.isPlayer) gunBack = e.back; }); // just before 'weapon:hit'
+  function showPoints(n, label = '', text = '') {
     const pt = document.createElement('div');
     pt.className = 'nv-pt';
-    pt.innerHTML = isGun() ? (ctx.game.scoreOf(ctx.player) < ctx.game.scoreToWin ? gunName(ctx.game.weaponFor(ctx.player)) : '') : `+${n}${label ? `<small>${label}</small>` : ''}`;
+    pt.innerHTML = text ? text : isGun() ? (ctx.game.scoreOf(ctx.player) < ctx.game.scoreToWin ? gunName(ctx.game.weaponFor(ctx.player)) : '') : `+${n}${label ? `<small>${label}</small>` : ''}`;
     E.points.appendChild(pt);
     anim(pt, [{ opacity: 0, transform: 'translate(-6px, 6px) scale(.7)' }, { opacity: 1, transform: 'scale(1.15)', offset: 0.12 },
       { opacity: 1, transform: 'translateY(-14px)', offset: 0.7 }, { opacity: 0, transform: 'translateY(-26px)' }], { duration: 1300, easing: 'ease-out' })
@@ -605,7 +605,7 @@ export function createHud(ctx) {
     for (const d of dmg) { d.from = null; op(d.el, 0); }
     if (mode === 'ffa') { banner('gold', 'MÊLÉE GÉNÉRALE', `PREMIER À ${g.scoreToWin}`, `<b>${(ctx.actors || []).length}</b> joueurs, chacun pour soi · <b>${g.rules.KILL}</b> points par élimination`, 3); return; }
     if (mode === 'dom') { banner('gold', 'DOMINATION', `PREMIER À ${g.scoreToWin}`, 'Restez dans les zones <b>A</b>, <b>B</b> et <b>C</b> pour les prendre · <b>1</b> point par seconde et par zone', 3.4); return; }
-    if (mode === 'gun') { banner('gold', 'COURSE AUX ARMES', `${g.scoreToWin} ARMES À FINIR`, `<b>${(ctx.actors || []).length}</b> joueurs, chacun pour soi · une élimination = l'arme suivante`, 3); return; }
+    if (mode === 'gun') { banner('gold', 'COURSE AUX ARMES', `${g.scoreToWin} ARMES À FINIR`, `<b>${(ctx.actors || []).length}</b> joueurs, chacun pour soi · une élimination = l'arme suivante · au couteau, la victime recule d'une arme`, 3); return; }
     if (mode === 'inf') {
       banner('gold', 'INFECTÉ', `${g.settings.infected > 1 ? g.settings.infected + ' INFECTÉS' : 'UN INFECTÉ'} DANS ${g.rules.PICK} S`, `Trouvez des alliés, puis tenez <b>${settings.infMin} min</b> · tout le monde a l'arme <b>${esc(ARSENAL[g.gun]?.name || '')}</b>`, 4);
       return;
@@ -701,7 +701,6 @@ export function createHud(ctx) {
       const s = stat(a), x = extra.get(a) || { assists: 0, hs: 0 }, isMvp = a === mvp;
       return `<tr class="${a.alive || final ? '' : 'dead'} ${a.isPlayer ? 'me' : ''} ${isMvp ? 'mvp' : ''}"><td class="n"><div class="nm"><span class="rk">${i + 1}</span><span class="st"></span><span class="nmt">${esc(a.name)}</span>` +
         `${isMvp ? '<b class="mvpb">MVP</b>' : ''}${!final && a.hasBomb && (isAlly(a) || watching()) ? ICONS.bomb : ''}${!final && a.hasFlag ? '<b class="flagb">⚑</b>' : ''}` +
-        `${!final && g?.mode === 'comp' && (isAlly(a) || watching()) ? `<small class="lives">${(a.money ?? 0).toLocaleString('fr-FR')} $</small>` : ''}` + // Compétitif: teammates' money
         `${!final && a.ctf ? `<small class="lives${a.ctf.out ? ' out' : ''}">${a.ctf.out ? 'ÉLIMINÉ' : a.ctf.lives + ' VIE' + (a.ctf.lives > 1 ? 'S' : '')}</small>` : ''}</div></td>` +
         `<td class="num">${s.kills}</td><td class="num">${x.assists}</td><td class="num">${s.deaths}</td><td class="num">${x.hs}</td><td class="num">${Math.round(s.damage || 0)}</td>` +
         `${noObj ? '' : `<td class="num">${(s.plants || 0) + (s.defuses || 0) + (s.captures || 0) + (s.returns || 0)}</td>`}<td class="num">${s.mvps || 0}</td><td class="num sc">${scoreOf(a)}</td></tr>`;
@@ -918,7 +917,7 @@ export function createHud(ctx) {
   let tAcc = 0;
   function update(dt) {
     padNav.update(dt);
-    shop?.update?.(dt); ff?.update();
+    ff?.update();
     const g = ctx.game, p = ctx.player, w = ctx.weapon;
     tAcc += dt;
     updateBanner(dt);

@@ -20,7 +20,7 @@ const { chromium } = require('playwright');
   if (part === 'map') { // the small map: offered for the modes made for it, loaded by a page reload, with its own team sizes
     const play = () => p.textContent('.nv-play'), loaded = () => ev(() => __ctx.world.map), presets = () => ev(() => [...document.querySelectorAll('[data-set=preset] button')].filter(b => !b.hidden).map(b => b.dataset.v).join());
     const load = async () => { await Promise.all([p.waitForNavigation({ waitUntil: 'commit' }), p.click('.nv-play')]); await p.waitForFunction(() => window.__ctx && !window.__ctx.loading, null, { timeout: 240000 }); await ev(() => { __ctx.world.render = () => {}; }); };
-    for (const m of ['comp', 'ctf', 'zombie']) { await p.click(`.nv-modes [data-v=${m}]`); ok('no choice in ' + m, !(await p.isVisible('[data-set=map]'))); }
+    for (const m of ['ctf', 'zombie']) { await p.click(`.nv-modes [data-v=${m}]`); ok('no choice in ' + m, !(await p.isVisible('[data-set=map]'))); }
     await p.click('.nv-modes [data-v=tdm]'); ok('Port-Cassis first', await loaded() === 'port' && await play() === 'Jouer' && await presets() === '5,10,20,40');
     await p.click('[data-set=map] [data-v=ruines]'); ok('other map: loads first', await play() === 'Charger la carte' && await presets() === '5,6,8,10'); await shot('carte');
     await load(); ok('small map loaded, 6 v 6', await loaded() === 'ruines' && await play() === 'Jouer' && await ev(() => __ctx.game.mode === 'tdm' && __ctx.game.allyCount === 5 && __ctx.game.enemyCount === 6));
@@ -30,12 +30,12 @@ const { chromium } = require('playwright');
     await p.click('.nv-modes [data-v=ffa]'); ok('ffa on the same map, 19 bots at most', await play() === 'Jouer' && await ev(() => document.querySelector('[data-set=fbots]').max === '19'));
     await p.click('[data-set=map] [data-v=ville]'); ok('third map: loads first, 31 bots at most', await play() === 'Charger la carte' && await ev(() => document.querySelector('[data-set=fbots]').max === '31'));
     await p.click('.nv-modes [data-v=tdm]'); ok('its own sizes', await presets() === '8,10,12,16'); await load(); ok('third map loaded, 10 v 10', await loaded() === 'ville' && await play() === 'Jouer' && await ev(() => __ctx.game.allyCount === 9 && __ctx.game.enemyCount === 10)); await shot('carte3');
-    await p.click('.nv-modes [data-v=comp]'); ok('comp asks for Port-Cassis', await play() === 'Charger la carte');
-    await load(); ok('back on Port-Cassis, 4 + 1 v 5 kept', await loaded() === 'port' && await ev(() => __ctx.game.mode === 'comp' && __ctx.game.allyCount === 4 && __ctx.game.enemyCount === 5));
+    await p.click('.nv-modes [data-v=ctf]'); ok('ctf asks for Port-Cassis', await play() === 'Charger la carte');
+    await load(); ok('back on Port-Cassis, 4 + 1 v 5 kept', await loaded() === 'port' && await ev(() => __ctx.game.mode === 'ctf' && __ctx.game.allyCount === 4 && __ctx.game.enemyCount === 5));
   }
   if (part === 'mouse') {
     await p.waitForTimeout(1000); await shot('accueil');
-    for (const m of ['comp', 'tdm', 'dom', 'ctf', 'ffa', 'gun', 'zombie', 'sd']) { await p.click(`.nv-modes [data-v=${m}]`); ok(`mode ${m}`, await p.evaluate(m => __ctx.game.mode === m && document.querySelector('.nv-ph h2').textContent.length > 3, m)); }
+    for (const m of ['tdm', 'dom', 'ctf', 'ffa', 'gun', 'zombie', 'sd']) { await p.click(`.nv-modes [data-v=${m}]`); ok(`mode ${m}`, await p.evaluate(m => __ctx.game.mode === m && document.querySelector('.nv-ph h2').textContent.length > 3, m)); }
     await p.click('[data-set=preset] [data-v="20"]'); ok('20 v 20', await ev(() => __ctx.game.allyCount === 19 && __ctx.game.enemyCount === 20)); await p.click('[data-set=preset] [data-v="5"]');
     await p.click('[data-set=night] [data-v=night]'); ok('night', await ev(() => __ctx.world.night === true)); await p.click('[data-set=night] [data-v=day]');
     await p.click('[data-set=skill] [data-v=veteran]'); ok('skill', (await hud()).skill === 'veteran');

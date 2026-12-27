@@ -15,7 +15,7 @@ export const VM_PROJ = { value: new THREE.Matrix4() };
 // Element [0][3], always 0 in a projection, carries the « lens » slope of the x3 scope (setLens): what is further than its eyepiece
 // slides down, so that the zoomed gun does not fill the lens.
 export const setLens = k => { VM_PROJ.value.elements[3] = 0.44 * k; };
-export const VM_POS = '#include <project_vertex>\n{ mat4 vmP = uVmProj; vec4 vmQ = mvPosition; vmQ.y -= vmP[0][3] * max(0.0, -vmQ.z - 0.062); vmP[0][3] = 0.0; gl_Position = vmP * vmQ; }\ngl_Position.z = gl_Position.z * 0.04 - 0.96 * gl_Position.w;';
+export const VM_POS = '#include <project_vertex>\n{ mat4 vmP = uVmProj; vec4 vmQ = mvPosition; vmQ.y -= vmP[0][3] * max(0.0, -vmQ.z - 0.066); vmP[0][3] = 0.0; gl_Position = vmP * vmQ; }\ngl_Position.z = gl_Position.z * 0.04 - 0.96 * gl_Position.w;';
 const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
 const _s = new THREE.Vector3(), _p = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 
@@ -212,7 +212,7 @@ function makeMaterials() {
   const sleeveMap = rep(T.camo, 1 / 0.35);
   const sleeve = patchViewmodel(new THREE.MeshStandardMaterial({ color: 0xffffff, map: sleeveMap, roughness: 0.95, metalness: 0, normalMap: rep(T.fabricNormal, 1 / 0.12), normalScale: new THREE.Vector2(0.8, 0.8) }));
   const lens = patchViewmodel(new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xfff4dd, emissiveIntensity: 0.0, roughness: 0.1, metalness: 0.5 }));
-  // competitive-mode arsenal (models/*.js): walnut furniture, OD-green polymer, blued steel, anodised alloy, red shell hulls
+  // arsenal (models/*.js): walnut furniture, OD-green polymer, blued steel, anodised alloy, red shell hulls
   const wood = patchViewmodel(new THREE.MeshStandardMaterial({
     color: 0x5e3b22, map: rep(T.wood, 1 / 0.3), roughness: 0.55, roughnessMap: metalRough, metalness: 0.0,
     normalMap: rep(T.polyNormal, R), normalScale: new THREE.Vector2(0.25, 0.25),

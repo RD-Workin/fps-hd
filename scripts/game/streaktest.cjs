@@ -1,9 +1,9 @@
 // Kill streak rewards: count, drone (3), supply crate (5), mortar strike (7), nuke (25), in every mode, for the player and the
 // bots; death, new match, D-pad, keys.
-// node scripts/game/streaktest.cjs [outdir|-] [parts: modes and/or "rules", "bots", "perf"; default sd,comp,ctf,tdm,dom,ffa,rules,bots]
+// node scripts/game/streaktest.cjs [outdir|-] [parts: modes and/or "rules", "bots", "perf"; default sd,ctf,tdm,dom,ffa,rules,bots]
 // (vite dev server on :5199). Steps the game by hand, draw loop stopped. Parts are independent: run them in parallel.
 const { chromium } = require('playwright');
-const out = process.argv[2] === '-' ? '' : process.argv[2], parts = (process.argv[3] || 'sd,comp,ctf,tdm,dom,ffa,rules,bots').split(',');
+const out = process.argv[2] === '-' ? '' : process.argv[2], parts = (process.argv[3] || 'sd,ctf,tdm,dom,ffa,rules,bots').split(',');
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-proxy-server'] });
   const p = await b.newPage({ viewport: parts.includes('perf') ? { width: 480, height: 270 } : { width: 1280, height: 720 } }); const errs = []; let fails = 0;
@@ -55,11 +55,11 @@ const out = process.argv[2] === '-' ? '' : process.argv[2], parts = (process.arg
     await step(45); s = await st(); ok(!s.drone && s.red === red0, m + ' drone over after 15 s', s);
     // crate
     await p.evaluate(() => { const c = window.__ctx; c.player.health = 40; c.player.protectedUntil = 0; c.weapon.mag = 1; c.weapon.reserve = 0; Object.assign(c.grenades.inventory(c.player), { frag: 0, smoke: 0, flash: 0 }); const a = window.mates()[0]; if (a) { a.health = 20; a.position.copy(c.player.position); a.position.x += 0.6; } });
-    await p.keyboard.press('y'); await step(10); s = await st(); const comp = m === 'comp';
+    await p.keyboard.press('y'); await step(10); s = await st();
     ok(s.supply && s.stock.supply === 0 && s.mag > 1 && s.res === s.max, m + ' crate: ammo full', s);
-    ok(comp ? s.hp === 40 && s.armor === 100 && s.helmet && !s.nades.flash : s.hp > 45 && s.nades.flash === 2 && s.nades.frag > 0, m + (comp ? ' crate: vest and helmet, no healing' : ' crate: healing, grenades back'), s);
+    ok(s.hp > 45 && s.nades.flash === 2 && s.nades.frag > 0, m + ' crate: healing, grenades back', s);
     if (m === 'sd') { await p.evaluate(() => { const P = window.__ctx.player; P.pitch = -0.4; P.position.x += Math.sin(P.yaw) * 1.6; P.position.z += Math.cos(P.yaw) * 1.6; }); await shot('2_caisse'); await p.evaluate(() => { window.__ctx.player.pitch = 0; }); }
-    if (!comp && m !== 'ffa') { const h = await p.evaluate(() => window.mates()[0].health); ok(h > 25, m + ' crate: teammate healed', h); }
+    if (m !== 'ffa') { const h = await p.evaluate(() => window.mates()[0].health); ok(h > 25, m + ' crate: teammate healed', h); }
     await step(30 * 26); s = await st(); ok(!s.supply, m + ' crate gone after 25 s', s);
     // strike: three enemies and a teammate standing in a street
     await p.evaluate(() => { const c = window.__ctx, q = window.street(); window.Q = q; window.foes().slice(0, 3).forEach((a, i) => { a.position.set(q.x + i * 0.8 - 0.8, 0, q.z); a.health = 100; a.protectedUntil = 0; }); const t = window.mates()[0]; if (t) { t.position.set(q.x, 0, q.z + 1); t.health = 100; window.T = t; } });

@@ -96,12 +96,12 @@ export function createSpectate(ctx, root, h) {
   }
 
   // ---------------------------------------------------------------- card of the bot, list, keys
-  const team = o => { const G = ctx.game; return o.ffa ? '' : sideName(o.team) + (['sd', 'comp', 'ctf'].includes(G.mode) ? ` · ${blue(o) ? 'Bleus' : 'Orange'}` : ''); };
+  const team = o => { const G = ctx.game; return o.ffa ? '' : sideName(o.team) + (['sd', 'ctf'].includes(G.mode) ? ` · ${blue(o) ? 'Bleus' : 'Orange'}` : ''); };
   function sideName(t) {
     const m = ctx.game.mode; if (m === 'ctf') return t === 'DEF' ? 'Citadelle' : 'Port';
     if (m === 'inf') return t === 'DEF' ? 'Infectés' : 'Survivants';
     if (m === 'zombie') return 'Escouade';
-    return m === 'sd' || m === 'comp' ? (t === 'DEF' ? 'Défense' : 'Attaque') : t === ctx.player.team ? 'Bleus' : 'Orange';
+    return m === 'sd' ? (t === 'DEF' ? 'Défense' : 'Attaque') : t === ctx.player.team ? 'Bleus' : 'Orange';
   }
   function card(t) {
     const s = stat(t), W0 = WEAPONS[t.weaponId], e = t.target, see = e?.alive && t.isVisible(e), rows = [];
@@ -112,7 +112,6 @@ export function createSpectate(ctx, root, h) {
       const o = orderOf(ctx, t); if (o) rows.push(['Ordre', o]);
       rows.push(['Cible', !e?.alive ? 'Aucune' : `${e.name || 'Zombie'} à ${dist} m, ${see ? 'en vue' : `vue il y a ${m1(Math.max(0, ctx.time - t.targetSeenAt))} s`}${others > 1 ? ` (${others} ennemis en vue)` : ''}`]);
       rows.push(['Vitesse', `${m1(t.moveSpeed || 0)} m/s${t.crouching ? ', accroupi' : ''}`]);
-      if (ctx.game.mode === 'comp') rows.push(['Argent', `${(t.money ?? 0).toLocaleString('fr-FR')} $${t.armor ? ` · gilet ${Math.round(t.armor)}` : ''}`]);
     }
     const hp = t.alive ? Math.max(0, Math.round(t.health)) : 0;
     return `<div class="hd"><b style="color:${colour(t)}">${esc(t.name)}</b><span>${team(t)}</span></div><div class="hp"><i style="width:${hp}%;background:${hp < 35 ? '#ff4b55' : colour(t)}"></i></div>`

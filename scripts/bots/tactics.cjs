@@ -23,7 +23,7 @@ const { chromium } = require('playwright');
   if (process.env.TRACE) await p.evaluate(require('fs').readFileSync(process.env.TRACE, 'utf8'));
   const r = await p.evaluate(async ([mode, side, secs, level, seed]) => {
     let s = seed * 7919 + 13; Math.random = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-    const c = window.__ctx, g = c.game, DT = 1 / 30, hd = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), sd = mode === 'sd' || mode === 'comp';
+    const c = window.__ctx, g = c.game, DT = 1 / 30, hd = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), sd = mode === 'sd';
     g.setMode(mode); c.bots.setSkill(level); g.setObjectiveMode?.('auto'); g.setTeamSizes(side - (sd ? 1 : 0), side); g.setFfaSettings?.({ bots: side * 2 }); g.start(); c.paused = true;
     const S = { n: 0, crowd: 0, mates: 0, close: 0, heap: 0, ticks: 0, kills: 0, flank: 0, weak: 0, open: 0, rounds: 0, atk: 0, plants: 0, lost: 0, live: 0, ms: 0, frames: 0, kA: 0, kD: 0, traded: 0, alone: 0, pWon: 0 }, last = [], drops = [], nears = [], costs = [], cells = new Map(), reasons = {};
     let since = null, near = false, planted = false; const born = new Map(); let wasLive = false;

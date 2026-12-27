@@ -30,7 +30,7 @@ export function createStreaksHud(ctx, root, { toast, keyLabel }) {
   });
   ev.on('drone:end', ({ actor }) => { if (actor.isPlayer || ally(actor)) sound(0.7); });
   ev.on('supply:drop', ({ actor }) => { if (ally(actor)) toast(`${actor.name} a posé une caisse de ravitaillement`, 'gold'); });
-  ev.on('supply:taken', ({ comp }) => toast(comp ? 'Munitions, gilet et casque au complet' : 'Munitions et grenades au complet · restez près de la caisse pour vous soigner', 'gold'));
+  ev.on('supply:taken', () => toast('Munitions et grenades au complet · restez près de la caisse pour vous soigner', 'gold'));
   ev.on('strike:aim', () => sound(1.6));
   ev.on('strike:call', ({ actor, close }) => {
     if (!actor.isPlayer) { // an enemy one is only announced to whoever is under it
