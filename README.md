@@ -20,6 +20,8 @@ Manette (Xbox, PlayStation, la plupart des manettes USB / Bluetooth) : stick gau
 LT viser · A sauter · B s'accroupir · X recharger · Y poser/désamorcer · LB / RB équipement tactique · R3 équipement létal · L3 en courant sprint · croix ←/→ arme, ↑ carte, ↓ récompense de série prête, sinon (ou appui long) lampe · Vue scores · Menu pause.
 Menus : six pages (Jouer, Classes, Camouflages, Carrière, Commandes pour changer les touches, Réglages), à la souris, aux flèches + Entrée ou à la manette (A choisir, B retour). Voir [docs/decisions/menu.md](docs/decisions/menu.md). Aide à la visée et vibrations réglables.
 
+Téléphone et tablette : même adresse, à l'horizontale. Pouce gauche se déplacer (pousser loin = sprint), pouce droit viser, boutons à l'écran ; séries, grenades, armes, carte et score se touchent directement. Voir [docs/decisions/mobile.md](docs/decisions/mobile.md).
+
 Mode spectateur : le bouton « Regarder les bots jouer », sous JOUER, lance la partie choisie sans vous, dans tous les modes et sur toutes les cartes. K : vue cinématique, qui choisit seule les plans sur les actions importantes · clic gauche / droit : bot suivant / précédent · V : de ses yeux ou de l'extérieur ·
 F : caméra libre (ZQSD, Espace / C, Maj, molette) · L : liste des bots · P : figer · X : accélérer · G : masquer l'analyse. Voir [docs/decisions/spectator.md](docs/decisions/spectator.md).
 

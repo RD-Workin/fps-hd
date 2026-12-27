@@ -41,7 +41,7 @@ export class Player {
     this.deadTime = 0; this.spectating = null;
     this.height = this.standHeight;
     this.sprinting = false; this.stamina = 1; this._winded = false; this.stepOffset = 0; this._jumped = false; this._jumpBuf = 0;
-    if (this.ctx.input) { this.ctx.input._crouched = false; if (this.ctx.input.aimToggle) this.ctx.input.aimDown = false; }
+    if (this.ctx.input) { this.ctx.input._crouched = false; if (this.ctx.input.aimToggle || this.ctx.input.touchLocked) this.ctx.input.aimDown = false; }
   }
   // Spectator camera after death: over-the-shoulder view of a living teammate.
   // Left click / Space cycles. Returns true when it drove the camera.
@@ -72,7 +72,7 @@ export class Player {
   updateSprint(dt, crouch) {
     const { input, weapon, grenades } = this.ctx;
     const want = input.sprint && input.forward > input.back && !crouch && !input.aimDown && !input.fireDown && !this.frozen && !grenades?.busy && (this.speedMul ?? 1) >= 1;
-    if (!input.sprint) this._winded = false;
+    if (!input.sprint || (input.stick && this.stamina > 0.4)) this._winded = false; // touch: no key to release, sprints again once rested
     if (want && !this._winded && this.stamina > 0 && !(weapon?.cycling)) {
       this.sprinting = true;
       if (this.moveSpeed > 3) { this.stamina = Math.max(0, this.stamina - dt / MOVE.stamina); this._staminaT = MOVE.staminaDelay; }

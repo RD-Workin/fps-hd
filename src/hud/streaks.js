@@ -18,9 +18,9 @@ export function createStreaksHud(ctx, root, { toast, keyLabel }) {
   (root.querySelector('.nv-game') || root).appendChild(el);
   const tiles = S.list.map((r, i) => ({ r, el: el.children[i], v: el.children[i].querySelector('.v'), bar: el.children[i].querySelector('.bar'), sig: '' }));
   const sound = rate => ctx.audio?.play?.('keypad', { bus: 'ui', send: 0, prio: 5, rate });
-  const keyName = r => (ctx.input?.padLocked ? '↓' : keyLabel(r.code));
+  const keyName = r => (ctx.input?.touchLocked ? 'PRÊT' : ctx.input?.padLocked ? '↓' : keyLabel(r.code));
 
-  ev.on('streak:ready', ({ id, streak }) => { const r = S.list.find(x => x.id === id); toast(`${streak} éliminations d'affilée : ${LOOK[id].name} (${keyName(r)})`, 'gold'); sound(1.3); });
+  ev.on('streak:ready', ({ id, streak }) => { const r = S.list.find(x => x.id === id); toast(`${streak} éliminations d'affilée : ${LOOK[id].name} (${ctx.input?.touchLocked ? 'touchez son icône' : keyName(r)})`, 'gold'); sound(1.3); });
   const ally = a => friends(a, ctx.player);
   ev.on('drone:launch', ({ actor, duration }) => {
     if (actor.isPlayer) toast(`Drone en vol : ennemis visibles sur la carte pendant ${duration} s`, 'gold');

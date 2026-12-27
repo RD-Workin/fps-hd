@@ -186,7 +186,7 @@ export function createBigMap(ctx, root) {
   }
 
   function objectiveText() {
-    if (ctx.strike?.aiming) return ctx.input?.padLocked ? 'Frappe de mortier · stick droit : viser · RT : tirer · LT : annuler' : 'Frappe de mortier · souris : viser · clic gauche : tirer · clic droit : annuler';
+    if (ctx.strike?.aiming) return ctx.input?.touchLocked ? 'Frappe de mortier · glissez le doigt : viser · bouton de tir : tirer · viseur : annuler' : ctx.input?.padLocked ? 'Frappe de mortier · stick droit : viser · RT : tirer · LT : annuler' : 'Frappe de mortier · souris : viser · clic gauche : tirer · clic droit : annuler';
     const p = ctx.player, mode = ctx.game?.mode;
     if (ctx.spectator?.on) return `Spectateur — ${modeName(mode)}`;
     if (mode === 'ctf') return 'Capture du drapeau';
