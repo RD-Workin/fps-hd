@@ -1,4 +1,5 @@
-# Zombies: six civilians of the Microsoft Rocketbox library (MIT) turned into game-ready zombies (docs/decisions/zombies.md).
+# Zombies: civilians of the Microsoft Rocketbox library (MIT) turned into game-ready zombies (docs/decisions/zombies.md):
+# six infected (mode Infecté) and six drowned (the horde of the Zombies mode, `SEA`).
 # Per type: jaw dropped and eyelids opened with the avatar's facial bones, hollow cheeks and sockets, thinner limbs, skin and
 # outfit repainted by paint.py (rot, wounds, blood, tears, glowing eyes), one 3072x2048 atlas (body | head, hair or helmet),
 # the soldiers' skeleton (DEF-* names), so the same clips, IK and hitboxes work.
@@ -38,6 +39,28 @@ TYPES = {
         dict(at=(.0, -.13, 1.14), r=.095, s=(1.15, 1, .85), side=F), dict(at=(.10, -.05, .40), r=.05, side=F), dict(at=(-.40, .02, 1.24), r=.036), dict(at=(-.055, -.09, 1.615), r=.024, teeth=1, run=.12)],
         holes=[((-.1, -.08, 1.38), .06), ((-.13, -.05, .68), .07)], hems=[shirt(.97, .05)]),
 }
+SEA = dict(sea=1, dark=1.15, sat=.6, dirt=.45, bite=.8, splash=.35, hands=.45, bald=1)  # the horde of the Zombies mode: the drowned, out of the harbour
+WRIST = lambda x, y, h, g: g['hand']
+TYPES.update({
+    'captain': dict(SEA, src='Professions/Pilot_Male_01', seed=71, skin=WRIST, jaw=22, sat=.8, dark=2.1, gear=lambda x, y, h, g: g['rest'], wounds=[
+        dict(at=(.075, -.13, 1.24), r=.12, s=(.95, 1, 1.15), side=F, ribs=1), dict(at=(.055, -.095, 1.60), r=.028, s=(1, 1.15, .95), teeth=1, run=.1), dict(at=(-.10, -.06, .58), r=.055, side=F)],
+        holes=[((-.12, -.05, .48), .12), ((-.24, 0, 1.36), .09), ((-.1, -.1, 1.15), .07)], hems=[hem(.24, .1), sleeve(.44, .1)]),
+    'docker': dict(SEA, src='Professions/Delivery_Male_01', seed=79, skin=arms, jaw=24, wounds=[
+        dict(at=(-.06, -.13, 1.13), r=.12, s=(1.1, 1, .95), side=F, ribs=1), dict(at=(.19, -.03, 1.40), r=.055, side=(.6, -.6, .4)), dict(at=(.10, -.06, .60), r=.06, side=F)],
+        holes=[((.12, -.05, .48), .11), ((-.22, 0, 1.38), .08)], hems=[hem(.26, .08), sleeve(.36, .08)]),
+    'fisher': dict(SEA, src='Professions/Gardener_Male_01', seed=83, skin=arms, jaw=20, sat=.75, dark=1.5, gear=lambda x, y, h, g: (h < .30) * 1., wounds=[
+        dict(at=(.0, -.13, 1.20), r=.13, s=(1, 1, 1.1), side=F, ribs=1), dict(at=(-.055, -.095, 1.60), r=.028, s=(1, 1.15, .95), teeth=1, run=.14), dict(at=(.40, .0, 1.22), r=.045)],
+        holes=[((.12, -.06, .55), .11), ((-.1, -.06, .75), .08), ((.23, 0, 1.36), .08)], hems=[sleeve(.38, .1), shirt(.95, .06)]),
+    'dress': dict(SEA, src='Adults/Female_Adult_11', seed=89, skin=lambda x, y, h, g: g['arm'] + g['hand'] + (h < .62), jaw=25, dark=1.9, sat=.8, wounds=[
+        dict(at=(.05, -.12, 1.10), r=.10, s=(.95, 1, 1.05), side=F, ribs=1), dict(at=(-.06, -.03, 1.44), r=.036, side=RS, run=.2), dict(at=(-.38, 0, 1.17), r=.04), dict(at=(.10, -.05, .52), r=.05, side=F)],
+        holes=[((-.1, -.08, .82), .08), ((.18, 0, 1.36), .07)], hems=[sleeve(.33, .1), shirt(.62, .07)]),
+    'girl': dict(SEA, src='Adults/Female_Adult_17', seed=97, blond=1, bald=.45, skin=arms, jaw=21, wounds=[
+        dict(at=(.045, -.095, 1.54), r=.027, s=(1, 1.1, .95), teeth=1, run=.18), dict(at=(-.05, -.12, 1.16), r=.09, side=F, ribs=1), dict(at=(-.1, -.06, .56), r=.05, side=F)],
+        holes=[((.1, -.06, .47), .12), ((-.1, -.06, .8), .06)], hems=[hem(.22, .1), shirt(.97, .06)]),
+    'swimmer': dict(SEA, src='Adults/Male_Adult_16', seed=101, blond=1, bald=.45, skin=arms, jaw=23, wounds=[
+        dict(at=(-.08, -.13, 1.28), r=.11, s=(1, 1, 1.05), side=F, ribs=1), dict(at=(.04, -.14, 1.05), r=.07, side=F), dict(at=(.40, .02, 1.24), r=.05)],
+        holes=[((-.12, -.06, .5), .12), ((.1, -.08, .72), .07)], hems=[hem(.30, .1), shirt(1.0, .06), sleeve(.24, .05)]),
+})
 def tga(p): return np.asarray(Image.open(p)).astype(np.float32) / 255
 
 def build(name, T):

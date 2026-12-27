@@ -22,15 +22,19 @@ Statut : FAIT (build vert). Choix dans le menu « Mode de jeu » (R&D / CTF / Zo
 - Mesures (SwiftShader, sans rendu) : 58 zombies 0,53 ms/image (p95 1,4), 80 zombies 0,63 ms (p95 1,7), champ de flux ≈ 3,5 ms par passe étalée.
 ## Apparence (src/zombies/look.js, public/assets/zombies)
 - Demandé par Romain (25 déc. 2026) : refaire tout le design, avec le mieux qui existe en gratuit ; même aspect pour les joueurs infectés.
-- Six civils Microsoft Rocketbox (MIT) : employé, infirmière, t-shirt, femme en jean, ouvrier casqué, polo et short. Choisis plutôt que des zombies tout
+- Deux familles (Romain, 27 déc. : pouvoir distinguer zombies et infectés). **Horde = les noyés** sortis du port (`DROWNED`, `SEA` dans build.py) : capitaine,
+  docker, pêcheur, deux femmes, baigneur ; peau bleu-gris, algues, bernacles, vêtements trempés, sang noir, yeux cyan. **Infectés** (`INFECTED`) : employé,
+  infirmière, t-shirt, femme en jean, ouvrier casqué, polo et short ; sang rouge, yeux jaunes.
+- Tous partent de civils Microsoft Rocketbox (MIT). Choisis plutôt que des zombies tout
   faits : même squelette et même niveau de détail que nos soldats, licence libre.
 - Fabrication : `scripts/gfx/zombie/build.py` (mâchoire ouverte avec les os du visage, joues et orbites creusées, membres amincis) et `paint.py` (peau, veines,
   plaies, côtes, dents, sang, saleté, tissu déchiré, calculés en 3D sous chaque texel : pas de couture), puis `soldier4/finish.mjs` (3 LOD, KTX2).
   Carte ORM : R = lueur des yeux, G = rugosité, B = tissu à teinter (couleur au hasard par zombie). Pas de métal.
 - Horde : 20 os par zombie calculés sur le processeur dans une texture, un maillage instancié par type et par LOD (18 appels au plus). Course, boiterie et chute
   capturées, puis dos voûté, tête vers la proie, bras tendus à moins de 7 m, coup de griffe calé sur `WINDUP`. Ombres : les 28 plus proches (< 32 m).
-- Les fichiers ne sont chargés que pour les modes Zombies et Infecté (`preloadHorde`, appelé par `setMode`). La vague 1 les attend au plus 20 s ;
-  sans eux, formes simples (`simple.js`).
+- Chargés à la demande par `setMode` : la horde (`preloadHorde`, ~42 Mo) en mode Zombies, les infectés (`loadZombies`, ~51 Mo) en mode Infecté. Trois essais par
+  fichier, un type manquant n'empêche pas les autres. La vague 1 attend (90 s au plus). Formes simples (`simple.js`) seulement si rien n'a pu être chargé ;
+  nouvel essai toutes les 10 s. Avant, l'attente était de 20 s : sur une connexion lente, on voyait les cubes.
 - Infectés : `infectedBody` (soldiers/index.js) remplace le corps de tout joueur DEF en mode `inf`, killcam et bras à la première personne compris.
   Contour vert et yeux plus vifs que la horde, pour les repérer de loin.
 - Captures : `node scripts/zombies/look.cjs <dossier> [scènes]`.

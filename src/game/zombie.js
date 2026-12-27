@@ -9,7 +9,7 @@ import { seat } from '../core/teams.js';
 
 export const ZRULES = {
   FREEZE: 4,          // weapon choice at the start
-  LOAD_WAIT: 20,      // at most this long for the zombies' models before wave 1
+  LOAD_WAIT: 90,      // at most this long for the zombies' models before wave 1
   FIRST_BREAK: 10,    // time to take a position before wave 1
   BREAK: 12,          // between waves
   MAX_ACTIVE: 80,     // zombies on the map at once (the rest trickle in)

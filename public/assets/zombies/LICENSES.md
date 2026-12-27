@@ -1,4 +1,6 @@
 # Zombie assets — licences
+- `captain`, `docker`, `fisher`, `dress`, `girl`, `swimmer` (`.glb`) — same library and same changes (Pilot_Male_01, Delivery_Male_01, Gardener_Male_01,
+  Female_Adult_11, Female_Adult_17, Male_Adult_16).
 - `worker`, `nurse`, `tee`, `woman`, `builder`, `shorts` (`.glb`) — bodies, outfits and source textures from the **Microsoft Rocketbox Avatar Library**
   (Male_Adult_08, Medical_Female_01, Male_Adult_09, Female_Adult_08, Construction_Male_07, Male_Adult_01),
   https://github.com/microsoft/Microsoft-Rocketbox, MIT licence (text below). Changed by `scripts/gfx/zombie`: faces, thinner limbs, skin and

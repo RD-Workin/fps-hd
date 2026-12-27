@@ -4,7 +4,7 @@
 // See docs/decisions/zombies.md.
 import * as THREE from 'three';
 import { createSimpleLook } from './simple.js';
-import { createLook, loadZombies } from './look.js';
+import { createLook, loadHorde } from './look.js';
 
 export const ZCFG = {
   MAX: 96,             // pooled zombies (= instance slots)
@@ -39,7 +39,7 @@ class Zombie {
 }
 
 /** starts the download of the models (called when the Zombies mode is chosen); resolves once they are usable, null if missing */
-export const preloadHorde = ctx => (ctx.renderer ? loadZombies(ctx.renderer) : Promise.resolve(null));
+export const preloadHorde = ctx => (ctx.renderer ? loadHorde(ctx.renderer) : Promise.resolve(null));
 
 export function createHorde(ctx) {
   const pool = [];
@@ -51,15 +51,18 @@ export function createHorde(ctx) {
   for (let i = 0; i < ZCFG.MAX; i++) pool.push(new Zombie(i, horde));
 
   // ------------------------------------------------------------------ rendering: real models (look.js) as soon as their
-  // files are there (asked for when the mode is chosen, see preloadHorde), simple shapes (simple.js) until then
+  // files are there (asked for when the mode is chosen, see preloadHorde), simple shapes (simple.js) if they cannot
+  // be had at all, and then they are asked for again every 10 s
   let look = createSimpleLook(ctx, ZCFG);
   horde.look = () => look;
-  horde.ready = preloadHorde(ctx).then(A => {
-    horde.loaded = true; if (!A || horde.gone) return false;
+  const dress = () => preloadHorde(ctx).then(A => {
+    if (horde.gone) return false;
+    if (!A) { setTimeout(() => horde.gone || dress(), 10000); return false; }
     const old = look; look = createLook(ctx, A);
     for (const z of pool) if (z.active) { look.paint(z); if (z.state === 'dead') look.hide(z); }
     old.dispose(); return true;
-  });
+  }).catch(e => { console.error('[zombies] models could not be shown', e); return false; }).finally(() => { horde.loaded = true; });
+  horde.ready = dress();
   const hide = z => look.hide(z), paint = z => look.paint(z);
 
   // ------------------------------------------------------------------ nav: flow field toward the humans
