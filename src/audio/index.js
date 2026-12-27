@@ -1,4 +1,5 @@
 // Audio module: procedural Web Audio sound design (no files, except the spoken voices: voices.js). See docs/decisions/audio.md.
+import { PHONE } from '../core/device.js';
 import { buildSfx, windLoop, rainLoop } from './sounds.js';
 import { buildMusic } from './music.js';
 import MusicWorker from './music.worker.js?worker&inline';
@@ -43,11 +44,12 @@ export function createAudio(ctx) {
 
   // ---------------- graph: buses -> (sfx muffle LP) -> master -> compressor -> limiter -> out
   let bank = {}, buses;
-  const toBuffer = a => { const ch = Array.isArray(a) ? a : [a]; const b = ac.createBuffer(ch.length, ch[0].length, ac.sampleRate); ch.forEach((c, i) => b.copyToChannel(c, i)); return b; };
+  const sfxRate = PHONE ? ac.sampleRate / 2 : ac.sampleRate; // phones: half the memory of the sounds (the reverbs need the rate of the card)
+  const toBuffer = a => { const ch = Array.isArray(a) ? a : [a]; const b = ac.createBuffer(ch.length, ch[0].length, sfxRate); ch.forEach((c, i) => b.copyToChannel(c, i)); return b; };
   let windSeed = 99; const makeWindRng = () => { let s = windSeed; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; };
   try {
     const sr = ac.sampleRate;
-    const raw = buildSfx(sr);
+    const raw = buildSfx(sfxRate);
     for (const k in raw) bank[k] = raw[k].map(a => toBuffer(a));
     master = ac.createGain();
     const comp = ac.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 10; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.25;
@@ -59,8 +61,8 @@ export function createAudio(ctx) {
     const musicDuck = mk(master, 1), ambDuck = mk(muffle, 1);
     buses = { sfx: mk(muffle, 0.9), ui: mk(master, 0.7), music: mk(musicDuck, MUSIC_GAIN * audio.musicVolume), amb: mk(ambDuck, AMB_GAIN),
       ann: mk(master, ANN_GAIN * audio.voiceVolume), vox: mk(muffle, VOX_GAIN * audio.voiceVolume), muffle, musicDuck, ambDuck };
-    bank.wind = [toBuffer(windLoop(sr, makeWindRng()))];
-    bank.rain = [toBuffer(rainLoop(sr, makeWindRng()))];
+    bank.wind = [toBuffer(windLoop(sfxRate, makeWindRng()))];
+    bank.rain = [toBuffer(rainLoop(sfxRate, makeWindRng()))];
     const ir = impulseResponse(sr); const irb = ac.createBuffer(2, ir[0].length, sr); irb.copyToChannel(ir[0], 0); irb.copyToChannel(ir[1], 1);
     const conv = ac.createConvolver(); conv.buffer = irb; buses.reverb = ac.createGain(); conv.connect(buses.sfx);
     // two acoustics, cross-faded by how enclosed the listener is: the street (long tail, slaps off the façades) and a room
@@ -78,7 +80,7 @@ export function createAudio(ctx) {
     const g = ac.createGain(), f = ac.createBiquadFilter(), send = ac.createGain();
     f.type = 'lowpass'; g.connect(f);
     let panner = null;
-    if (i >= 12) { panner = ac.createPanner(); panner.panningModel = 'HRTF'; panner.distanceModel = 'inverse'; panner.refDistance = 2.5; panner.rolloffFactor = 1.1; panner.maxDistance = 250; f.connect(panner); }
+    if (i >= 12) { panner = ac.createPanner(); panner.panningModel = PHONE ? 'equalpower' : 'HRTF'; panner.distanceModel = 'inverse'; panner.refDistance = 2.5; panner.rolloffFactor = 1.1; panner.maxDistance = 250; f.connect(panner); }
     const out = panner || f; out.connect(send); send.connect(buses.reverb);
     voices.push({ g, f, send, panner, out, dest: null, src: null, end: 0, start: 0, prio: 0, name: '' });
   }
@@ -130,9 +132,9 @@ export function createAudio(ctx) {
     const wk = new MusicWorker();
     wk.onmessage = e => { if (e.data.done) wk.terminate(); else addMusic(e.data.name, e.data.chans); };
     wk.onerror = () => { wk.terminate(); fallbackMusic(); };
-    wk.postMessage({ sr: ac.sampleRate });
+    wk.postMessage({ sr: sfxRate });
   } catch { fallbackMusic(); }
-  function fallbackMusic() { setTimeout(() => { try { buildMusic(ac.sampleRate, (n, v) => addMusic(n, v[0])); } catch (e) { console.warn('[audio] music disabled', e); } }, 1500); }
+  function fallbackMusic() { setTimeout(() => { try { buildMusic(sfxRate, (n, v) => addMusic(n, v[0])); } catch (e) { console.warn('[audio] music disabled', e); } }, 1500); }
   // stinger: one at a time on the music bus (a new one fades the previous out)
   let curSting = null;
   function stinger(name, o = {}) {

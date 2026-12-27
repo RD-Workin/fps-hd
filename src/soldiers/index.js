@@ -6,6 +6,7 @@
 // IK and finger poses from hands.js, recoil, and a reload that depends on the weapon), death clip oriented away from the
 // killer. While the assets load (or if they fail) the procedural model from bots/model.js is shown.
 import { uniform } from '../core/teams.js';
+import { PHONE } from '../core/device.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { track } from '../core/loading.js';
@@ -60,14 +61,14 @@ function yawPremul(M, D) {
 }
 
 // ---------------------------------------------------------------- asset loading (once)
-let assetPromise = null, asset = null, loader = null;
+let assetPromise = null, asset = null, loader = null, ktx2 = null;
 const base = () => globalThis.__SOLDIER_BASE || './assets/soldiers/'; // the dev viewer overrides it
 /** glTF loader for compressed characters (KTX2 textures, meshopt), shared with the zombies */
-export const gltfLoader = renderer => (loader ||= new GLTFLoader().setKTX2Loader(new KTX2Loader().setTranscoderPath(base() + 'basis/').detectSupport(renderer)).setMeshoptDecoder(MeshoptDecoder));
+export const gltfLoader = renderer => (loader ||= new GLTFLoader().setKTX2Loader((ktx2 = new KTX2Loader().setTranscoderPath(base() + 'basis/').setWorkerLimit(PHONE ? 1 : 4).detectSupport(renderer))).setMeshoptDecoder(MeshoptDecoder));
 export function preloadSoldiers(renderer) {
   if (assetPromise || !renderer) return assetPromise;
   const load = f => gltfLoader(renderer).loadAsync(base() + f, track(f));
-  assetPromise = Promise.all([load('soldier_atk.glb'), load('soldier_def.glb')]).then(([a, d]) => (asset = prepare(a, d))).catch(e => { console.warn('[soldiers] HD model unavailable, procedural fallback', e); return null; });
+  assetPromise = Promise.all([load('soldier_atk.glb'), load('soldier_def.glb')]).then(([a, d]) => { if (PHONE) { ktx2.dispose(); loader = null; } return (asset = prepare(a, d)); }).catch(e => { console.warn('[soldiers] HD model unavailable, procedural fallback', e); return null; });
   return assetPromise;
 }
 

@@ -72,7 +72,7 @@ export const ARCHIPEL = {
   HUTS: all(HUTS), GARDENS: all(GARDENS), ROCKS: all(ROCKS), SHELTERS: all(SHELTERS), BRIDGES_AT: all(BRIDGES), LAND: all([...ISLANDS, ...SANDBANK]), TOWER,
   // Escouade: teams, their antenna (x, z) and spawns, the supply drops
   BASES, FOUR, DROPS,
-  ESCOUADE: { bases: [{ team: 'ATK', ...escBase(6) }, { team: 'DEF', ...escBase(2) }], more: { 4: FOUR.map(escBase), 8: BASES.map(b => escBase(b.id)) }, parcels: DROPS.map(d => [d.x, d.z]) },
+  ESCOUADE: { hp: 800, bases: [{ team: 'ATK', ...escBase(6) }, { team: 'DEF', ...escBase(2) }], more: { 4: FOUR.map(escBase), 8: BASES.map(b => escBase(b.id)) }, parcels: DROPS.map(d => [d.x, d.z]) },
   DOMINATION: [{ name: 'A', x: A2[0], z: A2[1], radius: 5.5, zone: 'Village sud-ouest' }, { name: 'B', x: 0, z: 0, y: 3, radius: 9, zone: 'Phare' }, { name: 'C', x: C2[0], z: C2[1], radius: 5.5, zone: 'Village nord-est' }],
   SITES: [{ name: 'A', x: 38, z: -72, radius: 5, zone: 'Île 2' }, { name: 'B', x: 31, z: -36, radius: 4.5, zone: 'Village nord-est' }], // no bombs here, but the game modules expect two sites
   NAV: { routes: { A: [], B: [] }, holds: { A: [], B: [] }, chokes: CHOKES, zones: ZONES, posts: POSTS, reach: 1 },

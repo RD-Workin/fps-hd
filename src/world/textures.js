@@ -1,6 +1,7 @@
 // Procedural PBR textures for the world (CanvasTexture color + generated normal / roughness maps).
 // Everything is generated at load time: zero external assets.
 import * as THREE from 'three';
+import { PHONE } from '../core/device.js';
 
 // ---------- noise helpers (tileable value noise) ----------
 function rng(seed) {
@@ -554,15 +555,23 @@ function genDecalAtlas() {
   const t = tex(c, true, false); return t;
 }
 
+// phones: half the size (a quarter of the memory); a canvas set to 0 x 0 gives its memory back at once
+const N = n => (PHONE ? n / 2 : n);
+function halve(t) {
+  const c = t?.isTexture && t.image; if (!c?.getContext || c.width < 1024) return;
+  const s = canvas(c.width / 2, c.height / 2); s.getContext('2d').drawImage(c, 0, 0, s.width, s.height); c.width = c.height = 0; t.image = s;
+}
+
 let cache = null;
 export function buildTextures(renderer) {
   if (cache) return cache;
   ANISO = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   cache = {
-    plaster: genPlaster(1024), stone: genStone(512), concrete: genConcrete(512), pavers: genPavers(1024), sand: genSand(512),
-    corrugated: genCorrugated(512), crate: genWoodCrate(512), roof: genRoofTiles(512), metal: genMetal(256), bark: genBark(256),
+    plaster: genPlaster(N(1024)), stone: genStone(N(512)), concrete: genConcrete(N(512)), pavers: genPavers(N(1024)), sand: genSand(N(512)),
+    corrugated: genCorrugated(N(512)), crate: genWoodCrate(N(512)), roof: genRoofTiles(N(512)), metal: genMetal(N(256)), bark: genBark(N(256)),
     frond: genFrond(), cloth: genCloth(), facade: genFacadeAtlas(), decals: genDecalAtlas(),
   };
+  if (PHONE) for (const t of [cache.decals, ...Object.values(cache.facade)]) halve(t);
   return cache;
 }
 export { fbm, vnoise, rng };

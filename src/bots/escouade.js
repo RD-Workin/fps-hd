@@ -19,6 +19,10 @@ export const PLAY = {
   guards: 0.34,          // share of the team that stays home
   rally: 46,             // m from the enemy relay (less on a small map): attackers wait there for one another,
   group: 1, lag: 14,     // how many go in together, s after which one goes anyway
+  focus: 0,              // 1: with several enemy relays standing, the whole team goes for the same one
+  drive: 0,              // m: on its way, an attacker answers enemies farther than that without stopping, 0: it stops for all of them
+  wary: 0,               // how much an attacker avoids the streets where team-mates have just been killed (one death = that many bots on that street)
+  dash: 0,               // 1: sprint while nobody is around
   zeal: 0.6,             // share of the attackers who shoot at the relay before the enemies around it
   save: 1,               // 1: the attackers keep their explosives for the relay
   smoke: 0,              // 1: smoke on the relay's defenders when the group goes in
@@ -32,12 +36,15 @@ export class RelayPlay {
   play(team) { return this.plays[team] || PLAY; }
   // explosives of an attacker: for the relay, not for the soldiers around it
   saves(b) { return this.play(b.team).save > 0 && this.job.get(b)?.what === 'attack' && !!this.job.get(b).goal?.alive; }
-  reset() { this.job = new Map(); this.trips = new Map(); this.posts = new Map(); this.spots = new Map(); this.goals = new Map(); }
+  reset() { this.job = new Map(); this.trips = new Map(); this.posts = new Map(); this.spots = new Map(); this.wars = new Map(); this.last = new Map(); this.falls = []; }
 
   assign(all) {
     const { ctx, lanes, mgr } = this.brain, g = ctx.game; lanes.build();
     if (!g.relays?.length || !lanes.zones.length) return;
-    const hunters = [];
+    const hunters = [], t = ctx.time; // where bots have just been killed
+    for (const b of this.last.keys()) if (!b.alive) { this.falls.push({ team: b.team, k: this.last.get(b), t }); this.last.delete(b); }
+    for (const b of all) this.last.set(b, lanes.zoneAt(b.position));
+    this.falls = this.falls.filter(f => t - f.t < 45);
     for (const r of g.relays) {
       const bots = all.filter(b => b.team === r.team); if (!bots.length) continue;
       const enemies = g.relays.filter(o => o !== r && o.alive), seen = [...(mgr.intel[r.team] || [])].filter(([e, i]) => e.alive && ctx.time - i.t < 4).map(([, i]) => i.pos);
@@ -76,8 +83,16 @@ export class RelayPlay {
     for (const b of free) set(b, 'attack');
   }
   target(b, enemies) { // the weakest of the close ones; with a single one left, that one
+    if (this.play(b.team).focus && enemies.length > 1) return (this.job.get(b).goal = this.aimed(b.team, enemies));
     const j = this.job.get(b); if (j.goal?.alive && enemies.includes(j.goal)) return j.goal;
     return (j.goal = enemies.reduce((x, y) => { const s = r => hd(r.position, b.position) + 60 * r.hp / r.max; return s(y) < s(x) ? y : x; }));
+  }
+
+  // the relay the team agreed on, for a while: the closest to its own, the weaker the better, and rather one nobody else is after
+  aimed(team, enemies) {
+    const { ctx } = this.brain, t = ctx.time; let q = this.wars.get(team); if (q && enemies.includes(q.r) && t < q.until) return q.r;
+    const own = ctx.game.relayOf(team).position, cost = r => hd(r.position, own) + 80 * r.hp / r.max + Math.random() * 25 - (q?.r === r ? 30 : 0);
+    const r = enemies.map(r => [cost(r), r]).reduce((x, y) => (y[0] < x[0] ? y : x))[1]; this.wars.set(team, { r, until: t + 90 }); return r;
   }
 
   // street by street, by a way few team-mates are already using (same as Domination)
@@ -89,13 +104,15 @@ export class RelayPlay {
       if (t > r.until && !(b.target && b.isVisible(b.target))) r = null; // held up: another way
     }
     if (!r || r.i >= r.way.length) {
-      const load = new Uint8Array(lanes.zones.length);
+      const load = new Float32Array(lanes.zones.length), P = this.play(b.team); if (P.wary) for (const f of this.falls) if (f.team === b.team) load[f.k] += P.wary;
       for (const o of mates) { const q = o !== b && this.trips.get(o); if (q) for (let i = q.i; i < q.way.length; i++) load[q.way[i]]++; }
       const from = lanes.zoneAt(b.position), way = lanes.route(from, lanes.zoneAt(to), load);
       r = { way: way?.length ? way : [from], i: 0, end: to }; lanes.aim(r, t); this.trips.set(b, r);
     }
-    b.goal = { x: r.p.x, z: r.p.z, y: r.p.y, tol: 2, speed: 'run', huntRange, spread: true };
+    b.goal = { x: r.p.x, z: r.p.z, y: r.p.y, tol: 2, speed: this.play(b.team).dash ? 'sprint' : 'run', huntRange, spread: true, push: this.drives(b) };
   }
+
+  drives(b) { const m = this.play(b.team).drive; return m > 0 && this.job.get(b)?.what === 'attack' && !!b.target && b.health > 35 && hd(b.target.position, b.position) > m; }
 
   // spots from which a standing soldier hits the relay, inside the range of the bullets, spread out
   firing(r) {

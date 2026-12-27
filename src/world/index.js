@@ -1,5 +1,5 @@
 // World module — "Citadelle de Port-Cassis": 10v10 terraced harbour town on 3 levels. Contract: ARCHITECTURE.md + world.md.
-import { PHONE } from '../core/device.js';
+import { PHONE, LITE } from '../core/device.js';
 import * as THREE from 'three';
 import { buildTextures } from './textures.js';
 import { Geo, grime, sway, groundMaterial, col } from './build.js';
@@ -242,7 +242,7 @@ export function createWorld(ctx) {
     quality = q === 'low' ? 'low' : q === 'medium' ? 'medium' : 'high';
     const hi = quality === 'high', mid = quality === 'medium';
     post.gtao.enabled = hi; post.bloom.enabled = hi || mid;
-    maxPR = (hi ? Math.min(devicePixelRatio, 1.5) : mid || PHONE ? Math.min(devicePixelRatio, 1.25) : 1) * renderScale; // PERF.md: LOW <= 1.0, HIGH <= 1.5
+    maxPR = (hi ? Math.min(devicePixelRatio, 1.5) : mid || (PHONE && !LITE) ? Math.min(devicePixelRatio, 1.25) : 1) * renderScale; // PERF.md: LOW <= 1.0, HIGH <= 1.5
     DR.reset(maxPR); applyPixelRatio(maxPR);
     const sz = hi || mid ? 4096 : 2048;
     if (atm.sun.shadow.mapSize.x !== sz) { atm.sun.shadow.mapSize.set(sz, sz); atm.sun.shadow.map?.dispose(); atm.sun.shadow.map = null; }
