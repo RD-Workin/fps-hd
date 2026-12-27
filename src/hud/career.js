@@ -10,6 +10,7 @@ import { swatch } from '../weapon/camoskin.js';
 import { WEAPON_UNLOCKS, weaponsBetween, attachBetween, gunOf, weaponLevel } from '../career/unlocks.js';
 import { ATTACH, ATTACH_ICONS } from '../weapon/attachments.js';
 import { insignia, medal } from './insignia.js';
+import { REWARDS } from '../game/streakInfo.js';
 import { NAME_MAX, PROFILES_MAX } from '../career/store.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -22,7 +23,7 @@ const ago = t => {
   const d = new Date(t), day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), n = Math.round((day(new Date()) - day(d)) / 864e5);
   return n <= 0 ? 'aujourd\'hui' : n === 1 ? 'hier' : n < 7 ? `il y a ${n} jours` : `le ${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}`;
 };
-const OTHER = { frag: 'Grenade', sticky: 'Grenade collante', claymore: 'Claymore', throwknife: 'Couteau de lancer', knife: 'Couteau', strike: 'Frappe de mortier' };
+const OTHER = { frag: 'Grenade', sticky: 'Grenade collante', claymore: 'Claymore', throwknife: 'Couteau de lancer', knife: 'Couteau', ...Object.fromEntries(REWARDS.map(r => [r.id, r.name])) };
 const gun = w => `<img alt="" src="${import.meta.env?.BASE_URL ?? './'}assets/ui/weapons/${w}.webp">`;
 const nextWeapon = level => WEAPON_UNLOCKS.find(u => u.level > level);
 const badge = n => `<span class="nv-lvl">${insignia(n, true)}</span>`;

@@ -1,53 +1,65 @@
-// Kill streaks: enemies killed in a row without dying earn rewards, each one every `kills` kills: recon drone (3,
-// game/drone.js), supply crate (5, game/supply.js), mortar strike (7, game/strike.js), nuke (25, game/nuke.js: wins the match).
-// Same rules for the player and for the bots, who use theirs through game/botStreaks.js.
+// Kill streaks: enemies killed in a row without dying earn rewards, each one every `kills` kills. Prices, keys and texts:
+// game/streakInfo.js; the rules of each reward are in its own file, on ctx[id] (canLaunch, launch, update, cancel, active, timeLeft).
+// The player earns the three rewards of his class (weapon/loadout.js) and the nuke; every bot has three of its own, drawn at
+// the start of the match, and the nuke. They use them through game/botStreaks.js.
 // A reward is kept until used, even after a death; only the count restarts. This file owns the count, the stock and the
-// keys; each reward owns its rules (canLaunch, launch, update, cancel). Not in Zombies nor in Course aux armes (game.noStreaks).
+// keys. Not in Zombies nor in Course aux armes (game.noStreaks).
 // A mode may keep only some of them, for some players: game.rewardFor(id, actor) (Infecté: the nuke, for the survivors). HUD: hud/streaks.js.
 // See docs/decisions/streaks.md.
 import { foes } from '../core/teams.js';
+import { REWARDS, CHOICES, PICKS, isStreakKill } from './streakInfo.js';
+import { createTargets } from './targets.js';
 import { createDrone } from './drone.js';
+import { createRcxd } from './rcxd.js';
 import { createSupply } from './supply.js';
-import { createStrike } from './strike.js';
+import { createVest } from './vest.js';
+import { createStrikes } from './strike.js';
+import { createHeli } from './heli.js';
+import { createPack, PACK } from './pack.js';
 import { createNuke } from './nuke.js';
 import { createBotStreaks } from './botStreaks.js';
 
-export const REWARDS = [
-  { id: 'drone', kills: 3, code: 'KeyQ' },  // A on AZERTY
-  { id: 'supply', kills: 5, code: 'KeyY' },
-  { id: 'strike', kills: 7, code: 'KeyU' },
-  { id: 'nuke', kills: 25, code: 'KeyI' },
-];
+export { REWARDS };
+const draw = () => { const a = [...CHOICES]; while (a.length > PICKS) a.splice(Math.random() * a.length | 0, 1); return a; };
 
 export function createStreaks(ctx) {
   let all = new Map(); // actor -> {count, stock}, for this match
-  const of = a => { let s = all.get(a); if (!s) all.set(a, s = { count: 0, stock: Object.fromEntries(REWARDS.map(r => [r.id, 0])), at: 0 }); return s; }; // at: time of the last reward
+  const of = a => { let s = all.get(a); if (!s) all.set(a, s = { count: 0, stock: Object.fromEntries(REWARDS.map(r => [r.id, 0])), at: 0, picks: a.isPlayer ? null : draw() }); return s; }; // at: time of the last reward
+  const chosen = (id, a) => id === 'nuke' || (of(a).picks || (ctx.weapon?.loadout?.on !== false && ctx.weapon?.loadout?.active?.streaks) || CHOICES).includes(id);
   const streaks = {
     list: REWARDS,
     get enabled() { return ctx.game?.mode !== 'zombie' && !ctx.game?.noStreaks; },
     of,
     allowed: (id, a) => ctx.game?.rewardFor?.(id, a) ?? true,
+    // earned by this actor: chosen in his class. One already in stock can be used whatever the class.
+    picked: (id, a = ctx.player) => chosen(id, a),
+    // one more in stock, not earned by kills (e.g. found in a crate); `launch` of the reward then uses it as usual
+    give(a, id) { const s = of(a); s.stock[id]++; s.at = ctx.time; if (a.isPlayer) ctx.events.emit('streak:ready', { id, streak: 0, stock: s.stock[id], given: true }); },
     get count() { return of(ctx.player).count; }, // the player's
     get stock() { return of(ctx.player).stock; },
     // common conditions of every reward: one in stock, round running, owner alive
     ready(id, a = ctx.player) { return this.enabled && this.allowed(id, a) && of(a).stock[id] > 0 && ctx.game?.phase === 'live' && !!a?.alive; },
     spend(id, a = ctx.player) { of(a).stock[id]--; },
+    // shown on the HUD: those of the class and those in stock or at work;
     // a nuke that the target score leaves no time to earn (20 kills win a default Mêlée générale) is not shown
-    possible(r) { const g = ctx.game; return this.allowed(r.id, ctx.player) && !(g?.rules?.KILL && g.scoreToWin / g.rules.KILL <= r.kills); },
+    possible(r) { const g = ctx.game; return this.allowed(r.id, ctx.player) && (chosen(r.id, ctx.player) || this.stock[r.id] > 0 || ctx[r.id].active) && !(g?.rules?.KILL && g.scoreToWin / g.rules.KILL <= r.kills); },
     // gamepad: reward used now by the D-pad (core/gamepad.js), the nuke before the others
     get next() { return ctx.nuke.canLaunch ? REWARDS.find(r => r.id === 'nuke') : REWARDS.find(r => ctx[r.id].canLaunch) || null; },
     update(dt) { for (const r of REWARDS) ctx[r.id].update(dt); if (streaks.enabled) bots.update(); },
   };
   ctx.streaks = streaks;
-  ctx.drone = createDrone(ctx); ctx.supply = createSupply(ctx); ctx.strike = createStrike(ctx); ctx.nuke = createNuke(ctx);
+  ctx.targets = createTargets(ctx);
+  ctx.drone = createDrone(ctx); ctx.rcxd = createRcxd(ctx); ctx.supply = createSupply(ctx); ctx.vest = createVest(ctx); Object.assign(ctx, createStrikes(ctx));
+  ctx.heli = createHeli(ctx); ctx.pack = createPack(ctx); ctx.nuke = createNuke(ctx);
   const bots = createBotStreaks(ctx);
 
   ctx.events.on('actor:killed', ({ killer, victim, weapon } = {}) => {
     if (victim) of(victim).count = 0;
     if (!streaks.enabled || !killer?.alive || !foes(killer, victim)) return; // e.g. own grenade going off after death
-    if (weapon === 'strike') return; // a strike does not pay for the next one
+    if (isStreakKill(weapon)) return; // a strike does not pay for the next one
     const s = of(killer); s.count++;
-    for (const r of REWARDS) if (s.count % r.kills === 0 && streaks.allowed(r.id, killer)) {
+    if (s.count >= REWARDS.find(r => r.id === 'pack').kills - PACK.WARM && chosen('pack', killer) && streaks.allowed('pack', killer)) ctx.pack.warm(); // fetches the models
+    for (const r of REWARDS) if (s.count % r.kills === 0 && chosen(r.id, killer) && streaks.allowed(r.id, killer)) {
       s.stock[r.id]++; s.at = ctx.time;
       if (killer.isPlayer) ctx.events.emit('streak:ready', { id: r.id, streak: s.count, stock: s.stock[r.id] });
     }

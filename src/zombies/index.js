@@ -249,19 +249,19 @@ export function createHorde(ctx) {
     look.clear();
   };
   horde.free = () => pool.filter(z => !z.active).length;
-  // spawn one zombie climbing out of the sea near quay x. opts {speed, health, damage, delay}
+  // spawn one zombie climbing out of the sea near quay x, or out of the ground at opts.at {x, y, z}. opts {speed, health, damage, delay, at}
   horde.spawn = (x, opts = {}) => {
     const nav = ensureNav(); if (!nav) return null;
     const z = pool.find(q => !q.active); if (!z) return null;
     const pts = shore?.length ? shore : [{ x: 0, z: 54 }];
-    let p = pts[0], bd = Infinity; for (const q of pts) { const d = Math.abs(q.x - x) + Math.random() * 1.5; if (d < bd) { bd = d; p = q; } }
+    let p = opts.at || pts[0], bd = Infinity; if (!opts.at) for (const q of pts) { const d = Math.abs(q.x - x) + Math.random() * 1.5; if (d < bd) { bd = d; p = q; } }
     Object.assign(z, {
       active: true, alive: true, state: 'emerge', t: -(opts.delay || 0), health: opts.health ?? 100, maxHealth: opts.health ?? 100,
       speed: (opts.speed ?? 6.4) * rand(0.92, 1.08), damage: opts.damage ?? 12, scale: rand(0.92, 1.08), phase: Math.random() * 6.28,
       seed: Math.random() * 6.28, tilt: rand(-0.3, 0.3), armOff: rand(-0.15, 0.15), fallDir: 1, fallSide: rand(-1, 1),
-      sx: p.x, sz: p.z, target: null, targetT: 0, dirT: 0, dx: 0, dz: -1, swingT: 0, cd: 0, flinch: 0, fallYaw: null, td: Infinity, poseDt: 0, leap: null, stuckT: 0, moveSpeed: 0, stats: null, L: null, climb: null,
+      sx: p.x, sz: p.z, sy: opts.at?.y ?? 0, out: opts.at ? 0 : 3.2, target: null, targetT: 0, dirT: 0, dx: 0, dz: -1, swingT: 0, cd: 0, flinch: 0, fallYaw: null, td: Infinity, poseDt: 0, leap: null, stuckT: 0, moveSpeed: 0, stats: null, L: null, climb: null,
     });
-    z.position.set(p.x, -1.8, p.z + 3.2); z.velocity.set(0, 0, 0); z.yaw = 0;
+    z.position.set(p.x, z.sy - 1.8, p.z + z.out); z.velocity.set(0, 0, 0); z.yaw = opts.at ? Math.random() * 6.28 : 0;
     paint(z); horde.aliveCount++; horde.activeCount++;
     return z;
   };
@@ -313,7 +313,7 @@ export function createHorde(ctx) {
   horde.raycast = (o, d, maxDist = 1000) => {
     let best = null, bt = maxDist;
     for (const z of pool) {
-      if (!z.alive || z.state === 'emerge' && z.position.y < -0.9) continue;
+      if (!z.alive || z.state === 'emerge' && z.position.y < z.sy - 0.9) continue;
       if (raySphere(o, d, bt, z.position.x, z.position.y + 1.0, z.position.z, 1.25) < 0) continue;
       let t = raySphere(o, d, bt, z.head.x, z.head.y, z.head.z, 0.16), headshot = t >= 0, part = 'head';
       if (!headshot) t = Infinity;
@@ -346,9 +346,9 @@ export function createHorde(ctx) {
       if (z.state === 'emerge') {
         if (z.t < 0) { hide(z); continue; }
         const k = Math.min(1, z.t / ZCFG.EMERGE), e = 1 - (1 - k) * (1 - k);
-        z.position.set(z.sx, -1.8 + 1.8 * Math.min(1, k * 1.25), z.sz + 3.2 * (1 - e));
+        z.position.set(z.sx, z.sy - 1.8 + 1.8 * Math.min(1, k * 1.25), z.sz + z.out * (1 - e));
         z.phase += dt * 4; z.moveSpeed = 1.5;
-        if (k >= 1) { z.state = 'walk'; z.position.y = 0; }
+        if (k >= 1) { z.state = 'walk'; z.position.y = z.sy; }
       } else if (z.state === 'dead') {
         if (z.t > ZCFG.CORPSE + 1.2) { z.active = false; z.state = 'off'; hide(z); horde.activeCount--; continue; }
       } else if (z.leap) {

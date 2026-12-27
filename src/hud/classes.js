@@ -1,17 +1,19 @@
 // Classes in the menus: the choice on the home page (which class to play) and the « Classes » page (name, primary weapon, its
-// attachments, pistol, lethal and tactical item of each). The data and its saving are in weapon/loadout.js.
+// attachments, pistol, lethal and tactical item, kill streak rewards of each). The data and its saving are in weapon/loadout.js.
 import { WEAPONS } from '../weapon/index.js';
 import { PISTOLS, NAME_MAX } from '../weapon/loadout.js';
 import { SLOTS as PARTS, ATTACH, ATTACH_ICONS, optionsFor, fitAttach, namesOf, withAttach } from '../weapon/attachments.js';
 import { gunOf, killsTo } from '../career/unlocks.js';
 import { ITEMS, ITEM_ICONS, LETHALS, TACTICALS, countFor } from '../gear/items.js';
+import { REWARDS, REWARD, PICKS } from '../game/streakInfo.js';
 
 const pic = id => `${import.meta.env?.BASE_URL ?? './'}assets/ui/weapons/${id}.webp`;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LOCK = '<svg class="nv-lock" viewBox="0 0 16 18" aria-hidden="true"><path d="M4 8V5.500a4 4 0 0 1 8 0V8" fill="none" stroke="currentColor" stroke-width="2"/><rect x="2" y="8" width="12" height="9" rx="1.500" fill="currentColor"/></svg>';
 const cap = t => t.charAt(0) + t.slice(1).toLowerCase();
 const CATS = { rifle: 'Fusils', sniper: 'Précision', smg: 'Pistolets-mitrailleurs', heavy: 'Lourdes' };
-const SLOTS = [['primary', 'Arme principale'], ['attach', 'Accessoires'], ['secondary', 'Pistolet'], ['lethal', 'Équipement létal'], ['tactical', 'Équipement tactique']];
+const SLOTS = [['primary', 'Arme principale'], ['attach', 'Accessoires'], ['secondary', 'Pistolet'], ['lethal', 'Équipement létal'], ['tactical', 'Équipement tactique'], ['streaks', 'Séries d\'éliminations']];
+const byPrice = ids => REWARDS.filter(r => ids.includes(r.id));
 
 export const classPick = `<div class="nv-cpick"><label>Votre classe</label><div class="nv-seg cl"></div>
   <button class="nv-wpn" data-act="goto" data-page="arms"><img alt=""><span><b></b><small></small></span><em>Modifier</em></button></div>`;
@@ -27,7 +29,7 @@ export const classesPage = `<section class="nv-page nv-arms" data-page="arms">
 export function createClassesUi(ctx, el) {
   const $ = s => el.querySelector(s), $$ = s => [...el.querySelectorAll(s)], L = () => ctx.weapon.loadout;
   const picks = $('.nv-cpick .cl'), tabs = $('.nv-ctabs'), name = $('.nv-cname input'), list = $('.nv-wlist'), view = $('.nv-wview');
-  let slot = 'primary', shown = '', part = null, peek = null; // part: attachment last chosen, described under the list; peek: locked weapon being looked at
+  let slot = 'primary', shown = '', part = null, peek = null, prize = null; // prize: kill streak reward last clicked, described under the list; part: attachment last chosen, described under the list; peek: locked weapon being looked at
   // locked by the level of the profile (career/unlocks.js): can be looked at, not taken
   // gun: the weapon whose level unlocks this attachment; none for a weapon, unlocked by the level of the player
   const lockTag = (id, gun) => { const n = L().lockOf(id, gun); return n ? `<em class="lk">${LOCK}Niveau ${n}</em>` : ''; }, lockCls = (id, gun) => (L().lockOf(id, gun) ? ' lock' : '');
@@ -53,7 +55,10 @@ export function createClassesUi(ctx, el) {
       list.classList.remove('items'); $('.nv-cedit h2').textContent = `Accessoires · ${WEAPONS[c.primary].name}`; list.innerHTML = attachList(c);
       if (at) list.querySelector(`[data-part="${at.part}"][data-w="${at.w}"]`)?.focus(); return;
     }
-    list.classList.toggle('items', isItem(slot)); $('.nv-cedit h2').textContent = SLOTS.find(s => s[0] === slot)[1];
+    list.classList.toggle('items', isItem(slot) || slot === 'streaks'); $('.nv-cedit h2').textContent = SLOTS.find(s => s[0] === slot)[1];
+    if (slot === 'streaks') { // the nuke is not a choice: shown last, always on
+      list.innerHTML = `<div class="g rw"><div>${REWARDS.map(r => `<button data-w="${r.id}"><span class="nv-rwi">${r.icon}</span><b>${r.name}</b><small>${r.kills} éliminations${r.id === 'nuke' ? '<br>toujours disponible' : ''}</small></button>`).join('')}</div></div>`; return;
+    }
     list.innerHTML = slot === 'primary' ? Object.entries(CATS).map(([c, n]) => { const g = L().items.filter(d => d.cat === c); return g.length ? `<div class="g"><h3>${n}</h3>${cards(slot, g.map(d => d.id))}</div>` : ''; }).join('')
       : `<div class="g">${cards(slot, slot === 'secondary' ? PISTOLS : slot === 'lethal' ? LETHALS : TACTICALS)}</div>`;
   }
@@ -63,6 +68,9 @@ export function createClassesUi(ctx, el) {
     if (slot === 'attach') {
       const f = fitAttach(c.primary, c.attach), k = part && optionsFor(c.primary, ATTACH[part].slot).includes(part) && (f[ATTACH[part].slot] === part || L().lockOf(part, c.primary)) ? part : Object.values(f).find(Boolean);
       view.innerHTML = `<div class="pic"><img alt="" src="${pic(c.primary)}"></div><div class="tx"><h3>${k ? ATTACH[k].name : WEAPONS[c.primary].name}</h3><p>${k ? ATTACH[k].text : 'Un accessoire par emplacement.'}</p>${k ? partLine(k, c.primary) : ''}${gunLine(c.primary)}${statList(c.primary, c.attach)}</div>`;
+    } else if (slot === 'streaks') {
+      const r = REWARD[prize] || byPrice(c.streaks)[0], key = ctx.input.binds?.label(r.code) ?? '';
+      view.innerHTML = `<div class="big"><span class="nv-rwi">${r.icon}</span></div><div class="tx"><h3>${r.name}</h3><p>${r.text}</p><p class="k">Toutes les ${r.kills} éliminations sans mourir · touche <kbd>${esc(key)}</kbd></p><p class="k">${PICKS} séries par classe : une nouvelle prend la place de la plus ancienne choisie. La nuke est toujours disponible.</p></div>`;
     } else if (isItem(slot)) {
       const I = ITEMS[id], n = I.n, sd = countFor(id, 'sd'), key = ctx.input.binds?.label(slot === 'lethal' ? 'KeyV' : 'KeyG') ?? '';
       view.innerHTML = `<div class="big">${ITEM_ICONS[id]}</div><div class="tx"><h3>${I.name}</h3><p>${I.text}</p><p class="k">${n} par vie${sd !== n ? `, ${sd} en Recherche & Destruction` : ''} · touche <kbd>${esc(key)}</kbd></p></div>`;
@@ -70,7 +78,7 @@ export function createClassesUi(ctx, el) {
       const d = WEAPONS[id];
       view.innerHTML = `<div class="pic"><img alt="" src="${pic(id)}"></div><div class="tx"><h3>${d.name}</h3><p class="k">${cap(d.label)} · ${d.blurb}</p>${lockLine(id)}${L().lockOf(id) ? '' : gunLine(id)}${statList(id, slot === 'primary' ? c.attach : null)}</div>`;
     }
-    view.classList.toggle('item', isItem(slot));
+    view.classList.toggle('item', isItem(slot) || slot === 'streaks');
   }
   const mark = (b, on) => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); };
   function refresh() {
@@ -83,15 +91,17 @@ export function createClassesUi(ctx, el) {
     if (document.activeElement !== name) name.value = c.name;
     for (const b of $$('.nv-cslots button')) { const s = b.dataset.slot; mark(b, s === slot);
       if (s === 'attach') { const f = Object.values(fitAttach(c.primary, c.attach)).filter(Boolean); b.querySelector('.pic').innerHTML = f.map(k => ATTACH_ICONS[k]).join('') || '<i class="none"></i>'; b.querySelector('b').textContent = worn.join(', ') || 'Aucun'; continue; }
+      if (s === 'streaks') { const f = byPrice(c.streaks); b.querySelector('.pic').innerHTML = f.map(r => `<span class="nv-rwi">${r.icon}</span>`).join(''); b.querySelector('b').textContent = f.map(r => r.short || r.name).join(', '); continue; }
       b.querySelector('.pic').innerHTML = picOf(s, c[s]); b.querySelector('b').textContent = nameOf(s, c[s]);
       const w = isItem(s) ? c[s] : L().wanted(i)[s]; b.querySelector('small').textContent = SLOTS.find(x => x[0] === s)[1] + (w !== c[s] ? ` · ${nameOf(s, w)} au niveau ${L().lockOf(w)}` : ''); }
-    buildList(c); if (slot !== 'attach') for (const b of list.querySelectorAll('button')) mark(b, b.dataset.w === c[slot]);
+    buildList(c); if (slot !== 'attach') for (const b of list.querySelectorAll('button')) mark(b, slot === 'streaks' ? c.streaks.includes(b.dataset.w) || b.dataset.w === 'nuke' : b.dataset.w === c[slot]);
     detail(peek && L().lockOf(peek) ? peek : c[slot]);
   }
   for (const box of [picks, tabs]) box.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { peek = null; L().select(+b.dataset.i); } });
   $('.nv-cslots').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { slot = b.dataset.slot; peek = null; refresh(); } });
   list.addEventListener('click', e => { const b = e.target.closest('button'), id = b?.dataset.w; if (!b) return;
     if (slot === 'attach') { part = id || null; if (id && L().lockOf(id, L().current.primary)) { refresh(); return; } L().edit(L().index, { attach: { ...L().current.attach, [b.dataset.part]: id || null } }); refresh(); return; }
+    if (slot === 'streaks') { prize = id; if (id !== 'nuke') L().edit(L().index, { streaks: [...L().current.streaks.filter(x => x !== id), id].slice(-PICKS) }); refresh(); return; }
     if (!id) return; peek = L().lockOf(id) ? id : null; if (!peek) L().edit(L().index, { [slot]: id }); refresh(); });
   // typing must not reach the keys of the menu and of the game (M = mute…); an empty name gives the default one back
   name.addEventListener('keydown', e => { if (e.code === 'Enter') name.blur(); if (!['ArrowUp', 'ArrowDown', 'Escape'].includes(e.code)) e.stopPropagation(); else name.blur(); });

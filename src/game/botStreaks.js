@@ -3,12 +3,12 @@
 // seconds between two rewards of the same kind (in Mêlée générale, all the bots together). The player never waits for them.
 import * as THREE from 'three';
 import { friends, foes } from '../core/teams.js';
-import { STRIKE } from './strike.js';
+import { STRIKE, LIGHTNING } from './strike.js';
 
 export const BOT_STREAKS = {
   THINK: 0.5,                                      // s between two looks at the stocks
   DELAY: 1.5,                                      // s after the kill that earned it
-  GAP: { drone: 35, supply: 40, strike: 50, nuke: 0 }, // s, per side
+  GAP: { drone: 35, rcxd: 20, supply: 40, vest: 0, strike: 50, lightning: 50, heli: 60, pack: 60, nuke: 0 }, // s, per side
   HURT: 70,                                        // health under which a crate is worth putting down
   PATIENCE: 15,                                    // s before being content with a poorer use
 };
@@ -24,9 +24,9 @@ export function createBotStreaks(ctx) {
 
   // enemies the bot's side knows about: shown by its drone, or who fired a moment ago (what the player sees on his map)
   const known = b => { const all = ctx.drone.covers(b); return ctx.actors.filter(e => e.alive && foes(e, b) && (all || ctx.time - (e.lastShotTime ?? -1e9) < 3)); };
-  // where a strike would catch the most of them, never on the bot itself
-  function strikeSpot(b, least) {
-    const list = known(b); let best = null, most = least - 1;
+  // where a strike would catch the most of them, never on the bot itself nor around the points of `taken`
+  function strikeSpot(b, least, taken = []) {
+    const list = known(b).filter(e => !taken.some(p => flat(p, e.position) < STRIKE.SPREAD)); let best = null, most = least - 1;
     for (const e of list) {
       if (flat(e.position, b.position) < STRIKE.SPREAD + STRIKE.RADIUS || !open(e.position)) continue;
       const n = list.filter(o => flat(o.position, e.position) < STRIKE.SPREAD).length;
@@ -36,6 +36,16 @@ export function createBotStreaks(ctx) {
   }
   const use = {
     nuke: b => ctx.nuke.launch(b),
+    pack: b => ctx.pack.loaded && ctx.pack.launch(b),
+    heli: b => ctx.heli.launch(b),
+    vest: b => ctx.vest.launch(b),
+    // while an enemy is within reach of the battery
+    rcxd: (b, waited) => !b.target && ctx.actors.some(a => a.alive && foes(a, b) && flat(a.position, b.position) < (waited < B.PATIENCE ? 45 : 90)) && ctx.rcxd.launch(b),
+    lightning(b, waited) {
+      if (ctx.lightning.busy) return false;
+      const spots = []; for (let i = 0; i < LIGHTNING.TARGETS; i++) { const p = strikeSpot(b, 1, spots); if (p) spots.push(p); }
+      return spots.length >= (waited < B.PATIENCE ? 2 : 1) && ctx.lightning.callFor(b, spots);
+    },
     drone: b => ctx.drone.launch(b),
     supply(b, waited) {
       if (b.target) return false; // not in the middle of a fight
@@ -61,7 +71,7 @@ export function createBotStreaks(ctx) {
       for (const b of ctx.bots?.list || []) {
         if (!b.alive || b.using) continue; // planting or defusing
         const s = ctx.streaks.of(b), waited = ctx.time - s.at; if (waited < B.DELAY) continue;
-        for (const id of ['nuke', 'strike', 'drone', 'supply']) {
+        for (const id of ['nuke', 'pack', 'heli', 'lightning', 'strike', 'rcxd', 'vest', 'drone', 'supply']) {
           if (!s.stock[id] || ctx.time < (gaps.get(key(b, id)) ?? 0)) continue;
           if (use[id](b, waited)) { gaps.set(key(b, id), ctx.time + B.GAP[id]); break; } // one at a time
         }
