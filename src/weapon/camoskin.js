@@ -156,6 +156,9 @@ export function camoMaterial(base, id) {
         #ifdef USE_MAP
           const vec3 LU = vec3(0.3, 0.59, 0.11); float here = dot(texture2D(map, vMapUv).rgb, LU), around = dot(texture2D(map, vMapUv, 5.0).rgb, LU); det = clamp(pow((here + 0.012) / (around + 0.012), 0.6), 0.45, 1.3);
         #endif
+        #ifdef USE_COLOR
+          det *= vColor.r; // baked shade of the optics
+        #endif
         camoC = camoAt(vec2(0.0));
         ${L.facet ? 'diffuseColor.rgb = vec3(0.62, 0.86, 1.0) * (0.55 + 0.6 * camoC.r) * det;' : L.drift ? 'camoC = max(camoC * 0.6, camoAt(vec2(uCamoT * 0.012, uCamoT * 0.007)));\n diffuseColor.rgb = camoC * det;' : 'diffuseColor.rgb = camoC * det;'} }`)
       .replace('#include <lights_physical_fragment>', `{ float keep = clamp((roughnessFactor - 0.5) * 0.3, -0.08, 0.12);
@@ -176,17 +179,23 @@ function place(geo, matrix) {
   for (let i = 0; i < P.count; i++) v.fromBufferAttribute(P, i).applyMatrix4(matrix).toArray(a, i * 3);
   geo.setAttribute('camoP', new THREE.BufferAttribute(a, 3));
 }
+const SHELL = new Set(['anod', 'tan', 'green', 'matte']); // materials of the attachments that take the pattern
 const BARE = /glass|scope|bullet|accessor|gear|wrap/i;
 const bare = o => BARE.test(o.name) || BARE.test(o.material.name) && !/^tx_.*_gear$/.test(o.material.name);
 
 export function setCamo(vm, id) {
-  if (!vm?.hd || (vm.camo || null) === (id || null)) return; vm.camo = id || null;
+  if (!vm?.hd) return;
   vm.rifle.traverse(o => {
     const at = o.userData.local || (o.parent === vm.hd ? o.matrix : null); if (!o.isMesh || !o.userData.hd || !at) return;
     for (let p = o.parent; p && p !== vm.rifle; p = p.parent) if (p === vm.mag || p === vm.magFresh) return;
     const b = o.userData.bare ||= o.material; if (!b.isMeshStandardMaterial || bare(o)) return;
     if (id) place(o.geometry, at); o.material = id ? camoMaterial(b, id) : b;
   });
+  // attachments (attachparts.js): the shells only, each with the pattern in its own space (kits are drawn 14 % larger than life)
+  for (const part of Object.values(vm.dress?.parts || {})) {
+    const root = part.g || part; root.updateWorldMatrix(true, true); const inv = new THREE.Matrix4().makeScale(0.88, 0.88, 0.88).multiply(new THREE.Matrix4().copy(root.matrixWorld).invert());
+    root.traverse(o => { if (!o.isMesh) return; const b = o.userData.bare ||= o.material; if (!SHELL.has(b.name)) return; if (id) place(o.geometry, new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); o.material = id ? camoMaterial(b, id) : b; });
+  }
 }
 // parts: splitMag(src), the magazine of a model made in one piece
 export function camoModel(src, id, frame, parts) {
