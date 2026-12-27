@@ -38,8 +38,8 @@ Camouflages : 15 par arme et par couteau, à gagner avec des défis propres à c
 Armes : 23, de cinq familles (fusils d'assaut, mitraillettes, lourdes, précision, pistolets). Elles s'ouvrent avec le niveau du joueur, jusqu'à la Vipère au niveau 50.
 
 Classes : hors Course aux armes et Infecté, on joue avec l'une de ses cinq classes, à composer dans la page Classes : nom, arme principale et ses accessoires (silencieux, viseur, poignée, grand chargeur, voir [docs/decisions/attachments.md](docs/decisions/attachments.md)), pistolet,
-un équipement létal (grenade, grenade collante, Claymore, couteau de lancer) et un tactique (fumigène, flash, détecteur, seringue, balise tactique). Elle se choisit avant la partie, pendant le compte à rebours
-ou en attendant de réapparaître (molette ou ← →). Voir [docs/decisions/classes.md](docs/decisions/classes.md). L'arme d'un mort reste au sol : la viser et appuyer sur E l'échange contre la sienne, jusqu'à la fin de la manche ou de la vie.
+un équipement létal (grenade, grenade collante, Claymore, couteau de lancer) et un tactique (fumigène, flash, détecteur, seringue, balise tactique). Elle se choisit avant la partie, ou pendant,
+avec P (bouton Classes sur téléphone) : la partie continue derrière. Trois des cinq classes s'ouvrent en même temps que leur arme. Voir [docs/decisions/classes.md](docs/decisions/classes.md). L'arme d'un mort reste au sol : la viser et appuyer sur E l'échange contre la sienne, jusqu'à la fin de la manche ou de la vie.
 
 Séries de kills (sans mourir, tous les modes sauf Zombies, Course aux armes ; en Infecté, seulement la nuke, pour les survivants). Chaque classe en choisit trois, la nuke s'y ajoute toujours :
 3 drone (A, ennemis sur la carte pendant 15 s), 4 RC-XD (J, voiture piégée à conduire), 5 caisse de ravitaillement (Y, munitions, grenades et soin), 6 veste balistique (B, 100 points de bouclier),

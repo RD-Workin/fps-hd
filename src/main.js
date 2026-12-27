@@ -119,9 +119,10 @@ renderer.domElement.addEventListener('webglcontextrestored', () => {
 
 // last device used (mouse / keyboard vs gamepad): JOUER / REPRENDRE then uses pointer lock or gamepad play
 for (const t of ['mousedown', 'keydown']) addEventListener(t, e => { if (e.isTrusted) ctx.lastMouseUse = performance.now(); }, { capture: true });
-// Pause handling: the HUD shows the menu while not locked.
+// Pause handling: the HUD shows the menu while not locked (except the classes during a game: hud/classmenu.js).
 document.addEventListener('pointerlockchange', () => {
-  ctx.paused = !ctx.input.locked;
+  ctx.paused = !ctx.input.locked && !ctx.input.browsing;
+  if (ctx.input.browsing) return; // the classes are open over the match, which goes on
   ctx.events.emit(ctx.paused ? 'game:paused' : 'game:resumed');
 });
 

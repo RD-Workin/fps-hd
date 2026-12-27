@@ -12,6 +12,7 @@ Remplace son choix du 23 déc. (« rien ne se débloque »). Les niveaux choisis
 - Un déblocage en pleine partie sert dès la vie suivante. Une arme verrouillée se ramasse et prend alors des niveaux. Course aux armes et Infecté
   donnent leurs armes comme avant ; les bots ne sont pas concernés.
 - Défi du jour « avec telle arme » : jamais une arme verrouillée (`daily.level` = niveau au premier défi du jour, pour qu'il ne change pas en route).
+- Trois emplacements de classe s'ouvrent avec leur arme : [classes.md](classes.md).
 ## Analyse : les armes
 - Temps pour abattre un adversaire à 100 PV, au corps, à 5 / 15 / 30 / 50 m (s) :
   NV-4 0,30 0,30 0,30 0,40 · C-2 0,27 partout · KR-7 0,20 0,20 0,20 0,30 (et tête en 1 balle) · Frelon 0,22 0,30 0,38 0,60 ·

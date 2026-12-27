@@ -17,7 +17,7 @@ ne pas tout afficher à la fois, des images à jour pour les trois cartes, du mo
 - Nouveau mode : une entrée dans `MODES`, son id dans une famille, ses lignes `row`, une image. Nouvelle carte : `MAP_TEXT` et ses trois images. Mode retiré : son nom dans `GONE` (anciens résultats).
 - Nouvel onglet d'arme : un fichier dans `hud/armory/`, ajouté à `TABS` (contrat en tête de `armory/index.js`). L'arme y est en 3D (`preview.js`), la photo restant tant que le modèle n'est pas prêt. Camouflages : [camos.md](camos.md). Verrous : `lockOf` / `lockTag`, lus dans `ctx.unlocks`.
 - Nouvelle catégorie d'armes : `CATS` dans hud/classes.js ; les armes viennent de `loadout.items`.
-- États main / pause / end. Quitter vers l'accueil garde la partie (« Reprendre la partie en cours »). « Recommencer » demande un second clic.
+- États main / pause / end / live (seulement les classes, par-dessus la partie qui continue : hud/classmenu.js). Quitter vers l'accueil garde la partie (« Reprendre la partie en cours »). « Recommencer » demande un second clic.
 ## Mouvement
 - Fond en deux plans (le lieu, puis les soldats détourés) : zoom lent, léger décalage à la souris, poussière, pluie, orage ou brume selon la météo choisie, assombri la nuit.
 - Les bandes d'images s'ouvrent au survol ou au focus. Tout est coupé avec `prefers-reduced-motion`.

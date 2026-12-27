@@ -35,6 +35,16 @@
 /* the game's own display is hidden while a menu is open, including the panels that live outside #hud */
 body.nv-menuopen .nv-game, body.nv-menuopen > .nv-scope, body.nv-menuopen > div:not(#app, #hud, #loading, [style]) { visibility: hidden !important; }
 
+/* classes over the match (hud/classmenu.js): the game stays visible, hits taken too, the panels carry their own dark ground */
+.nv-menu.live .nv-menu-bg i { background: rgba(11, 15, 20, .34) !important; }
+.nv-menu.live :is(.nv-logo, .nv-nav, .nv-pk, .nv-chip, .nv-menu-mute) { display: none !important; }
+.nv-live { display: none; } .nv-menu.live .nv-live { display: flex; flex: 1; align-items: center; gap: 6px 22px; min-width: 0; } .nv-live b { font-size: 26px; font-weight: 800; white-space: nowrap; } .nv-live span { font-size: 18px; text-shadow: 0 1px 4px #000; }
+.nv-menu .nv-live button { flex: none; margin-left: auto; min-height: 48px; padding: 8px 18px 10px; font-size: 20px; font-weight: 700; background: var(--sel); color: var(--ink); } .nv-menu .nv-live kbd { margin-left: 8px; border-color: rgba(11, 15, 20, .5); } body.nv-touch .nv-live kbd { display: none; }
+.nv-menu.live .nv-mtop { background: rgba(8, 13, 19, .62); }
+.nv-menu.live :is(.nv-ctabs, .nv-cslots, .nv-cards, .nv-places, .nv-camos) button:not(.on, :hover, .nv-pf), .nv-menu.live .nv-swap:not(:hover) { background-color: rgba(8, 13, 19, .62); }
+.nv-menu.live .nv-cmain { background: rgba(8, 13, 19, .5); } .nv-menu.live :is(.nv-cname, .nv-wview, .nv-gside, .nv-cats) { text-shadow: 0 1px 5px #000; } .nv-menu.live :is(.nv-wview, .nv-gside) { padding: 14px 18px; background: rgba(8, 13, 19, .62); }
+body.nv-menulive .nv-game :is(.nv-vignette, .nv-flash, .nv-dmg) { visibility: visible; }
+
 /* top bar */
 .nv-mtop { display: flex; align-items: center; gap: 14px; padding: 0 var(--pad); height: 76px; }
 .nv-logo { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 600; white-space: nowrap; margin-right: clamp(10px, 3vw, 48px); }
@@ -153,11 +163,19 @@ body.nv-menuopen .nv-game, body.nv-menuopen > .nv-scope, body.nv-menuopen > div:
 .nv-set .nv-range { width: 300px; } .nv-set .nv-seg, .nv-set .nv-padst { justify-self: end; }
 
 /* classes (hud/classes.js) */
-.nv-arms { grid-template-columns: 240px minmax(0, 1fr); gap: clamp(24px, 4vw, 72px); align-content: center; }
+.nv-arms { grid-template-columns: 300px minmax(0, 1fr); gap: clamp(24px, 4vw, 72px); align-content: center; }
 .nv-ctabs { display: flex; flex-direction: column; gap: 4px; align-self: start; }
-.nv-menu .nv-ctabs button { padding: 13px 18px 14px; font-size: 25px; font-weight: 700; color: var(--soft); background: rgba(224, 234, 244, .06); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: background-color .15s, padding .2s cubic-bezier(.2, .8, .2, 1); }
+.nv-menu .nv-ctabs button { position: relative; min-height: 86px; padding: 11px 18px 12px; color: var(--soft); background: rgba(224, 234, 244, .08); overflow: hidden; white-space: nowrap; transition: background-color .15s, padding .2s cubic-bezier(.2, .8, .2, 1); }
+.nv-ctabs b { position: relative; display: block; font-size: 25px; font-weight: 700; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 6px rgba(8, 14, 21, .7); } .nv-ctabs .on b { text-shadow: none; }
+.nv-ctabs small { position: relative; display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 17px; font-weight: 500; }
+.nv-ctabs img { position: absolute; right: 10px; top: 14%; width: 50%; height: 72%; object-fit: contain; object-position: right; filter: brightness(1.45); } .nv-ctabs .on img { filter: brightness(.95); }
+.nv-ctabs .shut img { filter: grayscale(1) brightness(.8); opacity: .5; } .nv-ctabs .shut small { color: var(--gold); font-weight: 600; } .nv-ctabs small svg, .nv-cshut svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; }
 .nv-menu .nv-ctabs button:hover, .nv-menu .nv-ctabs .nv-pf { background: rgba(224, 234, 244, .18); color: #fff; padding-left: 28px; }
 .nv-menu .nv-ctabs button.on { background: var(--sel); color: var(--ink); }
+.nv-menu .nv-ctabs button.shut.on { background: rgba(224, 234, 244, .2); color: #fff; box-shadow: inset 4px 0 0 var(--gold); } /* looked at, not chosen */
+.nv-menu .nv-cls.shut .nv-cmain { height: calc(clamp(190px, 40vh, 420px) - 60px); } /* the page keeps its height */
+.nv-menu .nv-cshut { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 10px 18px 11px; font-size: 19px; background: rgba(8, 14, 21, .72); border-left: 4px solid var(--gold); } .nv-menu .nv-cshut:empty { display: none; } .nv-cshut svg { width: 22px; height: 22px; color: var(--gold); } .nv-cshut b { margin-right: 8px; color: var(--gold); }
+.nv-cls.shut img, .nv-cls.shut .pic { filter: grayscale(1) brightness(.85); opacity: .55; } .nv-cls.shut .pic img { filter: none; opacity: 1; } .nv-menu .nv-cls.shut button { cursor: default; } .nv-cls.shut :is(.nv-cmain, .nv-cslots) b { color: var(--soft); }
 .nv-cls { max-width: 1100px; }
 .nv-cname small, .nv-cslots small, .nv-cmain small { display: block; font-size: 16px; font-weight: 500; color: var(--soft); }
 .nv-cname input { width: min(100%, 440px); box-sizing: border-box; padding: 0 0 2px; font: 800 46px/1.1 var(--f-ui, 'Barlow Condensed', sans-serif); color: #fff; background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; }
@@ -250,6 +268,7 @@ body.nv-menuopen .nv-game, body.nv-menuopen > .nv-scope, body.nv-menuopen > div:
 .nv-seg button.nv-pf, .nv-nav button.nv-pf { outline-offset: -3px; }
 .nv-lobby .nv-pf, .nv-rows .nv-pf, .nv-strips .nv-pf { outline-offset: -3px; }
 
+@media (max-width: 1360px) { .nv-arms { grid-template-columns: 240px minmax(0, 1fr); } }
 @media (max-width: 1240px) {
   .nv-binds { grid-template-columns: repeat(2, minmax(0, 1fr)); } .nv-keysp { grid-template-columns: 1fr; }
   .nv-slot { grid-template-columns: minmax(0, 1fr) minmax(250px, 300px); } .nv-cards { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
@@ -261,7 +280,7 @@ body.nv-menuopen .nv-game, body.nv-menuopen > .nv-scope, body.nv-menuopen > div:
   .nv-menu h2 { font-size: 26px; } .nv-menu .nv-hd h2 { font-size: 34px; } .nv-rows > div { gap: 16px; }
   .nv-menu h1 { font-size: 50px; } .nv-pinfo { margin-bottom: 16px; } .nv-menu .nv-acts button { padding-top: 7px; padding-bottom: 8px; font-size: 20px; } .nv-menu .nv-acts .go { font-size: 25px; }
   .nv-menu .nv-bind { min-height: 34px; } .nv-binds { gap: 10px 20px; margin-top: 10px; } .nv-set { gap: 12px 24px; }
-  .nv-menu .nv-ctabs button { padding-top: 9px; padding-bottom: 10px; font-size: 22px; } .nv-cname input { font-size: 38px; } .nv-menu .nv-cslots button { padding: 10px 16px 11px; } .nv-wstats { gap: 9px; } .nv-gtabs { min-height: 190px; }
+  .nv-menu .nv-ctabs button { min-height: 74px; padding-top: 8px; padding-bottom: 9px; } .nv-ctabs b { font-size: 22px; } .nv-cname input { font-size: 38px; } .nv-menu .nv-cslots button { padding: 10px 16px 11px; } .nv-wstats { gap: 9px; } .nv-gtabs { min-height: 190px; }
 }
 /* very low window (a phone held sideways, laid out at 1100 px wide): bigger targets, what matters first, the rest scrolls */
 @media (max-height: 560px) {
@@ -269,7 +288,7 @@ body.nv-menuopen .nv-game, body.nv-menuopen > .nv-scope, body.nv-menuopen > div:
   .nv-menu.main .nv-lobby { align-self: start; padding-bottom: 0; } .nv-menu .nv-lm { font-size: 40px; } .nv-menu .nv-lp { margin: 2px 0 8px; font-size: 18px; } .nv-menu .nv-play { padding: 9px 20px 12px; font-size: 32px; } .nv-menu .nv-links { margin-top: 4px; } .nv-menu .nv-links button { min-height: 48px; align-items: center; padding-top: 4px; padding-bottom: 5px; }
   .nv-pause { align-self: start; } .nv-acts { max-width: none; display: grid; grid-template-columns: 1fr 1fr; } .nv-menu .nv-acts button { min-height: 48px; } .nv-pause .nv-acts .go { grid-column: 1 / -1; }
   .nv-menu .nv-bk, .nv-menu .nv-swap, .nv-menu .nv-tabs button, .nv-menu .nv-seg button, .nv-menu .nv-cats button { min-height: 48px; } .nv-range { min-height: 48px; } .nv-menu .nv-hd h2 { font-size: 30px; }
-  .nv-arms { align-content: start; } .nv-menu .nv-ctabs button { min-height: 48px; } .nv-menu .nv-cmain { height: 170px; margin-top: 6px; } .nv-cname input { font-size: 30px; } .nv-cname small { display: none; } .nv-cslots .pic { height: 34px; margin-bottom: 4px; } .nv-menu .nv-cslots button { padding: 8px 14px 9px; }
+  .nv-arms { align-content: start; } .nv-menu .nv-ctabs button { min-height: 58px; padding-top: 4px; padding-bottom: 5px; } .nv-menu .nv-cls.shut .nv-cmain { height: 170px; } .nv-menu .nv-cmain { height: 170px; margin-top: 6px; } .nv-cname input { font-size: 30px; } .nv-cname small { display: none; } .nv-cslots .pic { height: 34px; margin-bottom: 4px; } .nv-menu .nv-cslots button { padding: 8px 14px 9px; }
   .nv-gunp { grid-template-rows: auto 170px auto; align-content: start; } .nv-gside .nv-wstats { gap: 5px; margin-top: 8px !important; } .nv-gside .nv-wlvl { margin-top: 0; } .nv-gside .nv-wlvl small { display: none; } .nv-gside .nv-wstats div { font-size: 16px; }
 }
 /* narrow window: one column that scrolls, no strip opens: every text is shown */
@@ -277,7 +296,7 @@ body.nv-menuopen .nv-game, body.nv-menuopen > .nv-scope, body.nv-menuopen > div:
   .nv-mtop { gap: 8px; } .nv-logo span { display: none; } .nv-logo { margin-right: 0; } .nv-nav button { font-size: 19px; padding: 0 9px; } .nv-nav button.on::after { left: 9px; right: 9px; }
   .nv-page.on { display: flex; flex-direction: column; gap: 16px; overflow-y: auto; } .nv-menu.main .nv-lobby { margin-top: auto; align-self: stretch; width: auto; } .nv-pause { align-self: stretch; }
   .nv-strips { flex-direction: column; } .nv-menu .nv-strips button { flex: none !important; height: 190px; } .nv-strips .more { grid-template-rows: 1fr; opacity: 1; } .nv-strips b { font-size: 27px; }
-  .nv-hd { flex-wrap: wrap; } .nv-ctabs { flex-direction: row; flex-wrap: wrap; align-self: stretch; } .nv-menu .nv-ctabs button { font-size: 19px; padding: 7px 12px 8px; } .nv-cslots, .nv-places { grid-template-columns: 1fr 1fr; } .nv-camos { grid-template-columns: repeat(4, minmax(0, 1fr)); } .nv-gunpic { flex: none; height: 30vh; } .nv-gside { align-self: stretch; }
+  .nv-hd { flex-wrap: wrap; } .nv-ctabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); align-self: stretch; } .nv-menu .nv-ctabs button { min-height: 0; padding: 7px 12px 8px; } .nv-ctabs b { font-size: 19px; } .nv-ctabs small { font-size: 16px; } .nv-ctabs img { display: none; } .nv-cslots, .nv-places { grid-template-columns: 1fr 1fr; } .nv-camos { grid-template-columns: repeat(4, minmax(0, 1fr)); } .nv-gunpic { flex: none; height: 30vh; } .nv-gside { align-self: stretch; }
   .nv-binds, .nv-keys { grid-template-columns: 1fr; } .nv-tabs { flex-direction: row; flex-wrap: wrap; }
   .nv-set { grid-template-columns: 1fr; gap: 6px; } .nv-set > label { margin-top: 10px; } .nv-set .nv-range, .nv-mouse .nv-set .nv-range { width: 100%; } .nv-set .nv-seg { justify-self: start; } .nv-row .nv-seg { flex-wrap: wrap; }
   .nv-mfoot .kb { display: none; }

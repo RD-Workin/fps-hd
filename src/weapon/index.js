@@ -680,11 +680,10 @@ export function createWeapon(ctx) {
       root.visible = player.alive && scopeK < 0.97 && !ctx.grenades?.busy; arms.group.visible = root.visible && !!vm.armed;
     },
   };
-  // weapon slots (1 primary, 2 pistol, wheel toggles); applied in update(). While the picker is open the wheel and the
-  // D-pad (synthetic 1 / 2) choose the class instead (loadout.js).
+  // weapon slots (1 primary, 2 pistol, wheel toggles); applied in update().
   const slotKeys = () => ctx.input.locked && !ctx.paused && player.alive;
   addEventListener('keydown', e => {
-    if (e.repeat || !slotKeys() || (loadout.open && !e.isTrusted)) return;
+    if (e.repeat || !slotKeys()) return;
     if (e.code === 'Digit1' || e.code === 'Numpad1') switchTo = 'primary';
     else if (e.code === 'Digit2' || e.code === 'Numpad2') switchTo = 'secondary';
   });
@@ -694,7 +693,7 @@ export function createWeapon(ctx) {
     if ((e.button !== 3 && e.button !== 4) || !ctx.input.locked) return;
     e.preventDefault(); if (type === 'mousedown' && slotKeys()) quickKey = 0.16; // no « previous page »
   });
-  addEventListener('wheel', e => { if (slotKeys() && !loadout.open && Math.abs(e.deltaY) > 0) switchTo = 'toggle'; }, { passive: true });
+  addEventListener('wheel', e => { if (slotKeys() && Math.abs(e.deltaY) > 0) switchTo = 'toggle'; }, { passive: true });
   const loadout = createLoadout(ctx, WEAPONS, w, () => {
     const c = loadout.current; kitFor(c.primary); kitFor(c.secondary); // built now, not at the respawn
     if (!loadout.on || !ctx.game?.started || ctx.game.phase !== 'freeze' || !player.alive) return; // next round / respawn

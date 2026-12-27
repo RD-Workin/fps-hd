@@ -26,6 +26,7 @@ body.nv-touching #nv-touch { display: block; }
 #nv-touch .knife { right: calc(var(--sr) + 168px); bottom: var(--sb); }
 #nv-touch .use { right: calc(var(--sr) + 290px); bottom: calc(var(--sb) + 104px); width: 84px; height: 84px; color: #1a1205; background: rgba(255, 207, 77, .92); box-shadow: 0 0 22px rgba(255, 207, 77, .45); } #nv-touch .use svg { filter: none; }
 #nv-touch .pause { right: var(--sr); top: 14px; width: 52px; height: 52px; }
+#nv-touch .cls { right: calc(var(--sr) + 66px); top: 14px; width: 60px; height: 52px; border-radius: 26px; } #nv-touch .cls span { font-size: 14px; }
 #nv-touch :is(.next, .eye, .ff, .fly, .cine, .freeze) { width: 78px; height: 78px; bottom: calc(var(--sb) + 92px); }
 #nv-touch .next { right: var(--sr); width: 92px; height: 92px; } #nv-touch .eye { right: calc(var(--sr) + 104px); } #nv-touch .ff { right: calc(var(--sr) + 194px); }
 #nv-touch .fly { right: var(--sr); bottom: calc(var(--sb) + 196px); } #nv-touch .cine { right: calc(var(--sr) + 90px); bottom: calc(var(--sb) + 196px); } #nv-touch .freeze { right: calc(var(--sr) + 180px); bottom: calc(var(--sb) + 196px); }

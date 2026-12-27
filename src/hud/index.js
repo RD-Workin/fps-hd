@@ -10,6 +10,7 @@ import { createMinimap } from './minimap.js';
 import { createBigMap } from './bigmap.js';
 import { createKillcam } from './killcam.js';
 import { createSpecView } from './specview.js';
+import { createClassMenu } from './classmenu.js';
 import { createPadNav } from './padnav.js';
 import { createZonesHud } from './zones.js';
 import { createEscHud } from './escouade.js';
@@ -345,8 +346,8 @@ export function createHud(ctx) {
   career = createCareerUi(ctx, root, { modeName });
   padNav = createPadNav(ctx, root, { page: () => menu.page, tab: d => menu.cycle(d),
     modal: () => career.open,
-    back: () => { if (career.open) career.back(); else if (E.sbEnd.classList.contains('on')) pinEnd(false); else if (!menu.back() && menuMode === 'pause') menuAct('resume'); },
-    play: () => menuAct(menuMode === 'pause' ? 'resume' : menuMode === 'end' ? 'replay' : 'play') });
+    back: () => { if (career.open) career.back(); else if (E.sbEnd.classList.contains('on')) pinEnd(false); else if (!menu.back()) { if (menuMode === 'pause') menuAct('resume'); else if (menuMode === 'live') menuAct('game'); } },
+    play: () => menuAct(menuMode === 'live' ? 'game' : menuMode === 'pause' ? 'resume' : menuMode === 'end' ? 'replay' : 'play') });
   E.side.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { settings.side = v; save(settings); applySettings(); if (ctx.game?.started) systemToast('Camp appliqué à la prochaine partie'); } });
   E.skill.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { settings.skill = b.dataset.v; save(settings); applySettings(); if (ctx.game?.started) systemToast(`Difficulté des ennemis : ${b.textContent}`); } });
   E.night.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v && v !== settings.night) { settings.night = v; save(settings); applySettings(); if (ctx.game?.started) systemToast(v === 'night' ? `Ops de nuit : lampe torche sur ${keyL('KeyF')}` : 'Retour au jour'); } });
@@ -449,7 +450,8 @@ export function createHud(ctx) {
   // buttons of the menus (hud/menu.js)
   function menuAct(a) {
     const g = ctx.game;
-    if (a === 'resume') { // back from « Changer de mode »: the current game keeps its own mode
+    if (a === 'game') ctx.classMenu.close(); // classes open during the match
+    else if (a === 'resume') { // back from « Changer de mode »: the current game keeps its own mode
       if (g?.started && settings.mode !== g.mode) { settings.mode = g.mode; save(settings); applySettings(); }
       if (mapNow() !== MAP) { settings.map = MAP.id; save(settings); applySettings(); }
       lock();
@@ -495,6 +497,7 @@ export function createHud(ctx) {
     else if (isInf()) { const R = ctx.game.lastResult || {}; banner(weWon ? 'win' : 'lose', endNuke ? 'NUKE' : R.winner === 'ATK' ? 'TEMPS ÉCOULÉ' : 'PLUS AUCUN SURVIVANT', R.winner === 'ATK' ? 'LES SURVIVANTS GAGNENT' : 'LES INFECTÉS GAGNENT', R.winner === 'ATK' ? `<b>${R.survivors}</b> encore debout` : `Dernier survivant : <b>${esc(R.lastSurvivor?.isPlayer ? 'vous' : R.lastSurvivor?.name || '?')}</b>`, 3.2, true); }
     else banner(weWon ? 'win' : 'lose', 'FIN DU MATCH', weWon ? 'VICTOIRE' : 'DÉFAITE', manyTeams() ? (weWon ? `Dernière équipe en vie sur <b>${ctx.game.relays.length}</b>` : `Votre équipe finit <b>${ord(ctx.game.placeOf(ctx.player.team))}</b> sur <b>${ctx.game.relays.length}</b>`) : isEsc() ? `Dernière équipe en vie : encore <b>${Math.max(ctx.game.score.us, ctx.game.score.them)}</b> en jeu` : `Score final <b>${ctx.game?.score?.us ?? 0} — ${ctx.game?.score?.them ?? 0}</b>${endNuke ? ' · <b>NUKE</b>' : ''}`, 3.2, true);
   }
+  ctx.classMenu = createClassMenu(ctx, { show: showMenu });
   showMenu('main'); career.start();
 
   // ---------------------------------------------------------------- feedback: hitmarkers, kills, points
