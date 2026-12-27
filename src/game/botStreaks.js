@@ -36,7 +36,7 @@ export function createBotStreaks(ctx) {
   }
   const use = {
     nuke: b => ctx.nuke.launch(b),
-    pack: b => ctx.pack.loaded && ctx.pack.launch(b),
+    pack: b => ctx.pack.launch(b),
     heli: b => ctx.heli.launch(b),
     vest: b => ctx.vest.launch(b),
     // while an enemy is within reach of the battery

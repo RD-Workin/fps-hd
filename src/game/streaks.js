@@ -34,7 +34,7 @@ export function createStreaks(ctx) {
     // earned by this actor: chosen in his class. One already in stock can be used whatever the class.
     picked: (id, a = ctx.player) => chosen(id, a),
     // one more in stock, not earned by kills (e.g. found in a crate); `launch` of the reward then uses it as usual
-    give(a, id) { const s = of(a); s.stock[id]++; s.at = ctx.time; if (a.isPlayer) ctx.events.emit('streak:ready', { id, streak: 0, stock: s.stock[id], given: true }); },
+    give(a, id) { const s = of(a); s.stock[id]++; s.at = ctx.time; if (id === 'pack') ctx.pack.warm(); if (a.isPlayer) ctx.events.emit('streak:ready', { id, streak: 0, stock: s.stock[id], given: true }); },
     get count() { return of(ctx.player).count; }, // the player's
     get stock() { return of(ctx.player).stock; },
     // common conditions of every reward: one in stock, round running, owner alive

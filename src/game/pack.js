@@ -46,11 +46,11 @@ export function createPack(ctx) {
     get active() { return !!owner && owner === ctx.player && until > ctx.time; },
     get timeLeft() { return Math.max(0, until - ctx.time); },
     duration: PACK.DURATION,
-    can: a => !owner && ctx.streaks.ready('pack', a),
+    can: a => !owner && !!horde?.loaded && ctx.streaks.ready('pack', a),
     get canLaunch() { return this.can(ctx.player); },
     launch(a = ctx.player) {
-      if (!this.can(a)) return false;
-      warm(); ctx.streaks.spend('pack', a); owner = a; until = ctx.time + PACK.DURATION; out.length = 0;
+      if (!this.can(a)) { if (a.isPlayer && !owner && !horde?.loaded && ctx.streaks.ready('pack', a)) { warm(); events.emit('hud:toast', { text: 'La meute se prépare : réessayez dans un instant' }); } return false; }
+      ctx.streaks.spend('pack', a); owner = a; until = ctx.time + PACK.DURATION; out.length = 0;
       for (const at of spots(a)) {
         const z = horde.spawn(0, { at, speed: PACK.SPEED, health: PACK.HEALTH, damage: PACK.DAMAGE, delay: Math.random() * 1.2 }); if (!z) break;
         z.owner = a; z.team = a.team; z.ffa = a.ffa; out.push(z);
