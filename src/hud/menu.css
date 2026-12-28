@@ -236,7 +236,7 @@ body.nv-menulive .nv-game :is(.nv-vignette, .nv-flash, .nv-dmg) { visibility: vi
 .nv-cards.small { display: flex; flex-wrap: wrap; margin-top: 8px; } .nv-menu .nv-cards.small button { animation: none; display: flex; align-items: center; gap: 12px; padding: 10px 18px 11px 14px; } .nv-menu .nv-cards.small b { margin: 0; font-size: 19px; } .nv-cards.small .nv-lock { margin: 0; } .nv-cards.small .on i.none { border-color: var(--ink); }
 
 .nv-cats small { margin-left: 5px; font-family: var(--f-num); font-size: 16px; color: var(--soft); }
-.nv-camos { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
+.nv-camos { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px; }
 .nv-menu .nv-camos button { padding: 5px 5px 7px; min-width: 0; background: rgba(224, 234, 244, .08); transition: background-color .15s; } .nv-menu .nv-camos button:is(:hover, .nv-pf) { background: rgba(224, 234, 244, .24); }
 .nv-camos .sw { display: block; height: clamp(34px, 6.4vh, 70px); margin-bottom: 4px; background: center / cover; } .nv-camos .off .sw { filter: brightness(.45) saturate(.7); } .nv-camos .sw.none { background: linear-gradient(to top right, transparent 48.5%, rgba(224, 234, 244, .6) 49%, rgba(224, 234, 244, .6) 51%, transparent 51.5%), rgba(224, 234, 244, .08); }
 .nv-camos b { display: block; padding: 0 3px; font-size: 18px; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .nv-camos small { display: block; min-height: 1.3em; padding: 0 3px; font-size: 15px; color: var(--soft); } .nv-camos .rare b { color: var(--gold); }

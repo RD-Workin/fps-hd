@@ -22,7 +22,10 @@ Chacun se débloque avec le niveau de l'arme : [unlocks.md](unlocks.md).
 - Viseurs : modèles originaux faits dans Blender (`scripts/gfx/optics/build.py`, puis `pack.mjs` -> `public/assets/weapons/optics.glb`, `icons.cjs` -> images du menu).
   Nœuds `<id>_body`, `_foot` (serré sur le rail), `_neck` (s'allonge selon la hauteur demandée par l'arme), `_lens`, `_eye`. Verres et réticules : `OPTICS` (attachparts.js).
   Nouveau viseur : une fonction dans build.py, une ligne dans `OPTICS`, `SIGHT`, `ATTACH` et `FITS`.
+- Réticules (`reticle.js`, demande de Romain le 28 déc. 2026 : « comme un vrai laser », pas un point de peinture) : de la lumière calculée à l'infini sur l'axe du canon.
+  Le boîtier bouge autour (`vm.floats`, index.js), le réticule reste sur la cible et disparaît au bord du verre quand l'œil n'est pas dans l'axe. Cœur clair, rouge, halo,
+  second reflet du verre ; grain de laser sur les holographiques. `lit` = forme en distances signées, `ink` = traits gravés des lunettes. C-2, Rafale et Lynx : même lumière, point fixe.
 - Lunettes : en visée, seul l'oculaire (`_eye`) reste ; `setLens` (viewmodel.js) abaisse ce qui est devant, sinon l'arme remplirait la lentille.
 - Ses propres actions rejouées (action de la partie) montrent ses accessoires, vues de ses yeux. Pas encore : à la 3e personne et sur l'arme au sol.
 ## Tests
-`scripts/weapons/attachtest.cjs [dossier]`, `scripts/weapons/loadouttest.cjs`, `scripts/menu/menutest.cjs mouse`.
+`scripts/weapons/attachtest.cjs [dossier]`, `scripts/weapons/reticleshot.cjs dossier` (images des réticules en jeu), `scripts/weapons/loadouttest.cjs`, `scripts/menu/menutest.cjs mouse`.
