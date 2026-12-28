@@ -1,4 +1,4 @@
-// The two knives alone, without a hand, lying point to the left like the guns: menu page (hud/camos.js) and its pictures (scripts/menu/weapons.cjs).
+// The two knives alone, without a hand, lying point to the left like the guns: menu page (hud/armory/preview.js) and its pictures (scripts/menu/weapons.cjs).
 import * as THREE from 'three';
 import { buildModel } from './models/index.js';
 import { buildThrowKnife } from '../gear/knife.js';
