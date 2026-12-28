@@ -2,6 +2,7 @@
 // match: first launch (name), rename, a Match à mort par équipe won, statistics, XP, saving. profiles: second one, choice at launch, deletion.
 // pad: gamepad, damaged save. challenges: medals and daily challenges, XP paid once, new day. The parts are independent: they can run at the same time.
 const { chromium } = require('playwright');
+const { page, enter } = require('./enter.cjs');
 (async () => {
   const [part = 'match', out = '/tmp/career'] = process.argv.slice(2); require('fs').mkdirSync(out, { recursive: true });
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -26,9 +27,9 @@ const { chromium } = require('playwright');
   await p.keyboard.type('a'); await p.keyboard.press('Enter'); ok('too short: refused', await gate() && /2 caractères/.test(await p.textContent('.nv-gate .err')));
   await p.fill('.nv-gate input', ''); await p.keyboard.type('Max  <b>M</b> N'); ok('typing does not trigger the shortcuts', await ev(() => !__ctx.audio.muted && !__ctx.hud.bigmap)); await p.keyboard.press('Enter');
   let m = await me(); ok('profile created, name given to the player', !(await gate()) && m.name === 'Max <b>M</b> N'.slice(0, 16) && m.actor === m.name, m); ok('name shown as text', (await p.textContent('.nv-chip')).includes('<b>'));
-  await p.click('.nv-nav [data-page=career]'); await p.click('[data-p=rename]'); await p.fill('.nv-gate input', 'Maxime'); await p.click('.nv-gate .ok'); ok('renamed', (await me()).actor === 'Maxime' && (await stored()).list[0].name === 'Maxime'); await shot('2_carriere_vide');
+  await page(p, 'career'); await p.click('[data-p=rename]'); await p.fill('.nv-gate input', 'Maxime'); await p.click('.nv-gate .ok'); ok('renamed', (await me()).actor === 'Maxime' && (await stored()).list[0].name === 'Maxime'); await shot('2_carriere_vide');
 
-  await p.click('.nv-nav [data-page=home]'); await p.click('.nv-play'); ok('game started', await locked(true));
+  await enter(p); ok('game started', await locked(true));
   const r = await ev(async () => { // real events: kills by the player through the damage pipeline, one assist, two deaths, then the end of the match
     const c = __ctx, P = c.player, us = P.team, wait = t => new Promise(r => setTimeout(r, t)), foe = () => c.actors.find(a => a.team !== us && a.alive), mate = c.actors.find(a => !a.isPlayer && a.team === us); let kills = 0, hs = 0, deaths = 0, assist = false;
     c.bots.update = () => {}; // nobody else shoots
@@ -58,14 +59,14 @@ const { chromium } = require('playwright');
   }
   if (part === 'profiles') {
   await cx.addInitScript(() => { if (!localStorage.getItem('nova.profiles')) localStorage.setItem('nova.profiles', JSON.stringify({ last: 'm', list: [{ id: 'm', name: 'Maxime', xp: 3875, modes: { tdm: { matches: 1, wins: 1, kills: 28 } } }] })); });
-  await open(); ok('one profile: straight to the menu', !(await gate()) && (await me()).name === 'Maxime'); await p.click('.nv-nav [data-page=career]');
+  await open(); ok('one profile: straight to the menu', !(await gate()) && (await me()).name === 'Maxime'); await page(p, 'career');
 
   await p.click('[data-p=switch]'); await p.click('[data-new]'); await p.fill('.nv-gate input', 'maxime'); await p.click('.nv-gate .ok'); ok('same name refused', /déjà pris/.test(await p.textContent('.nv-gate .err')));
   await p.fill('.nv-gate input', 'Léa'); await p.click('.nv-gate .ok'); m = await me(); ok('second profile starts from zero', m.name === 'Léa' && m.xp === 0 && m.t.kills === 0 && (await stored()).list.length === 2, m);
   await load(() => p.reload()); ok('page reloaded (map change): same player, no question', !(await gate()) && (await me()).name === 'Léa');
   await open(); ok('new launch with two profiles: who is playing?', await gate() && (await p.locator('.nv-gate [data-id]').count()) === 2 && !(await me())); await shot('5_qui_joue');
   await p.click('.nv-gate [data-id] >> text=Maxime'); m = await me(); ok('profile found again with its statistics', m.name === 'Maxime' && m.t.kills === 28 && m.xp === 3875);
-  await p.click('.nv-nav [data-page=career]'); await p.click('[data-p=switch]'); await p.click('[aria-label="Supprimer le profil Léa"]'); ok('deletion asks to confirm', (await stored()).list.length === 2); await p.click('[aria-label="Supprimer le profil Léa"]'); ok('deleted', (await stored()).list.length === 1); await p.click('.nv-gate .back'); ok('back to the page', !(await gate()));
+  await page(p, 'career'); await p.click('[data-p=switch]'); await p.click('[aria-label="Supprimer le profil Léa"]'); ok('deletion asks to confirm', (await stored()).list.length === 2); await p.click('[aria-label="Supprimer le profil Léa"]'); ok('deleted', (await stored()).list.length === 1); await p.click('.nv-gate .back'); ok('back to the page', !(await gate()));
   }
   if (part === 'challenges') {
   await cx.addInitScript(() => { if (!localStorage.getItem('nova.profiles')) localStorage.setItem('nova.profiles', JSON.stringify({ last: 'm', list: [{ id: 'm', name: 'Maxime', xp: 1000, modes: { tdm: { matches: 4, wins: 1, kills: 120 } }, weapons: { kr7: { kills: 30 } } }] })); });
@@ -100,7 +101,7 @@ const { chromium } = require('playwright');
   await ev(() => { window.__usePad = true; dispatchEvent(Object.assign(new Event('gamepadconnected'), { gamepad: navigator.getGamepads()[0] })); });
   const press = async i => { await ev(i => { window.__btn = i; }, i); await p.waitForTimeout(250); await ev(() => { window.__btn = -1; }); await p.waitForTimeout(250); };
   await press(9); ok('gamepad: Menu does not start a game behind the window', await gate() && await ev(() => !__ctx.game.started)); await press(0); await press(0); ok('gamepad: A keeps the proposed name', !(await gate()) && (await me())?.name === 'Joueur 1', await me());
-  await ev(() => __ctx.career.remove(__ctx.career.profile)); await ev(() => localStorage.setItem('nova.profiles', '{"list":[null,{"id":3},{"id":"a","name":"Abîmé","modes":{"sd":null},"recent":7}]}')); await open(); await p.click('.nv-nav [data-page=career]'); ok('damaged save: still opens', (await me()).name === 'Abîmé');
+  await ev(() => __ctx.career.remove(__ctx.career.profile)); await ev(() => localStorage.setItem('nova.profiles', '{"list":[null,{"id":3},{"id":"a","name":"Abîmé","modes":{"sd":null},"recent":7}]}')); await open(); await page(p, 'career'); ok('damaged save: still opens', (await me()).name === 'Abîmé');
   }
   console.log(bad ? `${bad} FAILED` : 'ALL OK'); await b.close(); process.exit(bad ? 1 : 0);
 })().catch(e => { console.log('FAILED', e.stack.slice(0, 900)); process.exit(1); });

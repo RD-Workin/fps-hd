@@ -1,5 +1,6 @@
 // Shared by the tests: the way through the menus to a match. await lobby(page, mode[, map]) opens the lobby of a mode, votes and skips the clock, up to
-// « Rejoindre la partie » (map: another one reloads the page); await enter(page, mode[, map]) also clicks it. home(page): back to the first page.
+// « Rejoindre la partie » (map: another one reloads the page); await enter(page, mode[, map]) also clicks it. home(page): back to the first page;
+// page(page, id): a page of the menus.
 const GROUP = { tdm: 'team', dom: 'team', sd: 'team', ctf: 'team', ffa: 'solo', gun: 'solo', inf: 'solo' };
 const at = p => p.evaluate(() => document.querySelector('.nv-menu').dataset.page);
 async function home(p) { for (let i = 0; i < 8 && await at(p) !== 'home'; i++) await p.evaluate(() => document.querySelector('.nv-page.on .nv-bk, .nv-topback').click()); }
@@ -19,4 +20,6 @@ async function vote(p, map) {
 async function lobby(p, mode = 'tdm', map) { await open(p, mode); await vote(p, map); }
 const join = p => p.click('.nv-lobby .nv-play');
 async function enter(p, mode, map) { await lobby(p, mode, map); await join(p); }
-module.exports = { at, home, go, open, vote, skip, lobby, join, enter };
+// a page of the menus from the first one: arms, career, opts
+async function page(p, id) { await home(p); if (id === 'arms' || id === 'career') await go(p, 'multi'); await go(p, id); }
+module.exports = { at, home, go, page, open, vote, skip, lobby, join, enter };

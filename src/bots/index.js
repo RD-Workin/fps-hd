@@ -46,11 +46,10 @@ export function createBots(ctx) {
     takePathBudget() { return takePathBudget(this); }, // pathcache.js (perf / 40c40)
     // difficulty: the team facing the player plays `level`, the player's own team always 'normal'
     level: 'normal',
-    // bots set one by one in the menu (hud/botsetup.js): name -> level or 'rand' (drawn for each match), null = off
-    levels: null, drawn: new Map(), mid: new Map(),
+    // out of a lobby (multiplayer/lobby.js): level of each bot by its seat, both teams. null = off
+    levels: null, mid: new Map(),
     skillFor(bot) {
-      let l = this.levels?.[bot.seat];
-      if (l === 'rand') { l = this.drawn.get(bot.name); if (!l) this.drawn.set(bot.name, l = SKILL_IDS[Math.random() * SKILL_IDS.length | 0]); }
+      const l = this.levels?.[bot.seat];
       if (SKILLS[l]) return SKILLS[l];
       const pt = ctx.player?.team; return pt && bot.team !== pt ? SKILLS[this.level] : SKILLS.normal;
     },
@@ -98,7 +97,7 @@ export function createBots(ctx) {
     brain.spotCache.clear();
   }
 
-  ctx.events?.on?.('round:start', e => { if (e?.round === 1) mgr.drawn.clear(); mgr.mid.clear(); ensureNav(); assignWeapons(mgr.list, ctx); brain.roundStart(); for (const m of Object.values(mgr.intel)) m.clear(); });
+  ctx.events?.on?.('round:start', () => { mgr.mid.clear(); ensureNav(); assignWeapons(mgr.list, ctx); brain.roundStart(); for (const m of Object.values(mgr.intel)) m.clear(); });
   ctx.events?.on?.('actor:killed', e => { if (ctx.game?.mode === 'sd' && ctx.game.phase === 'live') brain.roles.onKill(e?.killer, e?.victim); });
   ctx.events?.on?.('weapon:hit', e => e?.actor?.isBot && e.actor.onHit(ctx.player));
   ctx.events?.on?.('sides:swap', () => { brain.spotCache.clear(); });

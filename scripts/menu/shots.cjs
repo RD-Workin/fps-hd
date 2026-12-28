@@ -105,7 +105,7 @@ const SCENES = [
       out['-front.webp'] = front.toDataURL('image/webp', 0.82);
       return out;
     }, s);
-    for (const [ext, url] of Object.entries(pics)) { const f = path.join(out, s.dir || 'modes', s.id + ext), buf = Buffer.from(url.split(',')[1], 'base64'); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, buf); console.log(path.basename(f), Math.round(buf.length / 1024) + ' KB'); }
+    for (const [ext, url] of Object.entries(pics)) { if (ext === '.jpg' && ['esc', 'zombie'].includes(s.id)) continue; /* not in a list with pictures (hud/menu.js) */ const f = path.join(out, s.dir || 'modes', s.id + ext), buf = Buffer.from(url.split(',')[1], 'base64'); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, buf); console.log(path.basename(f), Math.round(buf.length / 1024) + ' KB'); }
   }
   await b.close();
 })();

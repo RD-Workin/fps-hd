@@ -1,5 +1,6 @@
 // Classes over the match (hud/classmenu.js), with the real mouse lock: node scripts/menu/classmenutest.cjs [outdir]   (vite dev server on :5199). Exit code 1 on failure.
 const { chromium } = require('playwright');
+const { enter } = require('./enter.cjs');
 const out = process.argv[2]; if (out) require('fs').mkdirSync(out, { recursive: true });
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-proxy-server'] });
@@ -11,7 +12,7 @@ const out = process.argv[2]; if (out) require('fs').mkdirSync(out, { recursive: 
   const until = f => p.waitForFunction(f, null, { timeout: 60000, polling: 50 });
   await p.addInitScript(() => { localStorage.setItem('nova.hud', JSON.stringify({ quality: 'low', rscale: 50, mode: 'tdm' })); sessionStorage.setItem('nova.profileChosen', '1'); localStorage.setItem('nova.profiles', JSON.stringify({ last: 'a', list: [{ id: 'a', name: 'Recrue', xp: 0 }] })); });
   await p.goto('http://localhost:5199/', { waitUntil: 'commit' }); await until(() => window.__ctx && __ctx.hud && !__ctx.loading);
-  await p.click('.nv-play'); await until(() => __ctx.input.locked && __ctx.game.phase === 'freeze'); await p.waitForTimeout(700);
+  await enter(p); await until(() => __ctx.input.locked && __ctx.game.phase === 'freeze'); await p.waitForTimeout(700);
   ok('nothing to choose when the game starts, only the key', await ev(() => !document.querySelector('.nv-loadout') && /Classe Assaut P changer/.test(document.querySelector('.nv-classhint.on')?.innerText.replace(/\s+/g, ' ') || '')), await ev(() => document.querySelector('.nv-classhint')?.outerHTML)); await shot('1_debut');
   await ev(() => { __ctx.game.phaseTimeLeft = 0.01; __ctx.bots.list.forEach(x => { x.update = () => {}; }); }); await until(() => __ctx.game.phase === 'live');
   await p.keyboard.down('KeyW'); await p.keyboard.press('KeyP'); await until(() => !__ctx.input.locked); let a = await st(); await p.waitForTimeout(1200); let s = await st(); await shot('2_classes');

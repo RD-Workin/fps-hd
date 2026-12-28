@@ -1,6 +1,7 @@
 // The weapons of the classes shown as they are equipped (hud/classes.js, hud/armory/preview.js, weapon/gunmodel.js): attachments and camouflage
 // on the pictures and on the page of the weapon, in the menu and over the match. node scripts/menu/equiptest.cjs [outdir]   (vite dev server on :5199). Exit code 1 on failure.
 const { chromium } = require('playwright');
+const { page, enter } = require('./enter.cjs');
 const out = process.argv[2]; if (out) require('fs').mkdirSync(out, { recursive: true });
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-proxy-server'] });
@@ -19,7 +20,7 @@ const out = process.argv[2]; if (out) require('fs').mkdirSync(out, { recursive: 
   await p.goto('http://localhost:5199/', { waitUntil: 'commit' }); await p.waitForFunction(() => window.__ctx && __ctx.hud && !__ctx.loading, null, { timeout: 240000 });
   await ev(() => { window.__draw = __ctx.world.render; __ctx.world.render = () => {}; });
   const main = '.nv-cmain > img';
-  await p.click('.nv-nav [data-page=arms]'); await idle();
+  await page(p, 'arms'); await idle();
   ok('bare weapon: its photo', await src(main) === 'rifle.webp' && await p.innerText('.nv-cmain .nv-eq') === 'Sans accessoire', await src(main));
   ok('pistol and knife with their camouflage', (await src('.nv-cslots [data-slot=secondary] .pic img')).startsWith('data:') && (await src('.nv-cslots [data-slot=knife] .pic img')).startsWith('data:'));
 
@@ -51,7 +52,7 @@ const out = process.argv[2]; if (out) require('fs').mkdirSync(out, { recursive: 
 
   // over the match
   await ev(() => { __ctx.weapon.loadout.edit(0, { attach: { muzzle: 'silencer', optic: 'holo', grip: 'grip', mag: null } }); __ctx.world.render = window.__draw; });
-  await p.click('.nv-nav [data-page=home]'); await p.click('.nv-play'); await p.waitForFunction(() => __ctx.input.locked, null, { timeout: 60000 }); await p.keyboard.press('KeyP'); await p.waitForFunction(() => !__ctx.input.locked, null, { timeout: 60000 }); await idle();
+  await enter(p); await p.waitForFunction(() => __ctx.input.locked, null, { timeout: 60000 }); await p.keyboard.press('KeyP'); await p.waitForFunction(() => !__ctx.input.locked, null, { timeout: 60000 }); await idle();
   ok('over the match', (await src(main)).startsWith('data:') && await ev(() => document.querySelector('.nv-menu').classList.contains('live') && !__ctx.paused)); await p.waitForTimeout(600); await shot('partie');
   await b.close(); console.log(bad ? `${bad} FAILED` : 'ALL OK'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.log('FAILED', e.stack.slice(0, 900)); process.exit(1); });

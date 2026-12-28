@@ -2,6 +2,7 @@
 //   rules    the mode's rules with the real keys, HUD, last survivor on the maps, final killcam (pictures if outdir)
 //   matches  bots alone (the player does not move), 3 matches: who wins, when, how
 const { chromium } = require('playwright'), fs = require('fs');
+const { open } = require('../menu/enter.cjs');
 (async () => {
   const [out = '-', what = 'all', map = 'port'] = process.argv.slice(2), pics = out !== '-'; if (pics) fs.mkdirSync(out, { recursive: true });
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-proxy-server'] });
@@ -36,7 +37,7 @@ const { chromium } = require('playwright'), fs = require('fs');
   const ev = (f, a) => p.evaluate(f, a), shot = async n => { if (!pics) return; await ev(() => { __ctx.world.render(1 / 60); }); await p.waitForTimeout(500); await p.screenshot({ path: `${out}/${n}.jpg`, type: 'jpeg', quality: 88, timeout: 90000 }); };
   let r;
   if (what !== 'matches') {
-    await ev(() => { document.querySelector('.lk-rules').click(); document.querySelector('[data-rules=game]').click(); }); // the menus' page of rules
+    await open(p, 'inf'); await ev(() => { document.querySelector('.nv-lobby .lk-rules').click(); document.querySelector('[data-rules=game]').click(); }); // « Paramètres » of the lobby
     r = await ev(() => { const c = __ctx, q = s => document.querySelector(`[data-set="${s}"]`); const set = (s, v) => { q(s).value = v; q(s).dispatchEvent(new Event('input')); q(s).dispatchEvent(new Event('change')); }; set('infN', 8); set('infMin', 3); return { n: c.actors.length, s: c.game.settings, vis: q('infN').offsetHeight > 0, left: Math.round(c.game.roundTimeLeft), txt: '' }; });
     ok('menu: survivors and minutes', r.n === 9 && r.s.survivors === 8 && r.s.minutes === 3 && r.vis && r.left === 180, r); await shot('1_menu');
 

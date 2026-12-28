@@ -3,6 +3,7 @@
 // ui: menu and in-game screenshots. match: 3 whole matches between bots (player hidden), time and weapon of the winner.
 // Steps the game by hand, draw loop stopped. Exit code 1 on failure.
 const { chromium } = require('playwright'), fs = require('fs');
+const { open } = require('../menu/enter.cjs');
 (async () => {
   const [out = '-', parts = 'rules,ui,match'] = process.argv.slice(2), P = parts.split(','), pics = out !== '-'; if (pics) fs.mkdirSync(out, { recursive: true });
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-proxy-server'] });
@@ -10,7 +11,7 @@ const { chromium } = require('playwright'), fs = require('fs');
   p.on('pageerror', e => { bad++; console.log('PAGE ERROR', e.message, (e.stack || '').split('\n')[1]); });
   const ok = (name, v, x) => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', name, v || x === undefined ? '' : JSON.stringify(x)); };
   await p.route(u => !u.href.startsWith('http://localhost'), r => r.abort());
-  await p.addInitScript(() => localStorage.setItem('nova.hud', JSON.stringify({ quality: 'medium', fbots: 11 })));
+  await p.addInitScript(() => localStorage.setItem('nova.hud', JSON.stringify({ v: 2, quality: 'medium', fbots: 11 })));
   await p.addInitScript(() => { if (!localStorage.getItem('nova.profiles')) localStorage.setItem('nova.profiles', JSON.stringify({ last: 'test', list: [{ id: 'test', name: 'Testeur' }] })); }); // otherwise the menu asks who is playing
   await p.goto(process.env.GAME_URL || 'http://localhost:5199/', { waitUntil: 'commit' }); await p.waitForFunction(() => window.__ctx?.hud && !window.__ctx.loading, null, { timeout: 400000 });
   await p.evaluate(() => {
@@ -25,8 +26,8 @@ const { chromium } = require('playwright'), fs = require('fs');
   const live = () => ev(() => { for (let i = 0; i < 40 && __ctx.game.phase === 'freeze'; i++) step(10); });
 
   if (P.includes('ui')) {
-    await p.click('.lk-mode'); await p.click('.nv-fams [data-fam=solo]'); await p.click('.nv-modes [data-v=gun]'); await p.click('[data-set=map] .on'); await p.waitForTimeout(1200);
-    ok('menu: mode selected, no weapon choice', await ev(() => __ctx.game.mode === 'gun' && document.querySelector('.lk-arms').disabled)); if (pics) await p.screenshot({ path: `${out}/1_menu.png` });
+    await open(p, 'gun'); await p.waitForTimeout(1200);
+    ok('lobby: mode selected, no weapon choice', await ev(() => __ctx.game.mode === 'gun' && document.querySelector('.nv-lobby .lk-arms').disabled)); if (pics) await p.screenshot({ path: `${out}/1_menu.png` });
   }
   await start('gun'); let s = await ev(() => state()); const L = await ev(() => __ctx.game.ladder);
   ok('12 different weapons', new Set(L).size === 12 && await ev(L => L.every(id => __ctx.weapon.defs[id]), L));
