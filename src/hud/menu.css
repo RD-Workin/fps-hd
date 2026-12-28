@@ -181,9 +181,12 @@ body.nv-menulive .nv-game :is(.nv-vignette, .nv-flash, .nv-dmg) { visibility: vi
 .nv-cname input { width: min(100%, 440px); box-sizing: border-box; padding: 0 0 2px; font: 800 46px/1.1 var(--f-ui, 'Barlow Condensed', sans-serif); color: #fff; background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; }
 .nv-cname input:hover { border-bottom-color: var(--rule); } .nv-cname input:focus { outline: none; border-bottom-color: #fff; }
 .nv-menu .nv-cmain { position: relative; display: block; width: 100%; height: clamp(190px, 40vh, 420px); margin-top: 14px; overflow: hidden; background: radial-gradient(60% 90% at 56% 46%, rgba(176, 196, 212, .34), rgba(224, 234, 244, .06)); transition: background-color .2s; }
-.nv-cmain img { position: absolute; inset: 6% 5% 18%; width: 90%; height: 76%; object-fit: contain; filter: brightness(1.35) drop-shadow(0 18px 22px rgba(0, 0, 0, .5)); transition: scale .6s cubic-bezier(.2, .8, .2, 1); }
-.nv-menu .nv-cmain:hover, .nv-menu .nv-cmain.nv-pf { background-color: rgba(224, 234, 244, .12); } .nv-cmain:is(:hover, .nv-pf) img { scale: 1.06; }
-.nv-cmain span { position: absolute; left: 22px; bottom: 16px; } .nv-cmain b { font-size: 34px; font-weight: 800; line-height: 1.05; } .nv-cmain em { font-style: normal; margin-left: 14px; font-size: 18px; color: var(--soft); }
+.nv-cmain > img { position: absolute; inset: 6% 5% 18%; width: 90%; height: 76%; object-fit: contain; filter: brightness(1.35) drop-shadow(0 18px 22px rgba(0, 0, 0, .5)); transition: scale .6s cubic-bezier(.2, .8, .2, 1); }
+.nv-menu .nv-cmain:hover, .nv-menu .nv-cmain.nv-pf { background-color: rgba(224, 234, 244, .12); } .nv-cmain:is(:hover, .nv-pf) > img { scale: 1.06; }
+.nv-cmain > span { position: absolute; left: 22px; right: 22px; bottom: 14px; } .nv-cmain b { font-size: 34px; font-weight: 800; line-height: 1.05; }
+/* what the weapon wears: attachments, camouflage */
+.nv-eq { display: flex; flex-wrap: wrap; gap: 2px 20px; margin-top: 4px; font-size: 18px; color: var(--soft); } .nv-eq:empty { display: none; } .nv-eq i { display: flex; align-items: center; gap: 8px; font-style: normal; } .nv-eq .nv-aico { width: 24px; height: 24px; } .nv-menu .nv-eq .nv-aico.pic { width: 38px; height: 26px; margin: 0; }
+.nv-eq u { width: 34px; height: 20px; background: center / cover; } .nv-menu .nv-cslots button { position: relative; } .nv-cslots .nv-eq { position: absolute; right: 16px; bottom: 19px; margin: 0; font-size: 0; }
 .nv-menu img.in { animation: nv-gun .5s cubic-bezier(.16, .84, .3, 1); } @keyframes nv-gun { from { opacity: 0; transform: translateX(70px); } }
 .nv-cslots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
 .nv-menu .nv-cslots button { padding: 14px 18px 15px; background: rgba(224, 234, 244, .08); transition: background-color .15s; } .nv-menu .nv-cslots button:hover { background: rgba(224, 234, 244, .2); }
@@ -225,7 +228,7 @@ body.nv-menulive .nv-game :is(.nv-vignette, .nv-flash, .nv-dmg) { visibility: vi
 .nv-cards.small { display: flex; flex-wrap: wrap; margin-top: 8px; } .nv-menu .nv-cards.small button { animation: none; display: flex; align-items: center; gap: 12px; padding: 10px 18px 11px 14px; } .nv-menu .nv-cards.small b { margin: 0; font-size: 19px; } .nv-cards.small .nv-lock { margin: 0; } .nv-cards.small .on i.none { border-color: var(--ink); }
 
 .nv-cats small { margin-left: 5px; font-family: var(--f-num); font-size: 16px; color: var(--soft); }
-.nv-camos { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
+.nv-camos { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px; }
 .nv-menu .nv-camos button { padding: 5px 5px 7px; min-width: 0; background: rgba(224, 234, 244, .08); transition: background-color .15s; } .nv-menu .nv-camos button:is(:hover, .nv-pf) { background: rgba(224, 234, 244, .24); }
 .nv-camos .sw { display: block; height: clamp(34px, 6.4vh, 70px); margin-bottom: 4px; background: center / cover; } .nv-camos .off .sw { filter: brightness(.45) saturate(.7); } .nv-camos .sw.none { background: linear-gradient(to top right, transparent 48.5%, rgba(224, 234, 244, .6) 49%, rgba(224, 234, 244, .6) 51%, transparent 51.5%), rgba(224, 234, 244, .08); }
 .nv-camos b { display: block; padding: 0 3px; font-size: 18px; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .nv-camos small { display: block; min-height: 1.3em; padding: 0 3px; font-size: 15px; color: var(--soft); } .nv-camos .rare b { color: var(--gold); }

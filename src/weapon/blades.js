@@ -1,11 +1,12 @@
-// The two knives alone, without a hand, lying point to the left like the guns: menu page (hud/camos.js) and its pictures (scripts/menu/weapons.cjs).
+// The two knives alone, without a hand, lying point to the left like the guns: menu page (hud/armory/preview.js) and its pictures (scripts/menu/weapons.cjs).
 import * as THREE from 'three';
 import { buildModel } from './models/index.js';
 import { buildThrowKnife } from '../gear/knife.js';
 import { setBlade } from './camoskin.js';
 
 // the materials of the weapon in hand draw with their own projection: ordinary copies here
-const copies = new Map(), plain = m => copies.get(m) || copies.set(m, Object.assign(new THREE.MeshStandardMaterial().copy(m), { name: m.name })).get(m);
+const copies = new Map();
+export const plain = m => copies.get(m) || copies.set(m, Object.assign(new THREE.MeshStandardMaterial().copy(m), { name: m.name })).get(m);
 
 export function bladeModel(id, camo = null) {
   const g = new THREE.Group(); let k;
