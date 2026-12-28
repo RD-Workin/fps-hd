@@ -193,8 +193,8 @@ function frame() {
 }
 frame();
 
-// Loading screen -> menu. Everything the first round needs is loaded, sent to the GPU, compiled and drawn once behind the
-// loading screen (four views around the menu camera: shadow bake, post-processing, driver pipelines), then the menu opens.
+// Loading screen -> match. Everything the first round needs is loaded, sent to the GPU, compiled and drawn once behind the
+// loading screen (four views around the menu camera: shadow bake, post-processing, driver pipelines), then the match starts.
 // Before, the menu came first and the temporary procedural map, the downloads and the shaders all ran behind it.
 async function start() {
   const next = () => new Promise(r => { requestAnimationFrame(r); setTimeout(r, 1000); }); // the timeout: tab in the background
@@ -219,4 +219,4 @@ async function start() {
   camera.quaternion.copy(rot); clock.getDelta();
   window.__prewarmed = r; console.log('[main] ready:', r.textures, 'textures,', r.materials, 'materials,', Math.round(performance.now()), 'ms');
 }
-start().catch(e => console.warn('[main] preparation', e)).then(() => { ctx.loading = false; loading.done(); ctx.events.emit('game:ready'); });
+start().catch(e => console.warn('[main] preparation', e)).then(() => { ctx.loading = false; ctx.events.emit('game:ready'); loading.done(); }); // the match starts behind the loading screen that goes away (hud/index.js)

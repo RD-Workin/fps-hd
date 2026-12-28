@@ -29,7 +29,7 @@ import { levelOf } from '../career/levels.js';
 import { createCareerUi } from './career.js';
 import { createMenu, menuMarkup, modeName, MODES } from './menu.js';
 import { PHONE } from '../core/device.js';
-import { LS_HUD as LS_KEY, MAP, MAPS, FORCED, PLAYING, mapFor, loadMap, leaveMap, currentId } from '../world/maps/index.js';
+import { LS_HUD as LS_KEY, MAP, MAPS, FORCED, PLAYING, RESUME, mapFor, loadMap, leaveMap, currentId } from '../world/maps/index.js';
 
 const WX_LABEL = { rain: 'PLUIE', storm: 'ORAGE', fog: 'BROUILLARD' };
 const WX_RANDOM = ['clear', 'clear', 'rain', 'storm', 'fog'];
@@ -363,7 +363,7 @@ export function createHud(ctx) {
   function setMode(m) { settings.mode = m; save(settings); applySettings(); }
   lobby = createLobbyUi(ctx, root, { menu, modeName, focus: el => padNav.set(el), lineup: () => botSetup.lineup(), hasRoom,
     apply: () => applySettings(), setMap(id) { settings.map = id; save(settings); },
-    results: () => lastMatch(), start(watch) { const g = ctx.game; ctx.spectator?.set(watch); applySettings(); resetLocal(); applyWeather(true); lock(); if (g.started) g.restart(); else g.start(); } });
+    results: () => lastMatch(), start(watch, by) { const g = ctx.game; ctx.spectator?.set(watch); applySettings(); resetLocal(); applyWeather(true); if (g.started) g.restart(); else g.start(); input.enter(by); } });
   padNav = createPadNav(ctx, root, { page: () => menu.page, tab: d => menu.cycle(d),
     modal: () => career.open,
     back: () => { if (career.open) career.back(); else if (E.sbEnd.classList.contains('on')) pinEnd(false); else if (!menu.back()) { if (menuMode === 'pause') menuAct('resume'); else if (menuMode === 'live') menuAct('game'); } },
@@ -473,13 +473,21 @@ export function createHud(ctx) {
     else if (a === 'resume') lock();
     else if (a === 'play' || a === 'watch') { // Zombies; the other modes start from the lobby. watch: bots only (spectator/index.js)
       if (!menu.zombies) return; // Menu button of the gamepad, on another page
-      if (!PLAYING || mapNow() !== MAP) { save(settings); loadMap({ page: 'zombie' }); return; }
-      ctx.spectator?.set(a === 'watch');
-      applyWeather(true); lock(); g?.start?.();
+      if (!PLAYING || mapNow() !== MAP) { save(settings); loadMap({ page: 'zombie', watch: a === 'watch', by: input.device }); return; }
+      playZombies(a === 'watch');
     } else if (a === 'replay' || a === 'restart') restart();
     else if (a === 'modes') leaveMap();
     else if (a === 'scores') pinEnd(!E.sbEnd.classList.contains('on'));
   }
+  function playZombies(watch, by) { ctx.spectator?.set(watch); applyWeather(true); ctx.game.start(); input.enter(by); }
+  // the map asked for by the menus has just been loaded: straight into the match. In a tab left in the background, when the player comes back
+  if (RESUME?.play) ev.on('game:ready', function begin() {
+    if (document.hidden) { document.addEventListener('visibilitychange', begin, { once: true }); return; }
+    if (RESUME.page === 'zombie') playZombies(!!RESUME.watch, RESUME.by); else ev.emit('game:start', { by: RESUME.by });
+  });
+  // the browser only gives the mouse after a click or a key: the match goes on meanwhile, with a line that says so (core/input.js, handsFree)
+  const grab = document.createElement('p'); grab.className = 'nv-grab'; grab.textContent = 'Cliquez pour capturer la souris'; root.append(grab);
+  document.addEventListener('pointerlockchange', () => { const on = !!input?.handsFree && !input.padLocked; grab.classList.toggle('on', on); document.documentElement.classList.toggle('nv-nocursor', on); });
   function restart() {
     const g = ctx.game;
     if (!g?.restart) { location.reload(); return; }

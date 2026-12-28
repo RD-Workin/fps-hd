@@ -12,8 +12,7 @@
 .nv-lobby .maps :is(b, small) { position: relative; z-index: 2; } .nv-lobby .maps b { font-size: 25px; font-weight: 700; line-height: 1.1; } .nv-lobby .maps small { margin: 0; font-size: 18px; color: rgba(236, 243, 249, .92); }
 .nv-lobby .maps .open:is(:hover, .nv-pf) img, .nv-lobby .maps :is(.on, .won) img { filter: none; }
 .nv-lobby .maps .on { box-shadow: inset -6px 0 0 var(--sel); } .nv-lobby .maps .on small { color: var(--sel); font-weight: 700; } .nv-lobby .maps .won { box-shadow: inset -6px 0 0 var(--gold); } .nv-lobby .maps .full { filter: grayscale(1); opacity: .55; }
-.nv-lobby:is([data-phase="chosen"], [data-phase="ready"]) .maps button:not(.won) { opacity: .3; } .nv-lobby[data-phase="ready"] .maps button:not(.won) { display: none; } .nv-lobby[data-phase="ready"] .maps .won { flex-basis: 190px; } .nv-lobby[data-phase="ready"] .maps small { display: none; }
-.nv-menu .nv-lobby .nv-play { flex: none; margin-top: 8px; font-size: 32px; text-align: right; } .nv-menu .nv-lobby .nv-play:disabled { background: rgba(224, 234, 244, .22); color: #fff; font-size: 25px; cursor: default; }
+.nv-lobby:not([data-phase="vote"]) .maps button:not(.won) { display: none; } .nv-lobby:not([data-phase="vote"]) .maps .won { flex-basis: 190px; } .nv-lobby:not([data-phase="vote"]) .maps small { display: none; }
 
 .nv-lobby .who { position: relative; display: flex; flex-direction: column; gap: 8px; min-height: 0; max-width: 1060px; } .nv-lobby .rows { flex: 1; min-height: 0; }
 .nv-lobby .st { font-size: 22px; text-align: right; } .nv-lobby .who .n { font-size: 34px; font-weight: 700; text-align: right; color: rgba(236, 243, 249, .8); } .nv-lobby .who .n b { color: #fff; font-size: 44px; }
@@ -22,7 +21,7 @@
 .nv-menu .nv-lobby .col h3 { padding-bottom: 4px; margin-bottom: 5px; font-size: 21px; color: #fff; border-bottom: 3px solid var(--ally); } .nv-menu .nv-lobby .them h3 { border-color: var(--enemy); }
 .nv-lobby .pl { --h: clamp(28px, calc((100vh - 270px) / var(--n, 20)), 52px); position: relative; display: flex; align-items: center; gap: 10px; height: calc(var(--h) - 3px); margin-bottom: 3px; padding-inline: 12px; background: rgba(9, 13, 18, .86); }
 .nv-menu .nv-lobby button.pl { width: 100%; text-align: left; color: #fff; cursor: default; } .nv-menu .nv-lobby button.pl:is(:hover, .nv-pf, :focus-visible) { background: #2b3a48; }
-@media (prefers-reduced-motion: no-preference) { .nv-lobby .deal .pl { animation: nv-deal .35s calc(var(--d, 0) * .7s) both; } @keyframes nv-deal { from { opacity: 0; transform: translateX(-24px); } } }
+@media (prefers-reduced-motion: no-preference) { .nv-lobby .deal .pl { animation: nv-deal .35s calc(var(--d, 0) * 2.4s) both; } @keyframes nv-deal { from { opacity: 0; transform: translateX(-24px); } } }
 .nv-lobby .pl .nv-lvl { flex: none; width: calc(var(--h) * .74); } .nv-lobby .pl .nv-lvl svg { display: block; width: 100%; height: auto; }
 .nv-lobby .pl b { flex: 1; min-width: 0; font-size: 20px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nv-lobby .pl.me { background: #17566a; } .nv-lobby .pl.me b { font-weight: 800; }

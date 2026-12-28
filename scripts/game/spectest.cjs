@@ -21,7 +21,7 @@ const MODES = carte === 'port' ? ['sd', 'tdm', 'dom', 'esc', 'ctf', 'ffa', 'gun'
   const byHand = () => p.evaluate(() => {
     const c = window.__ctx; window.requestAnimationFrame = () => 0;
     let lock = false; Object.defineProperty(c.input, 'mouseLocked', { get: () => lock, set() {}, configurable: true });
-    c.input.requestLock = () => { lock = true; c.paused = false; c.hud.showMenu(null); }; c.input.exitLock = () => { lock = false; c.paused = true; c.events.emit('game:paused'); };
+    c.input.requestLock = () => { lock = true; c.input.handsFree = false; c.paused = false; c.hud.showMenu(null); }; c.input.exitLock = () => { lock = c.input.handsFree = false; c.paused = true; c.events.emit('game:paused'); };
     window.step = (n, cb) => { // same order as main.js
       for (let i = 0; i < n; i++) {
         const dt = 1 / 30, still = c.spectator.on && c.spectator.frozen;
@@ -37,7 +37,7 @@ const MODES = carte === 'port' ? ['sd', 'tdm', 'dom', 'esc', 'ctf', 'ffa', 'gun'
   const career = () => p.evaluate(() => { const c = window.__ctx.career.profile; return JSON.stringify([c.xp, c.recent, c.modes, c.daily, c.medals]); });
   const before = await career();
   await open(p, 'tdm'); await go(p, 'rules'); await p.evaluate(() => { document.querySelector('[data-set=watch] [data-v="1"]').click(); document.querySelector('.nv-page.on .nv-bk').click(); }); await vote(p, carte);
-  ok(await p.evaluate(() => { document.querySelector('.nv-lobby .nv-play').click(); return window.__ctx.spectator.on && window.__ctx.game.started; }), 'the lobby starts a match between bots');
+  ok(await p.evaluate(() => { return window.__ctx.spectator.on && window.__ctx.game.started; }), 'the lobby starts a match between bots');
 
   for (const mode of MODES) {
     const s = await p.evaluate(async mode => {
@@ -88,7 +88,7 @@ const MODES = carte === 'port' ? ['sd', 'tdm', 'dom', 'esc', 'ctf', 'ffa', 'gun'
 
   await reload(p, () => p.evaluate(() => { const c = window.__ctx; c.input.exitLock(); c.hud.showMenu('pause'); for (let i = 0; i < 2; i++) document.querySelector('.nv-pause [data-act=modes]').click(); })); await lobby(p, 'tdm', carte); await byHand();
   const back = await p.evaluate(() => {
-    const c = window.__ctx; document.querySelector('.nv-lobby .nv-play').click(); window.step(200);
+    const c = window.__ctx; window.step(200);
     return { on: c.spectator.on, alive: c.player.alive, first: c.actors[0] === c.player, n: c.actors.length, want: c.game.allyCount + 1 + c.game.enemyCount, cls: document.querySelector('.nv-hud').className, eye: c.camera.position.distanceTo(c.player.getEyePosition()) };
   });
   ok(!back.on && back.alive && back.first && back.n === back.want && !/is-spectate/.test(back.cls) && back.eye < 0.2, 'next lobby: back in the match', back);
