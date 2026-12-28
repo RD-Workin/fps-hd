@@ -46,8 +46,24 @@ export function createBots(ctx) {
     takePathBudget() { return takePathBudget(this); }, // pathcache.js (perf / 40c40)
     // difficulty: the team facing the player plays `level`, the player's own team always 'normal'
     level: 'normal',
-    skillForTeam(team) { const pt = ctx.player?.team; return pt && team !== pt ? SKILLS[this.level] : SKILLS.normal; },
-    skillFor(bot) { return this.skillForTeam(bot.team); },
+    // bots set one by one in the menu (hud/botsetup.js): name -> level or 'rand' (drawn for each match), null = off
+    levels: null, drawn: new Map(), mid: new Map(),
+    skillFor(bot) {
+      let l = this.levels?.[bot.name];
+      if (l === 'rand') { l = this.drawn.get(bot.name); if (!l) this.drawn.set(bot.name, l = SKILL_IDS[Math.random() * SKILL_IDS.length | 0]); }
+      if (SKILLS[l]) return SKILLS[l];
+      const pt = ctx.player?.team; return pt && bot.team !== pt ? SKILLS[this.level] : SKILLS.normal;
+    },
+    // decisions a team takes as one (rotations, regrouping): the level in the middle of its bots
+    skillForTeam(team) {
+      if (!this.levels) return this.skillFor({ team });
+      let m = this.mid.get(team);
+      if (!m || Math.abs(ctx.time - m.t) > 2) {
+        const all = this.list.filter(b => b.team === team).map(b => this.skillFor(b)).sort((a, b) => a.accuracy - b.accuracy);
+        this.mid.set(team, m = { t: ctx.time, S: all[all.length >> 1] || this.skillFor({ team }) });
+      }
+      return m.S;
+    },
     report(team, enemy) { (this.intel[team] ||= new Map()).set(enemy, { pos: enemy.position.clone(), t: ctx.time }); },
     // nearest walkable point (≤ 10 m) hidden from the threat, preferably hugging cover
     findCover(bot, threat) {
@@ -82,7 +98,7 @@ export function createBots(ctx) {
     brain.spotCache.clear();
   }
 
-  ctx.events?.on?.('round:start', () => { ensureNav(); assignWeapons(mgr.list, ctx); brain.roundStart(); for (const m of Object.values(mgr.intel)) m.clear(); });
+  ctx.events?.on?.('round:start', e => { if (e?.round === 1) mgr.drawn.clear(); mgr.mid.clear(); ensureNav(); assignWeapons(mgr.list, ctx); brain.roundStart(); for (const m of Object.values(mgr.intel)) m.clear(); });
   ctx.events?.on?.('actor:killed', e => { if (ctx.game?.mode === 'sd' && ctx.game.phase === 'live') brain.roles.onKill(e?.killer, e?.victim); });
   ctx.events?.on?.('weapon:hit', e => e?.actor?.isBot && e.actor.onHit(ctx.player));
   ctx.events?.on?.('sides:swap', () => { brain.spotCache.clear(); });
@@ -95,6 +111,9 @@ export function createBots(ctx) {
     get skill() { return mgr.level; },
     // 'easy' | 'normal' | 'veteran' — live: applies from the next perception tick
     setSkill(level) { if (SKILLS[level]) mgr.level = level; return mgr.level; },
+    /** { name: 'easy' | 'normal' | 'veteran' | 'rand' }, or null: back to one level for the whole other side. Live too */
+    setLevels(map) { mgr.levels = map || null; mgr.mid.clear(); },
+    skillOf: bot => mgr.skillFor(bot),
     get nav() { return mgr.nav; },
     // Zombie mode: {targets(bot) -> zombies to perceive, goals(aliveBots) -> sets bot.goal, closeAware (m, 360° awareness)}; null = S&D
     setZombieHooks(h) { mgr.targetsFor = h?.targets || null; mgr.goalProvider = h?.goals || null; mgr.closeAware = h?.closeAware || 0; },

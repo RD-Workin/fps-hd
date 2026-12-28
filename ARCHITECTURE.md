@@ -90,6 +90,7 @@ Effects module must set `ctx.effects = { impact(point, normal, material), blood(
 bots.list            Actor[] (bots)
 bots.setup(roster)   roster: [{name, team}] — create/recreate bot actors; caller then calls ctx.refreshActors()
 bots.raycast(origin, dir, maxDist) -> {actor, distance, point, headshot} | null   (hitboxes: head + body, ignore dead)
+bots.setLevels(map)    level of each bot by name (menu, « Avancé »), null = bots.setSkill for the whole other side
 bots.update(dt)
 ```
 Bots shoot any alive enemy actor (including the player) with LOS (`physics.lineOfSight`), use reaction time + accuracy model,

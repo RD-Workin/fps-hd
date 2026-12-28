@@ -120,6 +120,17 @@ body.nv-menulive .nv-game :is(.nv-vignette, .nv-flash, .nv-dmg) { visibility: vi
 .nv-perfwarn:empty { display: none; }
 .nv-perfwarn { font-size: 16px; color: var(--soft); margin-top: 6px; } .nv-perfwarn.warn { color: var(--gold); }
 
+/* bots one by one (hud/botsetup.js) */
+.nv-botsum { margin-top: 8px; font-size: 17px; color: var(--soft); } .nv-botsum:empty { display: none; }
+.nv-bots { grid-template: auto minmax(0, 1fr) / minmax(0, 1320px); gap: 18px; align-content: start; } .nv-menu .nv-breset { margin-left: auto; align-self: center; padding: 7px 16px 8px; font-size: 18px; font-weight: 600; background: rgba(224, 234, 244, .1); } .nv-menu .nv-breset:hover { background: rgba(224, 234, 244, .24); }
+.nv-bteams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px clamp(16px, 2.6vw, 44px); align-content: start; align-items: start; padding-bottom: 16px; } .nv-bteams.solo { grid-template-columns: minmax(0, 1fr); }
+.nv-bteam .hd { display: flex; align-items: center; gap: 4px 10px; min-height: 40px; padding-bottom: 8px; border-bottom: 3px solid var(--ally); } .nv-bteam.them .hd { border-color: var(--enemy); } .nv-bteam.all .hd { border-color: var(--rule); }
+.nv-menu .nv-bteam h3 { font-size: 25px; font-weight: 700; color: #fff; } .nv-bteam .hd span { margin-right: auto; font-size: 18px; color: var(--soft); }
+.nv-menu .nv-bteam :is([data-add], .mv) { flex: none; width: 40px; min-height: 36px; font-size: 21px; font-weight: 700; line-height: 1; text-align: center; background: rgba(224, 234, 244, .1); } .nv-menu .nv-bteam :is([data-add], .mv):hover { background: rgba(224, 234, 244, .28); } .nv-menu .nv-bteam [data-add]:disabled { opacity: .35; cursor: default; }
+.nv-bteams.solo .ls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(16px, 2.6vw, 44px); } .nv-bteams.solo .nv-bot.all { width: calc(50% - clamp(8px, 1.3vw, 22px)); box-sizing: border-box; }
+.nv-bot { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 0; border-bottom: 1px solid var(--rule); } .nv-bot b { flex: 1; min-width: 0; font-size: 20px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .nv-bot.all b { color: var(--soft); }
+.nv-bot b i { display: inline-block; width: 11px; height: 11px; margin-right: 9px; border-radius: 50%; } .nv-bot .nv-seg { flex: none; }
+
 /* pause and end of match */
 .nv-menu.pause .nv-pause, .nv-menu.end .nv-end { display: block; }
 .nv-menu h1 { font-size: 64px; font-weight: 800; line-height: .95; }
@@ -290,7 +301,7 @@ body.nv-menulive .nv-game :is(.nv-vignette, .nv-flash, .nv-dmg) { visibility: vi
   .nv-mtop { height: 54px; } .nv-mfoot { display: none; } .nv-page { padding-bottom: 14px; }
   .nv-menu.main .nv-lobby { align-self: start; padding-bottom: 0; } .nv-menu .nv-lm { font-size: 40px; } .nv-menu .nv-lp { margin: 2px 0 8px; font-size: 18px; } .nv-menu .nv-play { padding: 9px 20px 12px; font-size: 32px; } .nv-menu .nv-links { margin-top: 4px; } .nv-menu .nv-links button { min-height: 48px; align-items: center; padding-top: 4px; padding-bottom: 5px; }
   .nv-pause { align-self: start; } .nv-acts { max-width: none; display: grid; grid-template-columns: 1fr 1fr; } .nv-menu .nv-acts button { min-height: 48px; } .nv-pause .nv-acts .go { grid-column: 1 / -1; }
-  .nv-menu .nv-bk, .nv-menu .nv-swap, .nv-menu .nv-tabs button, .nv-menu .nv-seg button, .nv-menu .nv-cats button { min-height: 48px; } .nv-range { min-height: 48px; } .nv-menu .nv-hd h2 { font-size: 30px; }
+  .nv-menu .nv-bk, .nv-menu .nv-swap, .nv-menu .nv-tabs button, .nv-menu .nv-seg button, .nv-menu .nv-cats button, .nv-menu .nv-breset, .nv-menu .nv-bteam :is([data-add], .mv) { min-height: 48px; } .nv-menu .nv-bteam :is([data-add], .mv) { width: 48px; } .nv-range { min-height: 48px; } .nv-menu .nv-hd h2 { font-size: 30px; }
   .nv-arms { align-content: start; } .nv-menu .nv-ctabs button { min-height: 58px; padding-top: 4px; padding-bottom: 5px; } .nv-menu .nv-cls.shut .nv-cmain { height: 170px; } .nv-menu .nv-cmain { height: 170px; margin-top: 6px; } .nv-cname input { font-size: 30px; } .nv-cname small { display: none; } .nv-cslots .pic { height: 34px; margin-bottom: 4px; } .nv-menu .nv-cslots button { padding: 8px 14px 9px; }
   .nv-gunp { grid-template-rows: auto 170px auto; align-content: start; } .nv-gside .nv-wstats { gap: 5px; margin-top: 8px !important; } .nv-gside .nv-wlvl { margin-top: 0; } .nv-gside .nv-wlvl small { display: none; } .nv-gside .nv-wstats div { font-size: 16px; }
 }
@@ -302,6 +313,7 @@ body.nv-menulive .nv-game :is(.nv-vignette, .nv-flash, .nv-dmg) { visibility: vi
   .nv-hd { flex-wrap: wrap; } .nv-ctabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); align-self: stretch; } .nv-menu .nv-ctabs button { min-height: 0; padding: 7px 12px 8px; } .nv-ctabs b { font-size: 19px; } .nv-ctabs small { font-size: 16px; } .nv-ctabs img { display: none; } .nv-cslots, .nv-places { grid-template-columns: 1fr 1fr; } .nv-camos { grid-template-columns: repeat(4, minmax(0, 1fr)); } .nv-gunpic { flex: none; height: 30vh; } .nv-gside { align-self: stretch; }
   .nv-binds, .nv-keys { grid-template-columns: 1fr; } .nv-tabs { flex-direction: row; flex-wrap: wrap; }
   .nv-set { grid-template-columns: 1fr; gap: 6px; } .nv-set > label { margin-top: 10px; } .nv-set .nv-range, .nv-mouse .nv-set .nv-range { width: 100%; } .nv-set .nv-seg { justify-self: start; } .nv-row .nv-seg { flex-wrap: wrap; }
+  .nv-bteams, .nv-bteams.solo .ls { grid-template-columns: minmax(0, 1fr); } .nv-bteams.solo .nv-bot.all { width: auto; } .nv-bteam .mv { rotate: 90deg; }
   .nv-mfoot .kb { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .nv-menu, .nv-menu * { transition: none !important; animation: none !important; } }

@@ -1,13 +1,14 @@
 // Menus (home, pause, end of match): markup, pages, moving background, choice of the mode, of the map and of the rules. The
 // settings themselves (values, saving, applying to the game) stay in hud/index.js, which finds its controls through
 // [data-set]. One decision per page, « back » = one step. See docs/decisions/menu.md.
-//   JOUER      home (JOUER + what will be played) > fam (kind of game) > mode > map, and home > rules
+//   JOUER      home (JOUER + what will be played) > fam (kind of game) > mode > map, and home > rules > bots (each bot: hud/botsetup.js)
 //   CLASSES    arms > gun (the weapon) > slot (what a slot can hold): hud/classes.js, hud/armory/
 //   CARRIÈRE   level and combat statistics of the profile (hud/career.js)
 //   RÉGLAGES   image / controls and keys / crosshair / gamepad / sound
 import './menu.css';
 import { ICONS } from './icons.js';
 import { classesPages, createClassesUi } from './classes.js';
+import { botsPage } from './botsetup.js';
 import { createBackdrop } from './backdrop.js';
 import { careerPage, careerChip, profileGate } from './career.js';
 import { MAPS, MAP, mapFor } from '../world/maps/index.js';
@@ -161,7 +162,7 @@ export function menuMarkup() {
           ${row('inf', 'Tenir pendant', range('infMin', 1, 20, 1))}
           ${row('ffa', 'Score à atteindre', seg('fscore', [[1000, '1 000'], [2000, '2 000'], [3000, '3 000'], [5000, '5 000']]))}
           ${row('zombie', 'La difficulté monte par', seg('zprog', [['count', 'Nombre'], ['speed', 'Vitesse'], ['both', 'Les deux']]))}
-          ${row(TEAMS + ' esc ffa gun inf', 'Niveau des ennemis', seg('skill', [['easy', 'Recrue'], ['normal', 'Normal'], ['veteran', 'Vétéran']]), true)}
+          ${row(TEAMS + ' esc ffa gun inf', 'Niveau des ennemis', seg('skill', [['easy', 'Recrue'], ['normal', 'Normal'], ['veteran', 'Vétéran'], ['adv', 'Avancé']]) + '<div class="nv-botsum"></div>', true)}
           ${row(TEAMS + ' zombie', '<span class="al">Bots alliés</span>', range('allies', 0, 39, 1))}
         </div>
         <div data-group="mood">
@@ -179,6 +180,8 @@ export function menuMarkup() {
         </div>
       </div>
     </section>
+
+    ${botsPage}
 
     ${classesPages}
 
@@ -245,11 +248,11 @@ export function menuMarkup() {
 }
 
 // h: { act(name) } actions handled by the HUD (play, resume, replay, restart, modes, scores), { reflectPad(), career() } refreshed
-// when their page opens, { moved() } after every change of page (the focus of the gamepad follows)
+// when their page opens, { bots() } the page of the bots one by one, { moved() } after every change of page (the focus of the gamepad follows)
 export function createMenu(ctx, root, h) {
   const el = root.querySelector('.nv-menu'), $ = s => el.querySelector(s), $$ = s => [...el.querySelectorAll(s)];
   const nav = $$('.nv-nav button'), pages = $$('.nv-page'), rows = $$('.nv-row');
-  const ROOT = { fam: 'home', mode: 'home', map: 'home', rules: 'home', gun: 'arms', slot: 'arms' }; // tab of the top bar a page belongs to
+  const ROOT = { fam: 'home', mode: 'home', map: 'home', rules: 'home', bots: 'home', gun: 'arms', slot: 'arms' }; // tab of the top bar a page belongs to
   let page = 'home', trail = [], state = null, settings = {}, mode = 'sd', fam = 'team', group = 'game';
   const backdrop = createBackdrop($('.nv-menu-bg'), ASSET);
   const paused = () => state === 'pause';
@@ -261,7 +264,7 @@ export function createMenu(ctx, root, h) {
     for (const b of nav) { const on = b.dataset.page === top; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); }
     for (const s of pages) { const on = s.dataset.page === p; s.classList.toggle('on', on); if (on) s.scrollTop = 0; }
     el.classList.toggle('root', p === 'home' && !paused());
-    if (p === 'opts') h.reflectPad(); else if (p === 'career') h.career(); else if (p === 'rules') layoutRows(); else if (classes?.pages.includes(p)) classes.open(p);
+    if (p === 'opts') h.reflectPad(); else if (p === 'career') h.career(); else if (p === 'rules') layoutRows(); else if (p === 'bots') h.bots()?.render(); else if (classes?.pages.includes(p)) classes.open(p);
     h.moved?.();
   }
   function goto(p, to) {
@@ -286,6 +289,7 @@ export function createMenu(ctx, root, h) {
     if (b.closest('.nv-fams')) { goto('mode', b.dataset.fam); return; }
     if (b.closest('.nv-modes')) { if (mapsOf(mode).length > 1) goto('map'); else home(); return; }
     if (b.parentElement?.dataset.set === 'map') { home(); return; }
+    if (b.dataset.v === 'adv') { goto('bots'); return; }
     if (b.dataset.rules) { group = b.dataset.rules; layoutRows(); return; }
     const a = b.dataset.act; if (!a) return;
     if (a === 'back') { back(); return; }
@@ -315,7 +319,7 @@ export function createMenu(ctx, root, h) {
     else if (s.mode === 'inf') out.push(`${s.infN} survivant${s.infN > 1 ? 's' : ''}`);
     else if (s.mode === 'esc') { const T = mapFor('esc', s.map).squads ? +s.escT : 2, n = Math.min({ 2: 10, 4: 8, 8: 4 }[T], s.escN); out.push(T > 2 ? `${T} équipes de ${n}` : `${n} contre ${n}`); }
     else out.push(`${sz.allies + 1} contre ${sz.enemies}`);
-    if (s.mode !== 'zombie') out.push(label('skill', s.skill).toLowerCase());
+    if (s.mode !== 'zombie') out.push(s.bots.on ? 'bots réglés un par un' : label('skill', s.skill).toLowerCase());
     if (s.night === 'night') out.push('nuit'); if (s.weather !== 'clear') out.push(s.weather === 'random' ? 'météo au hasard' : label('weather', s.weather).toLowerCase());
     return out.join(', ');
   }
@@ -331,6 +335,7 @@ export function createMenu(ctx, root, h) {
     $('.nv-play').textContent = other ? 'Charger la carte' : 'Jouer'; $('.nv-watch').hidden = other;
     $('.nv-row .al').textContent = mode === 'zombie' ? 'Alliés avec vous' : 'Bots alliés';
     backdrop.set(maps.length > 1 ? `maps/${m.id}` : `modes/${M.id}`, s); // a mode with its own map has its own picture
+    { const B = h.bots(), t = s.bots.on && B?.summary(); $('.nv-botsum').textContent = t ? `Bots réglés un par un : ${t}.` : ''; if (page === 'bots') B?.render(); }
     layoutRows(); weapon();
   }
 
