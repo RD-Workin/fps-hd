@@ -1,6 +1,8 @@
 // Screen of the spectator mode (spectator/index.js): names, health and activity of every bot through the walls, path,
 // objective and target of the bot followed, his card, the list of the bots, the keys, and messages that take no side.
 // See docs/decisions/spectator.md.
+import { cardArt } from './cards/index.js';
+import { cardFor } from '../career/cards.js';
 import { squadColor, squadOf } from '../core/teams.js';
 import './spectate.css';
 import { iconFor } from './weaponicons.js';
@@ -17,10 +19,12 @@ export function createSpectate(ctx, root, h) {
   const cv = document.createElement('canvas'); cv.className = 'nv-spo'; game.prepend(cv);
   const g = cv.getContext('2d');
   const el = document.createElement('div'); el.className = 'nv-spect nv-shadow';
-  el.innerHTML = '<i class="dot"></i><div class="still">PARTIE FIGÉE</div><div class="bot"></div><div class="cine"></div><div class="list"></div><div class="keys"></div>';
+  el.innerHTML = '<i class="dot"></i><div class="still">PARTIE FIGÉE</div><div class="bot"><div class="cd"></div><div class="in"></div></div><div class="cine"><div class="cd"></div><div class="in"></div></div><div class="list"></div><div class="keys"></div>';
   game.insertBefore(el, game.querySelector('.nv-sb'));
   const $ = s => el.querySelector(s), botEl = $('.bot'), listEl = $('.list'), keysEl = $('.keys'), cineEl = $('.cine'), stillEl = $('.still'), dotEl = $('.dot');
   const put = (e, v) => { if (e._v !== v) { e._v = v; e.innerHTML = v; } };
+  // the calling card stays apart from the numbers, rewritten ten times a second: its drawing would start its moves again each time
+  const fillCard = (box, t, v) => { put(box.firstChild, cardArt(cardFor(ctx, t))); put(box.lastChild, v); };
   const blue = a => (ctx.game.mode === 'inf' ? !ctx.game.isInfected(a) : a.team === ctx.player.team && !a.ffa), colour = a => squadColor(ctx, a.team) || (blue(a) ? BLUE : ORANGE);
   const face = getComputedStyle(root).fontFamily || 'sans-serif';
   const inSight = new Map(); let sightT = 0, sightFor = null, quiet = 0, wasCine = false; // broadcast view: names of those the camera sees; s since the keys were shown
@@ -190,8 +194,8 @@ export function createSpectate(ctx, root, h) {
       el.classList.toggle('off', !!replay || over || ctx.paused);
       if ((acc += dt) < 0.1) return; acc = 0;
       const cine = S.cine && !!t; quiet = cine && wasCine && !S.frozen ? quiet + 0.1 : 0; wasCine = cine; root.classList.toggle('is-cine', cine);
-      cineEl.classList.toggle('on', cine && !(S.shot?.kind === 'aerial')); if (cine) put(cineEl, strip(t));
-      botEl.classList.toggle('on', !!t && !S.free && !cine); if (t && !S.free && !cine) put(botEl, card(t));
+      cineEl.classList.toggle('on', cine && !(S.shot?.kind === 'aerial')); if (cine) fillCard(cineEl, t, strip(t));
+      botEl.classList.toggle('on', !!t && !S.free && !cine); if (t && !S.free && !cine) fillCard(botEl, t, card(t));
       keysEl.classList.toggle('hush', quiet > 6);
       listEl.classList.toggle('on', S.list.open); if (S.list.open) put(listEl, list(S.actors));
       put(keysEl, keys()); stillEl.classList.toggle('on', S.frozen); dotEl.classList.toggle('on', S.free);
