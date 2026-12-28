@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
 const CASES = {
   elim: 'the player kills the last enemy', bot: 'a bot kills the last enemy, the player is dead', me: 'the player is the last to fall: one killcam only',
   bomb: 'a kill, the bomb goes off 30 s later', time: 'a kill, then time runs out', none: 'time runs out, no kill at all', skip: 'skipped with a click', watch: 'the player is watching his own death when the round ends',
-  planted: 'round won by elimination, the bomb would go off during the replay', last: 'last round: end of the match, no killcam of the round', spec: 'spectator mode',
+  planted: 'round won by elimination, the bomb would go off during the replay', noshot: 'two knife kills 5 s apart, no shot recorded: the dead time is cut', last: 'last round: end of the match, no killcam of the round', spec: 'spectator mode',
 };
 (async () => {
   const [out = '-', list] = process.argv.slice(2); let bad = 0;
@@ -32,9 +32,10 @@ const CASES = {
         if (free(o) && Math.abs(q.y - o.y) < 1.5 && free(q) && ph.lineOfSight(up(o, 1.6), up(q, 1.4)) && ph.lineOfSight(up(o, 1.6), up(q, 0.5))) { pos = o.clone(); spot = q; y = a; }
       }
       if (!pos) return 'no lane'; R = pos.distanceTo(spot);
-      const duel = (k, v) => { // k shoots v
+      const duel = (k, v, blade) => { // k shoots v
         const keep = () => { for (const [a, q, yaw] of [[k, pos, y], [v, spot, y + Math.PI]]) if (a.alive) { a.position.copy(q); a.yaw = yaw; if (a.velocity) a.velocity.set(0, 0, 0); } };
         for (let i = 0; i < 100; i++) { keep(); step(); } keep();
+        if (blade) { c.combat.applyDamage(v, 999, k, { weapon: 'knife', fromPos: pos.clone() }); step(); return; }
         const o = new V(pos.x, pos.y + 1.6, pos.z), end = new V(v.position.x, v.position.y + 1.35, v.position.z), dir = end.clone().sub(o).normalize();
         if (k.isPlayer) { c.events.emit('weapon:hit', { actor: v, point: end, killed: true, weapon: c.weapon.current, dist: R, distance: R }); c.combat.applyDamage(v, 999, k, { weapon: c.weapon.current, fromPos: o }); c.events.emit('weapon:fire', { origin: o, dir, weapon: c.weapon.current }); }
         else { c.combat.applyDamage(v, 999, k, { weapon: k.weaponId, fromPos: o }); c.events.emit('bot:fire', { bot: k, hit: true, target: v, origin: o, end }); }
@@ -51,6 +52,7 @@ const CASES = {
       else if (name === 'watch') { foes.slice(2).forEach(gone); gone(foes[1]); duel(foes[0], pl); wait(1); const k = mates[0]; c.combat.applyDamage(foes[0], 999, k, { weapon: k.weaponId, fromPos: k.position }); step(); }
       else if (name === 'bomb') { duel(mates[0], foes[0]); plant(); }
       else if (name === 'time') { duel(mates[0], foes[0]); g.roundTimeLeft = 25; }
+      else if (name === 'noshot') { foes.slice(2).forEach(gone); duel(mates[0], foes[0], true); wait(3.3); duel(mates[0], foes[1], true); }
       else if (name === 'none') g.roundTimeLeft = 0.5;
       else if (name === 'planted') { plant(); const atk = foes[0].team === 'ATK'; (atk ? all.filter(a => a.team === 'DEF').slice(1) : foes.slice(1)).filter(a => !a.isPlayer).forEach(gone); g.bomb.timeLeft = 100; if (atk) gone(pl); duel(atk ? foes[0] : pl, atk ? mates.find(a => a.alive) || mates[0] : foes[0]); if (g.phase === 'live') return 'still live'; g.bomb.timeLeft = 4.5; }
       for (let i = 0; i < 60 * 40 && L.end == null; i++) step();

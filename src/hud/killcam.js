@@ -270,7 +270,7 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
     const wid = WEAPONS[p.wid] ? p.wid : WEAPONS[clip.wids.get(killer)] ? clip.wids.get(killer) : 'rifle'; // the weapon of the kill: he may have changed since (Course aux armes)
     const K = kc = {
       ...p, wid, t0, t1, T: t0, rate, flight, hold, slow, dist3: dist, eyeK, chest, phase: 'lead', clock: 0, total: (t1 - t0) / rate + slow + flight + hold,
-      shotIdx: shots.findIndex(s => s.t >= t0), roots: new Map(), end: shot?.end?.clone() || chest.clone(), nade,
+      shotIdx: shots.filter(s => s.t < t0).length, roots: new Map(), end: shot?.end?.clone() || chest.clone(), nade,
       foe: stand('foe', p.team, p.frag ? (clip.wids.get(killer) || 'rifle') : wid, killer), you: stand('you', clip.teams.get(vic) || vic.team, clip.wids.get(vic) || 'rifle', vic),
       clip, shots, col: { foe: COL.killer, you: COL.player },
       fp: null, blast: null, snap: true, k: k1, y: y1, foeFired: false, youFired: false, fatal: null,
@@ -425,7 +425,7 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
     }
     camera(K, dt); // before the shots: they leave from the weapon on screen
     // --- shots recorded since the last frame, the fatal one apart
-    while (K.shotIdx >= 0 && K.shotIdx < K.shots.length && K.shots[K.shotIdx].t <= K.T + 1e-4) {
+    while (K.shotIdx < K.shots.length && K.shots[K.shotIdx].t <= K.T + 1e-4) {
       const s = K.shots[K.shotIdx++]; if (s.t < K.t1 - 1e-3) fire(K, s);
     }
     // --- the two stand-ins
