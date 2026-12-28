@@ -656,12 +656,13 @@ export function createHud(ctx) {
   });
   // ---------------------------------------------------------------- infecté
   ev.on('inf:first', ({ actor, count = 1 } = {}) => {
-    if (actor?.isPlayer) banner('alert', 'PREMIER INFECTÉ', 'VOUS ÊTES INFECTÉ', `Vous gardez votre arme jusqu'à votre première victime, ensuite le couteau · <b>${esc(hintL('KeyV'))}</b> : lancer un couteau`, 3.8, true);
+    if (actor?.isPlayer && count > 1) banner('alert', 'PREMIERS INFECTÉS', 'VOUS ÊTES INFECTÉ', `${input?.touchLocked ? 'Tir' : 'Clic'} : couteau · <b>${esc(hintL('KeyV'))}</b> : lancer un couteau · <b>${esc(hintL('KeyG'))}</b> : balise de retour`, 3.8, true);
+    else if (actor?.isPlayer) banner('alert', 'PREMIER INFECTÉ', 'VOUS ÊTES INFECTÉ', `Vous gardez votre arme tant que vous êtes seul, ensuite le couteau · <b>${esc(hintL('KeyV'))}</b> : lancer un couteau`, 3.8, true);
     else if (!watching()) banner('alert', count > 1 ? 'PREMIERS INFECTÉS' : 'PREMIER INFECTÉ', count > 1 ? `${count} INFECTÉS` : esc(actor?.name || '').toUpperCase(), `Survivez <b>${settings.infMin} min</b>`, 2.8, true);
   });
   ev.on('inf:bonus', ({ points } = {}) => { if (!watching()) showPoints(points, 'SURVIVANT'); });
   ev.on('inf:turned', ({ actor } = {}) => { if (actor?.isPlayer) banner('alert', 'INFECTÉ', 'VOUS ÊTES INFECTÉ', `${input?.touchLocked ? 'Tir' : 'Clic'} : couteau · <b>${esc(hintL('KeyV'))}</b> : lancer un couteau · <b>${esc(hintL('KeyG'))}</b> : balise de retour`, 3.4, true); });
-  ev.on('inf:knife', ({ actor } = {}) => { if (actor?.isPlayer) banner('alert', 'PREMIÈRE VICTIME', 'COUTEAU SEULEMENT', `${input?.touchLocked ? 'Tir' : 'Clic'} : couteau · <b>${esc(hintL('KeyV'))}</b> : lancer un couteau · <b>${esc(hintL('KeyG'))}</b> : balise de retour`, 3.4, true); });
+  ev.on('inf:knife', ({ actor } = {}) => { if (actor?.isPlayer) banner('alert', 'VOUS N\'ÊTES PLUS SEUL', 'COUTEAU SEULEMENT', `${input?.touchLocked ? 'Tir' : 'Clic'} : couteau · <b>${esc(hintL('KeyV'))}</b> : lancer un couteau · <b>${esc(hintL('KeyG'))}</b> : balise de retour`, 3.4, true); });
   ev.on('inf:last', ({ actor } = {}) => {
     if (actor?.isPlayer) banner('alert', 'DERNIER SURVIVANT', 'VOUS ÊTES SEUL', 'Les infectés vous voient sur leur carte. Bougez !', 3.2, true);
     else banner('gold', 'DERNIER SURVIVANT', esc(actor?.name || '').toUpperCase(), 'Sa position est affichée sur votre carte', 3.2, true);

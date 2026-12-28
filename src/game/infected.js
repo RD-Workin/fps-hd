@@ -1,6 +1,6 @@
 // Infecté: X survivors against N infected (1 by default). Whoever dies joins the infected, who come back for ever with a knife, a throwing
 // knife and a tactical beacon. The infected win when nobody is left, the survivors when somebody holds out for Y minutes.
-// - The survivors all carry the same weapon, drawn at the start of the match. The first infected have it too, until their first kill.
+// - The survivors all carry the same weapon, drawn at the start of the match. A lone first infected has it too, until there are two of them.
 // - Teams: survivors 'ATK', infected 'DEF'. A survivor changes side when he comes back, not when he falls (corpse, killcam).
 // - Last survivor: the infected see him on their maps (`revealed`, hud/minimap.js, hud/bigmap.js).
 // Same contract as the S&D object so the HUD, bots, weapon and audio keep working. See docs/decisions/infected.md.
@@ -134,13 +134,13 @@ export function createInfected(ctx, sd, options = {}) {
       place(a, pos, Math.atan2(pos.x - (b.minX + b.maxX) / 2, pos.z - (b.minZ + b.maxZ) / 2));
     }
   }
-  // the first infected: some of the players, turned where they stand, still holding their weapon
+  // the first infected: some of the players, turned where they stand. Alone, he keeps his weapon
   function infect() {
     const list = shuffle(actors().filter(a => a.alive)); if (!list.length) return;
     if (forced?.alive) list.unshift(...list.splice(list.indexOf(forced), 1));
     const all = list.slice(0, Math.max(1, Math.min(game.settings.infected, list.length - 1)));
     for (const a of all) {
-      a.team = 'DEF'; Object.assign(a.inf, { armed: true, from: a.stats.kills, kit: true }); // kit: his knife and beacon as soon as his hands are free
+      a.team = 'DEF'; Object.assign(a.inf, { armed: all.length === 1, kit: true }); // armed only while he is alone; kit: his knife and beacon as soon as his hands are free
       if (!a.isPlayer) { a.model.setTeam('DEF'); a.resetAI(); }
     }
     game.first = all[0];
@@ -167,7 +167,7 @@ export function createInfected(ctx, sd, options = {}) {
     for (const a of actors()) {
       const s = a.inf; if (!s || !a.alive) continue;
       if (s.kit && !(a.isPlayer && ctx.grenades?.busy)) { s.kit = false; ctx.grenades?.restock?.(a); }
-      if (s.armed && a.stats.kills > s.from) { s.armed = false; ctx.grenades?.restock?.(a); ev('inf:knife', { actor: a }); }
+      if (s.armed && game.infectedCount > 1) { s.armed = false; ctx.grenades?.restock?.(a); ev('inf:knife', { actor: a }); }
       const id = game.weaponFor(a);
       if (a.isPlayer) { a.melee = id === KNIFE; if (ctx.weapon?.current !== id && !ctx.grenades?.busy) ctx.weapon?.arm?.(id); }
       else if (a.weaponId !== id) { a.setWeapon?.(id); a.burstLeft = 0; a.nextShot = Math.max(a.nextShot || 0, ctx.time + R.DRAW); }
