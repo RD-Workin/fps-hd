@@ -25,8 +25,9 @@ const { chromium } = require('playwright');
     c.events.on('drone:launch', use('drone')); c.events.on('supply:drop', use('supply')); c.events.on('strike:call', e => use(e.kind)(e)); for (const [e, id] of [['rcxd:launch', 'rcxd'], ['vest:on', 'vest'], ['heli:launch', 'heli'], ['pack:launch', 'pack']]) c.events.on(e, use(id)); c.events.on('target:down', ({ kind }) => { down[kind] = (down[kind] || 0) + 1; }); c.events.on('nuke:launch', use('nuke'));
     c.events.on('actor:killed', ({ killer, victim, weapon }) => {
       if (!killer?.isBot || killer === victim) return; n.kills++; if (['rcxd', 'strike', 'lightning', 'heli', 'pack'].includes(weapon)) { byKind[weapon] = (byKind[weapon] || 0) + 1; return; }
-      const k = c.streaks.of(killer).count; n.best = Math.max(n.best, k); for (const x of c.streaks.list) if (k && k % x.kills === 0 && c.streaks.picked(x.id, killer)) earned[x.id] = (earned[x.id] || 0) + 1;
+      const k = c.streaks.of(killer).count; n.best = Math.max(n.best, k);
     });
+    c.events.on('streak:earned', ({ actor, id }) => { if (actor.isBot) earned[id] = (earned[id] || 0) + 1; });
     c.events.on('round:end', e => { if (e.winner === 'ATK') n.atk++; else n.def++; });
     c.events.on('match:end', () => n.matches++);
     const wall = performance.now(); let f = 0;

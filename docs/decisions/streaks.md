@@ -27,6 +27,10 @@ Il a choisi **trois séries par classe, plus la nuke toujours disponible** : l'�
   quelle que soit la classe. Chaque bot en tire trois au début de la partie.
 - `ctx.streaks.give(actor, id)` donne une série hors kills (prévu pour les colis d'Escouade) : sa pastille et sa touche apparaissent même si la classe ne l'a pas.
 - Mêmes règles pour le joueur et pour chaque bot (`streaks.of(actor)`). Tir allié, suicide et kills d'une série ne comptent pas (`isStreakKill` : une frappe ne paie pas la suivante).
+- 28 déc. 2026, Romain : « une fois qu'une série est obtenue, elle ne peut plus être obtenue tant qu'on n'a pas validé les 2 autres ». Avec drone, caisse, mortier : à 3, 5 et 7,
+  puis tout se rouvre et le compte repart de zéro (drone suivant au 10e kill). Avant, chaque série revenait tous les N kills. « Quand on meurt c'est remis à 0 » : le compte et le blocage.
+  La nuke est à part, tous les 25 kills d'affilée. Une classe d'une seule série la regagne donc tous les N kills (choix de Claude, pas demandé). Pastille « ✓ fait » : obtenue, attend les autres.
+  Code : `got`, `from` et `renew` dans `streaks.js`, `streaks.locked(id, a)`, `streaks.toward(id, a)`, événements `streak:earned {actor, id}` (tous) et `streak:renew` (joueur).
 - Mourir remet la série à zéro mais garde les récompenses gagnées ; elles se cumulent. Survivre à la manche garde la série ; tout repart à
   zéro à la manche 1. Un début de manche arrête ce qui est en cours.
 - Utilisable vivant, en phase `live`. Tous les modes sauf Zombies (horde déjà visible, kills trop faciles) et Course aux armes (`game.noStreaks`).
