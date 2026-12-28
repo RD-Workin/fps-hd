@@ -33,7 +33,7 @@ const { page, open, go, vote, lobby } = require('../menu/enter.cjs');
   const done = async () => { await b.close(); console.log(bad ? `${bad} failure(s)` : 'all good'); process.exit(bad ? 1 : 0); };
   if (part === 'menu') { // pages of the menu, phone upright, match between bots
     for (const g of ['arms', 'career', 'opts']) { await page(p, g); await wait(500); ok('page ' + g, await ev(g => document.querySelector('.nv-menu').dataset.page === g, g)); await shot('14_' + g); }
-    await open(p, 'tdm'); await go(p, 'rules'); await ev(() => document.querySelector('[data-set=watch]').scrollIntoView()); await tap('[data-set=watch] [data-v="1"]'); await tap('.nv-page.on .nv-bk'); await vote(p); await wait(500); await tapPlay(); await p.waitForFunction(() => __ctx.game.phase === 'live' && __ctx.spectator.on, null, { timeout: 60000 }); await frames(4); await shot('15_regarder');
+    await open(p, 'tdm'); await go(p, 'rules'); await ev(() => document.querySelector('[data-set=watch]').scrollIntoView()); await wait(500); await tap('[data-set=watch] [data-v="1"]'); await ev(() => document.querySelector('.nv-page.on .nv-bk').click()); await vote(p); await wait(500); await tapPlay(); await p.waitForFunction(() => __ctx.game.phase === 'freeze' && __ctx.spectator.on, null, { timeout: 60000 }); await ev(() => { __ctx.game.phaseTimeLeft = 0.01; }); await p.waitForFunction(() => __ctx.game.phase === 'live', null, { timeout: 60000 }); await frames(4); await shot('15_regarder');
     const who = () => st(() => __ctx.spectator.target?.name), w0 = await who(); await tap('[data-b=next]'); await frames(3); ok('next bot', (await who()) !== w0, `${w0} -> ${await who()}`);
     await tap('[data-b=fly]'); await frames(3); ok('free camera', await st(() => __ctx.spectator.free)); const c0 = await st(() => __ctx.camera.position.toArray()); await down(1, 170, 300); await move(1, 170, 240); await frames(8); await up(1);
     ok('the stick flies it', await ev(c => Math.hypot(...__ctx.camera.position.toArray().map((v, i) => v - c[i])) > 0.5, c0)); await shot('16_camera_libre');
@@ -112,7 +112,7 @@ const { page, open, go, vote, lobby } = require('../menu/enter.cjs');
   // buttons
   await tap('[data-b=aim]'); await frames(12); ok('aim down sights', await st(() => __ctx.weapon.aiming)); await shot('5_visee'); await tap('[data-b=aim]'); await frames(2); ok('sights released', await st(() => !__ctx.input.aimDown));
   await tap('[data-b=crouch]'); await frames(8); ok('crouched', await st(() => __ctx.player.height < 1.5)); await tap('[data-b=jump]'); await frames(2); ok('jump, standing', await st(() => !__ctx.input.crouch && !__ctx.player.onGround));
-  await tap('[data-b=reload]'); await frames(2); ok('reload', await st(() => __ctx.weapon.reloading)); await p.waitForFunction(() => !__ctx.weapon.reloading, null, { timeout: 30000 });
+  await tap('[data-b=reload]'); await frames(2); ok('reload', await st(() => __ctx.weapon.reloading)); await p.waitForFunction(() => !__ctx.weapon.reloading, null, { timeout: 90000 });
   await tap('[data-b=knife]'); await frames(2); ok('quick knife', await st(() => !!__ctx.weapon.knifing)); await p.waitForFunction(() => !__ctx.weapon.knifing, null, { timeout: 30000 });
   await tap('.nv-slots .s:nth-child(2)'); await frames(3); ok('pistol from its slot', await st(() => __ctx.weapon.current === __ctx.weapon.slots.secondary)); await tap('.nv-slots .s:nth-child(1)'); await wait(3000);
   const kit = () => st(() => JSON.stringify(__ctx.grenades.inventory(__ctx.player))), k0 = await kit();

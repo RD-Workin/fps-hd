@@ -13,7 +13,7 @@ const CASES = {
     const p = await b.newPage({ viewport: { width: 1280, height: 720 } }), errs = [];
     p.on('pageerror', e => errs.push(e.message + ' ' + (e.stack || '').split('\n').slice(0, 3).join(' | '))); p.on('console', m => { if (/killcam|\[hud\]/i.test(m.text())) errs.push(m.text()); });
     await p.addInitScript(() => { try { localStorage.clear(); } catch {} }); await p.route(u => !u.href.startsWith('http://localhost'), r => r.abort());
-    await p.goto('http://localhost:5199/', { waitUntil: 'commit' });
+    await p.goto('http://localhost:5199/?carte=port', { waitUntil: 'commit' });
     await p.waitForFunction(() => window.__ctx?.hud && !window.__ctx.loading, null, { timeout: 280000, polling: 500 });
     const setup = await p.evaluate(async name => {
       const c = window.__ctx, g = c.game, dt = 1 / 60, draw = c.world.render.bind(c.world), pl = c.player, V = window.__THREE.Vector3; c.world.render = () => {}; window.__draw = () => draw(dt);

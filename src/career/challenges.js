@@ -37,7 +37,7 @@ export const tierOf = (m, v) => m.tiers.filter(t => v >= t).length;
 const isKill = e => (e.type === 'kill' ? 1 : 0), pistol = id => WEAPONS[id]?.cat === 'pistol';
 const finish = (m, n) => ({ glyph: m, text: n > 1 ? `Terminer ${n} parties ${IN_MODE[m]}` : `Terminer une partie ${IN_MODE[m]}`, need: n, on: e => (e.type === 'match' && e.mode === m ? 1 : 0) });
 const win = m => ({ glyph: m, text: `Gagner une partie ${IN_MODE[m]}`, need: 1, on: e => (e.type === 'match' && e.mode === m && e.won ? 1 : 0) });
-const POOLS = [
+export const POOLS = [
   [finish('sd', 1), finish('inf', 1), finish('tdm', 2), finish('dom', 2), finish('ctf', 1), finish('ffa', 2), finish('gun', 1), win('tdm'), win('dom'), win('sd'), win('ctf'), finish('esc', 1),
     { glyph: 'zombie', text: 'Atteindre la vague 5 en Zombies', need: 5, best: true, on: e => (e.type === 'wave' ? e.n : 0) }],
   [...PRIMARIES.map(id => { const n = ['sniper', 'sr3', 'orage', 'colosse', 'brisant', 'tonnerre'].includes(id) ? 10 : 15; return { glyph: id, level: weaponLevel(id), text: `${n} éliminations avec l'arme ${WEAPONS[id].name}`, need: n, on: e => (isKill(e) && e.weapon === id ? 1 : 0) }; }),
@@ -48,9 +48,10 @@ const POOLS = [
 ];
 export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const dayNumber = key => { const [y, m, d] = key.split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / 864e5); };
+const gcd = (a, b) => (b ? gcd(b, a % b) : a), STEPS = POOLS.map((pool, i) => { let s = [5, 4, 3][i]; while (gcd(s, pool.length) > 1) s++; return s; });
 // Each pool is walked with its own step, prime with its length: every entry comes up before one comes back.
 // level: of the player (0: no limit); a weapon he does not have yet gives way to the next entry of the pool.
 export function dailyFor(key, level = 0) {
   const n = dayNumber(key);
-  return POOLS.map((pool, i) => { let k = (n * [5, 4, 3][i] + i) % pool.length; while (level && pool[k].level > level) k = (k + 1) % pool.length; return pool[k]; });
+  return POOLS.map((pool, i) => { let k = (n * STEPS[i] + i) % pool.length; while (level && pool[k].level > level) k = (k + 1) % pool.length; return pool[k]; });
 }
