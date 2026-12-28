@@ -7,6 +7,7 @@ import { iconFor } from './weaponicons.js';
 import { WEAPONS } from '../weapon/index.js';
 import { cardArt } from './cards/index.js';
 import { cardFor } from '../career/cards.js';
+import { createBadges } from './badge.js';
 import { createFpView } from './fpview.js';
 
 const STORE = 'nv-spec-view';
@@ -27,7 +28,7 @@ export function createSpecView(ctx, hudRoot, { esc, ICONS }) {
     <div class="keys"><span><kbd>CLIC</kbd> / <kbd>ESPACE</kbd> ALLIÉ SUIVANT</span><span><kbd>V</kbd> / <kbd>CLIC DROIT</kbd> VUE 3E PERSONNE</span></div>`;
   hudRoot.querySelector('.nv-game')?.appendChild(el);
   const whoEl = el.querySelector('.who'), hpEl = el.querySelector('.hp i'), rowEl = el.querySelector('.row'), cdEl = el.querySelector('.cd');
-  let lastRow = '';
+  const badge = createBadges(ctx); let lastRow = '';
 
   addEventListener('keydown', e => {
     if (e.code === 'KeyV' && !e.repeat && !ctx.player?.alive && ctx.player?.spectating && !ctx.paused) toggle = true;
@@ -40,7 +41,7 @@ export function createSpecView(ctx, hudRoot, { esc, ICONS }) {
     S = rig.newState(wid, a.team, null, a.camo); rig.show(S);
     const m = a.model?.root; // the teammate's own body would fill the screen
     if (m) { hidden = { m, v: m.visible }; m.visible = false; }
-    whoEl.textContent = a.name || 'Allié'; cdEl.innerHTML = cardArt(cardFor(ctx, a));
+    whoEl.innerHTML = `${badge(a)}<span>${esc(a.name || 'Allié')}</span>`; cdEl.innerHTML = cardArt(cardFor(ctx, a));
     lastRow = '';
     el.classList.add('on'); hudRoot.classList.add('is-specfps');
   }

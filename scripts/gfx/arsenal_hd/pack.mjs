@@ -1,5 +1,5 @@
 // Arsenal HD v2, step 2 of 2: <dir>/<id>.glb (prepare.py) -> public/assets/weapons/arsenal.glb
-// usage: node pack.mjs <dir> <out.glb> [ids] (models.py: arsenal2.glb and its eleven ids)      needs: @gltf-transform/{core,functions,extensions} meshoptimizer sharp
+// usage: node pack.mjs <dir> <out.glb> [ids] (models.py: arsenal2.glb and its thirteen ids)      needs: @gltf-transform/{core,functions,extensions} meshoptimizer sharp
 // 'w_<id>' = first person, 'w3_<id>' = third person (lo_* meshes, ~3k triangles, same materials); materials 'tx_*' (textured:
 // no procedural wear in game, src/weapon/hdskin.js). Textures 1k colour + normal, 512 roughness / metal, WebP.
 import { NodeIO, Document } from '@gltf-transform/core';

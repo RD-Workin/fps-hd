@@ -37,6 +37,7 @@ export function botWeaponStats(id) {
   else {
     st = { ...DIFFICULTY, damage: d.dmg * 25 / 30, headDamage: d.dmg * d.headMult * 0.6, mag: d.magSize, reload: d.reloadEmpty,
       shotInterval: B.interval ?? d.interval, burst: B.burst ?? DIFFICULTY.burst, accuracy: B.accuracy ?? DIFFICULTY.accuracy, rangeK: B.rangeK ?? 55 };
+    if (d.burst) { st.salvo = d.burst.shots; st.pauseMin = d.burst.pause; st.pause = [d.burst.pause * 1.2, d.burst.pause * 2.4]; } // same bursts as the player's
     if (B.shotgun) { // 9 pellets: the share that lands falls with distance (one shot up close)
       const full = d.dmg * d.pellets * 25 / 30;
       st.dmgAt = (dist, head) => full * THREE.MathUtils.clamp(1.15 - dist / 14, 0.05, 1) * (head ? 1.4 : 1);
@@ -632,7 +633,7 @@ export class Bot {
     const dist = tg.position.distanceTo(this.position);
     if (dist > 18 && !blindFire && this.style.duel === 'rush') return; // a shotgun is wasted from there, and gives him away
     if (aimErr > (0.1 + 0.6 / Math.max(2, dist)) * S.aimTol) return; // still turning onto the target
-    if (this.burstLeft <= 0) { this.burstLeft = Math.round(rand(...D.burst) + (dist < 10 && !sniper ? 3 : 0)); this.shotIdx = 0; this.aimHead = Math.random() < D.headshotChance * S.headshot * 2.5; }
+    if (this.burstLeft <= 0) { this.burstLeft = D.salvo || Math.round(rand(...D.burst) + (dist < 10 && !sniper ? 3 : 0)); this.shotIdx = 0; this.aimHead = Math.random() < D.headshotChance * S.headshot * 2.5; }
     // probability-based hit model
     const tMin = Math.min(0.9, D.trackMin * S.trackMin), track = tMin + (1 - tMin) * THREE.MathUtils.clamp((t - this.trackStart) / (D.trackTime * S.trackTime), 0, 1);
     const distF = sniper ? THREE.MathUtils.clamp(1.1 - dist / 120, 0.5, 1.05) * (dist < 8 ? 0.7 : 1) : THREE.MathUtils.clamp(1.15 - dist / (D.rangeK ?? 55), 0.3, 1.1);
@@ -663,7 +664,7 @@ export class Bot {
         fx?.muzzleFlash?.(muzzle.clone(), _c.subVectors(end, muzzle).normalize().clone());
         this.ctx.events.emit('bot:fire', { bot: this, origin: muzzle.clone(), hit: false, target: tg, end: end.clone() });
         this.mag--; this.lastShotTime = t; this.fired = true; this.shotIdx++; this.burstLeft--; if (sniper) this.nestShots++;
-        this.nextShot = t + D.shotInterval * rand(0.95, 1.15) + (this.burstLeft <= 0 ? rand(...D.pause) * S.pause * (dist < 10 ? 0.5 : 1) : 0);
+        this.nextShot = t + D.shotInterval * rand(0.95, 1.15) + (this.burstLeft <= 0 ? Math.max(D.pauseMin || 0, rand(...D.pause) * S.pause * (dist < 10 ? 0.5 : 1)) : 0);
         return;
       }
       const dmg = D.dmgAt ? D.dmgAt(dist, head) : (head ? D.headDamage : D.damage) * (dist > D.falloffStart ? 0.85 : 1);
@@ -683,7 +684,7 @@ export class Bot {
     fx?.muzzleFlash?.(muzzle.clone(), _c.subVectors(end, muzzle).normalize().clone());
     this.ctx.events.emit('bot:fire', { bot: this, origin: muzzle.clone(), hit, target: tg, end: end.clone() });
     this.mag--; this.lastShotTime = t; this.fired = true; this.shotIdx++; this.burstLeft--; if (sniper) this.nestShots++;
-    this.nextShot = t + D.shotInterval * rand(0.95, 1.15) + (this.burstLeft <= 0 ? rand(...D.pause) * S.pause * (dist < 10 ? 0.5 : 1) : 0);
+    this.nextShot = t + D.shotInterval * rand(0.95, 1.15) + (this.burstLeft <= 0 ? Math.max(D.pauseMin || 0, rand(...D.pause) * S.pause * (dist < 10 ? 0.5 : 1)) : 0);
   }
 
   // Escouade: long bursts at the middle of a relay (o.collider). It does not move, so there is nobody to track: the bullets go
@@ -692,7 +693,7 @@ export class Bot {
     const D = this.wstats, S = this.skill, t = this.ctx.time, fx = this.ctx.effects;
     if (t < this.nextShot || this.mag <= 0 || aimErr > 0.12) return;
     const to = o.collider.box.getCenter(_b); if (this.allyInLine(eye, to)) { this.nextShot = t + 0.25; return; }
-    if (this.burstLeft <= 0) this.burstLeft = Math.round(rand(...D.burst) * 1.5);
+    if (this.burstLeft <= 0) this.burstLeft = D.salvo || Math.round(rand(...D.burst) * 1.5);
     const dir = _c.subVectors(to, eye), L = dir.length(), miss = 0.5 / Math.max(3, L) / Math.max(0.5, S.accuracy);
     dir.divideScalar(L); dir.x += rand(-miss, miss); dir.y += rand(-miss, miss); dir.z += rand(-miss, miss); dir.normalize();
     const muzzle = this.model.muzzle.getWorldPosition(_d), w = this.ctx.physics.raycast(eye, dir, 60), end = w ? w.point.clone() : eye.clone().addScaledVector(dir, 60);
@@ -700,7 +701,7 @@ export class Bot {
     fx?.tracer?.(muzzle.clone(), end.clone()); fx?.muzzleFlash?.(muzzle.clone(), _c.subVectors(end, muzzle).normalize().clone());
     this.ctx.events.emit('bot:fire', { bot: this, origin: muzzle.clone(), hit: false, target: null, end });
     this.mag--; this.lastShotTime = t; this.fired = true; this.burstLeft--;
-    this.nextShot = t + D.shotInterval * rand(0.95, 1.15) + (this.burstLeft <= 0 ? rand(...D.pause) * S.pause : 0);
+    this.nextShot = t + D.shotInterval * rand(0.95, 1.15) + (this.burstLeft <= 0 ? Math.max(D.pauseMin || 0, rand(...D.pause) * S.pause) : 0);
   }
 
   // follow an A* path toward dest; returns the next waypoint {x,z}

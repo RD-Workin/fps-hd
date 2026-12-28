@@ -3,6 +3,7 @@
 // See docs/decisions/spectator.md.
 import { cardArt } from './cards/index.js';
 import { cardFor } from '../career/cards.js';
+import { createBadges } from './badge.js';
 import { squadColor, squadOf } from '../core/teams.js';
 import './spectate.css';
 import { iconFor } from './weaponicons.js';
@@ -22,6 +23,7 @@ export function createSpectate(ctx, root, h) {
   el.innerHTML = '<i class="dot"></i><div class="still">PARTIE FIGÉE</div><div class="bot"><div class="cd"></div><div class="in"></div></div><div class="cine"><div class="cd"></div><div class="in"></div></div><div class="list"></div><div class="keys"></div>';
   game.insertBefore(el, game.querySelector('.nv-sb'));
   const $ = s => el.querySelector(s), botEl = $('.bot'), listEl = $('.list'), keysEl = $('.keys'), cineEl = $('.cine'), stillEl = $('.still'), dotEl = $('.dot');
+  const badge = createBadges(ctx), cineBadge = createBadges(ctx);
   const put = (e, v) => { if (e._v !== v) { e._v = v; e.innerHTML = v; } };
   // the calling card stays apart from the numbers, rewritten ten times a second: its drawing would start its moves again each time
   const fillCard = (box, t, v) => { put(box.firstChild, cardArt(cardFor(ctx, t))); put(box.lastChild, v); };
@@ -119,7 +121,7 @@ export function createSpectate(ctx, root, h) {
       rows.push(['Vitesse', `${m1(t.moveSpeed || 0)} m/s${t.crouching ? ', accroupi' : ''}`]);
     }
     const hp = t.alive ? Math.max(0, Math.round(t.health)) : 0;
-    return `<div class="hd"><b style="color:${colour(t)}">${esc(t.name)}</b><span>${team(t)}</span></div><div class="hp"><i style="width:${hp}%;background:${hp < 35 ? '#ff4b55' : colour(t)}"></i></div>`
+    return `<div class="hd"><b style="color:${colour(t)}">${badge(t)}${esc(t.name)}</b><span>${team(t)}</span></div><div class="hp"><i style="width:${hp}%;background:${hp < 35 ? '#ff4b55' : colour(t)}"></i></div>`
       + `<div class="st"><span><b>${hp}</b> PV</span><span>${iconFor(t.weaponId, 'sm')}<b>${esc(W0?.name || (t.melee ? 'Couteau' : ''))}</b></span>${size && !t.melee ? `<span>${t.reloadT >= 0 ? '<b class="rl">recharge</b>' : `<b>${t.mag}</b> / ${size}`}</span>` : ''}</div>`
       + `<div class="st"><span><b>${s.kills}</b> élim.</span><span><b>${s.deaths}</b> morts</span><span><b>${extra(t).assists}</b> assist.</span><span><b>${Math.round(s.damage || 0)}</b> dégâts</span></div>`
       + `<dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
@@ -127,7 +129,7 @@ export function createSpectate(ctx, root, h) {
   // broadcast view: one line for the bot on the screen, and why he is there
   function strip(t) {
     const s = stat(t), W0 = WEAPONS[t.weaponId], hp = t.alive ? Math.max(0, Math.round(t.health)) : 0, w = S.shot?.why, tm = team(t);
-    return `${w ? `<div class="why">${esc(w)}</div>` : ''}<div class="who"><b style="color:${colour(t)}">${esc(t.name)}</b>${tm ? `<span>${tm}</span>` : ''}</div><div class="hp"><i style="width:${hp}%;background:${hp < 35 ? '#ff4b55' : colour(t)}"></i></div>`
+    return `${w ? `<div class="why">${esc(w)}</div>` : ''}<div class="who"><b style="color:${colour(t)}">${cineBadge(t)}${esc(t.name)}</b>${tm ? `<span>${tm}</span>` : ''}</div><div class="hp"><i style="width:${hp}%;background:${hp < 35 ? '#ff4b55' : colour(t)}"></i></div>`
       + `<div class="st"><span><b>${hp}</b> PV</span><span>${iconFor(t.weaponId, 'sm')}<b>${esc(W0?.name || (t.melee ? 'Couteau' : ''))}</b></span><span><b>${s.kills}</b> élim.</span><span><b>${s.deaths}</b> morts</span></div>`;
   }
   function list(all) {

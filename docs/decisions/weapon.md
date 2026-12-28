@@ -75,17 +75,21 @@
   canon (sinon il éclaire l'arme par derrière). Toujours présent la nuit (intensité 0 éteinte) : pas de recompilation.
 - Petit boîtier + lentille sous le garde-main du fusil et du fusil de précision (matériaux du viewmodel).
 - `ctx.player.lampOn` est lu par les bots (une lampe allumée se voit de loin) ; événement `'flashlight' {on}`.
-## Onze variantes (Romain, 27 déc. 2026 : « plusieurs armes dans le même style », « 1 ou 2 armes par catégorie »)
+## Treize variantes (Romain, 27 déc. 2026 : « plusieurs armes dans le même style », « 1 ou 2 armes par catégorie »)
 - Fusils faucon (F-9, bullpup 857 cps/min) et mistral (MK-6, 7.62, 45 de dégâts, 20 coups) ; PM guepard (stable) et rafale (50 coups, chargeur
   sur le dessus) ; précision orage (DM-10, semi-automatique) et colosse (SR-12, .50, tue aussi dans les jambes, lent) ; lourdes tonnerre (calibre 12
   semi-automatique à chargeur) et rempart (boîtier de 75) ; pistolets guepe (automatique) et lynx (point rouge). Réglages de Claude, dans arsenal.js.
 - vipere : demandée par Romain, dessin de la MP7, débloquée au niveau maximum avec « de très belles statistiques » : 28 de dégâts, 952 cps/min,
   40 coups, recul le plus faible des PM. Sa poignée avant fait partie du modèle (`foregrip`, donc pas d'accessoire poignée) et son chargeur est dans la
   poignée pistolet (`gripMag` : main de rechargement des pistolets).
+- trident et murene (Romain, 28 déc. 2026 : un fusil d'assaut et une mitraillette « en tir à rafale, 3 balles par 3 balles ») : champ `burst: { shots, pause }`,
+  `interval` = écart entre les balles d'une rafale. Un clic tire la rafale entière, garder le doigt appuyé les enchaîne, un sprint ou un rechargement la
+  coupe. Le Trident tue d'une rafale au corps jusqu'à 30 m, sinon il faut attendre la suivante ; la Murène en demande deux, plus rapprochées.
+  Les bots tirent les mêmes rafales (`salvo` dans bots/bot.js) et `rpmOf` donne au menu la cadence pauses comprises.
 - Modèles faits de zéro par `scripts/gfx/arsenal_hd/models.py` (Blender en module Python, ~8 min par arme sur 4 cœurs à plusieurs, textures 1280) puis `pack.mjs` -> `arsenal2.glb` ;
   un jeu de textures par arme (`tx_<id>`), UV sans recouvrement. Les points de NAMED se lisent directement dans les coordonnées du script.
 - `models/index.js` KIT : elles s'animent sur le kit d'une arme proche. Rafale : `pull: [0, 1, 0]`, le chargeur sort par le haut. `chargeTravel: 0` = levier fixe au tir.
-- Bots (bots/arms.js) : chaque visite tire 8 armes et 2 fusils à lunette parmi les 18, pour ne pas alourdir la mémoire vidéo.
+- Bots (bots/arms.js) : chaque visite tire 8 armes et 2 fusils à lunette parmi les 20, pour ne pas alourdir la mémoire vidéo.
 - La Course aux armes garde ses 12 armes (règle de Romain).
 ## Arsenal
 - Le mode Compétitif (économie, boutique, gilet) a été retiré le 27 déc. 2026 à la demande de Romain : hors de la direction artistique. Ses armes sont restées ;

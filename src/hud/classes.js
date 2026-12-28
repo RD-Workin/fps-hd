@@ -1,6 +1,7 @@
 // Classes in the menus, one decision per page: « arms » (the five classes and what the chosen one carries), « slot » (everything
 // a slot can hold, one category at a time) and « gun » (the weapon alone, with its tabs: hud/armory/). Data: weapon/loadout.js.
 import { WEAPONS } from '../weapon/index.js';
+import { rpmOf } from '../weapon/arsenal.js';
 import { PISTOLS, NAME_MAX, SLOT_ORDER } from '../weapon/loadout.js';
 import { fitAttach, withAttach, ATTACH, ATTACH_ICONS } from '../weapon/attachments.js';
 import { swatch } from '../weapon/camoskin.js';
@@ -74,7 +75,7 @@ export function createClassesUi(ctx, el, menu) {
   }
   const worn = (id, att) => { const c = camoOf(id); return Object.values(fitAttach(id, att)).filter(Boolean).map(k => `<i>${ATTACH_ICONS[k]}${ATTACH[k].name}</i>`).join('') + (c ? `<i title="Camouflage"><u style="background-image:url(${swatch(c)})"></u>${camoName(c)}</i>` : ''); };
   const stats = (id, att) => { // SR-8: damage by body part, 150 in the chest
-    const d = withAttach(WEAPONS[id], att), dmg = id === 'sniper' ? 150 : (d.dmg || 0) * (d.pellets || 1), rpm = Math.round(60 / d.interval), load = d.reloadTac || (d.shell ? d.shell.start + d.shell.per * d.magSize + d.shell.end : 0);
+    const d = withAttach(WEAPONS[id], att), dmg = id === 'sniper' ? 150 : (d.dmg || 0) * (d.pellets || 1), rpm = rpmOf(d), load = d.reloadTac || (d.shell ? d.shell.start + d.shell.per * d.magSize + d.shell.end : 0);
     return [['Dégâts par tir', d.pellets ? `${d.pellets} × ${d.dmg}` : dmg, Math.min(1, dmg / 150)], ['Cadence', `${rpm} / min`, Math.min(1, rpm / 800)], ['Chargeur', `${d.magSize} coups`, Math.min(1, d.magSize / 60)], ['Rechargement', `${load.toFixed(1).replace('.', ',')} s`, Math.max(0.08, 1 - load / 7)]];
   };
   const statList = (id, att) => { const base = att ? stats(id) : null; return `<dl class="nv-wstats">${stats(id, att).map(([l, v, k], i) => `<div${base && base[i][1] !== v ? ' class="ch"' : ''}><dt>${l}</dt><dd>${v}</dd><i style="--k:${(k * 100).toFixed(0)}%"></i></div>`).join('')}</dl>`; };
@@ -123,7 +124,7 @@ export function createClassesUi(ctx, el, menu) {
     if (!id) { view.innerHTML = ''; return; }
     if (slot === 'streaks') {
       const r = REWARD[id], key = ctx.input.binds?.label(r.code) ?? '';
-      view.innerHTML = `<div class="big"><span class="nv-rwi">${r.icon}</span></div><h3>${r.name}</h3><p>${r.text}</p><p class="k">À ${r.kills} éliminations sans mourir. Touche <kbd>${esc(key)}</kbd></p><p class="k">Une fois obtenue, elle ne revient qu'après avoir obtenu les autres séries de la classe, ou après une mort.</p><p class="k">${L().current.streaks.includes(id) ? 'Dans la classe : cliquez pour la retirer.' : L().current.streaks.length < PICKS ? 'Cliquez pour l\'ajouter.' : 'Cliquez pour l\'ajouter à la place de la plus ancienne choisie.'} ${PICKS} séries au plus par classe, et la nuke à ${REWARD.nuke.kills} éliminations en plus.</p>`;
+      view.innerHTML = `<div class="big"><span class="nv-rwi">${r.icon}</span></div><h3>${r.name}</h3><p>${r.text}</p><p class="k">À ${r.kills} éliminations sans mourir. Deux assistances comptent pour une élimination. Touche <kbd>${esc(key)}</kbd></p><p class="k">Une fois obtenue, elle ne revient qu'après avoir obtenu les autres séries de la classe, ou après une mort.</p><p class="k">${L().current.streaks.includes(id) ? 'Dans la classe : cliquez pour la retirer.' : L().current.streaks.length < PICKS ? 'Cliquez pour l\'ajouter.' : 'Cliquez pour l\'ajouter à la place de la plus ancienne choisie.'} ${PICKS} séries au plus par classe, et la nuke à ${REWARD.nuke.kills} éliminations en plus.</p>`;
     } else if (isItem(slot)) {
       const I = ITEMS[id], n = I.n, sd = countFor(id, 'sd'), key = ctx.input.binds?.label(slot === 'lethal' ? 'KeyV' : 'KeyG') ?? '';
       view.innerHTML = `<div class="big">${ITEM_ICONS[id]}</div><h3>${I.name}</h3><p>${I.text}</p><p class="k">${n} par vie${sd !== n ? `, ${sd} en Recherche & Destruction` : ''}. Touche <kbd>${esc(key)}</kbd></p>`;

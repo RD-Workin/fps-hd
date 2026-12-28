@@ -30,7 +30,11 @@ Il a choisi **trois séries par classe, plus la nuke toujours disponible** : l'�
 - 28 déc. 2026, Romain : « une fois qu'une série est obtenue, elle ne peut plus être obtenue tant qu'on n'a pas validé les 2 autres ». Avec drone, caisse, mortier : à 3, 5 et 7,
   puis tout se rouvre et le compte repart de zéro (drone suivant au 10e kill). Avant, chaque série revenait tous les N kills. « Quand on meurt c'est remis à 0 » : le compte et le blocage.
   La nuke est à part, tous les 25 kills d'affilée. Une classe d'une seule série la regagne donc tous les N kills (choix de Claude, pas demandé). Pastille « ✓ fait » : obtenue, attend les autres.
-  Code : `got`, `from` et `renew` dans `streaks.js`, `streaks.locked(id, a)`, `streaks.toward(id, a)`, événements `streak:earned {actor, id}` (tous) et `streak:renew` (joueur).
+  Code : `got`, `run` et `renew` dans `streaks.js`, `streaks.locked(id, a)`, `streaks.toward(id, a)`, événements `streak:earned {actor, id}` (tous) et `streak:renew` (joueur).
+- 28 déc. 2026, Romain : « 2 assistances permettent de débloquer 1 cran ». Deux assistances valent un kill pour les séries de la classe (`ASSISTS`), joueur et bots, perdues à la mort.
+  La nuke reste à 25 vrais kills (choix de Claude, annoncé à Romain). Une assistance = avoir blessé l'ennemi depuis sa dernière vie sans le tuer, vivant au moment du kill.
+  Les blessures d'une série de kills n'en donnent pas. Source unique : `actor:assist {actor, victim, killer}` émis par `core/combat.js`, lu aussi par le tableau des scores et la carrière
+  (avant, chacun comptait de son côté, et les grenades des bots étaient oubliées). Pastille : « 1½ / 3 » quand une assistance attend la suivante.
 - Mourir remet la série à zéro mais garde les récompenses gagnées ; elles se cumulent. Survivre à la manche garde la série ; tout repart à
   zéro à la manche 1. Un début de manche arrête ce qui est en cours.
 - Utilisable vivant, en phase `live`. Tous les modes sauf Zombies (horde déjà visible, kills trop faciles) et Course aux armes (`game.noStreaks`).
