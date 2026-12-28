@@ -24,7 +24,7 @@ import { createSpectate } from './spectate.js';
 import { cardArt } from './cards/index.js';
 import { cardFor } from '../career/cards.js';
 import { createFastForward } from './fastforward.js';
-import { foes, squadColor, squadOf } from '../core/teams.js';
+import { squadColor, squadOf } from '../core/teams.js';
 import { createBadges } from './badge.js';
 import { createCareerUi } from './career.js';
 import { createMenu, menuMarkup, modeName, MODES } from './menu.js';
@@ -183,13 +183,11 @@ export function createHud(ctx) {
   });
   const isAlly = a => a && ctx.player && (ctx.game?.isAlly ? ctx.game.isAlly(a) : a.team === ctx.player.team);
   const stat = a => a.stats || tally.get(a) || { kills: 0, deaths: 0 };
-  // HUD-side extra stats (game.stats has no assists / headshots): actor -> {assists, hs}; victim -> Set(attackers)
-  const extra = new Map(), hurtBy = new Map();
+  // HUD-side extra stats (game.stats has no assists / headshots): actor -> {assists, hs}
+  const extra = new Map();
   const ex = a => { let e = extra.get(a); if (!e) extra.set(a, e = { assists: 0, hs: 0 }); return e; };
-  const hurt = (att, vic) => { if (!att || !vic || att === vic) return; let s = hurtBy.get(vic); if (!s) hurtBy.set(vic, s = new Set()); s.add(att); };
-  ev.on('weapon:hit', ({ actor, killed } = {}) => { if (!killed) hurt(ctx.player, actor); }); // emitted after 'actor:killed': a kill must not count as a wound for the victim's next life
-  ev.on('bot:fire', ({ bot, hit, target } = {}) => { if (hit) hurt(bot, target); });
-  ev.on('round:start', ({ round } = {}) => { hurtBy.clear(); if ((round ?? ctx.game?.round) === 1) extra.clear(); });
+  ev.on('actor:assist', ({ actor, victim, killer }) => { if (!victim.isZombie || killer?.isPlayer) ex(actor).assists++; }); // core/combat.js
+  ev.on('round:start', ({ round } = {}) => { if ((round ?? ctx.game?.round) === 1) extra.clear(); });
 
   // ---------------------------------------------------------------- settings
   const zmode = () => (ctx.game?.mode ?? settings.mode) === 'zombie';
@@ -596,8 +594,6 @@ export function createHud(ctx) {
     if (!victim) return;
     if (victim.isZombie && !killer?.isPlayer) { if (killer) { let t = tally.get(killer); if (!t) tally.set(killer, t = { kills: 0, deaths: 0 }); t.kills++; } return; } // zombie mode: feed only shows the player's kills
     if (killer && headshot) ex(killer).hs++;
-    for (const a of hurtBy.get(victim) || []) if (a !== killer && foes(a, victim)) ex(a).assists++;
-    hurtBy.delete(victim);
     for (const [a, k] of [[victim, 'deaths'], [killer, 'kills']]) {
       if (!a) continue; let t = tally.get(a); if (!t) tally.set(a, t = { kills: 0, deaths: 0 }); t[k]++;
     }
@@ -804,7 +800,7 @@ export function createHud(ctx) {
 
   // ---------------------------------------------------------------- per-round reset (restart)
   function resetLocal() {
-    tally.clear(); extra.clear(); hurtBy.clear(); Object.assign(me, { shots: 0, hits: 0, hs: 0, kills: 0, deaths: 0, roundKills: 0 });
+    tally.clear(); extra.clear(); Object.assign(me, { shots: 0, hits: 0, hs: 0, kills: 0, deaths: 0, roundKills: 0 });
     E.kf.innerHTML = ''; bq.length = 0;
   }
 
