@@ -242,3 +242,6 @@ model.js (procedural soldier), nav.js (grid A*, `node src/bots/navtest.mjs`), se
 - **Niveau** : `skill.craft`, tiré à chaque vie : 20 % des recrues, 75 % des normaux, tous les vétérans. Les autres jouent comme avec un fusil d'assaut.
 - Zombies et Infecté : pas de style. Course aux armes : le style suit l'arme, sans pistolet de secours.
 - Essayé : pompe en tête de colonne et mitraillette qui avance toujours ou fuit les longs duels : ils mouraient plus qu'avant. Tests : `scripts/bots/styletest.cjs` ; par arme : `arms-trace.js`.
+- **Mesures** (`tactics.cjs`, bots seuls, avant / après) : R&D sur 3 cartes, attaque 55 % (225 manches) → 55 % (313), bombes posées 44 → 49 % des manches.
+  Éliminations par mort : pompe 0,60 → 0,67, mitraillette 0,89 → 0,84, fusil d'assaut 1,13 → 1,07, mitrailleuse 1,11 → 1,26, sniper 0,92 → 1,16. Terrain
+  dégagé autour du pompe 6,9 → 6,5 m. Rythme, tas et calcul stables dans les autres modes.
