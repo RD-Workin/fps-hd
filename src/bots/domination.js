@@ -88,7 +88,7 @@ export class ZonePlay {
       for (const o of mates) { const q = o !== b && this.trips.get(o); if (q) for (let i = q.i; i < q.way.length; i++) load[q.way[i]]++; }
       // round the other zones: whoever is sent to the far one would otherwise stop and fight in the middle of the map
       for (const o of ctx.game.zones) if (o !== zone) lanes.zones.forEach((q, k) => { if (hd(q, o.center) < o.radius + AROUND) load[k] += 3; });
-      const from = lanes.zoneAt(b.position), way = lanes.route(from, lanes.zoneAt(zone.center), load);
+      const from = lanes.zoneAt(b.position), way = lanes.route(from, lanes.zoneAt(zone.center), load, b);
       r = { way: way?.length ? way : [from], i: 0, end: { x: zone.center.x, z: zone.center.z } };
       lanes.aim(r, t); this.trips.set(b, r);
     }
@@ -129,7 +129,9 @@ export class ZonePlay {
     const { z } = s, c = z.center, take = !s.mine || s.attacked, threat = s.near.length ? s.near.reduce((a, b) => (hd(b, c) < hd(a, c) ? b : a)) : null;
     const guard = this.guard(z);
     const away = p => { const dx = p.x - c.x, dz = p.z - c.z, L = Math.hypot(dx, dz) || 1; return { x: p.x + dx / L * 12, z: p.z + dz / L * 12 }; }; // watch the streets, not the flag
-    list.sort((a, b) => hd(a.position, c) - hd(b.position, c)).forEach((b, i) => {
+    // who stands in the ring: the closest, rather those with a short weapon; the marksmen cover, unless nobody else is there
+    const to = b => hd(b.position, c) + (b.style?.inside || 0);
+    list.sort((a, b) => to(a) - to(b)).forEach((b, i) => {
       this.trips.delete(b);
       if (take && i < INSIDE) { // the zone only turns with somebody in it
         const p = this.post(b, 'in', this.ring(z), 60), into = hd(b.position, p) < 1.2;

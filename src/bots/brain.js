@@ -11,6 +11,8 @@ import { Infection } from './infect.js';
 const rand = (a, b) => a + Math.random() * (b - a);
 const hd = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
+const farEye = b => b.style?.duel === 'scope'; // a marksman watches the longest line of his post
+
 export class Brain {
   constructor(ctx, mgr) { this.ctx = ctx; this.mgr = mgr; this.t = 0; this.squads = new Squads(this); this.lanes = new Lanes(this); this.zonePlay = new ZonePlay(this); this.relayPlay = new RelayPlay(this); this.roles = new Roles(this); this.infection = new Infection(this); this.spotCache = new Map(); this.roundStart(); }
 
@@ -140,7 +142,8 @@ export class Brain {
       const df = bomb.state === 'planted' && bomb.defuser?.alive ? bomb.defuser : null;
       const rushers = df ? [...list].filter(b => hd(b.position, bomb.position) < 40).sort((a, b) => hd(a.position, bomb.position) - hd(b.position, bomb.position)).slice(0, 3) : [];
       const guards = list.filter(b => !P.ow?.has(b) && !rushers.includes(b) && !(bomb.state === 'planted' && hd(b.position, bomb.position) > 60));
-      const deny = [...guards].sort((a, b) => hd(a.position, bomb.position) - hd(b.position, bomb.position)).slice(0, 2), site = bomb.site && this.site(bomb.site);
+      const byBomb = b => hd(b.position, bomb.position) + (b.style?.inside || 0); // short weapons by the bomb, long ones on the streets
+      const deny = [...guards].sort((a, b) => byBomb(a) - byBomb(b)).slice(0, 2), site = bomb.site && this.site(bomb.site);
       const posts = site ? this.roles.place(guards.filter(b => !deny.includes(b)), site, 'post') : null;
       list.forEach((b, i) => {
         // the marksman on a roof / window over the site keeps his perch (covers the retake from above)
@@ -154,7 +157,7 @@ export class Brain {
           return;
         }
         const post = posts?.get(b); // a post of his own on one of the retake streets
-        if (post) { b.goal = { x: post.x, z: post.z, tol: 0.8, speed: 'run', look: post.look, crouch: i % 2 === 0, anchor: post, huntRange: 10, exact: true }; return; }
+        if (post) { b.goal = { x: post.x, z: post.z, tol: 0.8, speed: 'run', look: farEye(b) ? post.far : post.look, crouch: i % 2 === 0, anchor: post, huntRange: 10, exact: true }; return; }
         // the two closest stay by the bomb: one denies the defuse (eyes on the bomb), the others face where the retake will come from: the freshest
         // defenders seen within 80 m, else the defenders' posts
         const j = deny.includes(b) ? deny.indexOf(b) : i, s = spots[j % spots.length], th = this.retakeDir(bomb.position), dx = th.x - s.x, dz = th.z - s.z, L = Math.hypot(dx, dz) || 1;
@@ -440,7 +443,7 @@ export class Brain {
     const defs = list.filter(b => C.role.get(b) === 'def').sort((a, b) => hd(a.position, own.base) - hd(b.position, own.base));
     while (defs.length > nDef) C.role.set(defs.pop(), 'atk');
     if (defs.length < nDef) {
-      const cand = list.filter(b => C.role.get(b) === 'atk' && !b.hasFlag).sort((a, b) => hd(a.position, own.base) - hd(b.position, own.base));
+      const cand = list.filter(b => C.role.get(b) === 'atk' && !b.hasFlag).sort((a, b) => hd(a.position, own.base) + (a.style?.home || 0) - hd(b.position, own.base) - (b.style?.home || 0));
       for (const b of cand) { if (defs.length >= nDef) break; C.role.set(b, 'def'); C.shiftEnd.set(b, now + rand(35, 60)); C.patrol.delete(b); defs.push(b); }
     }
 
@@ -598,7 +601,8 @@ export class Brain {
         const key = role + j, cur = P.high.get(key);
         if (cur?.alive && cur.team === 'DEF') continue;
         const cands = list.filter(o => P.roles.get(o) === role && !P.anchors?.has(o) && ![...P.high.values()].includes(o));
-        if (cands.length) P.high.set(key, cands.sort((a, c) => hd(a.position, hs[j]) - hd(c.position, hs[j]))[0]);
+        const up = o => hd(o.position, hs[j]) - (o.style?.front ?? 1) * 10; // rather the marksman
+        if (cands.length) P.high.set(key, cands.sort((a, c) => up(a) - up(c))[0]);
       }
       let high = null; for (let j = 0; j < 2; j++) if (P.high.get(role + j) === b && hs[j]) high = hs[j];
       if (high && role !== P.roles.get(b)) high = null; // rotating to another site: leave the window
@@ -617,7 +621,7 @@ export class Brain {
         const s = posts.get(b) || hold[k % hold.length];
         if (!P.crouch.has(b)) P.crouch.set(b, Math.random() < 0.7);
         const w = hot === name ? null : this.roles.street(b, k, this.site(name)); if (w) { b.goal = { x: w.x, z: w.z, tol: 2, speed: 'run', huntRange: 12 }; return; }
-        b.goal = { x: s.x, z: s.z, tol: 0.7, speed: 'run', look: s.look, crouch: P.crouch.get(b), anchor: s, huntRange: 10 };
+        b.goal = { x: s.x, z: s.z, tol: 0.7, speed: 'run', look: farEye(b) && s.far || s.look, crouch: P.crouch.get(b), anchor: s, huntRange: 10 };
       });
     }
   }

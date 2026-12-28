@@ -9,6 +9,7 @@ import { nightSight, NIGHT_SIGHT } from './lamps.js';
 import { foes, friends } from '../core/teams.js';
 import { wound } from '../game/targets.js';
 import { ARSENAL } from '../weapon/arsenal.js';
+import { STYLES, familyOf, onDuty, openMap } from './style.js';
 import { QUIET } from '../weapon/attachments.js';
 const NORMAL = SKILLS.normal;
 
@@ -54,6 +55,8 @@ let nextId = 1;
 const hdist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 // knife of the bots: m at which the arm starts, m it reaches, m of difference in height, s before it lands, s between two
 const BLOW = { start: 1.45, reach: 1.6, up: 1.7, delay: 0.13, every: 1, dmg: 400 }, INF_RUN = 6.6;
+// marksman: m under which the pistol comes out, over which the rifle comes back, s to change; modes that hand out the weapons keep them
+const SIDEARM = { id: 'p9', in: 10, out: 15, draw: 0.45 }, DEALT = ['gun', 'inf', 'zombie'];
 const STEPS = 14; // m within which somebody running up with a knife is noticed, even from behind
 
 export class Bot {
@@ -73,7 +76,7 @@ export class Bot {
   get wstats() { return this.ws || (this.weapon === 'sniper' ? SNIPER : DIFFICULTY); }
   // 'rifle' | 'sniper', or any arsenal id (this.weaponId; this.weapon stays 'rifle' | 'sniper' for the AI / audio)
   setWeapon(id) {
-    const d = ARSENAL[id];
+    const d = ARSENAL[id]; this.mainId = null; this.family = familyOf(d || { cat: id === 'sniper' ? 'sniper' : 'rifle' });
     this.weaponId = d ? id : id === 'sniper' ? 'sniper' : 'rifle';
     this.melee = id === 'knife'; if (this.melee) this.weaponId = id; // Infecté: no gun at all, see chase()
     this.weapon = d ? (d.cat === 'sniper' ? 'sniper' : 'rifle') : id === 'sniper' ? 'sniper' : 'rifle';
@@ -82,10 +85,33 @@ export class Bot {
     this.camo = botCamo(this.skill.camos, ...this.luck);
     this.model.setWeapon?.(this.weaponId, this.camo); this.mag = this.wstats.mag; this.reloadT = -1;
   }
+  // how he plays it (style.js); one who does not know better plays it like an assault rifle, and so does everybody against zombies or knives
+  get style() { return !['inf', 'zombie'].includes(this.ctx.game?.mode) && this.wits < (this.skill.craft ?? 1) ? STYLES[this.family] || STYLES.rifle : STYLES.rifle; }
+  // marksman caught at close range: pistol in hand, the rifle back once it is over (its magazine is kept)
+  sidearm(engaged, dist, t) {
+    if (this.mainId) {
+      if (engaged ? dist < SIDEARM.out : t - this.targetSeenAt < 1.5) return;
+      const mag = this.mainMag; this.setWeapon(this.mainId); this.mag = mag;
+    } else {
+      if (this.family !== 'sniper' || !engaged || dist > SIDEARM.in || this.style.duel !== 'scope' || DEALT.includes(this.ctx.game?.mode)) return;
+      const id = this.weaponId, mag = this.mag; this.setWeapon(SIDEARM.id); this.mainId = id; this.mainMag = mag; this.family = 'sniper';
+    }
+    this.burstLeft = 0; this.nextShot = Math.max(this.nextShot, t + SIDEARM.draw);
+  }
+  // another place 4 to 9 m away that still sees `at`, close enough to what he guards
+  shiftSpot(at, goal) {
+    const nav = this.mgr.nav, P = this.position, L = goal?.anchor, R = Math.min(goal?.huntRange ?? 25, 12); if (!nav) return null;
+    for (let k = 0; k < 8; k++) {
+      const p = nav.randomPointNear(P.x, P.z, 9, Math.random, 1, 6, P.y), d = p ? hdist(p, P) : 0; if (d < 4 || (L && hdist(p, L) > R)) continue;
+      if (this.ctx.physics.lineOfSight(_a.set(p.x, P.y + 1.5, p.z), _b.set(at.x, (at.y || 0) + 1.3, at.z))) return { x: p.x, z: p.z, y: P.y };
+    }
+    return null;
+  }
   get eyeHeight() { return this.height - 0.15; }
   getEyePosition(out = new THREE.Vector3()) { return out.copy(this.position).setY(this.position.y + this.eyeHeight); }
 
   resetAI() {
+    this.wits = Math.random(); this.lurkUntil = 0; this.nest = null; this.nestGo = 0; this.nestShots = 0; this.nestMax = 3;
     this.mag = this.wstats.mag; this.reloadT = -1; this.target = null; this.targetSeenAt = -100; this.reactUntil = 0; this.trackStart = 0;
     this.lastKnown = null; this.lastKnownT = -100; this.alertT = -100; this.seen = new Map();
     this.burstLeft = 0; this.shotIdx = 0; this.nextShot = 0; this.aimHead = false;
@@ -180,6 +206,7 @@ export class Bot {
   spawn(pos, yaw, team) {
     if (team) this.team = team; this.model.setTeam(this.team); // always: teams flip at half-time / side choice
     this.position.copy(pos); this.velocity.set(0, 0, 0); this.yaw = this.aimYaw = this.lookYaw = yaw; this.pitch = this.aimPitch = 0;
+    if (this.mainId) this.setWeapon(this.mainId);
     this.health = 100; this.shield = 0; this.alive = true; this.height = 1.8; this.hasBomb = false;
     this.resetAI(); this.model.reset(); this.model.root.visible = true;
     this.model.pose(this.poseState(0));
@@ -296,6 +323,7 @@ export class Bot {
   // behind its cover, enemy out of sight: finish the reload, and let a wound heal for a moment (skill.recover)
   holdsCover(goal, S, t) {
     if (!this.cover) return false;
+    if (t < this.lurkUntil && !goal?.noCover && !onDuty(this)) return (this.holding = true); // short weapon: let them come
     if (S.recover && !goal?.noCover && !goal?.push && !goal?.use && (this.reloadT >= 0 || (this.health < S.coverHp && t < this.recoverUntil))) return (this.holding = true);
     this.cover = null; return false;
   }
@@ -330,6 +358,7 @@ export class Bot {
     if (this.reloadT >= 0) { this.reloadT += dt; if (this.reloadT >= D.reload) { this.reloadT = -1; this.mag = D.mag; } }
 
     let engaged = live && this.target && this.isVisible(this.target);
+    if (live && (this.mainId || engaged && this.family === 'sniper') && !this.throwPlan) this.sidearm(engaged, engaged ? this.target.position.distanceTo(this.position) : 99, t);
     // Escouade: with the enemy relay within range, some keep shooting at it as long as nobody is right on them
     if (engaged && this.goal?.zeal && this.health > 40 && this.target.position.distanceTo(this.position) > 9 && game.canHurt?.(this, this.goal.shoot)) engaged = false;
     this.holding = false; // behind its cover on purpose (scripts/bots/stuck.cjs)
@@ -379,7 +408,14 @@ export class Bot {
         this.act = 'fight';
         const tp = this.target.position, dist = tp.distanceTo(this.position), reach = ctx.world?.nav?.reach ?? 1; // small map: the same moves, closer
         look = tp;
-        const needCover = (this.health < S.coverHp || (S.coverOnReload && this.reloadT >= 0)) && !goal?.noCover;
+        // the way of his weapon (style.js), unless the objective is his job right now
+        const st = onDuty(this) || this.target.melee || this.target.owner || this.target.air ? STYLES.rifle : this.style, far = st.duel && dist > st.best * Math.max(0.8, reach), leash = hdist(tp, goal?.anchor || this.position) < (goal?.huntRange ?? 25);
+        const there = !goal || hdist(goal, this.position) < (goal.tol ?? 1) + 1.5;
+        // short weapon: at him when he is close, or busy with somebody else; otherwise the duel is lost in advance
+        const open = this.target.target !== this || this.target.reloadT >= 0, rush = st.duel === 'rush' && far && leash && dist < (open ? 20 : 13), away = st.duel === 'rush' && far && !rush && !goal?.noCover;
+        const lurk = away && (there || dist < 26) && t > this.lurkUntil + (there ? 0 : 5); // out of sight, let him come; on the way to somewhere, once in a while
+        if (lurk) this.lurkUntil = t + 3;
+        const needCover = (away && (there || t < this.lurkUntil)) || (this.health < S.coverHp || (S.coverOnReload && this.reloadT >= 0)) && !goal?.noCover;
         const pushing = goal?.push && Math.hypot(goal.x - this.position.x, goal.z - this.position.z) > (goal.tol ?? 1);
         if (pushing) { dest = goal; speed = D.run; faceMove = false; } // objective first (flag carrier / grab): run and gun
         else if (!needCover) this.cover = null;
@@ -387,18 +423,22 @@ export class Bot {
         // long-range duel and the spot is already full of team-mates: keep going, weapon on the enemy, instead of joining the line
         const full = !pushing && !needCover && goal && dist > (goal.spread ? 16 : 30 * reach) && this.weapon !== 'sniper' && this.crowdedSpot(t) && Math.hypot(goal.x - this.position.x, goal.z - this.position.z) > (goal.tol ?? 1) + 1;
         if (full) { dest = goal; speed = D.tac; faceMove = false; }
+        const mv = pushing || needCover || this.target.melee ? null : this.duelMove(st, far, rush, away, tp, goal, t);
+        if (mv) { this.act = mv.act; dest = mv.dest; speed = D.run; faceMove = false; }
         const back = !pushing && this.target.melee && dist < 11 ? this.backOff(tp) : null; // a knife is coming: give ground while firing
-        if (back) { this.act = 'back'; dest = back; speed = D.run; faceMove = false; } else if (pushing || full) { /* keep moving */ } else if (needCover && this.cover) {
+        if (back) { this.act = 'back'; dest = back; speed = D.run; faceMove = false; } else if (pushing || full || mv) { /* keep moving */ } else if (needCover && this.cover) {
           this.act = 'dive'; dest = this.cover; speed = D.run; faceMove = false;
           if (Math.hypot(this.cover.x - this.position.x, this.cover.z - this.position.z) < 0.6) { dest = null; crouch = true; this.coverUntil = Math.min(this.coverUntil, t + 0.8); } // still seen there: another one
         } else {
           // strafe (A-D) with random switching, crouch-spray at range
-          if ((this.strafeT -= dt) <= 0) { const room = this.roomSide(tp); this.strafeT = room ? rand(0.8, 1.4) : rand(0.35, 1.0); this.strafeDir = goal?.stand || Math.random() < S.standStill ? 0 : room || (Math.random() < 0.5 ? -1 : 1); if (dist > 16 * reach && Math.random() < S.crouchSpray) this.crouchUntil = t + rand(0.8, 2); }
+          if ((this.strafeT -= dt) <= 0) { const room = this.roomSide(tp); this.strafeT = room ? rand(0.8, 1.4) : rand(0.35, 1.0); this.strafeDir = goal?.stand || Math.random() < S.standStill ? 0 : room || (Math.random() < 0.5 ? -1 : 1); if (st.duel === 'anchor' && far) { this.crouchUntil = t + rand(1.5, 3); if (Math.random() < 0.6) this.strafeDir = 0; } else if (dist > 16 * reach && Math.random() < S.crouchSpray) this.crouchUntil = t + rand(0.8, 2); }
           crouch = t < this.crouchUntil;
-          if (!crouch && this.strafeDir) {
+          const aim = st.duel === 'scope' && far && this.reloadT < 0 && t > this.nextShot - 0.35; // steps aside while he works the bolt, stands still to shoot
+          if (!crouch && this.strafeDir && !aim) {
             const dx = tp.x - this.position.x, dz = tp.z - this.position.z, n = Math.hypot(dx, dz) || 1;
             let sx = -dz / n * this.strafeDir, sz = dx / n * this.strafeDir;
-            if (dist > 28 * reach) { sx += dx / n * 0.6; sz += dz / n * 0.6; } // close distance a bit
+            const nearer = st.duel === 'press' && far && leash && open ? 0.9 : dist > 28 * reach && !(far && st.duel !== 'press') ? 0.6 : 0; // close distance a bit; a short weapon more, a long one stays where it is
+            sx += dx / n * nearer; sz += dz / n * nearer;
             const nav = this.mgr.nav;
             if (nav && !nav.isWalkable(this.position.x + sx * 0.9, this.position.z + sz * 0.9, this.position.y)) { this.strafeDir *= -1; sx = -sx; sz = -sz; }
             dest = { x: this.position.x + sx * 2, z: this.position.z + sz * 2, direct: true }; speed = D.walk; faceMove = false;
@@ -416,23 +456,29 @@ export class Bot {
         dest = k; speed = d > 9 ? D.run : D.tac; look = k; faceMove = false;
         if (d < 1.5) this.trade = null;
       } else if (this.holdsCover(goal, S, t)) {
-        this.act = 'cover';
+        this.act = this.reloadT < 0 && t < this.lurkUntil ? 'lurk' : 'cover';
         // out of sight, reloading or hurt: stay down behind the cover, weapon on the spot the enemy will come from
         const c = this.cover, d = Math.hypot(c.x - this.position.x, c.z - this.position.z);
         if (d > 0.6) { dest = c; speed = D.run; } else crouch = true;
         if (this.lastKnown) { look = this.lastKnown; faceMove = false; }
-      } else if (this.target && this.lastKnown && t - this.lastKnownT < S.hunt && !goal?.noHunt && this.lastKnown.distanceTo(goal?.anchor || this.position) < (goal?.huntRange ?? 25)) {
+      } else if (this.target && this.lastKnown && !this.mainId && t - this.targetSeenAt < this.style.watch && !onDuty(this) && hdist(this.lastKnown, this.position) > 10) {
+        this.act = 'watch'; look = this.lastKnown; faceMove = false; crouch = t < this.crouchUntil; // long weapon: a moment on the place where he went, then on with the job
+      } else if (this.target && this.lastKnown && t - this.lastKnownT < S.hunt && !goal?.noHunt && (this.mainId || onDuty(this) || hdist(this.lastKnown, this.position) < this.style.chase) && this.lastKnown.distanceTo(goal?.anchor || this.position) < (goal?.huntRange ?? 25)) {
         // hunt: pre-aim and walk to the last known position
         const side = this.flankSpot(S); this.act = side ? 'flank' : 'hunt';
-        dest = side || this.lastKnown; speed = side ? D.tac : D.walk; look = this.lastKnown; faceMove = false;
+        dest = side || this.lastKnown; speed = side || (this.style.duel === 'rush' && hdist(this.lastKnown, this.position) > 8) ? D.tac : D.walk; look = this.lastKnown; // short weapon: quick to the corner, slow round it
+        faceMove = false;
         if (this.lastKnown.distanceTo(this.position) < 1.5) { this.target = null; }
       } else if (goal) {
         this.act = 'go';
-        if (!(goal.use && this.inUseRange(goal))) { dest = goal; speed = goal.speed === 'walk' ? D.walk : goal.speed === 'tac' ? D.tac : goal.speed === 'sprint' && t - this.alertT > 3 ? D.sprint : D.run; }
+        // a marksman who has changed place keeps the new one for a while when it is by his post
+        const nest = this.nest && t < this.nest.until && goal.look && !onDuty(this) && hdist(this.nest, goal) < 10 && hdist(this.position, goal) < 12 ? this.nest : null;
+        if (nest) { dest = hdist(nest, this.position) > 0.8 ? nest : null; speed = D.tac; look = goal.look; faceMove = false; if (!dest) { this.act = 'hold'; crouch = !!goal.crouch; } }
+        else if (!(goal.use && this.inUseRange(goal))) { dest = goal; speed = goal.speed === 'walk' ? D.walk : goal.speed === 'tac' ? D.tac : goal.speed === 'sprint' && t - this.alertT > 3 ? D.sprint : D.run; }
         if (goal.watch) { look = goal.watch; faceMove = false; } // fire-team sector: weapon up toward it while moving
-        const arrived = Math.hypot(goal.x - this.position.x, goal.z - this.position.z) < (goal.tol ?? 1.0) && (goal.y == null || Math.abs(goal.y - this.position.y) < 1.5); // storeys: same xz, other floor
+        const arrived = Math.hypot(goal.x - this.position.x, goal.z - this.position.z) < (goal.tol ?? 1.0) && (goal.y == null || Math.abs(goal.y - this.position.y) < 1.5) && !nest; // storeys: same xz, other floor
         if (arrived) { this.act = 'hold'; dest = null; crouch = !!goal.crouch; if (goal.look) { look = goal.look; faceMove = false; } }
-        if (!arrived && goal.look && Math.hypot(goal.x - this.position.x, goal.z - this.position.z) < 6) { look = goal.look; faceMove = false; }
+        if (!arrived && !nest && goal.look && Math.hypot(goal.x - this.position.x, goal.z - this.position.z) < 6) { look = goal.look; faceMove = false; }
         if (siege) { this.act = 'siege'; this.sieging = true; look = siege.aim; faceMove = false; }
         else if (t - this.alertT < 3 && this.lastKnown) { look = this.lastKnown; faceMove = false; }
       }
@@ -551,6 +597,18 @@ export class Bot {
     return out;
   }
 
+  // Moves of a fight that come from the weapon: {act, dest}, or null for the usual side steps
+  duelMove(st, far, rush, away, tp, goal, t) {
+    if (!far) return null;
+    if (rush) return { act: 'close', dest: { x: tp.x, z: tp.z, y: tp.y } }; // at him, by the way one can walk
+    if (away) return { act: 'pass', dest: goal }; // too far for him: on with the job instead of a lost duel
+    if (st.duel !== 'scope') return null;
+    if (this.nestGo && t < this.nestGo && this.nest && hdist(this.nest, this.position) > 0.8) return { act: 'shift', dest: this.nest };
+    if (this.nestShots < this.nestMax) return null;
+    this.nestShots = 0; this.nestMax = 2 + Math.floor(Math.random() * 3); const p = this.shiftSpot(tp, goal);
+    this.nest = p && { ...p, until: t + 14 }; this.nestGo = p ? t + 2.5 : 0; return p ? { act: 'shift', dest: this.nest } : null;
+  }
+
   // true if a living teammate stands between `from` and `to` (within ~0.55 m of the line)
   allyInLine(from, to) {
     const dx = to.x - from.x, dz = to.z - from.z, len2 = dx * dx + dz * dz; if (len2 < 1e-4) return false;
@@ -572,6 +630,7 @@ export class Bot {
     if (blindFire && sniper) return;
     if (t < this.reactUntil || t < this.nextShot || this.mag <= 0) return;
     const dist = tg.position.distanceTo(this.position);
+    if (dist > 18 && !blindFire && this.style.duel === 'rush') return; // a shotgun is wasted from there, and gives him away
     if (aimErr > (0.1 + 0.6 / Math.max(2, dist)) * S.aimTol) return; // still turning onto the target
     if (this.burstLeft <= 0) { this.burstLeft = Math.round(rand(...D.burst) + (dist < 10 && !sniper ? 3 : 0)); this.shotIdx = 0; this.aimHead = Math.random() < D.headshotChance * S.headshot * 2.5; }
     // probability-based hit model
@@ -603,7 +662,7 @@ export class Bot {
         fx?.tracer?.(muzzle.clone(), end.clone());
         fx?.muzzleFlash?.(muzzle.clone(), _c.subVectors(end, muzzle).normalize().clone());
         this.ctx.events.emit('bot:fire', { bot: this, origin: muzzle.clone(), hit: false, target: tg, end: end.clone() });
-        this.mag--; this.lastShotTime = t; this.fired = true; this.shotIdx++; this.burstLeft--;
+        this.mag--; this.lastShotTime = t; this.fired = true; this.shotIdx++; this.burstLeft--; if (sniper) this.nestShots++;
         this.nextShot = t + D.shotInterval * rand(0.95, 1.15) + (this.burstLeft <= 0 ? rand(...D.pause) * S.pause * (dist < 10 ? 0.5 : 1) : 0);
         return;
       }
@@ -623,7 +682,7 @@ export class Bot {
     fx?.tracer?.(muzzle.clone(), end.clone ? end.clone() : end);
     fx?.muzzleFlash?.(muzzle.clone(), _c.subVectors(end, muzzle).normalize().clone());
     this.ctx.events.emit('bot:fire', { bot: this, origin: muzzle.clone(), hit, target: tg, end: end.clone() });
-    this.mag--; this.lastShotTime = t; this.fired = true; this.shotIdx++; this.burstLeft--;
+    this.mag--; this.lastShotTime = t; this.fired = true; this.shotIdx++; this.burstLeft--; if (sniper) this.nestShots++;
     this.nextShot = t + D.shotInterval * rand(0.95, 1.15) + (this.burstLeft <= 0 ? rand(...D.pause) * S.pause * (dist < 10 ? 0.5 : 1) : 0);
   }
 
@@ -661,7 +720,7 @@ export class Bot {
       }
     }
     if ((changed || !this.path || t > this.repathT) && this.mgr.takePathBudget()) {
-      const tp = performance.now(); this.path = nav.findPath(this.position.x, this.position.z, dest.x, dest.z, undefined, undefined, this.position.y, dest.y); this.pathI = 0; this.mgr.pathSpent += performance.now() - tp;
+      const tp = performance.now(); this.path = nav.findPath(this.position.x, this.position.z, dest.x, dest.z, undefined, this.style.open > 0 && !onDuty(this) && this.act === 'go' ? openMap(nav).pen : undefined, this.position.y, dest.y); this.pathI = 0; this.mgr.pathSpent += performance.now() - tp;
       this.pathGoal = { x: dest.x, z: dest.z, y: dest.y }; this.repathT = t + rand(2.5, 4);
     }
     if (!this.path || !this.path.length) return changed ? null : dest;

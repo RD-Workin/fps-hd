@@ -5,6 +5,7 @@
 // different angles (crossfire) and none is within GAP m of another. One bot per post, kept until the bot dies or leaves.
 //   'hold' = defenders before the plant, facing the attackers' streets · 'post' = attackers taking the site, then guarding the bomb
 // Trades (`onKill`): when a team-mate falls, the one or two closest bots go for the killer at once, before he can move on.
+import { misfit, streetOpen } from './style.js';
 const hd = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const GAP = 8.5; // m between two posts of a site (x reach on a small map, see gap())
 const RINGS = ['in', 'in', 'out', 'in', 'out', 'out', 'out', 'in', 'out', 'out', 'out', 'in', 'out', 'out']; // which kind each post is, in the order they are filled
@@ -36,8 +37,8 @@ export class Roles {
       ways.forEach((w, i) => { const q = hd(w, p); if (q > 5 && q < 40 * reach + 5 && phys.lineOfSight(e, at[i])) sees.push(i); });
       if (!sees.length) continue;
       const kind = d < site.radius + 6 ? 'in' : 'out', bomb = phys.lineOfSight(e, centre), far = i => Math.abs(hd(ways[i], p) - 18 * reach);
-      const look = sees.reduce((a, b) => (far(b) < far(a) ? b : a));
-      out.push({ x: p.x, z: p.z, kind, look: { x: ways[look].x, z: ways[look].z }, way: look, score: (nav.clearance(p.x, p.z) <= 3 ? 1.5 : 0) + Math.min(3, sees.length) * 0.5 + (bomb ? 0.8 : 0) + (h ? 1.5 : 0) });
+      const look = sees.reduce((a, b) => (far(b) < far(a) ? b : a)), long = sees.reduce((a, b) => (hd(ways[b], p) > hd(ways[a], p) ? b : a));
+      out.push({ x: p.x, z: p.z, kind, look: { x: ways[look].x, z: ways[look].z }, far: { x: ways[long].x, z: ways[long].z }, way: look, score: (nav.clearance(p.x, p.z) <= 3 ? 1.5 : 0) + Math.min(3, sees.length) * 0.5 + (bomb ? 0.8 : 0) + (h ? 1.5 : 0) });
     }
     out.ways = ways; this.pool.set(key, out); return out;
   }
@@ -76,10 +77,11 @@ export class Roles {
     const posts = this.setup(site, side), key = side + site.name; let T = this.taken.get(key); if (!T) this.taken.set(key, T = new Map());
     const here = new Set(bots); for (const b of T.keys()) if (!here.has(b) || !b.alive) T.delete(b);
     const used = new Set(T.values()), n = Math.min(posts.length, bots.length);
+    const reach = this.brain.ctx.world?.nav?.reach ?? 1;
     for (let i = 0; i < n; i++) {
       if (used.has(posts[i])) continue;
       let who = null, bd = Infinity; // the closest bot without a post; none left: one that holds a less important one and is not fighting
-      for (const b of bots) if (!T.has(b)) { const d = hd(b.position, posts[i]); if (d < bd) { bd = d; who = b; } }
+      for (const b of bots) if (!T.has(b)) { const d = hd(b.position, posts[i]) + misfit(b, posts[i], reach); if (d < bd) { bd = d; who = b; } }
       if (!who && i < 2) for (const b of bots) if (posts.indexOf(T.get(b)) >= Math.max(2, n) && !(b.target && b.isVisible(b.target))) { const d = hd(b.position, posts[i]); if (d < bd) { bd = d; who = b; } }
       if (who) { T.set(who, posts[i]); used.add(posts[i]); }
     }
@@ -93,7 +95,9 @@ export class Roles {
     if (!r || r.site !== site) {
       const from = this.brain.spawnCenter('DEF'), len = w => w.reduce((a, q, k) => a + (k ? Math.hypot(q[0] - w[k - 1][0], q[1] - w[k - 1][1]) : 0), 0);
       const all = this.brain.autoRoutes(from, site).map(way => ({ way, L: len(way) })), min = Math.min(...all.map(w => w.L)), ok = all.filter(w => w.L < min * 1.3 + 8); // no long detour
-      M.set(b, r = { site, i: 0, way: ok.length > 1 && hd(b.position, from) < 25 ? ok[i % ok.length].way : null });
+      const like = b.style?.open; if (like) for (const w of ok) w.open = like * streetOpen(this.brain.mgr.nav, w.way); // the narrow one, or the long one
+      const mine = like ? ok.reduce((a, w) => (w.open < a.open ? w : a)) : ok[i % ok.length];
+      M.set(b, r = { site, i: 0, way: ok.length > 1 && hd(b.position, from) < 25 ? mine.way : null });
     }
     if (!r.way) return null;
     while (r.i < r.way.length && hd(b.position, { x: r.way[r.i][0], z: r.way[r.i][1] }) < 4) r.i++;

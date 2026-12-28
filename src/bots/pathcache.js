@@ -20,8 +20,8 @@ export function wrapPathCache(nav, now = () => performance.now() / 1000) {
   const stats = { hits: 0, misses: 0, bypass: 0, ms: 0, fails: 0, failHits: 0 };
   const layer = y => (y == null ? '' : Math.round(y / 3));
   nav.findPath = function (sx, sz, gx, gz, maxIter, penalty, sy, gy, ...rest) {
-    if (penalty) { stats.bypass++; return raw(sx, sz, gx, gz, maxIter, penalty, sy, gy, ...rest); }
-    const key = Math.floor(gx / GOAL_CELL) + ',' + Math.floor(gz / GOAL_CELL) + '|' + layer(sy) + '|' + layer(gy), t = now();
+    if (penalty && !penalty.soft) { stats.bypass++; return raw(sx, sz, gx, gz, maxIter, penalty, sy, gy, ...rest); }
+    const key = Math.floor(gx / GOAL_CELL) + ',' + Math.floor(gz / GOAL_CELL) + '|' + layer(sy) + '|' + layer(gy) + (penalty ? '|s' : ''), t = now(); // soft: one fixed map of costs (style.js), its paths are cached apart
     const fk = key + '|' + Math.round(sx / NEAR) + ',' + Math.round(sz / NEAR), ft = fails.get(fk);
     if (ft !== undefined && t - ft < FAIL_TTL) { stats.failHits++; return null; }
     const list = cache.get(key);
