@@ -1,6 +1,7 @@
 // Player profiles kept in this browser: localStorage 'nova.profiles' = { v, last: id, list: [profile] }.
 // profile = { id, name, created, played, xp, modes: { <mode>: counters }, weapons: { <id>: { kills, hs, triples, doubles, back, far, air } }, recent: [match],
 //   camos: { <weapon>: { won: [camouflage], on: the one worn or null } } (career/camos.js),
+//   cards: { won: [card], on: the one worn }, feats: { <what cards.js counts>: n } (career/cards.js),
 //   medals: { <id>: tier already paid }, daily: { day, done: [n, n, n], paid, level that morning } } (career/challenges.js)
 const LS = 'nova.profiles';
 export const NAME_MIN = 2, NAME_MAX = 16, PROFILES_MAX = 8;
@@ -18,7 +19,9 @@ function clean(p) {
   for (const [w, c] of Object.entries(obj(p.weapons))) { const n = weapons[w] = Object.fromEntries(['kills', 'hs', 'triples', 'doubles', 'back', 'far', 'air'].map(k => [k, num(c?.[k])])); n.triples ||= Math.floor(num(c?.streak) / 3); } // streak: best one, kept until 28 Dec. 2026
   const camos = {}; for (const [w, c] of Object.entries(obj(p.camos))) { const won = (Array.isArray(c?.won) ? c.won : []).filter(x => typeof x === 'string'); camos[w] = { won, on: won.includes(c?.on) ? c.on : null }; }
   const medals = {}, d = obj(p.daily); for (const [k, v] of Object.entries(obj(p.medals))) medals[k] = Math.min(4, Math.floor(num(v)));
-  return { camos, medals, daily: { day: String(d.day || ''), done: [0, 1, 2].map(i => num(d.done?.[i])), paid: !!d.paid, level: num(d.level) }, id: p.id, name: p.name.slice(0, NAME_MAX), created: num(p.created), played: num(p.played), xp: num(p.xp), modes, weapons, recent: Array.isArray(p.recent) ? p.recent.filter(r => r && typeof r === 'object').slice(0, 10) : [] };
+  const cw = Array.isArray(p.cards?.won) ? p.cards.won.filter(x => typeof x === 'string') : [], cards = { won: cw, on: cw.includes(p.cards?.on) ? p.cards.on : null };
+  const feats = Object.fromEntries(Object.entries(obj(p.feats)).map(([k, v]) => [k, num(v)]));
+  return { cards, feats, camos, medals, daily: { day: String(d.day || ''), done: [0, 1, 2].map(i => num(d.done?.[i])), paid: !!d.paid, level: num(d.level) }, id: p.id, name: p.name.slice(0, NAME_MAX), created: num(p.created), played: num(p.played), xp: num(p.xp), modes, weapons, recent: Array.isArray(p.recent) ? p.recent.filter(r => r && typeof r === 'object').slice(0, 10) : [] };
 }
 function read() {
   try { const d = obj(JSON.parse(localStorage.getItem(LS))); return { last: d.last, list: (Array.isArray(d.list) ? d.list : []).map(clean).filter(Boolean) }; } catch { return null; }
@@ -42,7 +45,7 @@ export function createStore() {
       return { name };
     },
     add(name) {
-      const p = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, created: Date.now(), played: 0, xp: 0, modes: {}, weapons: {}, recent: [], camos: {}, medals: {}, daily: { day: '', done: [0, 0, 0], paid: false, level: 0 } };
+      const p = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, created: Date.now(), played: 0, xp: 0, modes: {}, weapons: {}, recent: [], camos: {}, cards: { won: [], on: null }, feats: {}, medals: {}, daily: { day: '', done: [0, 0, 0], paid: false, level: 0 } };
       data.list.push(p); commit(put(p)); return p;
     },
     use(p) { data.last = p.id; commit(d => { d.last = p.id; }); },
