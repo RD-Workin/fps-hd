@@ -23,7 +23,7 @@ Il a choisi **trois séries par classe, plus la nuke toujours disponible** : l'�
 | Nuke | 25 | I | la partie |
 
   Mesure : `node scripts/bots/streaks.cjs tdm 10 640 11 give` et `dom 14 640 13 give` (une série offerte toutes les 8 s). 10 à 17 usages de chaque par partie : un ordre de grandeur, pas plus.
-- Choix par classe : `streaks` dans `src/weapon/loadout.js` (page Classes). Une nouvelle prend la place de la plus ancienne choisie. Seules les séries choisies se gagnent ; une série en stock reste utilisable
+- Choix par classe : `streaks` dans `src/weapon/loadout.js` (page Classes). Une nouvelle prend la place de la plus ancienne choisie. 28 déc. 2026, Romain : cliquer sur une série choisie la retire, et la nuke n'est plus dans la liste (comprise de base, rappelée dans la description). Une classe peut donc avoir moins de trois séries, même aucune : `cleanPicks` ne complète plus la liste. Seules les séries choisies se gagnent ; une série en stock reste utilisable
   quelle que soit la classe. Chaque bot en tire trois au début de la partie.
 - `ctx.streaks.give(actor, id)` donne une série hors kills (prévu pour les colis d'Escouade) : sa pastille et sa touche apparaissent même si la classe ne l'a pas.
 - Mêmes règles pour le joueur et pour chaque bot (`streaks.of(actor)`). Tir allié, suicide et kills d'une série ne comptent pas (`isStreakKill` : une frappe ne paie pas la suivante).
