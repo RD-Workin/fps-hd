@@ -10,6 +10,7 @@ ne pas tout afficher à la fois, des images à jour pour les trois cartes, du mo
 - Une seule couleur d'accent (cyan allié) pour l'élément choisi et Jouer ; l'or pour les niveaux et les verrous. Français courant, 15 px au minimum.
 ## Pages (menu.js)
 - `home` > `fam` (3 familles, `FAMILIES`) > `mode` > `map` (sautée si le mode n'a qu'une carte), puis retour à l'accueil. `rules` : onglets Partie / Ambiance / Avancé.
+- `bots` (depuis `rules`, Niveau des ennemis > Avancé, demande de Romain du 28 déc. 2026) : `hud/botsetup.js`, voir « Bots réglés un par un » dans [bots.md](bots.md).
 - `arms` (les 5 classes) > `gun` (l'arme et ses onglets) > `slot` (ce qu'un emplacement peut porter, par catégorie) : hud/classes.js.
 - `goto(page, to)` empile dans `trail`, `back()` dépile. `ROOT` dit à quel onglet de la barre une page appartient.
 - Les valeurs, leur sauvegarde (`nova.hud`) et leur envoi au jeu restent dans `index.js`, par `[data-set="…"]`.
@@ -32,4 +33,4 @@ ne pas tout afficher à la fois, des images à jour pour les trois cartes, du mo
 ## Images et tests
 - `scripts/menu/shots.cjs <carte>` : photos posées dans les vraies cartes. `modes/<id>.jpg` et `maps/<id>.jpg` pour les bandes ; `-back.jpg` et `-front.webp` pour
   le fond : une par carte, plus Capture du drapeau et Zombies qui n'ont que Port-Cassis. `scripts/menu/weapons.cjs` : photos des armes.
-- `scripts/menu/menutest.cjs mouse|flow|ffa|ffalost|tdm|tdmlost|pad|map` et `unlocktest.cjs` : parcours réels (serveur vite sur :5199).
+- `scripts/menu/menutest.cjs mouse|flow|ffa|ffalost|tdm|tdmlost|pad|map|bots` et `unlocktest.cjs` : parcours réels (serveur vite sur :5199).

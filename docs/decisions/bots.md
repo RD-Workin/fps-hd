@@ -217,3 +217,12 @@ model.js (procedural soldier), nav.js (grid A*, `node src/bots/navtest.mjs`), se
   Prix de l'étalement : un peu plus de morts isolées, et l'attaque passe de 50 à 37 % des manches sur « Ville en ruine » 10c10. Essayé : un
   3e garde près de la bombe posée y donne 60 à 65 % à l'attaque et ramène des tas (4,2 à 4,4 %) ; on reste à deux. Sur « Ville en ruine », les tas restants sont à la sortie de la base des attaquants. Calcul stable
   (2,7 → 2,6 ms par image en 20c20).
+
+## Bots réglés un par un (28 déc. 2026)
+- Demande de Romain : des parties plus variées, avec le niveau et l'équipe de chaque bot, sans perdre le réglage rapide. « Niveau des ennemis » garde
+  Recrue / Normal / Vétéran, et « Avancé » ouvre la page `hud/botsetup.js`. Un autre niveau rapide la coupe, ses choix restent gardés.
+- **Niveau** : par nom (`settings.bots.lv`), envoyé par `bots.setLevels`. Un bot jamais touché suit le réglage rapide (allié : Normal). « Au hasard » : tiré au
+  premier tour de chaque partie. Les décisions prises par toute une équipe (`skillForTeam`) suivent le niveau du milieu de l'équipe.
+- **Camp** : gardé avec les tailles d'équipe, donc par carte (`size().camp`) ; Escouade garde le sien et n'accepte que des échanges (équipes égales). Équipe pleine :
+  le dernier bot d'en face vient en échange. Noms et équipes : `game/roster.js` ; un camp changé vaut à la prochaine partie (`rosterStale`), un niveau tout de suite.
+- Mêlée générale, Course aux armes, Infecté : une seule liste, et ce sont ces noms qui jouent (sinon ils sont tirés au sort). Zombies : non proposé.

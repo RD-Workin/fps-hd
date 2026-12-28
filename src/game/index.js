@@ -13,6 +13,7 @@ import { createInfected } from './infected.js';
 import { createEscouade } from './escouade.js';
 import { createDrops } from './drops.js';
 import { createRespawnRules } from './respawn.js';
+import { ALLY_NAMES, rosterStale, teamRoster } from './roster.js';
 import { foes, seat, swapTeams } from '../core/teams.js';
 
 export const RULES = {
@@ -23,14 +24,6 @@ export const RULES = {
 
 export const TEAM_SIZE = 10; // default 10v10: player + 9 allies vs 10 enemies (menu: 0-39 allies, 1-40 enemies, 40c40 = big battle)
 export const MAX_ALLIES = 39, MAX_ENEMIES = 40;
-export const ALLY_NAMES = ['Faucon', 'Vipère', 'Loup', 'Corbeau', 'Aigle', 'Renard', 'Panthère', 'Bison', 'Héron', 'Cerf',
-  'Milan', 'Ours', 'Castor', 'Lièvre', 'Hibou', 'Martin', 'Sanglier', 'Busard', 'Chamois',
-  'Blaireau', 'Gerfaut', 'Isard', 'Puma', 'Tétras', 'Lynx des neiges', 'Albatros', 'Bouquetin', 'Élan', 'Fennec',
-  'Grizzly', 'Jaguar', 'Loutre', 'Mouflon', 'Orque', 'Pélican', 'Rorqual', 'Tigre', 'Vison', 'Zèbre', 'Yack']; // one more than MAX_ALLIES: the player's place in spectator mode
-export const ENEMY_NAMES = ['Spectre', 'Cobra', 'Orage', 'Lynx', 'Mistral', 'Scorpion', 'Chacal', 'Tonnerre', 'Fantôme', 'Vautour',
-  'Mamba', 'Typhon', 'Hyène', 'Furie', 'Brasier', 'Crotale', 'Sirocco', 'Goule', 'Cyclone', 'Kraken',
-  'Aspic', 'Blizzard', 'Cendre', 'Dague', 'Éclipse', 'Foudre', 'Grêle', 'Harpie', 'Iceberg', 'Javelot',
-  'Lame', 'Magma', 'Nuée', 'Ouragan', 'Piranha', 'Rafale', 'Silex', 'Tarentule', 'Venin', 'Zénith'];
 
 const hdist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const shuffle = arr => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -70,8 +63,8 @@ export function createGame(ctx, options = {}) {
     update(dt) { active.update(dt); drops.update(dt); },
     get drops() { return drops; }, // weapons on the ground (drops.js)
   };
-  // the player left or took back his place since the last match (spectator/): new roster
-  function reseat() { if (ctx.spectator?.takeDirty()) { active.started = false; active.init(); } }
+  // the player left or took back his place since the last match (spectator/), or moved bots to the other side: new roster
+  function reseat() { const moved = ctx.spectator?.takeDirty(); if (moved || rosterStale(ctx, facade.mode)) { active.started = false; active.init(); } }
   function switchTo(m) {
     drops.clear();
     const next = modes[m];
@@ -86,6 +79,7 @@ export function createGame(ctx, options = {}) {
     else if (m === 'zombie') sd.setZombie(true);
     else if (!sd.started || sd.phase === 'off') sd.init();
   }
+  facade.setBotPlan = plan => { ctx.botPlan = plan; }; // bots set one by one (roster.js), from the next start on
   facade.setTdmSettings = ({ score } = {}) => tdm.setTarget(score);
   facade.setDomSettings = ({ score } = {}) => dom.setTarget(score); // reachable from any mode: the menu tests that it exists
   facade.setFfaSettings = s => { ffa.setFfaSettings(s); gun.setFfaSettings(s); };
@@ -200,12 +194,8 @@ function createSearchDestroy(ctx, options = {}) {
         stopAllUses(); visuals?.reset(); Object.assign(bomb, { state: 'defused', carrier: null, position: null, site: null, timeLeft: 0 });
         zombie.init(); this.phase = 'menu'; placeMenuCamera(0); return;
       }
-      const roster = [
-        ...ALLY_NAMES.slice(0, this.allyCount + seat(ctx)).map(name => ({ name, team: 'ATK', ally: true })),
-        ...ENEMY_NAMES.slice(0, this.enemyCount).map(name => ({ name, team: 'DEF', ally: false })),
-      ];
       ctx.player.team = 'ATK';
-      ctx.bots?.setup?.(roster);
+      ctx.bots?.setup?.(teamRoster(ctx, this.allyCount + seat(ctx), this.enemyCount));
       ctx.refreshActors?.();
       for (const a of actors()) ensureStats(a);
       this.phase = 'menu';

@@ -52,6 +52,7 @@ export function createPadNav(ctx, root, h) {
   // the mouse takes over: no focus ring left behind
   addEventListener('mousedown', e => { if (focus && e.isTrusted) setFocus(null); });
   return {
+    set: el => setFocus(el && shown(el) && !el.disabled ? el : null),
     // another page is on screen: the focus, if there is one, goes to its first choice
     moved() { if (focus) { setFocus(null); move('down'); } },
     update() {

@@ -1,6 +1,7 @@
 // Bot skill levels (difficulty). Multipliers / overrides applied on top of the weapon stats (DIFFICULTY / SNIPER),
 // so 'normal' = the balanced baseline measured on the bench (every multiplier 1, every value = the old constant).
-// Applies to the bots of the team facing the player; the player's teammates always play 'normal'.
+// Applies to the bots of the team facing the player; the player's teammates play 'normal', unless the bots
+// are set one by one in the menu (hud/botsetup.js, setLevels in index.js).
 // recover: s a hurt bot stays behind its cover before coming back (0: never waits) · flank: chance to go round an enemy a
 // team-mate is already on, instead of following him in · trade: chance to go at once for the killer of a team-mate close by
 // camos: chance of a camouflage of each kind on the weapon: plain, worked, gold, diamond, Nova (bots/camos.js); the rest have none. Looks only

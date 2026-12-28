@@ -9,6 +9,7 @@ import { PRIMARIES } from '../weapon/loadout.js';
 import { createRespawnRules } from './respawn.js';
 import { createQuietSpawns, openGround } from './quietSpawns.js';
 import { seat } from '../core/teams.js';
+import { soloRoster } from './roster.js';
 
 export const INF_RULES = { FREEZE: 3, PICK: 10, BONUS: 50, RESPAWN: 4, SURVIVORS: 11, MAX_SURVIVORS: 39, INFECTED: 1, MAX_INFECTED: 10, MINUTES: 5, MIN_MINUTES: 1, MAX_MINUTES: 20, COME_BACK: 38, DRAW: 0.5 };
 const KNIFE = 'knife';
@@ -71,7 +72,7 @@ export function createInfected(ctx, sd, options = {}) {
     },
     init() {
       ctx.player.team = 'ATK';
-      ctx.bots?.setup?.(shuffle(NAMES).slice(0, this.botCount).map(name => ({ name, team: 'ATK', ally: true })));
+      ctx.bots?.setup?.(soloRoster(ctx, this.botCount, { team: 'ATK', ally: true }));
       ctx.refreshActors?.();
       for (const a of actors()) { a.stats = null; ensureStats(a); a.inf = null; }
       this.phase = 'menu'; this.last = this.winner = null; spots.reset();
@@ -201,7 +202,3 @@ export function createInfected(ctx, sd, options = {}) {
   }
   return game;
 }
-
-const NAMES = ['Faucon', 'Vipère', 'Loup', 'Corbeau', 'Aigle', 'Renard', 'Panthère', 'Bison', 'Héron', 'Cerf', 'Spectre', 'Cobra', 'Orage', 'Lynx',
-  'Mistral', 'Scorpion', 'Chacal', 'Tonnerre', 'Fantôme', 'Vautour', 'Mamba', 'Typhon', 'Hyène', 'Furie', 'Brasier', 'Crotale', 'Sirocco', 'Goule',
-  'Cyclone', 'Kraken', 'Milan', 'Ours', 'Puma', 'Jaguar', 'Tigre', 'Orque', 'Foudre', 'Rafale', 'Silex', 'Venin'];

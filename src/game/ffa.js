@@ -7,6 +7,7 @@ import { armSolo } from '../bots/arms.js';
 import { createRespawnRules } from './respawn.js';
 import { createQuietSpawns } from './quietSpawns.js';
 import { seat } from '../core/teams.js';
+import { soloRoster } from './roster.js';
 
 export const FFA_RULES = { FREEZE: 4, RESPAWN: 4, BOTS: 11, MAX_BOTS: 39, KILL: 100, SCORE: 2000, MIN_SCORE: 500, MAX_SCORE: 20000 };
 
@@ -60,9 +61,8 @@ export function createFfa(ctx, sd, options = {}, V = {}) {
       this.started = false; this.phase = 'menu';
     },
     init() {
-      const names = shuffle([...ENEMY_POOL]).slice(0, this.settings.bots + seat(ctx));
       ctx.player.team = 'ATK';
-      ctx.bots?.setup?.(names.map(name => ({ name, team: 'DEF', ally: false })));
+      ctx.bots?.setup?.(soloRoster(ctx, this.settings.bots + seat(ctx), { team: 'DEF', ally: false }));
       ctx.refreshActors?.();
       for (const a of actors()) { a.stats = null; ensureStats(a); a.ffa = null; }
       ctx.player.ffa = null;
@@ -170,8 +170,3 @@ export function createFfa(ctx, sd, options = {}, V = {}) {
 
   return game;
 }
-
-const ENEMY_POOL = ['Faucon', 'Vipère', 'Loup', 'Corbeau', 'Aigle', 'Renard', 'Panthère', 'Bison', 'Héron', 'Cerf',
-  'Spectre', 'Cobra', 'Orage', 'Lynx', 'Mistral', 'Scorpion', 'Chacal', 'Tonnerre', 'Fantôme', 'Vautour',
-  'Mamba', 'Typhon', 'Hyène', 'Furie', 'Brasier', 'Crotale', 'Sirocco', 'Goule', 'Cyclone', 'Kraken',
-  'Milan', 'Ours', 'Puma', 'Jaguar', 'Tigre', 'Orque', 'Foudre', 'Rafale', 'Silex', 'Venin'];

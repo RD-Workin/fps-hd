@@ -11,6 +11,7 @@ import { createBigMap } from './bigmap.js';
 import { createKillcam } from './killcam.js';
 import { createSpecView } from './specview.js';
 import { createClassMenu } from './classmenu.js';
+import { createBotSetup } from './botsetup.js';
 import { createPadNav } from './padnav.js';
 import { createZonesHud } from './zones.js';
 import { createEscHud } from './escouade.js';
@@ -142,9 +143,10 @@ export function createHud(ctx) {
   const op = (el, v) => { v = Math.round(v * 100) / 100; if (memo(el, 'op', v)) el.style.opacity = v; };
 
   // ---------------------------------------------------------------- state
-  const settings = { obj: 'auto', night: 'day', skill: 'normal', mode: 'sd', map: 'port', small: { allies: 5, enemies: 6, fbots: 11 }, polar: { allies: 9, enemies: 10, fbots: 15 }, zallies: 3, zprog: 'both', ccaps: 3, cmin: 10, cstep: 0, clives: 0, fbots: 11, fscore: 2000, infMin: 5, tscore: 5000, dscore: 500, escN: 6, escT: 4, escBack: 12, rtime: 0, btime: 0, allies: 9, enemies: 10, side: 'ATK', quality: 'high', weather: 'clear', rscale: 100, fov: 75, invY: 0, padSens: 3.2, assist: 1, vib: 1, adsSens: 100, aimT: 0, crouchT: 0, xhColor: 'white', xhLen: 9, xhThick: 2, xhDot: 1, xhDyn: 1, sens: +((input?.sensitivity ?? 0.0022) * 1000).toFixed(1), ...(PHONE ? { quality: 'low', allies: 4, enemies: 5, fbots: 9 } : {}), ...load() };
+  const settings = { obj: 'auto', night: 'day', skill: 'normal', bots: null, mode: 'sd', map: 'port', small: { allies: 5, enemies: 6, fbots: 11 }, polar: { allies: 9, enemies: 10, fbots: 15 }, zallies: 3, zprog: 'both', ccaps: 3, cmin: 10, cstep: 0, clives: 0, fbots: 11, fscore: 2000, infMin: 5, tscore: 5000, dscore: 500, escN: 6, escT: 4, escBack: 12, rtime: 0, btime: 0, allies: 9, enemies: 10, side: 'ATK', quality: 'high', weather: 'clear', rscale: 100, fov: 75, invY: 0, padSens: 3.2, assist: 1, vib: 1, adsSens: 100, aimT: 0, crouchT: 0, xhColor: 'white', xhLen: 9, xhThick: 2, xhDot: 1, xhDyn: 1, sens: +((input?.sensitivity ?? 0.0022) * 1000).toFixed(1), ...(PHONE ? { quality: 'low', allies: 4, enemies: 5, fbots: 9 } : {}), ...load() };
   if (!MODES.some(m => m.id === settings.mode)) settings.mode = 'sd'; // the last mode played has been removed since (Compétitif)
   delete settings.cformat;
+  { const b = settings.bots || {}; settings.bots = { on: !!b.on, lv: { ...b.lv }, camp: { ...b.camp } }; } // bots set one by one (botsetup.js)
   // Map: sd, tdm, dom, ffa and gun can be played on the other maps, which keep their own team sizes (settings.small, settings.polar)
   settings.map = FORCED ? MAP.id : currentId(settings.map); // ?carte= (tests)
   const mapNow = () => mapFor(settings.mode, settings.map), escT = () => (mapNow().squads ? +settings.escT : 2), escMax = () => ({ 2: 10, 4: 8, 8: 4 })[escT()], escN = () => Math.min(escMax(), settings.escN), // number of teams, soldiers in each (32 on the map at most, once there are more than two teams)
@@ -215,6 +217,7 @@ export function createHud(ctx) {
   renderKeys();
   function applySettings() {
     if (input) input.sensitivity = settings.sens * 0.001;
+    try { ctx.game?.setBotPlan?.(botSetup?.plan() ?? null); } catch (e) { console.warn('[hud] bots', e); } // first: the roster is built with it
     try { ctx.game?.setMode?.(settings.mode); ctx.game?.setZombieProgression?.(settings.zprog); ctx.game?.setZombieAllies?.(settings.zallies); } catch (e) { console.warn('[hud] mode', e); }
     try { if (ctx.world?.renderScale !== settings.rscale / 100) ctx.world?.setRenderScale?.(settings.rscale / 100); } catch (e) { console.warn('[hud] renderScale', e); }
     try { if (ctx.world?.quality !== settings.quality) ctx.world?.setQuality?.(settings.quality); } catch (e) { console.warn('[hud] setQuality', e); }
@@ -253,7 +256,7 @@ export function createHud(ctx) {
     try { if (!!ctx.world?.night !== (settings.night === 'night')) ctx.world?.setNight?.(settings.night === 'night'); } catch (e) { console.warn('[hud] night', e); }
     for (const b of E.night.children) b.classList.toggle('on', b.dataset.v === settings.night);
     try { settings.skill = ctx.bots?.setSkill?.(settings.skill) ?? settings.skill; } catch (e) { console.warn('[hud] skill', e); }
-    for (const b of E.skill.children) b.classList.toggle('on', b.dataset.v === settings.skill);
+    for (const b of E.skill.children) b.classList.toggle('on', b.dataset.v === (settings.bots.on ? 'adv' : settings.skill));
     try { ctx.game?.setPreferredSide?.(settings.side); } catch (e) { console.warn('[hud] side', e); }
     for (const b of E.side.children) b.classList.toggle('on', b.dataset.v === settings.side);
     applyMode();
@@ -307,6 +310,7 @@ export function createHud(ctx) {
     for (const [el, v, mn, mx, f] of [[E.infN, infN(), 1, MAXF(), v => v], [E.infK, infK(), 1, infKMax(), v => v], [E.infMin, settings.infMin, 1, 20, v => v + ' min']]) { el.value = v; el.nextElementSibling.value = f(v); el.style.setProperty('--p', ((v - mn) / (mx - mn) * 100) + '%'); }
     // Match à mort, Domination: target score
     for (const k of ['tscore', 'dscore']) for (const b of E[k].children) b.classList.toggle('on', +b.dataset.v === settings[k]);
+    try { ctx.bots?.setLevels?.(botSetup?.map() ?? null); } catch (e) { console.warn('[hud] levels', e); }
     menu?.refresh(settings);
   }
   function reflectAudio() {
@@ -342,14 +346,16 @@ export function createHud(ctx) {
   ev.on('gamepad:connected', reflectPad); ev.on('gamepad:disconnected', reflectPad);
   let career = null;
   let padNav = null;
-  const menu = createMenu(ctx, root, { act: menuAct, reflectPad, career: () => career?.render(), moved: () => padNav?.moved() });
+  const botSetup = createBotSetup(ctx, root, { settings, size, escT, max: MAXT, live: () => menuMode === 'pause', mode: () => (menuMode === 'pause' && ctx.game?.mode) || settings.mode,
+    changed: teams => { save(settings); if (teams) applySettings(); else applyMode(); }, focus: el => padNav?.set(el) });
+  const menu = createMenu(ctx, root, { act: menuAct, reflectPad, bots: () => botSetup, career: () => career?.render(), moved: () => padNav?.moved() });
   career = createCareerUi(ctx, root, { modeName });
   padNav = createPadNav(ctx, root, { page: () => menu.page, tab: d => menu.cycle(d),
     modal: () => career.open,
     back: () => { if (career.open) career.back(); else if (E.sbEnd.classList.contains('on')) pinEnd(false); else if (!menu.back()) { if (menuMode === 'pause') menuAct('resume'); else if (menuMode === 'live') menuAct('game'); } },
     play: () => menuAct(menuMode === 'live' ? 'game' : menuMode === 'pause' ? 'resume' : menuMode === 'end' ? 'replay' : 'play') });
   E.side.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { settings.side = v; save(settings); applySettings(); if (ctx.game?.started) systemToast('Camp appliqué à la prochaine partie'); } });
-  E.skill.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { settings.skill = b.dataset.v; save(settings); applySettings(); if (ctx.game?.started) systemToast(`Difficulté des ennemis : ${b.textContent}`); } });
+  E.skill.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { const adv = b.dataset.v === 'adv'; settings.bots.on = adv; if (!adv) settings.skill = b.dataset.v; save(settings); applySettings(); if (ctx.game?.started && !adv) systemToast(`Difficulté des ennemis : ${b.textContent}`); } });
   E.night.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v && v !== settings.night) { settings.night = v; save(settings); applySettings(); if (ctx.game?.started) systemToast(v === 'night' ? `Ops de nuit : lampe torche sur ${keyL('KeyF')}` : 'Retour au jour'); } });
   E.zprog.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { settings.zprog = v; save(settings); applySettings(); if (ctx.game?.started && zmode()) toast('Appliqué à partir de la prochaine vague'); } });
   E.sens.addEventListener('input', () => { settings.sens = +E.sens.value; save(settings); applySettings(); });
