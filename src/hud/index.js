@@ -498,6 +498,18 @@ export function createHud(ctx) {
     if (!ending.replay) { ending.replay = true; if (killcam?.playBest?.()) return; }
     ending = null; if (input?.locked) input.exitLock(); else showMenu('end');
   }
+  // Recherche & Destruction, between two rounds: result banner, killcam of the round (its last kill), next round
+  let roundCam = null; // {at, limit, on} in game time
+  ev.on('round:end', ({ matchOver } = {}) => { roundCam = !matchOver && ctx.game?.mode === 'sd' ? { at: ctx.time + 2.9, limit: ctx.time + 10, on: false } : null; });
+  ev.on('round:start', () => { roundCam = null; });
+  function startRoundCam() {
+    const g = ctx.game; if (!roundCam || roundCam.on || ctx.paused) return;
+    if (g?.phase !== 'post' || ctx.nuke?.owner || ctx.nuke?.viewing) { roundCam = null; if (g) g.replayHold = null; return; }
+    if (ctx.time < roundCam.at) return;
+    if (killcam?.active && ctx.time < roundCam.limit) { g.replayHold = 'wait'; return; } // the player still watches his own death
+    if (killcam?.playRound?.()) { roundCam.on = true; g.replayHold = 'play'; } else { roundCam = null; g.replayHold = null; }
+  }
+  function endRoundCam() { if (roundCam?.on && !killcam.active && !ctx.paused) { roundCam = null; ctx.game.endReplay(); } } // over or skipped
   function endBanner(weWon) {
     if (watching()) { spectate.endBanner(weWon); return; }
     if (isFfa()) { const g = ctx.game, pl = g.placeOf(ctx.player), w = g.winner; banner(weWon ? 'win' : 'lose', isGun() ? 'FIN DE LA COURSE' : 'FIN DE LA MÊLÉE', weWon ? 'VICTOIRE' : `${ord(pl).toUpperCase()} PLACE`, `Vainqueur : <b>${esc(w?.isPlayer ? 'vous' : w?.name || '?')}</b> · ${isGun() ? `<b>${g.scoreOf(ctx.player)}</b> armes finies sur <b>${g.scoreToWin}</b>` : `<b>${g.scoreOf(w)}</b> points`}`, 3.2, true); }
@@ -1038,7 +1050,7 @@ export function createHud(ctx) {
 
     updateArcs(dt);
     updateTags(dt);
-    nukeHud.update(); updateEnding(); killcam?.update(dt); // both views move the camera: the replay has the last word
+    nukeHud.update(); updateEnding(); startRoundCam(); killcam?.update(dt); endRoundCam(); // both views move the camera: the replay has the last word
     if (!ctx.paused || menuMode !== 'main') minimap?.update?.(dt);
     bigmap?.update?.(dt);
     spectate.update(dt); // last: names and lines follow the final camera

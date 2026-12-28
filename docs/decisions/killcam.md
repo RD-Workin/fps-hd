@@ -46,3 +46,12 @@ survivant tombé seul.
 - Vue par les yeux du tueur, joueur compris (sa visée enregistrée) ; le tir figé est réservé à la dernière victime. Bleu : camp du joueur, rouge : ennemi.
 - Le déroulé (`updateEnding`, hud/index.js) est en temps de jeu ; Échap pendant la rediffusion ouvre directement l'écran de fin.
 - Test : `scripts/weapons/finalcam.cjs`.
+
+## Killcam de la manche (Recherche & Destruction)
+- Entre deux manches : bannière (2,9 s) → `playRound` → manche suivante aussitôt, aussi si on passe avec Espace ou clic.
+- Montre la dernière élimination de la manche (et la série de son auteur), même si la manche finit par la bombe ou au temps.
+  Aucune élimination : pause normale de 5 s. Dernière manche : seulement l'action de la partie.
+- Le joueur est la dernière victime : sa killcam personnelle est remplacée par celle-ci. S'il regarde encore sa mort, on l'attend.
+- `game.replayHold` ('wait' | 'play') prolonge la pause ; pendant 'play' tout le monde est figé, la bombe s'arrête et
+  `applyDamage` ne fait rien (`ctx.replay.round`). Une nuke lancée passe devant : pas de killcam.
+- Test : `node scripts/weapons/roundcam.cjs <dossier|-> [cas,cas]`.
