@@ -1,0 +1,28 @@
+/* Calling cards (hud/cards/index.js): the drawing, inline SVG. */
+.nv-card { display: block; width: 100%; aspect-ratio: 4 / 1; font-family: var(--f-ui); font-weight: 800; }
+.nv-card :is(.cf, .cs, .cr, .cb, .cg, .cp, .cw, .ce) { transform-box: fill-box; transform-origin: 50% 50%; }
+.nv-card .cf { animation: nv-cf 3.2s ease-in-out infinite alternate; } @keyframes nv-cf { from { transform: translateY(-2px); } to { transform: translateY(3px); } }
+.nv-card .cs { animation: nv-cs .5s ease-in-out infinite alternate; } @keyframes nv-cs { from { transform: rotate(-1.2deg); } to { transform: rotate(1.2deg); } }
+.nv-card .cr { animation: nv-cr 5s linear infinite; } @keyframes nv-cr { to { transform: rotate(360deg); } }
+.nv-card .cb { animation: nv-cb 1.8s ease-in-out infinite alternate; } .nv-card .cb.d { animation-delay: -1.8s; } @keyframes nv-cb { from { opacity: .25; } to { opacity: 1; } }
+.nv-card .cg { transform-origin: 50% 0; animation: nv-cg 2.4s ease-in-out infinite alternate; } @keyframes nv-cg { from { transform: skewX(-3deg); } to { transform: skewX(4deg); } }
+.nv-card .cp { animation: nv-cp 1.6s ease-in-out infinite alternate; } @keyframes nv-cp { from { transform: scale(.97); } to { transform: scale(1.04); } }
+.nv-card .cw { animation: nv-cw 2.6s ease-out infinite; } .nv-card .cw.d { animation-delay: -1.3s; } @keyframes nv-cw { from { transform: scale(.3); opacity: 1; } to { transform: scale(2.3); opacity: 0; } }
+.nv-card .ce { animation: nv-ce 2.8s linear infinite; } .nv-card .ce.d { animation-delay: -1.5s; } @keyframes nv-ce { from { transform: translate(0, 22px); opacity: 0; } 30% { opacity: 1; } to { transform: translate(-12px, -46px); opacity: 0; } }
+.still .nv-card * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .nv-card * { animation: none !important; } }
+
+/* page of the cards, in the career (hud/career.js) */
+.nv-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; margin: 8px 0 24px; }
+.nv-menu .nv-cards button { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; padding: 0; text-align: left; background: rgba(224, 234, 244, .1); }
+.nv-cards button:not(:hover, :focus-visible) .nv-card * { animation-play-state: paused; }
+.nv-cards .tx { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; padding: 6px 12px 9px; } .nv-cards b { font-size: 19px; line-height: 1.15; } .nv-cards em { font-style: normal; font-weight: 700; color: var(--sel); }
+.nv-cards small { grid-column: 1 / -1; font-size: 16px; line-height: 1.2; color: var(--soft); } .nv-cards i { grid-column: 1 / -1; height: 3px; margin-top: 6px; background: linear-gradient(90deg, var(--sel) var(--k), rgba(224, 234, 244, .18) 0); }
+.nv-menu .nv-cards button:not(.off):hover { background: rgba(224, 234, 244, .24); } .nv-menu .nv-cards button.on, .nv-menu .nv-cards button.on:hover { background: rgba(224, 234, 244, .16); color: #fff; box-shadow: 0 0 0 3px var(--sel); }
+.nv-menu .nv-cards .off { background: rgba(224, 234, 244, .05); cursor: default; } .nv-cards .off .nv-card { filter: grayscale(1) brightness(.5); } .nv-cards .off b { color: var(--soft); }
+.nv-career .who > .nv-card { margin-bottom: 14px; }
+.nv-earn .nv-card, .nv-xpwon li .nv-card { flex: none; width: 176px; } .nv-xpwon li .nv-card { grid-row: 1 / 3; align-self: center; width: 46px; aspect-ratio: 4 / 3; }
+
+/* killcam: card of the killer above his name */
+.nv-kc .info .cd { width: 340px; margin: 0 0 8px auto; } .nv-kc .info .cd .nv-card { border: 2px solid rgba(255, 255, 255, .85); box-sizing: border-box; }
+@media (max-width: 700px), (max-height: 480px) { .nv-kc .info .cd { width: 200px; margin-bottom: 4px; } }
