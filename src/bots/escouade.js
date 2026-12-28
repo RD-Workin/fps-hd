@@ -1,7 +1,7 @@
 // Escouade: who defends the team's relay, who goes for the enemy's, who fetches the parcels. Every 0.4 s each team shares its
-// living bots: a third stays around the relay (more when it is attacked, nobody once it is gone), one goes for each parcel,
+// living bots: a few stay around the relay (more when it is attacked), one goes for each parcel,
 // the others walk to an enemy relay by the streets of lanes.js, take a spot in sight of it under the range of the bullets and
-// empty their weapon on it. An enemy team without a relay is hunted down. Fights themselves stay in bot.js.
+// empty their weapon on it. A team that has lost its own relay attacks all together (allin). An enemy team without a relay is hunted down. Fights themselves stay in bot.js.
 // See docs/decisions/escouade.md.
 import { LETHALS } from '../gear/items.js';
 
@@ -12,6 +12,7 @@ const NEAR = 22;       // m from the enemy relay: the bot looks for a firing spo
 const HOME = 45;       // m from its relay: a bot that comes back when it is attacked
 const EARLY = 14;      // s before the end of the installation: the attackers leave the centre
 const FETCH = 60;      // m: farther than that a parcel is left to the others
+const PACK = 9;        // m: a team that attacks together is around its point when most of it is that close
 const NADE = [6, 20];  // m from the relay at which a bot throws what it has at it
 
 // What was tuned by making teams of bots play each other: scripts/bots/escouade.cjs, `duel`
@@ -28,6 +29,9 @@ export const PLAY = {
   smoke: 0,              // 1: smoke on the relay's defenders when the group goes in
   wave: 0,               // those who come back wait at home for this many others,
   waveLag: 8,            // s at most
+  allin: 1,              // 1: its own relay is down, nobody comes back any more: the whole team goes for one enemy relay, side by side
+  gather: 20, pace: 9,   //    s at most to get together, then to wait for the last ones at each point of the way
+  forward: 0.6,          //    where it gets together: 0 in the middle of its members, 1 as far forward as that
   lead: 0,               // guards sent to attack when the enemy's relay is this much weaker than theirs (share of its health), 0: never
 };
 
@@ -36,7 +40,7 @@ export class RelayPlay {
   play(team) { return this.plays[team] || PLAY; }
   // explosives of an attacker: for the relay, not for the soldiers around it
   saves(b) { return this.play(b.team).save > 0 && this.job.get(b)?.what === 'attack' && !!this.job.get(b).goal?.alive; }
-  reset() { this.job = new Map(); this.trips = new Map(); this.posts = new Map(); this.spots = new Map(); this.wars = new Map(); this.last = new Map(); this.falls = []; }
+  reset() { this.job = new Map(); this.trips = new Map(); this.posts = new Map(); this.spots = new Map(); this.wars = new Map(); this.last = new Map(); this.falls = []; this.packs = new Map(); }
 
   assign(all) {
     const { ctx, lanes, mgr } = this.brain, g = ctx.game; lanes.build();
@@ -48,7 +52,8 @@ export class RelayPlay {
     for (const r of g.relays) {
       const bots = all.filter(b => b.team === r.team); if (!bots.length) continue;
       const enemies = g.relays.filter(o => o !== r && o.alive), seen = [...(mgr.intel[r.team] || [])].filter(([e, i]) => e.alive && ctx.time - i.t < 4).map(([, i]) => i.pos);
-      this.share(bots, r, enemies, seen);
+      if (!r.alive && enemies.length && bots.length > 1 && this.play(r.team).allin) { this.allin(bots, r, enemies); continue; }
+      this.packs.delete(r.team); this.share(bots, r, enemies, seen);
       for (const b of bots) {
         const j = this.job.get(b).what;
         if (j === 'fetch' && this.fetch(b)) continue;
@@ -82,6 +87,35 @@ export class RelayPlay {
     }
     for (const b of free) set(b, 'attack');
   }
+  // ---------------------------------------------------------------- the last attack: one relay, one way, everybody together
+  // They get together around the one in the middle, then go from zone to zone; the point moves on once most of them are there, so that
+  // the first ones wait for the last and a fight on the way is fought by all. In front of the relay each takes a firing spot, as usual.
+  allin(bots, own, enemies) {
+    const { ctx, lanes } = this.brain, t = ctx.time, P = this.play(own.team); let q = this.packs.get(own.team);
+    const far = p => bots.reduce((s, b) => s + hd(b.position, p), 0) / bots.length;
+    if (!q || !q.r.alive) { // which one: close to the team, already damaged, few defenders left. Kept until it falls
+      const cost = r => far(r.position) + 80 * r.hp / r.max + 8 * ctx.game.inPlay(r.team);
+      const r = enemies.reduce((x, y) => (cost(y) < cost(x) ? y : x)), meet = b => far(b.position) + P.forward * hd(b.position, r.position), mid = bots.reduce((x, y) => (meet(y) < meet(x) ? y : x)); // not far back: those already in front do not walk home
+      this.packs.set(own.team, q = { r, p: { x: mid.position.x, z: mid.position.z, y: mid.position.y }, way: null, i: 0, until: t + P.gather, in: false });
+    }
+    const r = q.r, there = bots.filter(b => hd(b.position, q.p) < PACK).length, need = Math.ceil(bots.length * 0.7);
+    if (!q.in && (there >= need || t > q.until)) {
+      const from = lanes.zoneAt(q.p); if (!q.way) q.way = lanes.route(from, lanes.zoneAt(r.position), this.danger(own.team)) || []; else q.i++;
+      while (q.i < q.way.length && hd(lanes.zones[q.way[q.i]], q.p) < 6) q.i++;
+      const z = lanes.zones[q.way[q.i]];
+      if (!z || hd(z, r.position) < NEAR || hd(q.p, r.position) < NEAR + 4) q.in = true; else { q.p = { x: z.x, z: z.z, y: z.y }; q.until = t + P.pace + hd(z, bots[0].position) / 8; }
+    }
+    for (const b of bots) {
+      const j = this.job.get(b); if (j?.what !== 'attack' || j.at !== b.spawnedAt || j.pack !== q) { this.job.set(b, { what: 'attack', at: b.spawnedAt, parcel: null, goal: r, gone: true, pack: q }); this.trips.delete(b); this.posts.delete(b); }
+      if (q.in || hd(b.position, r.position) < NEAR) { this.attack(b, r, bots); continue; }
+      const d = hd(b.position, q.p); if (d > 30) { this.travel(b, q.p, bots, 10); continue; } // comes from far: by the streets
+      const m = this.job.get(b); this.trips.delete(b); if (m.of !== q.p) { m.of = q.p; m.s = this.brain.mgr.nav.randomPointNear(q.p.x, q.p.z, 4, Math.random, 1, 24, q.p.y) || q.p; }
+      b.goal = { x: m.s.x, z: m.s.z, y: q.p.y, tol: 1.2, speed: 'run', look: r.aim, anchor: q.p, huntRange: 14 };
+    }
+  }
+  // streets where the team has just lost somebody
+  danger(team) { const load = new Float32Array(this.brain.lanes.zones.length); for (const f of this.falls) if (f.team === team) load[f.k] += 2; return load; }
+
   target(b, enemies) { // the weakest of the close ones; with a single one left, that one
     if (this.play(b.team).focus && enemies.length > 1) return (this.job.get(b).goal = this.aimed(b.team, enemies));
     const j = this.job.get(b); if (j.goal?.alive && enemies.includes(j.goal)) return j.goal;
