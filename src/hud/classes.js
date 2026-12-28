@@ -97,7 +97,7 @@ export function createClassesUi(ctx, el, menu) {
     if (!id) { view.innerHTML = ''; return; }
     if (slot === 'streaks') {
       const r = REWARD[id], key = ctx.input.binds?.label(r.code) ?? '';
-      view.innerHTML = `<div class="big"><span class="nv-rwi">${r.icon}</span></div><h3>${r.name}</h3><p>${r.text}</p><p class="k">Toutes les ${r.kills} éliminations sans mourir. Touche <kbd>${esc(key)}</kbd></p><p class="k">${L().current.streaks.includes(id) ? 'Dans la classe : cliquez pour la retirer.' : L().current.streaks.length < PICKS ? 'Cliquez pour l\'ajouter.' : 'Cliquez pour l\'ajouter à la place de la plus ancienne choisie.'} ${PICKS} séries au plus par classe, et la nuke à ${REWARD.nuke.kills} éliminations en plus.</p>`;
+      view.innerHTML = `<div class="big"><span class="nv-rwi">${r.icon}</span></div><h3>${r.name}</h3><p>${r.text}</p><p class="k">À ${r.kills} éliminations sans mourir. Touche <kbd>${esc(key)}</kbd></p><p class="k">Une fois obtenue, elle ne revient qu'après avoir obtenu les autres séries de la classe, ou après une mort.</p><p class="k">${L().current.streaks.includes(id) ? 'Dans la classe : cliquez pour la retirer.' : L().current.streaks.length < PICKS ? 'Cliquez pour l\'ajouter.' : 'Cliquez pour l\'ajouter à la place de la plus ancienne choisie.'} ${PICKS} séries au plus par classe, et la nuke à ${REWARD.nuke.kills} éliminations en plus.</p>`;
     } else if (isItem(slot)) {
       const I = ITEMS[id], n = I.n, sd = countFor(id, 'sd'), key = ctx.input.binds?.label(slot === 'lethal' ? 'KeyV' : 'KeyG') ?? '';
       view.innerHTML = `<div class="big">${ITEM_ICONS[id]}</div><h3>${I.name}</h3><p>${I.text}</p><p class="k">${n} par vie${sd !== n ? `, ${sd} en Recherche & Destruction` : ''}. Touche <kbd>${esc(key)}</kbd></p>`;

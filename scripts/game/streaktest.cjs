@@ -47,10 +47,10 @@ const out = process.argv[2] === '-' ? '' : process.argv[2], parts = (process.arg
     await kill(2); s = await st(); ok(s.n === 2 && s.stock.drone === 0, m + ' 2 kills: nothing', s);
     await kill(1); s = await st(); ok(s.stock.drone === 1, m + ' 3 kills: drone', s);
     await kill(2); s = await st(); ok(s.stock.supply === 1, m + ' 5 kills: crate', s);
-    await kill(2); await step(1); s = await st(); ok(s.stock.strike === 1 && s.stock.drone === 2 && (s.tiles.match(/ready/g) || []).length === 3, m + ' 7 kills: strike, 3 tiles ready', s);
+    await kill(2); await step(1); s = await st(); ok(s.stock.strike === 1 && s.stock.drone === 1 && (s.tiles.match(/ready/g) || []).length === 3, m + ' 7 kills: strike, one drone only, 3 tiles ready', s);
     if (m === 'sd') await shot('1_recompenses_pretes');
     // drone
-    await p.keyboard.press('q'); await step(3); s = await st(); ok(s.drone && s.stock.drone === 1 && s.red > red0 + 20, m + ' drone: enemies on the minimap', s);
+    await p.keyboard.press('q'); await step(3); s = await st(); ok(s.drone && s.stock.drone === 0 && s.red > red0 + 20, m + ' drone: enemies on the minimap', s);
     await step(30 * 14); s = await st(); ok(s.drone, m + ' drone still flying after 14 s', s);
     await step(45); s = await st(); ok(!s.drone && s.red === red0, m + ' drone over after 15 s', s);
     // crate
@@ -95,11 +95,16 @@ const out = process.argv[2] === '-' ? '' : process.argv[2], parts = (process.arg
     for (const k of 'qyu') await p.keyboard.press(k); await step(1); s = await st(); ok(!s.drone && !s.supply && !s.aim, 'no launch while dead', s);
     for (let k = 0; k < 20 && !(await st()).alive; k++) await step(15);
     await kill(2); s = await st(); ok(s.stock.drone === 1, '2 kills after respawn: count restarted', s);
-    await kill(1); s = await st(); ok(s.stock.drone === 2, 'third kill: 2 drones', s);
+    await kill(1); s = await st(); ok(s.stock.drone === 2, 'third kill: 2 drones, a death opens the rewards again', s);
+    await p.evaluate(() => { const c = window.__ctx; window.G = c.streaks.stock.drone; c.streaks.stock.drone = 0; }); await step(1); s = await st(); ok(/done:✓ fait/.test(s.tiles), 'tile of a locked reward', s.tiles); await p.evaluate(() => { window.__ctx.streaks.stock.drone = window.G; });
     await p.evaluate(() => { const c = window.__ctx, a = window.mates()[0]; a.protectedUntil = 0; c.combat.applyDamage(a, 999, c.player, {}); });
     s = await st(); ok(s.n === 3, 'team kill not counted', s);
+    // the whole class earned: everything opens again, counted from there; the nuke keeps its own count
+    await p.evaluate(() => { window.R = 0; window.__ctx.events.on('streak:renew', () => window.R++); });
+    const lock = () => p.evaluate(() => { const S = window.__ctx.streaks; return ['drone', 'supply', 'strike'].map(id => S.locked(id) ? 'x' : S.toward(id)).join() + ' nuke ' + S.toward('nuke') + ' renew ' + window.R; });
+    let L = await lock(); ok(L === 'x,3,3 nuke 3 renew 0', 'drone locked: ' + L, L);
     // D-pad down: drone, then crate, then strike map; held or nothing ready = lamp
-    await kill(4); await p.evaluate(() => { window.keys = []; addEventListener('keydown', e => window.keys.push(e.code)); });
+    await kill(4); L = await lock(); ok(L === '0,0,0 nuke 7 renew 1', 'all three earned: open again: ' + L, L); await p.evaluate(() => { window.keys = []; addEventListener('keydown', e => window.keys.push(e.code)); });
     await pad(false); await pad(true); await pad(false); await pad(true); await pad(false); await pad(true); await pad(false); s = await st(); ok(s.drone && s.supply && s.aim, 'D-pad: drone, crate, strike map', s);
     await p.evaluate(() => { const c = window.__ctx; c.player.protectedUntil = 0; c.combat.applyDamage(c.player, 999, c.bots.list[0], {}); }); await step(2); s = await st(); ok(!s.aim && !s.map && s.stock.strike === 1, 'killed while aiming: map closed, strike kept', s);
     for (let k = 0; k < 20 && !(await st()).alive; k++) await step(15);
@@ -111,6 +116,8 @@ const out = process.argv[2] === '-' ? '' : process.argv[2], parts = (process.arg
     // the player is not spared
     await start('tdm'); await live(); await step(80); await kill(7); await p.evaluate(() => { const q = window.street(); window.__ctx.player.position.set(q.x, 0, q.z); }); await p.keyboard.press('u'); await step(1); await click(); await step(1); await release(); await step(170); s = await st(); ok(!s.alive || s.hp < 100, 'own strike hurts the player', s);
     await start('tdm'); s = await st(); ok(!s.drone && !s.strike && !s.supply && s.n === 0 && Object.values(s.stock).every(x => !x), 'new match: all reset', s);
+    await start('tdm'); await live(); await kill(9); s = await st(); const nine = s.stock.drone; await kill(1); s = await st(); ok(nine === 1 && s.stock.drone === 2, 'second drone 3 kills after the end of the cycle', s);
+    await start('tdm'); await live(); await p.evaluate(() => { window.OLD = window.__ctx.weapon.loadout.active.streaks; window.__ctx.weapon.loadout.active.streaks = ['drone']; }); await kill(6); s = await st(); ok(s.stock.drone === 2 && !s.stock.supply, 'class with one reward: every 3 kills', s); await p.evaluate(() => { window.__ctx.weapon.loadout.active.streaks = window.OLD; });
     await start('sd'); await live(); await kill(14); await step(2); for (let k = 0; k < 20 && (await st()).ph !== 'freeze'; k++) await step(30);
     s = await st(); ok(s.n === 14 && s.stock.strike === 2 && s.stock.supply === 2, 'next round alive: count and rewards kept', s);
     await p.keyboard.press('u'); await step(1); s = await st(); ok(!s.aim, 'no launch during the countdown', s);
