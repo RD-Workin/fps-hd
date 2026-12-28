@@ -1,6 +1,7 @@
 // Classes in the menus, one decision per page: « arms » (the five classes and what the chosen one carries), « slot » (everything
 // a slot can hold, one category at a time) and « gun » (the weapon alone, with its tabs: hud/armory/). Data: weapon/loadout.js.
 import { WEAPONS } from '../weapon/index.js';
+import { rpmOf } from '../weapon/arsenal.js';
 import { PISTOLS, NAME_MAX, SLOT_ORDER } from '../weapon/loadout.js';
 import { fitAttach, withAttach, ATTACH, ATTACH_ICONS } from '../weapon/attachments.js';
 import { swatch } from '../weapon/camoskin.js';
@@ -74,7 +75,7 @@ export function createClassesUi(ctx, el, menu) {
   }
   const worn = (id, att) => { const c = camoOf(id); return Object.values(fitAttach(id, att)).filter(Boolean).map(k => `<i>${ATTACH_ICONS[k]}${ATTACH[k].name}</i>`).join('') + (c ? `<i title="Camouflage"><u style="background-image:url(${swatch(c)})"></u>${camoName(c)}</i>` : ''); };
   const stats = (id, att) => { // SR-8: damage by body part, 150 in the chest
-    const d = withAttach(WEAPONS[id], att), dmg = id === 'sniper' ? 150 : (d.dmg || 0) * (d.pellets || 1), rpm = Math.round(60 / d.interval), load = d.reloadTac || (d.shell ? d.shell.start + d.shell.per * d.magSize + d.shell.end : 0);
+    const d = withAttach(WEAPONS[id], att), dmg = id === 'sniper' ? 150 : (d.dmg || 0) * (d.pellets || 1), rpm = rpmOf(d), load = d.reloadTac || (d.shell ? d.shell.start + d.shell.per * d.magSize + d.shell.end : 0);
     return [['Dégâts par tir', d.pellets ? `${d.pellets} × ${d.dmg}` : dmg, Math.min(1, dmg / 150)], ['Cadence', `${rpm} / min`, Math.min(1, rpm / 800)], ['Chargeur', `${d.magSize} coups`, Math.min(1, d.magSize / 60)], ['Rechargement', `${load.toFixed(1).replace('.', ',')} s`, Math.max(0.08, 1 - load / 7)]];
   };
   const statList = (id, att) => { const base = att ? stats(id) : null; return `<dl class="nv-wstats">${stats(id, att).map(([l, v, k], i) => `<div${base && base[i][1] !== v ? ' class="ch"' : ''}><dt>${l}</dt><dd>${v}</dd><i style="--k:${(k * 100).toFixed(0)}%"></i></div>`).join('')}</dl>`; };

@@ -14,7 +14,7 @@ const out = process.argv[2]; if (out) require('fs').mkdirSync(out, { recursive: 
   const src = s => p.getAttribute(s, 'src').then(v => (v.startsWith('data:image/') ? v : v.split('/').pop())); // a photo by its name, a picture made here in full
   await p.addInitScript(() => {
     localStorage.setItem('nova.hud', JSON.stringify({ quality: 'low', rscale: 50, mode: 'tdm' })); sessionStorage.setItem('nova.profileChosen', '1');
-    const K = ['rifle', 'kr7', 'c2', 'faucon', 'mistral', 'frelon', 'vega', 'guepard', 'rafale', 'vipere', 'brisant', 'tonnerre', 'enclume', 'rempart', 'sr3', 'orage', 'sniper', 'colosse'];
+    const K = ['rifle', 'kr7', 'c2', 'faucon', 'mistral', 'trident', 'frelon', 'vega', 'guepard', 'rafale', 'vipere', 'murene', 'brisant', 'tonnerre', 'enclume', 'rempart', 'sr3', 'orage', 'sniper', 'colosse'];
     if (!localStorage.getItem('nova.profiles')) localStorage.setItem('nova.profiles', JSON.stringify({ last: 'a', list: [{ id: 'a', name: 'Recrue', xp: 1e6, weapons: Object.fromEntries(K.map(k => [k, { kills: 5000 }])), camos: { rifle: { won: ['or', 'foret'], on: null }, p9: { won: ['tigre'], on: 'tigre' }, knife: { won: ['nova'], on: 'nova' }, vega: { won: ['cerisier'], on: 'cerisier' } } }] }));
   });
   await p.goto('http://localhost:5199/?carte=port', { waitUntil: 'commit' }); await p.waitForFunction(() => window.__ctx && __ctx.hud && !__ctx.loading, null, { timeout: 240000 });
@@ -47,7 +47,7 @@ const out = process.argv[2]; if (out) require('fs').mkdirSync(out, { recursive: 
     await ev(async ([id, i]) => { const A = await import('/src/weapon/attachments.js'), a = {}; for (const [s] of A.SLOTS) { const l = A.optionsFor(id, s); a[s] = l[i % l.length] || null; } __ctx.weapon.loadout.edit(0, { primary: id, attach: a }); }, [id, i]);
     await idle(); if ((await src(main)).startsWith('data:')) done.push(id); if (out) { await p.waitForTimeout(550); await shot(`toutes_${id}`, { clip: { x: 406, y: 160, width: 986, height: 336 } }); }
   }
-  ok('each of the weapons', done.length === ids.length && ids.length === 18, ids.filter(i => !done.includes(i)));
+  ok('each of the weapons', done.length === ids.length && ids.length === 20, ids.filter(i => !done.includes(i)));
   await ev(() => __ctx.weapon.loadout.edit(0, { primary: 'rifle', attach: { muzzle: null, optic: null, grip: null, mag: null } })); await p.click('.nv-cmain'); await p.click('[data-tab-gun=camo]'); await p.click('.nv-camos [data-c=""]'); await p.click('.nv-gunp .nv-bk'); await idle(); ok('all taken off: the photo again', await src(main) === 'rifle.webp', await src(main));
 
   // over the match

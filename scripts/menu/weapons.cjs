@@ -1,7 +1,7 @@
 // Menu pictures of the weapons (public/assets/ui/weapons/<id>.webp, transparent, barrel to the left).
 // Needs the vite dev server on :5199, then: node scripts/menu/weapons.cjs [ids...]
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
-const IDS = ['rifle', 'kr7', 'c2', 'sr3', 'sniper', 'frelon', 'vega', 'brisant', 'enclume', 'm50', 'p9', 'g45', 'faucon', 'mistral', 'guepard', 'rafale', 'vipere', 'orage', 'colosse', 'tonnerre', 'rempart', 'guepe', 'lynx', 'knife', 'throwknife'];
+const IDS = ['rifle', 'kr7', 'c2', 'sr3', 'sniper', 'frelon', 'vega', 'brisant', 'enclume', 'm50', 'p9', 'g45', 'faucon', 'mistral', 'guepard', 'rafale', 'vipere', 'trident', 'murene', 'orage', 'colosse', 'tonnerre', 'rempart', 'guepe', 'lynx', 'knife', 'throwknife'];
 (async () => {
   const out = path.join(__dirname, '../../public/assets/ui/weapons'); fs.mkdirSync(out, { recursive: true });
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { createWeapon } from '../../../src/weapon/index.js';
-import { hdWeapons } from '../../../src/weapon/hdskin.js';
+import { hdWeapons, wantWeapons } from '../../../src/weapon/hdskin.js';
 import { preloadSoldiers } from '../../../src/soldiers/index.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -30,7 +30,7 @@ window.lab = {
   give(id) { ctx.effects?.clear?.(); w.give(id); this.step(60); },
   ready: false,
 };
-globalThis.__SOLDIER_BASE = '/assets/soldiers/'; Promise.all([hdWeapons, preloadSoldiers(renderer)]).then(() => { setTimeout(() => { window.lab.ready = true; }, 300); });
+globalThis.__SOLDIER_BASE = '/assets/soldiers/'; wantWeapons(); Promise.all([hdWeapons, preloadSoldiers(renderer)]).then(() => { setTimeout(() => { window.lab.ready = true; }, 300); });
 renderer.setAnimationLoop(() => renderer.render(scene, camera));
 // side view of an HD model (barrel to the left... right), grid every 5 cm from the bbox centre (anchor coordinates)
 import { hdLib, frameInv, splitMag, VM_FIT } from '../../../src/weapon/hdskin.js';
