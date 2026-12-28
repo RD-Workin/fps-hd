@@ -1,5 +1,5 @@
 // HUD of the kill streak rewards (game/streaks.js): a tile per reward (kills towards it, its key once ready, the time
-// left while it works), the toasts and the interface sounds. Rewards used by the bots are announced too.
+// left while it works, « fait » when it waits for the others of the class), the toasts and the interface sounds. Rewards used by the bots are announced too.
 import './streaks.css';
 import { friends } from '../core/teams.js';
 import { REWARD } from '../game/streakInfo.js';
@@ -23,6 +23,7 @@ export function createStreaksHud(ctx, root, { toast, keyLabel }) {
   const keyName = r => (ctx.input?.touchLocked ? 'PRÊT' : ctx.input?.padLocked ? '↓' : keyLabel(r.code));
 
   ev.on('streak:ready', ({ id, streak, given }) => { const r = REWARD[id]; toast(`${given ? ctx.game?.noKillRewards ? 'Dans le colis' : 'Trouvé' : `${streak} éliminations d'affilée`} : ${said(r)} (${ctx.input?.touchLocked ? 'touchez son icône' : keyName(r)})`, 'gold'); sound(1.3); });
+  ev.on('streak:renew', () => toast('Toutes vos séries ont été obtenues : elles sont à nouveau disponibles', 'gold'));
   const ally = a => friends(a, ctx.player);
   ev.on('drone:launch', ({ actor, duration }) => {
     if (actor.isPlayer) toast(`Drone en vol : ennemis visibles sur la carte pendant ${duration} s`, 'gold');
@@ -72,9 +73,9 @@ export function createStreaksHud(ctx, root, { toast, keyLabel }) {
       for (const t of tiles) {
         const off = !S.possible(t.r) || (g.noKillRewards && !S.stock[t.r.id] && !ctx[t.r.id].active); if (off !== t.off) t.el.style.display = (t.off = off) ? 'none' : '';
         if (off) continue;
-        const m = ctx[t.r.id], n = S.stock[t.r.id], act = m.active, ready = !act && n > 0;
-        const v = act ? `${Math.ceil(m.timeLeft)}${m.suffix ?? ' s'}` : ready ? `<kbd>${keyName(t.r).replace(/[&<]/g, c => (c === '&' ? '&amp;' : '&lt;'))}</kbd>${n > 1 ? `×${n}` : ''}` : `${S.count % t.r.kills} / ${t.r.kills}`;
-        if (v !== t.sig) { t.sig = v; t.v.innerHTML = v; t.el.className = 't' + (act ? ' act' : ready ? ' ready' : ''); } // DOM writes on change only
+        const m = ctx[t.r.id], n = S.stock[t.r.id], act = m.active, ready = !act && n > 0, done = !act && !ready && S.locked(t.r.id);
+        const v = act ? `${Math.ceil(m.timeLeft)}${m.suffix ?? ' s'}` : ready ? `<kbd>${keyName(t.r).replace(/[&<]/g, c => (c === '&' ? '&amp;' : '&lt;'))}</kbd>${n > 1 ? `×${n}` : ''}` : done ? '✓ fait' : `${S.toward(t.r.id)} / ${t.r.kills}`;
+        if (v !== t.sig) { t.sig = v; t.v.innerHTML = v; t.el.className = 't' + (act ? ' act' : ready ? ' ready' : done ? ' done' : ''); } // DOM writes on change only
         if (act) t.bar.style.transform = `scaleX(${Math.min(1, m.timeLeft / m.duration).toFixed(3)})`;
       }
     },

@@ -1,4 +1,4 @@
-// Weapon page, tab « Camouflages »: the fifteen camouflages of the weapon with the challenge of each. The one under the mouse or
+// Weapon page, tab « Camouflages »: every camouflage of the weapon with the challenge of each. The one under the mouse or
 // the focus is shown on the weapon in 3D, even locked; a click puts it on. Data: ctx.career (career/camos.js), look: weapon/camoskin.js.
 import { swatch } from '../../weapon/camoskin.js';
 import { CAMOS, CAMO_WEAPONS } from '../../career/camos.js';

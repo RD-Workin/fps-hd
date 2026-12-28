@@ -13,6 +13,7 @@ const LOOK = {
   tigre: { size: 0.2, rough: 0.55 }, cranes: { size: 0.13, rough: 0.6 }, braise: { size: 0.2, rough: 0.7, glow: 2.2 },
   ecailles: { size: 0.11, rough: 0.35, metal: 0.55 }, cerisier: { size: 0.2, rough: 0.4 }, ruche: { size: 0.13, rough: 0.4, metal: 0.4, glow: 0.7 },
   carbone: { size: 0.045, rough: 0.28, metal: 0.4 }, foudre: { size: 0.24, rough: 0.4, metal: 0.3, glow: 2.4 },
+  relief: { size: 0.2, rough: 0.55 }, aurore: { size: 0.26, rough: 0.3, metal: 0.35, glow: 1.1 },
   or: { size: 0.3, rough: 0.2, metal: 1 }, diamant: { size: 0.085, rough: 0.07, metal: 1, facet: true }, nova: { size: 0.3, rough: 0.25, metal: 0.5, glow: 1.5, drift: true },
 };
 
@@ -101,6 +102,14 @@ const PAINT = {
     const r = rng(33), bolt = (X, Y, a, w, l) => { const P = [[0, 0]]; let px = 0, py = 0; for (let i = 0; i < l; i++) { a += (r() - 0.5) * 1.5; px += Math.cos(a) * 24; py += Math.sin(a) * 24; a *= 0.92; P.push([px, py]); if (w > 3 && r() < 0.3) bolt(X + px, Y + py, a + (r() < 0.5 ? 1 : -1), w * 0.5, 4 + r() * 4 | 0); }
       for (const [k, c] of [[4, 'rgba(60,80,255,.22)'], [2, 'rgba(90,140,255,.55)'], [0.8, '#bfe0ff']]) wrap(x, X, Y, q => { q.strokeStyle = c; q.lineWidth = w * k; q.lineJoin = 'round'; q.beginPath(); for (const p of P) q.lineTo(...p); q.stroke(); }); };
     for (let i = 0; i < 5; i++) bolt(r() * N, (i + r() * 0.6) * N / 5, r() - 0.5, 5, 13);
+  },
+  relief(x) { // contour lines of a map, every fifth one thicker
+    const n = noise(101, 3, 3, 3), lv = i => n[i] * 34; pixels(x, (px, py, i) => { const v = lv(i), gx = lv(py * N + (px + 1) % N) - v, gy = lv((py + 1) % N * N + px) - v, g = Math.hypot(gx, gy) + 1e-4, k = Math.round(v), d = Math.abs(v - k) / g, w = k % 5 ? 1.1 : 2.6, l = Math.max(0, Math.min(1, w + 0.6 - d)), h = Math.max(0, Math.min(1, (n[i] - 0.3) / 0.4));
+      const a = [34 + h * 70, 58 + h * 52, 52 + h * 18]; return a.map((c, j) => c + ([232, 214, 170][j] - c) * l * (k % 5 ? 0.6 : 0.95)); });
+  },
+  aurore(x) { // curtains of light over a night sky
+    const a = noise(111, 3, 3, 3), b = noise(113, 16, 2, 3), c = noise(115, 3, 3, 3);
+    pixels(x, (px, py, i) => { const y = py / N, u = y * 2 + (a[i] - 0.5) * 1.5, s = u - Math.floor(u), k = Math.pow(1 - s, 3) * Math.min(1, s * 14) * (0.45 + b[i] * 1.1), q = Math.max(0, Math.min(1, (c[i] - 0.35) / 0.3)), t = Math.min(1, s * 1.8); return [8 + k * (30 + 190 * t * q), 14 + k * (250 - 150 * t * q), 34 + k * (130 + 120 * q)]; });
   },
   or: x => { const n = noise(71, 8, 8, 4); pixels(x, (px, py, i) => { const k = 0.9 + n[i] * 0.2; return [255 * Math.min(1, k), 196 * k, 92 * k]; }); },
   diamant: x => { const r = rng(91), F = Array.from({ length: 100 }, () => [r() * 255, r() * 255, r() * 255]); cells(x, 17, 10, (a, b, k) => F[k]); }, // slope of each facet, read by the shader

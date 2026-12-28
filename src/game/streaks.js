@@ -1,14 +1,16 @@
-// Kill streaks: enemies killed in a row without dying earn rewards, each one every `kills` kills. Prices, keys and texts:
+// Kill streaks: enemies killed in a row without dying earn rewards, each one at `kills` kills. Prices, keys and texts:
 // game/streakInfo.js; the rules of each reward are in its own file, on ctx[id] (canLaunch, launch, update, cancel, active, timeLeft).
 // The player earns the three rewards of his class (weapon/loadout.js) and the nuke; every bot has three of its own, drawn at
 // the start of the match, and the nuke. They use them through game/botStreaks.js.
-// A reward is kept until used, even after a death; only the count restarts. This file owns the count, the stock and the
+// One earned is locked until the other rewards of the class have been earned once too; then all are open
+// again and the count towards them restarts from zero. A death opens everything again as well. The nuke is apart: every 25 kills in a row, whatever the others.
+// A reward is kept until used, even after a death; only the count and the locks restart. This file owns the count, the stock and the
 // keys. Not in Zombies nor in Course aux armes (game.noStreaks).
 // A mode may keep only some of them, for some players: game.rewardFor(id, actor) (Infecté: the nuke, for the survivors). HUD: hud/streaks.js.
 // game.noKillRewards (Escouade): kills give nothing, the rewards come from elsewhere through streaks.give.
 // See docs/decisions/streaks.md.
 import { foes } from '../core/teams.js';
-import { REWARDS, CHOICES, PICKS, isStreakKill } from './streakInfo.js';
+import { REWARDS, REWARD, CHOICES, PICKS, isStreakKill } from './streakInfo.js';
 import { createTargets } from './targets.js';
 import { createDrone } from './drone.js';
 import { createRcxd } from './rcxd.js';
@@ -24,9 +26,12 @@ export { REWARDS };
 const draw = () => { const a = [...CHOICES]; while (a.length > PICKS) a.splice(Math.random() * a.length | 0, 1); return a; };
 
 export function createStreaks(ctx) {
-  let all = new Map(); // actor -> {count, stock}, for this match
-  const of = a => { let s = all.get(a); if (!s) all.set(a, s = { count: 0, stock: Object.fromEntries(REWARDS.map(r => [r.id, 0])), at: 0, picks: a.isPlayer ? null : draw() }); return s; }; // at: time of the last reward
-  const chosen = (id, a) => id === 'nuke' || (of(a).picks || (ctx.weapon?.loadout?.on !== false && ctx.weapon?.loadout?.active?.streaks) || CHOICES).includes(id);
+  let all = new Map(); // actor -> {count, from, got, stock}, for this match; from: count when the rewards were last opened again; got: those locked
+  const of = a => { let s = all.get(a); if (!s) all.set(a, s = { count: 0, from: 0, got: new Set(), stock: Object.fromEntries(REWARDS.map(r => [r.id, 0])), at: 0, picks: a.isPlayer ? null : draw() }); return s; }; // at: time of the last reward
+  const picksOf = a => of(a).picks || (ctx.weapon?.loadout?.on !== false && ctx.weapon?.loadout?.active?.streaks) || CHOICES;
+  const chosen = (id, a) => id === 'nuke' || picksOf(a).includes(id);
+  // all those he can earn are locked: they open again. Also when a change of class between two rounds leaves only locked ones
+  const renew = (a, s) => { const ids = picksOf(a).filter(id => streaks.allowed(id, a)); if (!s.got.size || !ids.every(id => s.got.has(id))) return false; s.got.clear(); s.from = s.count; return ids.length > 1; };
   const streaks = {
     list: REWARDS,
     get enabled() { return ctx.game?.mode !== 'zombie' && !ctx.game?.noStreaks; },
@@ -34,6 +39,9 @@ export function createStreaks(ctx) {
     allowed: (id, a) => ctx.game?.rewardFor?.(id, a) ?? true,
     // earned by this actor: chosen in his class. One already in stock can be used whatever the class.
     picked: (id, a = ctx.player) => chosen(id, a),
+    // earned already, waiting for the others of the class (never the nuke); kills towards it
+    locked: (id, a = ctx.player) => of(a).got.has(id),
+    toward(id, a = ctx.player) { const s = of(a), k = REWARD[id].kills; return id === 'nuke' ? s.count % k : Math.min(s.count - s.from, k); },
     // one more in stock, not earned by kills (e.g. found in a crate); `launch` of the reward then uses it as usual
     give(a, id) { const s = of(a); s.stock[id]++; s.at = ctx.time; if (id === 'pack') ctx.pack.warm(); if (a.isPlayer) ctx.events.emit('streak:ready', { id, streak: 0, stock: s.stock[id], given: true }); },
     get count() { return of(ctx.player).count; }, // the player's
@@ -55,16 +63,19 @@ export function createStreaks(ctx) {
   const bots = createBotStreaks(ctx);
 
   ctx.events.on('actor:killed', ({ killer, victim, weapon } = {}) => {
-    if (victim) of(victim).count = 0;
+    if (victim) { const v = of(victim); v.count = v.from = 0; v.got.clear(); }
     if (!streaks.enabled || !killer?.alive || !foes(killer, victim)) return; // e.g. own grenade going off after death
     if (isStreakKill(weapon)) return; // a strike does not pay for the next one
-    const s = of(killer); s.count++;
-    if (ctx.game?.noKillRewards) return;
-    if (s.count >= REWARDS.find(r => r.id === 'pack').kills - PACK.WARM && chosen('pack', killer) && streaks.allowed('pack', killer)) ctx.pack.warm(); // fetches the models
-    for (const r of REWARDS) if (s.count % r.kills === 0 && chosen(r.id, killer) && streaks.allowed(r.id, killer)) {
-      s.stock[r.id]++; s.at = ctx.time;
+    const s = of(killer);
+    if (ctx.game?.noKillRewards) { s.count++; return; }
+    renew(killer, s); s.count++;
+    if (s.count - s.from >= REWARD.pack.kills - PACK.WARM && !s.got.has('pack') && chosen('pack', killer) && streaks.allowed('pack', killer)) ctx.pack.warm(); // fetches the models
+    for (const r of REWARDS) if (chosen(r.id, killer) && streaks.allowed(r.id, killer) && (r.id === 'nuke' ? s.count % r.kills === 0 : !s.got.has(r.id) && s.count - s.from >= r.kills)) {
+      s.stock[r.id]++; s.at = ctx.time; if (r.id !== 'nuke') s.got.add(r.id);
+      ctx.events.emit('streak:earned', { actor: killer, id: r.id });
       if (killer.isPlayer) ctx.events.emit('streak:ready', { id: r.id, streak: s.count, stock: s.stock[r.id] });
     }
+    if (renew(killer, s) && killer.isPlayer) ctx.events.emit('streak:renew');
   });
   const cancel = () => { for (const r of REWARDS) if (r.id !== 'nuke') ctx[r.id].cancel(); };
   ctx.events.on('round:start', ({ round } = {}) => {
