@@ -43,7 +43,7 @@ const MODES = carte === 'port' ? ['sd', 'tdm', 'dom', 'esc', 'ctf', 'ffa', 'gun'
     const s = await p.evaluate(async mode => {
       const c = window.__ctx, S = c.spectator, g = c.game, res = { kills: 0, seenPlayer: 0, nan: 0, acts: {}, orders: {} }, off = c.events;
       const onKill = () => res.kills++; off.on('actor:killed', onKill); window.bad.clear();
-      g.setMode(mode); await c.zombiesReady; S.set(true); g.restart(); c.input.requestLock();
+      g.setMode(mode); S.set(true); g.restart(); c.input.requestLock(); if (mode === 'zombie') await g.zombie.horde.ready;
       if (mode === 'zombie') c.game.zombie.timer = 0;
       res.mode = g.mode; res.bots = c.bots.list.length; res.same = c.actors.length === c.bots.list.length; let n = 0;
       const check = () => {
