@@ -5,7 +5,7 @@ export class Combat {
   // target, attacker: Actor. opts: { headshot, fromPos (Vector3), weapon }
   applyDamage(target, amount, attacker, opts = {}) {
     const { ctx } = this;
-    if (!target || !target.alive) return false;
+    if (!target || !target.alive || ctx.replay?.round) return false; // killcam of the round: nobody is hurt behind it
     // RC-XD, helicopter, zombie of a pack (game/targets.js): no score, no friendly fire
     if (target.takeHit) return attacker === target.owner || friends(attacker, target.owner) ? false : !!target.takeHit(amount, attacker, opts);
     const friendly = friends(attacker, target);
