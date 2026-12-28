@@ -225,6 +225,10 @@ function createSearchDestroy(ctx, options = {}) {
       this.start();
     },
 
+    // killcam of the round (hud/index.js): 'wait' keeps the pause open until it can start, 'play' while it runs, null
+    replayHold: null,
+    endReplay() { this.replayHold = null; if (this.phase === 'post' && !matchWinner && this.mode === 'sd') nextRound(); }, // straight to the next round
+
     actorUse(actor, dt) {
       if (this.zmode) return 0;
       if (this.phase !== 'live' || !actor || !actor.alive) return 0;
@@ -270,10 +274,11 @@ function createSearchDestroy(ctx, options = {}) {
           }
           break;
         case 'post':
+          if (this.replayHold === 'play') { for (const a of actors()) a.frozen = true; break; } // killcam of the round on screen: all wait behind it
           if (bomb.state === 'planted') tickBomb(dt); // the bomb still goes off after a round won by elimination
           bombCarryLogic();
           this.phaseTimeLeft -= dt;
-          if (this.phaseTimeLeft <= 0) {
+          if (this.phaseTimeLeft <= 0 && !this.replayHold) {
             if (matchWinner) endMatch(); else nextRound();
           }
           break;
@@ -320,7 +325,7 @@ function createSearchDestroy(ctx, options = {}) {
   }
 
   function nextRound() {
-    game.round++;
+    game.replayHold = null; game.round++;
     if (game.round === R.SWAP_AFTER + 1 && !game.halftimeDone) {
       game.halftimeDone = true;
       swapTeams(ctx);
@@ -371,7 +376,7 @@ function createSearchDestroy(ctx, options = {}) {
   function endRound(winner, reason) {
     if (game.phase !== 'live') return;
     stopAllUses();
-    game.phase = 'post'; game.phaseTimeLeft = R.POST;
+    game.phase = 'post'; game.phaseTimeLeft = R.POST; game.replayHold = null;
     for (const a of actors()) a.frozen = false;
     const weWon = winner === ctx.player.team;
     if (weWon) game.score.us++; else game.score.them++;

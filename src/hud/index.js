@@ -21,6 +21,8 @@ import { createStreaksHud } from './streaks.js';
 import { REWARD } from '../game/streakInfo.js';
 import { createNukeHud } from './nuke.js';
 import { createSpectate } from './spectate.js';
+import { cardArt } from './cards/index.js';
+import { cardFor } from '../career/cards.js';
 import { createFastForward } from './fastforward.js';
 import { foes, squadColor, squadOf } from '../core/teams.js';
 import { levelOf } from '../career/levels.js';
@@ -93,7 +95,7 @@ function markup() {
   <div class="nv-am nv-alive-only nv-shadow"><div class="top"><span class="wi">${iconFor('rifle', 'sm')}</span><span class="wn">NV-4</span></div>
     <div class="main"><span class="mag nv-num">30</span><span class="res nv-num"><small>/</small><span>90</span></span></div><div class="nv-pips"></div></div>
   <div class="nv-use nv-alive-only nv-shadow"><div class="lab"></div><div class="bar"><i></i></div><div class="pct">0 %</div></div>
-  <div class="nv-death nv-shadow"><div class="band"><div class="k">VOUS ÊTES MORT</div><div class="t"></div><div class="r"></div><div class="h"></div></div></div>
+  <div class="nv-death nv-shadow"><div class="band"><div class="k">VOUS ÊTES MORT</div><div class="t"></div><div class="r"></div><div class="h"></div></div><div class="cd"></div></div>
   <div class="nv-sb"><div class="hd"><h2>TABLEAU DES SCORES</h2><div class="meta"></div></div><div class="tb"></div></div>
 </div>
 ${menuMarkup()}`;
@@ -121,7 +123,7 @@ export function createHud(ctx) {
     aimT: $('[data-set="aimT"]'), crouchT: $('[data-set="crouchT"]'), adsSens: $('[data-set="adsSens"]'), binds: $('.nv-binds'), bindReset: $('.nv-bind-reset'),
     xhColor: $('[data-set="xhColor"]'), xhLen: $('[data-set="xhLen"]'), xhThick: $('[data-set="xhThick"]'), xhDot: $('[data-set="xhDot"]'), xhDyn: $('[data-set="xhDyn"]'), xhPrev: $('.nv-xhp .nv-xh'), hpFill: $('.nv-hp .fill'), hpGhost: $('.nv-hp .ghost'), sound: $('.nv-sound'), am: $('.nv-am'),
     wn: $('.nv-am .wn'), wi: $('.nv-am .wi'), mag: $('.nv-am .mag'), res: $('.nv-am .res span'), pips: $('.nv-pips'), use: $('.nv-use'), useLab: $('.nv-use .lab'),
-    useBar: $('.nv-use .bar'), useFill: $('.nv-use .bar i'), usePct: $('.nv-use .pct'), deathT: $('.nv-death .t'), deathH: $('.nv-death .h'),
+    useBar: $('.nv-use .bar'), useFill: $('.nv-use .bar i'), usePct: $('.nv-use .pct'), deathT: $('.nv-death .t'), deathH: $('.nv-death .h'), deathCd: $('.nv-death .cd'),
     sb: $('.nv-sb'), sbMeta: $('.nv-sb .meta'), sbTb: $('.nv-sb .tb'), menu: $('.nv-menu'), note: $('.nv-note'), pinfo: $('.nv-pinfo'),
     sbEnd: $('.nv-sb-end'), sbEndMeta: $('.nv-sb-end .meta'), sbEndTb: $('.nv-sb-end .tb'),
     result: $('.nv-result'), statgrid: $('.nv-statgrid'),
@@ -504,6 +506,18 @@ export function createHud(ctx) {
     if (!ending.replay) { ending.replay = true; if (killcam?.playBest?.()) return; }
     ending = null; if (input?.locked) input.exitLock(); else showMenu('end');
   }
+  // Recherche & Destruction, between two rounds: result banner, killcam of the round (its last kill), next round
+  let roundCam = null; // {at, limit, on} in game time
+  ev.on('round:end', ({ matchOver } = {}) => { roundCam = !matchOver && ctx.game?.mode === 'sd' ? { at: ctx.time + 2.9, limit: ctx.time + 10, on: false } : null; });
+  ev.on('round:start', () => { roundCam = null; });
+  function startRoundCam() {
+    const g = ctx.game; if (!roundCam || roundCam.on || ctx.paused) return;
+    if (g?.phase !== 'post' || ctx.nuke?.owner || ctx.nuke?.viewing) { roundCam = null; if (g) g.replayHold = null; return; }
+    if (ctx.time < roundCam.at) return;
+    if (killcam?.active && ctx.time < roundCam.limit) { g.replayHold = 'wait'; return; } // the player still watches his own death
+    if (killcam?.playRound?.()) { roundCam.on = true; g.replayHold = 'play'; } else { roundCam = null; g.replayHold = null; }
+  }
+  function endRoundCam() { if (roundCam?.on && !killcam.active && !ctx.paused) { roundCam = null; ctx.game.endReplay(); } } // over or skipped
   function endBanner(weWon) {
     if (watching()) { spectate.endBanner(weWon); return; }
     if (isFfa()) { const g = ctx.game, pl = g.placeOf(ctx.player), w = g.winner; banner(weWon ? 'win' : 'lose', isGun() ? 'FIN DE LA COURSE' : 'FIN DE LA MÊLÉE', weWon ? 'VICTOIRE' : `${ord(pl).toUpperCase()} PLACE`, `Vainqueur : <b>${esc(w?.isPlayer ? 'vous' : w?.name || '?')}</b> · ${isGun() ? `<b>${g.scoreOf(ctx.player)}</b> armes finies sur <b>${g.scoreToWin}</b>` : `<b>${g.scoreOf(w)}</b> points`}`, 3.2, true); }
@@ -978,7 +992,7 @@ export function createHud(ctx) {
     // spectator first-person view (before the name tags: they must be projected with the camera that gets rendered)
     if (!ctx.paused) { try { specView?.update(dt, { killcam: !!killcam?.active, view: watching() ? ctx.spectator.view : null }); } catch (e) { console.warn('[hud] specview', e); } }
     { const sp = !alive ? ctx.player?.spectating : null; const key = sp ? sp.name + '|' + (specView?.mode || '') : '';
-      if (key !== lastSpec) { lastSpec = key; if (sp) html(E.deathH, `Spectateur : <b>${esc(sp.name)}</b>${input?.touchLocked ? '' : ` — clic gauche ou Espace : ${isFfa() ? 'joueur' : 'allié'} suivant · V ou clic droit : vue ${specView?.mode === 'fps' ? '3e personne' : 'FPS'}${isFfa() ? '' : ' · maintenir X : avance rapide'}`}`); } }
+      if (key !== lastSpec) { lastSpec = key; html(E.deathCd, sp ? cardArt(cardFor(ctx, sp)) : ''); if (sp) html(E.deathH, `Spectateur : <b>${esc(sp.name)}</b>${input?.touchLocked ? '' : ` — clic gauche ou Espace : ${isFfa() ? 'joueur' : 'allié'} suivant · V ou clic droit : vue ${specView?.mode === 'fps' ? '3e personne' : 'FPS'}${isFfa() ? '' : ' · maintenir X : avance rapide'}`}`); } }
 
     // crosshair
     kick = Math.max(0, kick - dt * 60);
@@ -1050,7 +1064,7 @@ export function createHud(ctx) {
 
     updateArcs(dt);
     updateTags(dt);
-    nukeHud.update(); updateEnding(); killcam?.update(dt); // both views move the camera: the replay has the last word
+    nukeHud.update(); updateEnding(); startRoundCam(); killcam?.update(dt); endRoundCam(); // both views move the camera: the replay has the last word
     if (!ctx.paused || menuMode !== 'main') minimap?.update?.(dt);
     bigmap?.update?.(dt);
     spectate.update(dt); // last: names and lines follow the final camera
