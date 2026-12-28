@@ -1,7 +1,12 @@
-import { friends } from './teams.js';
+import { friends, foes } from './teams.js';
+import { isStreakKill } from '../game/streakInfo.js';
 // Central damage pipeline. Every hit (player or bot) goes through ctx.combat.applyDamage.
 export class Combat {
-  constructor(ctx) { this.ctx = ctx; this.friendlyFire = true; this.friendlyFireScale = 1; }
+  constructor(ctx) {
+    this.ctx = ctx; this.friendlyFire = true; this.friendlyFireScale = 1;
+    this.wounds = new WeakMap(); // target -> those who wounded it since its last life: assists. Not by a kill streak reward
+    ctx.events.on('round:start', () => { this.wounds = new WeakMap(); });
+  }
   // target, attacker: Actor. opts: { headshot, fromPos (Vector3), weapon }
   applyDamage(target, amount, attacker, opts = {}) {
     const { ctx } = this;
@@ -26,10 +31,13 @@ export class Combat {
     if (attacker?.stats && attacker !== target && !friendly) attacker.stats.damage = (attacker.stats.damage || 0) + (before - target.health - (target.shield || 0));
     const killed = target.health <= 0;
     if (target.isPlayer) ctx.events.emit('player:damaged', { amount, fromPos: opts.fromPos || attacker?.position, attacker });
+    if (!killed && attacker && attacker !== target && !isStreakKill(opts.weapon)) { let w = this.wounds.get(target); if (!w) this.wounds.set(target, w = new Set()); w.add(attacker); }
     if (killed) {
+      const helped = [...(this.wounds.get(target) || [])].filter(a => a !== attacker && foes(a, target)); this.wounds.delete(target); // before the events: Infecté changes the side of the victim
       target.alive = false; target.shield = 0;
       target.onDeath?.(attacker, opts);
       ctx.events.emit('actor:killed', { killer: attacker, victim: target, headshot: !!opts.headshot, weapon: opts.weapon });
+      for (const a of helped) ctx.events.emit('actor:assist', { actor: a, victim: target, killer: attacker }); // scoreboard, career, kill streaks
       if (target.isPlayer) ctx.events.emit('player:died', { killer: attacker });
     }
     return killed;
