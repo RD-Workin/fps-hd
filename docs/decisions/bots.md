@@ -226,3 +226,22 @@ model.js (procedural soldier), nav.js (grid A*, `node src/bots/navtest.mjs`), se
 - **Camp** : gardé avec les tailles d'équipe, donc par carte (`size().camp`) ; Escouade garde le sien et n'accepte que des échanges (équipes égales). Équipe pleine :
   le dernier bot d'en face vient en échange. Noms et équipes : `game/roster.js` ; un camp changé vaut à la prochaine partie (`rosterStale`), un niveau tout de suite.
 - Mêlée générale, Course aux armes, Infecté : une seule liste, et ce sont ces noms qui jouent (sinon ils sont tirés au sort). Zombies : non proposé.
+
+## Chaque bot joue son arme (style.js, 28 déc. 2026)
+- Demande de Romain : un pompe agressif qui évite les grands espaces, un sniper qui cherche les longues lignes, sans abîmer le jeu d'équipe ; les
+  objectifs restent le principal (un sniper va chercher la bombe au sol si le porteur est mort).
+- **Règle** : le cerveau d'équipe décide **quoi** (site, bombe, zone, drapeau, antenne) sans regarder l'arme ; l'arme décide **comment**. `onDuty(bot)` coupe
+  tout le reste : porteur, `goal.use` / `push` / `noHunt` (ramassage, pose, désamorçage), bombe posée côté défense, moins de 40 s côté attaque.
+- **Chemins** : `openness` mesure le terrain dégagé autour d'un point (-1 ruelle, 1 place). `lanes.route`, `squads.freeLane` et `roles.street` en tiennent
+  compte : pompe et mitraillette par les ruelles, sniper par les longues rues. Leurs trajets (A*, coût `soft`) contournent aussi les places.
+- **Places** : les mêmes postes sont remplis, `misfit` change seulement qui prend lequel ; fenêtres et toits plutôt au sniper ; dans une zone de Domination
+  les armes courtes entrent, les longues couvrent (s'il n'y a que lui, le sniper entre) ; pompe et mitraillette pas derrière dans la colonne, sniper à l'arrière.
+- **Duel** : pompe `rush` (fonce à moins de 13 m, 20 m si l'ennemi est occupé, sinon se cache 3 s ou poursuit sa route, ne tire pas au-delà de 18 m) ;
+  mitraillette `press` (approche si l'ennemi est occupé) ; mitrailleuse `anchor` (accroupie, garde la ligne 2,5 s) ;
+  sniper `scope` (s'arrête pour tirer, change de place après 2 à 4 tirs, pistolet P9 à moins de 10 m, fusil repris au-delà de 15 m).
+- **Niveau** : `skill.craft`, tiré à chaque vie : 20 % des recrues, 75 % des normaux, tous les vétérans. Les autres jouent comme avec un fusil d'assaut.
+- Zombies et Infecté : pas de style. Course aux armes : le style suit l'arme, sans pistolet de secours.
+- Essayé : pompe en tête de colonne et mitraillette qui avance toujours ou fuit les longs duels : ils mouraient plus qu'avant. Tests : `scripts/bots/styletest.cjs` ; par arme : `arms-trace.js`.
+- **Mesures** (`tactics.cjs`, bots seuls, avant / après) : R&D sur 3 cartes, attaque 55 % (225 manches) → 55 % (313), bombes posées 44 → 49 % des manches.
+  Éliminations par mort : pompe 0,60 → 0,67, mitraillette 0,89 → 0,84, fusil d'assaut 1,13 → 1,07, mitrailleuse 1,11 → 1,26, sniper 0,92 → 1,16. Terrain
+  dégagé autour du pompe 6,9 → 6,5 m. Rythme, tas et calcul stables dans les autres modes.

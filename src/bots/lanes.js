@@ -5,6 +5,7 @@
 // in ones and twos. Fights themselves stay in bot.js. See docs/decisions/tdm.md.
 import { openGround } from '../game/quietSpawns.js';
 import { foes } from '../core/teams.js';
+import { openness } from './style.js';
 
 const hd = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -57,10 +58,11 @@ export class Lanes {
     let best = 0; this.zones.forEach((z, j) => { if (hd(z, p) < hd(this.zones[best], p)) best = j; }); return best;
   }
 
-  // cheapest way through the zones (a few dozen: plain Dijkstra)
-  route(from, to, load) {
+  // cheapest way through the zones (a few dozen: plain Dijkstra); `b`: the bot, whose weapon likes open ground or not (style.js)
+  route(from, to, load, b = null) {
+    const like = b?.style?.open || 0;
     const Z = this.zones, n = Z.length, cost = new Float32Array(n).fill(Infinity), prev = new Int16Array(n).fill(-1), done = new Uint8Array(n);
-    const w = Z.map((z, k) => (1 + Math.random() * DETOUR + Math.max(0, load[k] - 1) * LOAD) * (z.k || 1));
+    const w = Z.map((z, k) => (1 + Math.random() * DETOUR + Math.max(0, load[k] - 1) * LOAD) * (z.k || 1) * (like ? Math.max(0.5, 1 + like * (z.open ??= openness(this.nav, z.x, z.z))) : 1));
     cost[from] = 0;
     for (;;) {
       let u = -1; for (let k = 0; k < n; k++) if (!done[k] && cost[k] < Infinity && (u < 0 || cost[k] < cost[u])) u = k;
@@ -109,7 +111,7 @@ export class Lanes {
       }
       if (!r || r.at !== b.spawnedAt || r.to !== to || r.i >= r.way.length) {
         const load = this.load(b, mates); if (r?.peel) load[b._zone] = load[r.peel] = 12;
-        const way = this.route(b._zone, to, load);
+        const way = this.route(b._zone, to, load, b);
         r = { at: b.spawnedAt, to, way: way?.length ? way : [to], i: 0, end: target, prey: null }; this.aim(r, t); this.routes.set(b, r);
       }
       b.goal = { x: r.p.x, z: r.p.z, tol: 2, speed: 'run', huntRange: 16, spread: true };
@@ -152,7 +154,7 @@ export class Lanes {
   }
   // a free post for this bot: near its way, not the one of a team-mate; null = no post now
   pickPost(b, bots, t) {
-    const posts = this.posts; if (!posts.length || Math.random() > POSTED) return null;
+    const posts = this.posts; if (!posts.length || Math.random() > POSTED * (b.style?.posts ?? 1)) return null;
     const taken = new Set(), mates = bots.filter(o => o !== b && o.team === b.team); for (const o of mates) { const q = this.routes.get(o)?.post; if (q) taken.add(q); }
     if (taken.size >= Math.ceil((mates.length + 1) / 3)) return null;
     let best = null, bs = Infinity; const seen = this.seen.get(b.team); // rather where the side has not been for a while
@@ -185,7 +187,7 @@ export class Lanes {
       const s = this.seen.get(S); let bs = Infinity;
       this.zones.forEach((z, k) => { const v = hd(z, b.position) * 0.5 - Math.min(60, t - s[k]) + load[k] * 20 + Math.random() * 15; if (k !== b._zone && v < bs) { bs = v; to = k; } });
     }
-    const way = to < 0 ? null : this.route(b._zone, to, load), r = { at: b.spawnedAt, way: way?.length ? way : [b._zone], i: 0, end, prey, post };
+    const way = to < 0 ? null : this.route(b._zone, to, load, b), r = { at: b.spawnedAt, way: way?.length ? way : [b._zone], i: 0, end, prey, post };
     this.aim(r, t); return r;
   }
 }

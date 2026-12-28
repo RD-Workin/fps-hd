@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { NavGrid } from './nav.js';
 import { Bot, DIFFICULTY } from './bot.js';
 import { SKILLS, SKILL_IDS } from './skill.js';
+import { openMap } from './style.js';
 import { Brain } from './brain.js';
 import { createBotLamps } from './lamps.js';
 import { wrapPathCache, takePathBudget, PATH_BUDGET } from './pathcache.js';
@@ -94,7 +95,7 @@ export function createBots(ctx) {
     if (!b) { b = { minX: -60, maxX: 60, minZ: -50, maxZ: 50 }; }
     mgr.nav = wrapPathCache(new NavGrid(cols, b, { cell: 0.5, radius: 0.4 })); mgr.navCount = cols.length;
     mgr.nav.setLinks([...findLinks(ctx, mgr.nav), ...mgr.nav.setTunnels(tunnels(ctx, mgr.nav))]);
-    mgr.nav.setLayers?.(storeyLayers(ctx.world?.nav?.storeys));
+    mgr.nav.setLayers?.(storeyLayers(ctx.world?.nav?.storeys)); openMap(mgr.nav);
     brain.spotCache.clear();
   }
 

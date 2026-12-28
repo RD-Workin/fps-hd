@@ -364,7 +364,7 @@ export class NavGrid {
     const links = this.links && this.links.size ? this.links : null;
     // long trips across the grand map: weighted A* (greedier, explores a narrow band) with a larger budget, else a
     // 300 m route exhausts maxIter and the bot walks straight into a wall
-    const far = !penalty && Math.hypot(gx - sx, gz - sz) > 60, HW = far ? 1.6 : 1.02;
+    const far = (!penalty || penalty.soft) && Math.hypot(gx - sx, gz - sz) > 60, HW = far ? 1.6 : 1.02;
     if (far) maxIter = Math.max(maxIter, 150000);
     G[s] = 0; P[s] = -1; ST[s] = gen;
     heap.push(s, hfun(s));
