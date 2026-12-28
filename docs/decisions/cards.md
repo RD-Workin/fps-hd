@@ -21,7 +21,8 @@ rapportent », dans l'esprit des Calling Cards de MW3. Dessins, noms, défis et 
   plusieurs fois dans une page. Aucun fichier à charger.
 - Mouvement : classes `cf` flotte, `cs` tremble, `cr` tourne, `cb` scintille, `cg` se balance, `cp` palpite, `cw` onde de choc, `ce` braises, en CSS. Coupé avec `prefers-reduced-motion`
   ou la classe `still` sur un parent ; sur la page, seule la carte survolée bouge.
-- Visibles : profil, killcam (tueur), action de la partie, annonce et écran de fin.
+- Visibles : profil, killcam (tueur), action de la partie, annonce et écran de fin, et le joueur que l'on regarde (Romain, 28 déc.) : après sa
+  mort, de dos ou par ses yeux, et en mode spectateur, fiche du bot et vue cinématique. L'annonce et la fin ne montrent que les cartes gagnées.
 ## Ajouter une carte
 Une ligne dans `GROUPS` (career/cards.js) et un dessin du même id dans `combat.js` ou `modes.js`. Le test vérifie que les deux vont ensemble.
 ## Tests
