@@ -3,7 +3,7 @@
 // node scripts/game/squadtest.cjs [outdir]   (vite dev server on :5199, or URL=...). With an outdir: only pictures (PHONE=1: on a phone). The draw loop is stopped.
 const { chromium, devices } = require('playwright');
 const { open, go } = require('../menu/enter.cjs');
-const out = process.argv[2], url = process.env.URL || 'http://localhost:5199/?carte=port';
+const out = process.argv[2], url = process.env.URL || 'http://localhost:5199/';
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-proxy-server'] });
   const p = await b.newPage(process.env.PHONE ? devices['iPhone 14 landscape'] : out ? { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2 } : { viewport: { width: 640, height: 360 } }), errs = []; let fails = 0;

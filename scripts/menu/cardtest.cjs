@@ -30,7 +30,7 @@ const { chromium } = require('playwright');
   await p.locator('.nv-career').evaluate(e => { e.scrollTop = 900; }); await shot('2_page_bas');
   await load(() => p.reload()); ok('saved', await ev(() => __ctx.career.card) === 'faucheuse');
 
-  await ev(() => __ctx.hud.showMenu('main')); await p.click('.nv-play'); await p.waitForFunction(() => __ctx.game.phase === 'live', null, { timeout: 60000 });
+  await require('./enter.cjs').enter(p, 'tdm'); await p.waitForFunction(() => __ctx.game.phase === 'freeze'); await ev(() => { __ctx.game.phaseTimeLeft = 0.01; }); await p.waitForFunction(() => __ctx.game.phase === 'live', null, { timeout: 60000 });
   await ev(() => { __ctx.bots.update = () => {}; window.__got = []; __ctx.events.on('career:card', e => __got.push(e.card.id)); for (const a of __ctx.actors) a.protectedUntil = 0; });
   const kill = (weapon, prep) => ev(([weapon, prep]) => { const c = __ctx, P = c.player, v = c.actors.find(a => !a.isPlayer && a.team !== P.team && a.alive); v.protectedUntil = 0; if (prep) P.onGround = false; c.combat.applyDamage(v, 9999, P, { weapon }); }, [weapon, prep]);
   await kill('frag'); const said = await p.waitForFunction(() => /Patate chaude/.test(document.querySelector('.nv-earn.on')?.textContent), null, { timeout: 20000 }).then(() => true, () => false); ok('10th grenade kill: the card, announced', said && (await ev(() => __got.join())) === 'patate'); await p.waitForTimeout(400); await shot('3_annonce');
