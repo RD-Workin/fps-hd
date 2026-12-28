@@ -2,7 +2,7 @@
 // match), career untouched, then back to playing. node scripts/game/spectest.cjs [outdir|-] [port|ruines|ville]
 // (vite dev server on :5199). Steps the game by hand, draw loop stopped.
 const { chromium } = require('playwright');
-const { open, go, vote, lobby } = require('../menu/enter.cjs');
+const { open, go, vote, lobby, reload } = require('../menu/enter.cjs');
 const out = process.argv[2] && process.argv[2] !== '-' ? process.argv[2] : '', carte = process.argv[3] || 'port';
 const MODES = carte === 'port' ? ['sd', 'tdm', 'dom', 'esc', 'ctf', 'ffa', 'gun', 'inf', 'zombie'] : ['sd', 'tdm', 'dom', 'esc', 'ffa', 'gun', 'inf'].filter(m => carte !== 'archipel' || m !== 'sd');
 (async () => {
@@ -18,7 +18,7 @@ const MODES = carte === 'port' ? ['sd', 'tdm', 'dom', 'esc', 'ctf', 'ffa', 'gun'
   await p.goto(`http://localhost:5199/?carte=${carte}`, { waitUntil: 'commit' });
   await p.waitForFunction(() => window.__ctx && window.__ctx.hud && !window.__ctx.loading, null, { timeout: 400000 });
   const ok = (c, m, x) => { if (!c) fails++; console.log(c ? 'OK  ' : 'FAIL', m, c ? '' : JSON.stringify(x)); };
-  await p.evaluate(() => {
+  const byHand = () => p.evaluate(() => {
     const c = window.__ctx; window.requestAnimationFrame = () => 0;
     let lock = false; Object.defineProperty(c.input, 'mouseLocked', { get: () => lock, set() {}, configurable: true });
     c.input.requestLock = () => { lock = true; c.paused = false; c.hud.showMenu(null); }; c.input.exitLock = () => { lock = false; c.paused = true; c.events.emit('game:paused'); };
@@ -33,16 +33,17 @@ const MODES = carte === 'port' ? ['sd', 'tdm', 'dom', 'esc', 'ctf', 'ffa', 'gun'
     window.said = () => [...document.querySelectorAll('.nv-toast, .nv-banner.on, .nv-top, .nv-spect, .nv-zmarks, .nv-flags, .nv-sb.on, .nv-menu.on .nv-pause, .nv-menu.on .nv-end')].filter(e => e.checkVisibility()).map(e => e.innerText).join(' | ');
     window.bad = new Set(); window.scan = () => { for (const m of window.said().matchAll(/[^|]*\b(vous|votre|vos|notre|alli[ée]\w*)(?![\wé])[^|]*/gi)) if (!/Vous regardez/i.test(m[0])) window.bad.add(m[0].trim().slice(0, 120)); };
   });
+  await byHand();
   const career = () => p.evaluate(() => { const c = window.__ctx.career.profile; return JSON.stringify([c.xp, c.recent, c.modes, c.daily, c.medals]); });
   const before = await career();
   await open(p, 'tdm'); await go(p, 'rules'); await p.evaluate(() => { document.querySelector('[data-set=watch] [data-v="1"]').click(); document.querySelector('.nv-page.on .nv-bk').click(); }); await vote(p, carte);
   ok(await p.evaluate(() => { document.querySelector('.nv-lobby .nv-play').click(); return window.__ctx.spectator.on && window.__ctx.game.started; }), 'the lobby starts a match between bots');
 
   for (const mode of MODES) {
-    const s = await p.evaluate(mode => {
+    const s = await p.evaluate(async mode => {
       const c = window.__ctx, S = c.spectator, g = c.game, res = { kills: 0, seenPlayer: 0, nan: 0, acts: {}, orders: {} }, off = c.events;
       const onKill = () => res.kills++; off.on('actor:killed', onKill); window.bad.clear();
-      g.setMode(mode); S.set(true); g.restart(); c.input.requestLock();
+      g.setMode(mode); await c.zombiesReady; S.set(true); g.restart(); c.input.requestLock();
       if (mode === 'zombie') c.game.zombie.timer = 0;
       res.mode = g.mode; res.bots = c.bots.list.length; res.same = c.actors.length === c.bots.list.length; let n = 0;
       const check = () => {
@@ -85,7 +86,7 @@ const MODES = carte === 'port' ? ['sd', 'tdm', 'dom', 'esc', 'ctf', 'ffa', 'gun'
   ok(cam.picked, 'click on a bot from the free camera follows him', cam); ok(cam.fast, 'fast forward while X is held', cam); ok(cam.list && cam.chosen, 'list of the bots', cam); ok(cam.eyes < 0.4 && cam.bodyHidden && cam.bodyBack && cam.behind > 0.3, 'through his eyes and from behind', cam);
   ok(await career() === before, 'career untouched', [before, await career()]);
 
-  await p.evaluate(() => { const c = window.__ctx; c.input.exitLock(); c.hud.showMenu('pause'); for (let i = 0; i < 2; i++) document.querySelector('.nv-pause .multi').click(); }); await lobby(p, 'tdm', carte);
+  await reload(p, () => p.evaluate(() => { const c = window.__ctx; c.input.exitLock(); c.hud.showMenu('pause'); for (let i = 0; i < 2; i++) document.querySelector('.nv-pause [data-act=modes]').click(); })); await lobby(p, 'tdm', carte); await byHand();
   const back = await p.evaluate(() => {
     const c = window.__ctx; document.querySelector('.nv-lobby .nv-play').click(); window.step(200);
     return { on: c.spectator.on, alive: c.player.alive, first: c.actors[0] === c.player, n: c.actors.length, want: c.game.allyCount + 1 + c.game.enemyCount, cls: document.querySelector('.nv-hud').className, eye: c.camera.position.distanceTo(c.player.getEyePosition()) };
