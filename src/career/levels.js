@@ -7,6 +7,9 @@ const RANKS = ['Soldat', 'Première classe', 'Caporal', 'Sergent', 'Adjudant', '
 const need = level => 1000 + 250 * (level - 1); // XP from this level to the next one
 export const rankOf = level => RANKS[Math.min(RANKS.length - 1, Math.floor(level / 5))];
 
+// level of who is in the match: the profile for the player, multiplayer/identity.js for a bot; null when it has none
+export const actorLevel = (ctx, a) => (a?.isPlayer ? ctx.career?.profile && levelOf(ctx.career.profile.xp).level : a?.level) || null;
+
 // total XP -> { level, into: XP inside the level, need, k: 0..1, rank, next: { rank, level } | null }
 export function levelOf(xp) {
   let level = 1, into = Math.max(0, xp || 0);

@@ -3,7 +3,7 @@
 const { chromium } = require('playwright');
 (async () => {
   const [out, ...args] = process.argv.slice(2);
-  const ids = args.length ? args : ['p9', 'g45', 'm50', 'frelon', 'vega', 'brisant', 'enclume', 'c2', 'kr7', 'rifle', 'sr3', 'sniper', 'faucon', 'mistral', 'guepard', 'rafale', 'vipere', 'orage', 'colosse', 'tonnerre', 'rempart', 'guepe', 'lynx'];
+  const ids = args.length ? args : ['p9', 'g45', 'm50', 'frelon', 'vega', 'brisant', 'enclume', 'c2', 'kr7', 'rifle', 'sr3', 'sniper', 'faucon', 'mistral', 'guepard', 'rafale', 'vipere', 'trident', 'murene', 'orage', 'colosse', 'tonnerre', 'rempart', 'guepe', 'lynx'];
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-proxy-server'] });
   const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });

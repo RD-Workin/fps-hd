@@ -13,6 +13,9 @@ Demandes de Romain (28 déc. 2026) : un vrai lobby à la Call of Duty avant de b
 - `identity.js` : pseudo, niveau, chance (camouflage) d'un bot, tirés selon son niveau de jeu (Recrue 1 à 14, Normal 15 à 34, Vétéran 35 à 50). La place (`seat`, game/roster.js) reste le nom interne.
 - `pseudonyms.js` : pseudos français et anglais dans le style des plus courants, aucun repris d'une vraie personne. 16 caractères au plus.
 - Liste : niveau et pseudo seulement, jamais les camouflages. Au survol, au focus ou au doigt : carte de visite ([cards.md](cards.md)), niveau, grade, et Recrue / Normal / Vétéran pour un bot.
+- En partie (Romain, 28 déc.) : le niveau se lit toujours avec son emblème, jamais le numéro seul. `hud/badge.js` le met à côté du nom : classement
+  (en partie et à la fin), écran de mort et killcam (celui qui a tué), joueur regardé après sa mort, fiche du bot et vue cinématique du mode
+  spectateur. Mêmes niveaux que dans le lobby (`actorLevel`) ; rien pour les zombies ni pour les bots d'une partie lancée sans lobby.
 ## Classement de la dernière partie
 - « Retour au lobby » garde les mêmes joueurs, classés selon la partie finie : place, éliminations / morts, score (`L.last`, donné par `lastMatch()` du HUD).
 - Il reste affiché pendant le vote puis dans les équipes (score seul). Quitter le lobby l'efface, le suivant a de nouveaux joueurs.
