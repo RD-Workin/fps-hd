@@ -60,7 +60,6 @@ export function createGame(ctx, options = {}) {
       if (this.pendingMode) { const m = this.pendingMode; this.pendingMode = null; active.started = false; switchTo(m); }
       reseat(); active.restart();
     },
-    quit() { this.pendingMode = null; drops.clear(); active.started = false; active.init(); }, // given up for good, not kept behind the menu
     update(dt) { active.update(dt); drops.update(dt); },
     get drops() { return drops; }, // weapons on the ground (drops.js)
   };

@@ -17,7 +17,7 @@ const out = process.argv[2]; if (out) require('fs').mkdirSync(out, { recursive: 
     const K = ['rifle', 'kr7', 'c2', 'faucon', 'mistral', 'frelon', 'vega', 'guepard', 'rafale', 'vipere', 'brisant', 'tonnerre', 'enclume', 'rempart', 'sr3', 'orage', 'sniper', 'colosse'];
     if (!localStorage.getItem('nova.profiles')) localStorage.setItem('nova.profiles', JSON.stringify({ last: 'a', list: [{ id: 'a', name: 'Recrue', xp: 1e6, weapons: Object.fromEntries(K.map(k => [k, { kills: 5000 }])), camos: { rifle: { won: ['or', 'foret'], on: null }, p9: { won: ['tigre'], on: 'tigre' }, knife: { won: ['nova'], on: 'nova' }, vega: { won: ['cerisier'], on: 'cerisier' } } }] }));
   });
-  await p.goto('http://localhost:5199/', { waitUntil: 'commit' }); await p.waitForFunction(() => window.__ctx && __ctx.hud && !__ctx.loading, null, { timeout: 240000 });
+  await p.goto('http://localhost:5199/?carte=port', { waitUntil: 'commit' }); await p.waitForFunction(() => window.__ctx && __ctx.hud && !__ctx.loading, null, { timeout: 240000 });
   await ev(() => { window.__draw = __ctx.world.render; __ctx.world.render = () => {}; });
   const main = '.nv-cmain > img';
   await page(p, 'arms'); await idle();

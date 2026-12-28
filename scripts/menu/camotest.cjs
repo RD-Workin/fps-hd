@@ -17,7 +17,7 @@ const { page, enter } = require('./enter.cjs');
     if (!localStorage.getItem('nova.profiles')) localStorage.setItem('nova.profiles', JSON.stringify({ last: 'm', list: [{ id: 'm', name: 'Maxime', xp: 1e6, modes: { tdm: { kills: 34 } }, weapons: { rifle: { kills: 34, hs: 2 } }, camos: { kr7: { won: 'x', on: 'or' } } }] }));
   });
   const load = async go => { await go(); await p.waitForFunction(() => window.__ctx && !window.__ctx.loading, null, { timeout: 300000 }); await ev(() => { window.__render = __ctx.world.render; __ctx.world.render = () => {}; }); await p.waitForTimeout(800); };
-  await load(() => p.goto(process.env.GAME_URL || 'http://localhost:5199/'));
+  await load(() => p.goto(process.env.GAME_URL || 'http://localhost:5199/?carte=port'));
   const won = w => ev(w => __ctx.career.profile.camos[w]?.won.join() || '', w);
   ok('kills made before count, damaged entry ignored', await won('rifle') === 'desert,foret' && await ev(() => __ctx.career.camoOf('kr7') === null), await won('rifle'));
 

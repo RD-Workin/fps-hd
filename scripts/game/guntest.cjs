@@ -13,7 +13,7 @@ const { open } = require('../menu/enter.cjs');
   await p.route(u => !u.href.startsWith('http://localhost'), r => r.abort());
   await p.addInitScript(() => localStorage.setItem('nova.hud', JSON.stringify({ v: 2, quality: 'medium', fbots: 11 })));
   await p.addInitScript(() => { if (!localStorage.getItem('nova.profiles')) localStorage.setItem('nova.profiles', JSON.stringify({ last: 'test', list: [{ id: 'test', name: 'Testeur' }] })); }); // otherwise the menu asks who is playing
-  await p.goto(process.env.GAME_URL || 'http://localhost:5199/', { waitUntil: 'commit' }); await p.waitForFunction(() => window.__ctx?.hud && !window.__ctx.loading, null, { timeout: 400000 });
+  await p.goto(process.env.GAME_URL || 'http://localhost:5199/?carte=port', { waitUntil: 'commit' }); await p.waitForFunction(() => window.__ctx?.hud && !window.__ctx.loading, null, { timeout: 400000 });
   await p.evaluate(() => {
     const c = __ctx; window.requestAnimationFrame = () => 0; window.__lock = false; Object.defineProperty(c.input, 'locked', { get: () => window.__lock, configurable: true });
     window.step = (n, bots = false, hud = true) => { const dt = 1 / 30; for (let i = 0; i < n; i++) { c.paused = false; c.time += dt; c.player.update(dt); if (bots) c.bots.update(dt); c.weapon.update(dt); c.game.update(dt); c.grenades.update(dt); c.streaks?.update(dt); c.effects?.update?.(dt); if (hud) c.hud.update(dt); c.input.endFrame(); } };

@@ -11,7 +11,7 @@ const { chromium } = require('playwright');
   p.on('console', m => { if (/killcam/i.test(m.text())) errs.push(m.text()); });
   await p.addInitScript(() => { try { localStorage.clear(); } catch {} });
   await p.route(u => !u.href.startsWith('http://localhost'), r => r.abort());
-  await p.goto('http://localhost:5199/' + (process.env.QUERY || ''), { waitUntil: 'commit' });
+  await p.goto('http://localhost:5199/' + (process.env.QUERY || '?carte=port'), { waitUntil: 'commit' });
   await p.waitForFunction(() => window.__ctx?.hud && !window.__ctx.loading, null, { timeout: 280000, polling: 500 });
   const setup = await p.evaluate(async ([mode, wid, dist]) => {
     const c = window.__ctx, dt = 1 / 60, draw = c.world.render.bind(c.world); c.world.render = () => {}; window.__draw = () => draw(dt);

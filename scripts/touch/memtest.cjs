@@ -27,7 +27,7 @@ const BUDGET = { page: +process.env.PAGE_MB || 900, gpu: +process.env.GPU_MB || 
   const pss = pid => { try { return Math.round(+/^Pss:\s+(\d+)/m.exec(fs.readFileSync(`/proc/${pid}/smaps_rollup`, 'utf8'))[1] / 1024); } catch { return 0; } };
   let pids = [], peak = 0, last = -1, end = false;
   const sample = (async () => { while (!end) { let m = 0; for (const { id } of pids) m = Math.max(m, pss(id)); peak = Math.max(peak, m); await new Promise(r => setTimeout(r, 60)); } })();
-  const t0 = Date.now(); await p.goto((process.env.GAME_URL || 'http://localhost:4173/') + (process.env.Q || ''), { waitUntil: 'commit' });
+  const t0 = Date.now(); await p.goto((process.env.GAME_URL || 'http://localhost:4173/') + (process.env.Q || '?carte'), { waitUntil: 'commit' });
   for (;;) {
     pids = (await sys.send('SystemInfo.getProcessInfo')).processInfo.filter(x => x.type === 'renderer');
     const s = await p.evaluate(() => ({ pct: document.getElementById('ld-pct')?.textContent || '', on: !window.__ctx || __ctx.loading, heap: performance.memory.usedJSHeapSize / 1048576 | 0, tex: __gl.tex / 1048576 | 0, buf: __gl.buf / 1048576 | 0, rb: __gl.rb / 1048576 | 0, gp: __gl.peak / 1048576 | 0 }));

@@ -11,7 +11,7 @@ export function createIdentities(rnd = Math.random) {
   const all = new Map(), rolls = new Map(), key = (seat, skill) => `${skill}/${seat}`; // rolls: level of play drawn for a bot left to chance
   const pick = a => a[rnd() * a.length | 0];
   return {
-    /** level of play for good: 'rand' is drawn once and kept until renew() */
+    /** level of play for good: 'rand' is drawn once and kept as long as the lobby */
     skill(seat, lv) { if (LEVELS[lv]) return lv; if (!rolls.has(seat)) rolls.set(seat, pick(LEVEL_IDS)); return rolls.get(seat); },
     /** { seat, skill, name, level, luck, camo }. taken: a name nobody else may have (the player's) */
     of(seat, lv, taken = '') {
@@ -21,8 +21,6 @@ export function createIdentities(rnd = Math.random) {
       const [a, b] = LEVELS[skill], luck = [rnd(), rnd()], who = { seat, skill, name, level: a + (rnd() * (b - a + 1) | 0), luck, camo: botCamo(SKILLS[skill].camos, ...luck) };
       all.set(k, who); return who;
     },
-    /** somebody else sits there */
-    renew(seat) { rolls.delete(seat); for (const s of LEVEL_IDS) all.delete(key(seat, s)); },
     save: () => ({ all: [...all.values()], rolls: [...rolls] }),
     load(s) { for (const w of s.all) all.set(key(w.seat, w.skill), w); for (const [k, v] of s.rolls) rolls.set(k, v); },
   };

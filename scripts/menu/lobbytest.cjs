@@ -1,5 +1,5 @@
 // Multiplayer lobby test: node scripts/menu/lobbytest.cjs <part> [outdir]   parts: vote | teams | match | map | modes | pad | phone | logic   (vite dev server on :5199, or GAME_URL=…)
-const { chromium } = require('playwright'), { at, home, open, vote, skip, lobby, join, go } = require('./enter.cjs');
+const { chromium } = require('playwright'), { at, open, vote, skip, lobby, join, go, quit, back, reload, ready } = require('./enter.cjs');
 (async () => {
   const [part = 'vote', out = '/tmp/lobby'] = process.argv.slice(2); require('fs').mkdirSync(out, { recursive: true }); let bad = 0;
   const ok = (name, v, more = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', name, v ? '' : more); };
@@ -21,7 +21,7 @@ const { chromium } = require('playwright'), { at, home, open, vote, skip, lobby,
   const p = await b.newPage(part === 'phone' ? { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true } : { viewport: { width: 1440, height: 780 } });
   p.on('pageerror', e => { bad++; console.log('PAGE ERROR', (e.stack || e.message).slice(0, 400)); });
   const ev = (f, a) => p.evaluate(f, a), shot = n => p.screenshot({ path: `${out}/${part}_${n}.png`, timeout: 60000 }), phase = () => ev(() => document.querySelector('.nv-lobby').dataset.phase), hud = () => ev(() => JSON.parse(localStorage.getItem('nova.hud')));
-  const locked = v => p.waitForFunction(v => __ctx.input.locked === v, v, { timeout: 10000 }).then(() => true, () => false), quiet = () => ev(() => { __ctx.world.render = () => {}; });
+  const locked = v => p.waitForFunction(v => __ctx.input.locked === v, v, { timeout: 10000 }).then(() => true, () => false);
   const pause = async () => { await p.waitForTimeout(500); await ev(() => __ctx.input.exitLock()); await locked(false); await p.waitForTimeout(1500); }; // Chrome refuses a new lock for a moment
   const over = () => ev(() => { const g = __ctx.game; g.lastResult = { weWon: true }; g.phase = 'over'; __ctx.events.emit('match:end', { weWon: true, score: { us: 3000, them: 100 } }); __ctx.input.exitLock(); });
   // who plays, as the game sees it / as the lobby shows it
@@ -29,7 +29,7 @@ const { chromium } = require('playwright'), { at, home, open, vote, skip, lobby,
   const onScreen = () => ev(() => [...document.querySelectorAll('.nv-lobby .col')].map(c => [...c.querySelectorAll('.pl:not(.me) b')].map(b => b.textContent).sort().join()).join('|'));
   await p.addInitScript(() => { if (!localStorage.getItem('nova.hud')) localStorage.setItem('nova.hud', JSON.stringify({ v: 2, quality: 'low', rscale: 50, allies: 4, enemies: 5, mode: 'tdm' })); if (!localStorage.getItem('nova.profiles')) localStorage.setItem('nova.profiles', JSON.stringify({ last: 'test', list: [{ id: 'test', name: 'Testeur', xp: 120000, weapons: { rifle: { kills: 62, hs: 3 } } }] })); });
   await p.addInitScript(() => { window.__btn = -1; navigator.getGamepads = () => (window.__usePad ? [{ index: 0, id: 'Test pad', connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === window.__btn, value: +(i === window.__btn) })) }] : []); });
-  await p.goto(process.env.GAME_URL || 'http://localhost:5199/'); await p.waitForFunction(() => window.__ctx?.hud && !window.__ctx.loading, null, { timeout: 240000 }); await quiet();
+  await p.goto(process.env.GAME_URL || 'http://localhost:5199/'); p.quiet = true; await ready(p);
 
   if (part === 'vote') {
     await p.click('.nv-home [data-page=multi]'); await p.click('.nv-page.on [data-page=play]'); await p.click('.nv-page.on [data-page=team]'); await p.click('.nv-page.on [data-mode=tdm]'); ok('path to the lobby', await at(p) === 'lobby');
@@ -52,38 +52,41 @@ const { chromium } = require('playwright'), { at, home, open, vote, skip, lobby,
     ok('teams made in « Avancé »: the ones shown', await at(p) === 'lobby' && await onScreen() === `${us}|${them}`, await onScreen() + ' / ' + us + '|' + them); ok('shown as a draw', /équipes sont formées/.test(await p.textContent('.who .st')));
     await join(p); ok('match started with them', await locked(true) && await inGame() === `${us}|${them}`);
   }
-  if (part === 'match') { // start, pause, end, back to the lobby, second match, quit
-    await lobby(p, 'dom', 'port'); await join(p); ok('match started', await locked(true) && await ev(() => __ctx.game.started && __ctx.game.mode === 'dom' && !document.querySelector('.nv-menu.on')));
+  if (part === 'match') { // start, pause, end, back to the lobby and its ranking, second match, quit. No map in the menus
+    await open(p, 'dom'); ok('no map in the menus', await ev(() => !__ctx.world && !__ctx.game)); await vote(p, 'port'); await join(p); ok('match started', await locked(true) && await ev(() => __ctx.game.started && __ctx.game.mode === 'dom' && !document.querySelector('.nv-menu.on')));
     await pause(); ok('pause: no restart in a lobby', await p.isVisible('.nv-pause') && !(await p.isVisible('.nv-pause [data-act=restart]')) && /Quitter la partie/.test(await p.innerText('.nv-pause'))); await shot('pause'); await p.click('.nv-pause [data-act=resume]'); ok('back to the game', await locked(true));
-    const first = await inGame(); await over(); await locked(false); await p.waitForSelector('.nv-end', { state: 'visible', timeout: 20000 }); await shot('fin'); await p.click('.nv-end [data-act=replay]:visible'); ok('back to the lobby, the vote is open', await at(p) === 'lobby' && await phase() === 'vote' && await ev(() => __ctx.hud.lobby.room.mine === null && !__ctx.game.started)); await shot('retour');
-    await vote(p, 'port'); await p.waitForTimeout(300); await join(p); ok('second match, other teams', await locked(true) && await inGame() !== first && await ev(() => __ctx.game.started && __ctx.game.phase !== 'over'));
-    await pause(); await p.click('.nv-pause [data-act=modes]:visible'); ok('leaving asks to confirm', await p.isVisible('.nv-pause .sure')); await p.click('.nv-pause .sure'); ok('home, nothing going on', await at(p) === 'home' && await ev(() => !__ctx.game.started && !__ctx.hud.lobby.open && !document.querySelector('.nv-menu').classList.contains('running'))); await shot('accueil');
-    await open(p, 'ffa'); await p.evaluate(() => { document.querySelector('.nv-lobby .lk-rules').click(); }); await p.click('[data-set=watch] [data-v="1"]'); await p.keyboard.press('Escape'); await vote(p, 'port'); ok('watching: the player is not on the list', !(await p.isVisible('.pl.me')) && await p.textContent('.nv-lobby .nv-play') === 'Regarder la partie'); await join(p); ok('watching the bots', await ev(() => __ctx.spectator.on && __ctx.game.started && __ctx.game.mode === 'ffa'));
+    const all = s => s.split(/[|,]/).filter(Boolean).sort().join(), first = await inGame(), best = await ev(() => { __ctx.actors.forEach((a, i) => { Object.assign(a.stats, { kills: i, deaths: 1, score: 100 * i }); }); return __ctx.actors.at(-1).name; });
+    await over(); await locked(false); await p.waitForSelector('.nv-end', { state: 'visible', timeout: 20000 }); await shot('fin'); await back(p); ok('back to the lobby, the vote is open, the map is gone', await at(p) === 'lobby' && await phase() === 'vote' && await ev(() => __ctx.hud.lobby.room.mine === null && !__ctx.world));
+    ok('same players, ranked', all(await onScreen()) === all(first) && await p.textContent('.pl:first-child b') === best && await p.textContent('.pl:first-child .sc') === '900' && await p.textContent('.pl.me .pn') === '10' && /Port-Cassis, victoire/.test(await p.textContent('.last'))); await shot('classement');
+    await vote(p, 'port'); await p.waitForTimeout(300); ok('ranking kept in the teams', await ev(() => document.querySelectorAll('.pl .sc').length === 10)); await shot('equipes'); await join(p); ok('second match, other teams', await locked(true) && await inGame() !== first && all(await inGame()) === all(first));
+    await pause(); await p.click('.nv-pause [data-act=modes]:visible'); ok('leaving asks to confirm', await p.isVisible('.nv-pause .sure')); await p.click('.nv-pause [data-act=resume]'); await locked(true); await pause(); await quit(p); ok('home, nothing going on', await at(p) === 'home' && await ev(() => !__ctx.world && !__ctx.hud.lobby.open)); await shot('accueil');
+    await open(p, 'ffa'); ok('new lobby: no ranking', !(await p.isVisible('.last')) && await ev(() => !document.querySelector('.pl .sc')));
+    await p.evaluate(() => { document.querySelector('.nv-lobby .lk-rules').click(); }); await p.click('[data-set=watch] [data-v="1"]'); await p.keyboard.press('Escape'); await vote(p, 'port'); ok('watching: the player is not on the list', !(await p.isVisible('.pl.me')) && await p.textContent('.nv-lobby .nv-play') === 'Regarder la partie'); await join(p); ok('watching the bots', await ev(() => __ctx.spectator.on && __ctx.game.started && __ctx.game.mode === 'ffa'));
   }
-  if (part === 'map') { // another map: the page reloads, the lobby is found again as it was
-    await open(p, 'tdm'); await ev(() => { const L = __ctx.hud.lobby.room; L.vote('ruines'); for (let i = 0; i < 400 && L.phase !== 'ready'; i++) L.tick(0.1); }); const before = await onScreen(); ok('says that it loads', /Chargement/.test(await p.textContent('.nv-lobby .nv-play')) && await p.isDisabled('.nv-lobby .nv-play'));
-    await p.waitForNavigation({ waitUntil: 'commit', timeout: 20000 }); await p.waitForFunction(() => window.__ctx?.hud && !window.__ctx.loading, null, { timeout: 240000 }); await quiet();
-    ok('map loaded, in the lobby', await ev(() => __ctx.world.map) === 'ruines' && await at(p) === 'lobby' && await phase() === 'ready'); ok('same teams', await onScreen() === before, before + ' / ' + await onScreen()); await shot('pret');
-    await join(p); ok('match started, with them', await locked(true) && await inGame() === before, await inGame()); await pause(); await p.click('.nv-pause [data-act=modes]:visible'); await p.click('.nv-pause .sure');
-    await p.click('.nv-home [data-mode=zombie]'); ok('Zombies: its settings', await at(p) === 'rules' && await p.textContent('.nv-zplay .nv-play') === 'Charger la carte'); await shot('zombies');
-    await Promise.all([p.waitForNavigation({ waitUntil: 'commit', timeout: 20000 }), p.click('.nv-zplay .nv-play')]); await p.waitForFunction(() => window.__ctx?.hud && !window.__ctx.loading, null, { timeout: 240000 }); await quiet(); ok('found again after the loading', await at(p) === 'rules' && await ev(() => __ctx.world.map) === 'port');
-    await p.click('.nv-zplay .nv-play'); ok('Zombies started', await locked(true) && await ev(() => __ctx.game.started && __ctx.game.mode === 'zombie')); await pause(); ok('pause: restart is there', await p.isVisible('.nv-pause [data-act=restart]')); await p.click('.nv-pause [data-act=modes]:visible'); ok('kept behind the home page', await p.isVisible('.nv-back')); await p.click('.nv-back'); ok('taken up again', await locked(true));
-    await pause(); await p.click('.nv-pause [data-act=modes]:visible'); await lobby(p, 'sd', 'port'); await join(p); ok('a match after the zombies', await locked(true) && await ev(() => __ctx.game.mode === 'sd' && __ctx.game.started && __ctx.bots.list.length === 9));
+  if (part === 'map') { // the map comes with the match: the lobby is found again as it was. Then Zombies, whose map comes with « Jouer »
+    await open(p, 'tdm'); await ev(() => { const L = __ctx.hud.lobby.room; L.vote('ruines'); for (let i = 0; i < 400 && L.phase !== 'ready'; i++) L.tick(0.1); }); const R = await ev(() => { const r = __ctx.hud.lobby.room.roster(); return [r.us, r.them].map(l => l.map(b => b.name).sort().join()).join('|'); }); ok('says that it loads, no team yet', /Chargement/.test(await p.textContent('.nv-lobby .nv-play')) && await p.isDisabled('.nv-lobby .nv-play') && !(await p.isVisible('.col h3')));
+    await p.waitForNavigation({ waitUntil: 'commit', timeout: 20000 }); await ready(p);
+    ok('map loaded, in the lobby', await ev(() => __ctx.world.map) === 'ruines' && await at(p) === 'lobby' && await phase() === 'ready'); ok('the teams drawn', await onScreen() === R, R + ' / ' + await onScreen()); await shot('pret');
+    await join(p); ok('match started, with them', await locked(true) && await inGame() === R, await inGame()); await pause(); await quit(p);
+    await p.click('.nv-home [data-mode=zombie]'); ok('Zombies: its settings', await at(p) === 'rules' && await p.textContent('.nv-zplay .nv-play') === 'Jouer'); await shot('zombies');
+    await reload(p, () => p.click('.nv-zplay .nv-play')); ok('found again after the loading', await at(p) === 'rules' && await ev(() => __ctx.world.map) === 'port' && await p.textContent('.nv-zplay .nv-play') === 'Commencer');
+    await p.click('.nv-zplay .nv-play'); ok('Zombies started', await locked(true) && await ev(() => __ctx.game.started && __ctx.game.mode === 'zombie')); await pause(); ok('pause: restart is there', await p.isVisible('.nv-pause [data-act=restart]')); await quit(p); ok('home, the map is gone', await at(p) === 'home' && await ev(() => !__ctx.world));
+    await p.click('.nv-home [data-mode=zombie]'); await reload(p, () => p.click('.nv-zplay .nv-play')); await reload(p, () => p.click('.nv-page.on .nv-bk')); ok('leaving the page frees the map too', await at(p) === 'home' && await ev(() => !__ctx.world));
   }
   if (part === 'modes') { // every mode starts from its lobby with the players shown
     for (const m of ['tdm', 'dom', 'sd', 'ctf', 'esc', 'ffa', 'gun', 'inf']) {
       await lobby(p, m, 'port'); const shown = await onScreen(), solo = !shown.includes('|'); await join(p); const on = await locked(true), who = (await inGame()).split('|');
-      ok(`${m}: ${shown.split(/[,|]/).length} bots`, on && await p.evaluate(m => __ctx.game.started && __ctx.game.mode === m, m) && (solo ? who.join().split(',').filter(Boolean).sort().join() === shown : who.join('|') === shown), shown + ' / ' + who.join('|')); await pause(); await p.click('.nv-pause [data-act=modes]:visible'); await p.click('.nv-pause .sure');
+      ok(`${m}: ${shown.split(/[,|]/).length} bots`, on && await p.evaluate(m => __ctx.game.started && __ctx.game.mode === m, m) && (solo ? who.join().split(',').filter(Boolean).sort().join() === shown : who.join('|') === shown), shown + ' / ' + who.join('|')); await pause(); await quit(p);
     }
   }
   if (part === 'pad') {
-    await ev(() => { window.__usePad = true; dispatchEvent(Object.assign(new Event('gamepadconnected'), { gamepad: navigator.getGamepads()[0] })); });
+    const plug = () => ev(() => { window.__usePad = true; dispatchEvent(Object.assign(new Event('gamepadconnected'), { gamepad: navigator.getGamepads()[0] })); }); await plug();
     const press = async i => { await ev(i => { window.__btn = i; }, i); await p.waitForTimeout(220); await ev(() => { window.__btn = -1; }); await p.waitForTimeout(220); }, focus = () => ev(() => { const f = document.querySelector('.nv-pf'); return f ? f.dataset.map || f.dataset.mode || f.dataset.page || f.className : null; });
     const [A, B, UP, DOWN, LEFT, RIGHT] = [0, 1, 12, 13, 14, 15];
     await press(DOWN); ok('focus on the first page', await focus() === 'multi', await focus()); await press(A); await press(B); ok('B goes back', await at(p) === 'home'); await press(A); ok('A goes down', await at(p) === 'multi');
     for (let i = 0; i < 6 && await focus() !== 'play'; i++) await press(DOWN); await press(A); ok('page Jouer', await at(p) === 'play'); await press(A); ok('page Équipe', await at(p) === 'team', await at(p)); await press(A); ok('lobby', await at(p) === 'lobby'); await p.waitForTimeout(3000);
     ok('focus on a map', !!await ev(() => document.querySelector('.maps .nv-pf')), await focus()); await press(RIGHT); ok('to the players: details shown', await p.isVisible('.pc'), await focus()); await press(DOWN); ok('next player', await p.isVisible('.pc')); await shot('fiche'); await press(LEFT); ok('back to the choices', !(await p.isVisible('.pc')), await focus());
-    for (let i = 0; i < 8 && !await ev(() => !!document.querySelector('.maps .nv-pf')); i++) await press(DOWN); for (let i = 0; i < 5 && await focus() !== 'port'; i++) await press(UP); await press(A); ok('vote', await ev(() => __ctx.hud.lobby.room.mine) === 'port', await focus()); await skip(p); await press(9); ok('Menu joins the match', await locked(true));
+    for (let i = 0; i < 8 && !await ev(() => !!document.querySelector('.maps .nv-pf')); i++) await press(DOWN); for (let i = 0; i < 5 && await focus() !== 'port'; i++) await press(UP); await press(A); ok('vote', await ev(() => __ctx.hud.lobby.room.mine) === 'port', await focus()); await reload(p, () => skip(p).catch(() => {})); await plug(); await press(9); ok('Menu joins the match', await locked(true));
   }
   if (part === 'phone') {
     const fits = () => ev(() => { const s = document.querySelector('.nv-page.on'); return s.scrollWidth <= s.clientWidth + 1; });

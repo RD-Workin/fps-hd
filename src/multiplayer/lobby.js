@@ -12,7 +12,7 @@ export function createLobby({ mode, lineup, maps, me, on = () => {}, rnd = Math.
   const pick = a => a[rnd() * a.length | 0], who = createIdentities(rnd);
   let sides = new Map(); // seat -> side drawn for this match
   let here = [], wait = 0, second = -1; // here: seats, in the order they came
-  const L = { mode, phase: 'vote', left: VOTE, mine: null, map: null };
+  const L = { mode, phase: 'vote', left: VOTE, mine: null, map: null, last: null }; // last: the match just played, { map, won, list: [{ name, me, kills, deaths, score }] best first }
   // the settings, with the teams of this match
   function crew() {
     const all = lineup(); if (!all[0]?.draw) return all;
@@ -59,14 +59,14 @@ export function createLobby({ mode, lineup, maps, me, on = () => {}, rnd = Math.
       if (L.left <= 0) { if (L.phase === 'vote') close(); else { L.phase = 'ready'; on('phase'); } return; }
       const s = Math.ceil(L.left); if (s !== second) { second = s; on('second'); }
     },
-    /** after a match: a few leave, others come in their place, and the vote is open again */
-    again() { here = here.filter(s => { if (rnd() > 0.25) return true; who.renew(s); return false; }); sides = new Map(); L.map = null; wait = 1; startVote(); },
+    /** after a match: the same players, new teams, and the vote is open again. The ranking stays as long as the lobby does */
+    again(last = null) { L.last = last; sides = new Map(); L.map = null; wait = 1; startVote(); },
     /** for the game: the bots of each side (game/roster.js), and how well each one plays (bots/index.js) */
     roster() { const all = crew().map(bot), of = side => all.filter(w => w.side === side); return all[0]?.side === 'all' ? { all } : { us: of('us'), them: of('them') }; },
     levels: () => Object.fromEntries(lineup().map(b => [b.seat, who.skill(b.seat, b.lv)])),
     alias: (seat, lv) => who.of(seat, lv, me()).name,
-    // kept over the reload that loads another map
-    save: () => ({ mode: L.mode, map: L.map, here, sides: [...sides], who: who.save() }),
-    load(s) { here = s.here; sides = new Map(s.sides); who.load(s.who); L.map = s.map; L.phase = 'ready'; while (join()); },
+    // kept while the page reloads: the map comes in, or goes out
+    save: () => ({ mode: L.mode, map: L.map, here, sides: [...sides], last: L.last, who: who.save() }),
+    load(s) { here = s.here; sides = new Map(s.sides); L.last = s.last; who.load(s.who); if (s.map) { L.map = s.map; L.phase = 'ready'; while (join()); } }, // without a map: the vote is open
   }));
 }

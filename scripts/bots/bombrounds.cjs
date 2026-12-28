@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await b.newPage({ viewport: { width: 320, height: 180 } });
   const errs = []; p.on('pageerror', e => errs.push(e.message + (e.stack||'').split('\n').slice(1,3)));
-  await p.goto('http://localhost:4173/', { waitUntil: 'commit', timeout: 120000 });
+  await p.goto('http://localhost:4173/?carte=port', { waitUntil: 'commit', timeout: 120000 });
   await p.waitForFunction(() => window.__ctx?.bots && window.__ctx.game, null, { timeout: 120000 });
   await p.evaluate(() => { window.__ctx.world.render = () => {}; });
   await p.waitForTimeout(9000);

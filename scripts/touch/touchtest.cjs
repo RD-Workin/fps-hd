@@ -15,7 +15,7 @@ const { page, open, go, vote, lobby } = require('../menu/enter.cjs');
   const frames = n => ev(n => new Promise(r => { const g = () => (n-- > 0 ? requestAnimationFrame(g) : r()); g(); }), n);
   await p.addInitScript(() => localStorage.getItem('nova.hud') || localStorage.setItem('nova.hud', '{"rscale":50}')); // software rendering: half the resolution
   await p.addInitScript(() => localStorage.getItem('nova.profiles') || localStorage.setItem('nova.profiles', JSON.stringify({ last: 'test', list: [{ id: 'test', name: 'Testeur', xp: 1e6 }] })));
-  await p.goto(process.env.GAME_URL || 'http://localhost:4173/', { waitUntil: 'commit' });
+  await p.goto(process.env.GAME_URL || 'http://localhost:4173/?carte=port', { waitUntil: 'commit' });
   await p.waitForFunction(() => window.__ctx && !__ctx.loading, null, { timeout: 400000 }); await wait(900);
   const W = await ev(() => innerWidth); ok('page 1100 px wide', W === 1100, `${W} x ${await ev(() => innerHeight)}`);
   const live = new Map(); // fingers on the screen, in page px

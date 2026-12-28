@@ -24,6 +24,7 @@ import { createGamepad } from './core/gamepad.js';
 import { createTouch } from './touch/index.js';
 import { preloadCamos } from './weapon/camoskin.js';
 import { weapon3p } from './soldiers/weapons3p.js';
+import { createPerf } from './core/perf.js';
 import { loading } from './core/loading.js';
 import { bombReady } from './game/bombModel.js';
 import { hdWeapons } from './weapon/hdskin.js';
@@ -133,17 +134,13 @@ document.addEventListener('pointerlockchange', () => {
 
 // Perf overlay: F3 or ?fps — fps, frame ms, draw calls, triangles, bots ms (see docs/PERF.md)
 // Perf overlay (docs/PERF.md): F3, ?fps or menu « Compteur d'i/s ». Average fps, worst frame and 1 % low over the last
-// 2 s, frame ms, draw calls, triangles, bots ms, pixel ratio. ctx.perf.set(on) (HUD), state kept in localStorage.
-const perf = { on: /[?&]fps/.test(location.search), el: null, frames: 0, acc: 0, botsMs: 0, hist: new Float32Array(240), hn: 0 };
-try { if (localStorage.getItem('nova.fps') === '1') perf.on = true; } catch { /* private mode */ }
-ctx.perf = {
-  get on() { return perf.on; },
-  set(on) { perf.on = !!on; if (perf.el) perf.el.style.display = perf.on ? 'block' : 'none'; try { localStorage.setItem('nova.fps', perf.on ? '1' : '0'); } catch { /* ignore */ } ctx.events.emit('perf:toggle', { on: perf.on }); },
-};
-ctx.events.emit('perf:toggle', { on: perf.on }); // the HUD (created above) shows the saved state
-addEventListener('keydown', e => { if (e.code === 'F3') { e.preventDefault(); ctx.perf.set(!perf.on); } });
+// 2 s, frame ms, draw calls, triangles, bots ms, pixel ratio. The switch: core/perf.js.
+const perf = { el: null, frames: 0, acc: 0, botsMs: 0, hist: new Float32Array(240), hn: 0 };
+ctx.perf = createPerf(ctx.events);
+ctx.events.on('perf:toggle', ({ on }) => { if (perf.el) perf.el.style.display = on ? 'block' : 'none'; });
+ctx.events.emit('perf:toggle', { on: ctx.perf.on }); // the HUD (created above) shows the saved state
 function perfTick(dt, botsMs) {
-  if (!perf.on) return;
+  if (!ctx.perf.on) return;
   if (!perf.el) { perf.el = Object.assign(document.createElement('div'), { style: 'position:fixed;right:8px;top:50%;z-index:99;font:12px/1.35 monospace;color:#9f9;background:#000a;padding:6px 8px;pointer-events:none;white-space:pre' }); document.body.appendChild(perf.el); }
   perf.frames++; perf.acc += dt; perf.botsMs += botsMs;
   perf.hist[perf.hn++ % perf.hist.length] = dt;
@@ -222,4 +219,4 @@ async function start() {
   camera.quaternion.copy(rot); clock.getDelta();
   window.__prewarmed = r; console.log('[main] ready:', r.textures, 'textures,', r.materials, 'materials,', Math.round(performance.now()), 'ms');
 }
-start().catch(e => console.warn('[main] preparation', e)).then(() => { ctx.loading = false; loading.done(); });
+start().catch(e => console.warn('[main] preparation', e)).then(() => { ctx.loading = false; loading.done(); ctx.events.emit('game:ready'); });

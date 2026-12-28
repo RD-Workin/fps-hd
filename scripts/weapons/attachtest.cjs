@@ -9,7 +9,7 @@ const out = process.argv[2]; if (out) require('fs').mkdirSync(out, { recursive: 
   const ok = (v, name, x) => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', name, v ? '' : JSON.stringify(x)); };
   await p.addInitScript(() => { localStorage.setItem('nova.classes', JSON.stringify({ index: 0, list: [{ primary: 'rifle', attach: { muzzle: 'silencer', optic: 'scope3', grip: 'grip', mag: 'bigmag' } }, { primary: 'vega', attach: { grip: 'grip', optic: 'nope', mag: 'silencer' } }, { primary: 'sniper' }] }));
     localStorage.setItem('nova.profiles', JSON.stringify({ last: 't', list: [{ id: 't', name: 'Testeur', xp: 1e6, weapons: Object.fromEntries(['rifle', 'vega', 'sniper'].map(w => [w, { kills: 9999 }])) }] })); });
-  await p.goto('http://localhost:5199/', { waitUntil: 'commit' });
+  await p.goto('http://localhost:5199/?carte=port', { waitUntil: 'commit' });
   await p.waitForFunction(() => window.__ctx && __ctx.hud && !__ctx.loading, null, { timeout: 240000 });
   await p.evaluate(() => { const c = __ctx; window.requestAnimationFrame = () => 0; Object.defineProperty(c.input, 'locked', { get: () => true, configurable: true }); c.world.setQuality('low');
     window.step = (n, bots) => { for (let i = 0; i < n; i++) { const dt = 1 / 30; c.paused = false; c.time += dt; c.player.update(dt); if (bots) c.bots.update(dt); c.weapon.update(dt); c.game.update(dt); c.hud.update(dt); c.input.endFrame(); } };

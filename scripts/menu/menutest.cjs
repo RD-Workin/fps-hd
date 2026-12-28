@@ -12,16 +12,15 @@ const H = require('./enter.cjs');
   const shot = n => p.screenshot({ path: `${out}/${n}.png`, timeout: 60000 });
   await p.addInitScript(() => { if (!localStorage.getItem('nova.hud')) localStorage.setItem('nova.hud', JSON.stringify({ v: 2, quality: 'low', rscale: 50, allies: 4, enemies: 5 })); });
   await p.addInitScript(() => { if (!localStorage.getItem('nova.profiles')) localStorage.setItem('nova.profiles', JSON.stringify({ last: 'test', list: [{ id: 'test', name: 'Testeur', xp: 1e6 }] })); }); // every weapon unlocked; otherwise the menu asks who is playing
-  await p.goto(process.env.GAME_URL || 'http://localhost:5199/'); await p.waitForFunction(() => window.__ctx && !window.__ctx.loading, null, { timeout: 240000 });
+  await p.goto(process.env.GAME_URL || 'http://localhost:5199/?carte=port'); p.quiet = true; await H.ready(p); // the menus are DOM: no software rendering while testing them
   // the best action of the match is replayed before the end screen (hud/killcam.js): Space skips it
   const ending = async () => { const seen = await p.waitForFunction(() => __ctx.hud.killcam.state?.final && __ctx.hud.killcam.state.clock > 0.6, null, { timeout: 40000 }).then(() => true, () => false); ok('best action replayed', seen); await p.keyboard.down('Space'); await p.waitForTimeout(400); await p.keyboard.up('Space'); };
-  await ev(() => { __ctx.world.render = () => {}; }); // the menus are DOM: no software rendering while testing them
 
   const at = () => H.at(p), home = () => H.home(p), page = id => H.page(p, id);
   // lobby of a mode / its « Paramètres » / the match, on the map that is loaded
   const mode = m => H.open(p, m), play = () => H.vote(p).then(() => H.join(p)), lobbyBack = async () => { for (let i = 0; i < 4 && await at() !== 'lobby'; i++) await p.keyboard.press('Escape'); };
   const rules = async (tab = 'game') => { await lobbyBack(); await p.click('.nv-lobby .lk-rules'); await p.click(`[data-rules=${tab}]`); };
-  const quit = async () => { await p.click('.nv-pause [data-act=modes]:visible'); await p.click('.nv-pause .sure'); };
+  const quit = () => H.quit(p);
 
   if (part === 'bots') { // Paramètres > Niveau des bots > Avancé: level and side of each bot, the quick setting still there. Bots are found by their seat
     const lv = n => p.evaluate(n => { const b = __ctx.bots.list.find(b => b.seat === n), S = __ctx.bots.skills; return b && [Object.keys(S).find(k => S[k] === __ctx.bots.skillOf(b)), b.team === __ctx.player.team ? 'us' : 'them'].join(); }, n);
@@ -83,8 +82,8 @@ for (const m of ['tdm', 'dom', 'esc', 'ctf', 'ffa', 'gun', 'inf', 'sd']) { await
     await mode('tdm'); await rules(); await p.click('[data-set=tscore] [data-v="3000"]'); await lobbyBack(); await play(); ok('new game in the new mode', await locked(true) && await ev(() => __ctx.game.mode === 'tdm' && __ctx.game.scoreToWin === 3000));
     await ev(() => { Object.defineProperty(__ctx.game, 'score', { value: { us: 3000, them: 2100 }, configurable: true }); __ctx.game.lastResult = { weWon: true }; __ctx.game.phase = 'over'; __ctx.events.emit('match:end', { weWon: true, score: __ctx.game.score }); __ctx.input.exitLock(); }); await locked(false); await p.waitForTimeout(1200);
     await shot('fin'); ok('end screen', await p.isVisible('.nv-end') && await ev(() => document.querySelector('.nv-result .r').textContent === 'VICTOIRE'));
-    await p.click('[data-act=scores]'); ok('final board', await p.isVisible('.nv-sb-end')); await p.keyboard.press('Escape'); await p.waitForTimeout(400); await p.click('[data-act=replay]:visible'); ok('back to the lobby', await at() === 'lobby'); await ev(() => { delete __ctx.game.score; }); await play(); ok('next match', await locked(true) && await ev(() => __ctx.game.phase !== 'over'));
-    await pause(); await quit(); await p.click('.nv-home [data-mode=zombie]'); await p.click('.nv-zplay .nv-play'); ok('Zombies', await locked(true) && await ev(() => __ctx.game.mode === 'zombie')); await pause(); await p.click('.nv-pause [data-act=restart]'); ok('restart asks to confirm', await ev(() => !__ctx.input.locked && !!document.querySelector('.sure'))); await p.click('.nv-pause [data-act=restart]'); ok('restart', await locked(true));
+    await p.click('[data-act=scores]'); ok('final board', await p.isVisible('.nv-sb-end')); await p.keyboard.press('Escape'); await p.waitForTimeout(400); await H.back(p); ok('back to the lobby', await at() === 'lobby'); await play(); ok('next match', await locked(true) && await ev(() => __ctx.game.phase !== 'over'));
+    await pause(); await quit(); await p.click('.nv-home [data-mode=zombie]'); await H.reload(p, () => p.click('.nv-zplay .nv-play')); await p.click('.nv-zplay .nv-play'); ok('Zombies', await locked(true) && await ev(() => __ctx.game.mode === 'zombie')); await pause(); await p.click('.nv-pause [data-act=restart]'); ok('restart asks to confirm', await ev(() => !__ctx.input.locked && !!document.querySelector('.sure'))); await p.click('.nv-pause [data-act=restart]'); ok('restart', await locked(true));
   }
   if (part === 'ffa' || part === 'ffalost') { // Mêlée générale: target score from the menu, then a real win (ffa) or defeat (ffalost)
     const locked = v => p.waitForFunction(v => __ctx.input.locked === v, v, { timeout: 8000 }).then(() => true, () => false);
@@ -93,7 +92,7 @@ for (const m of ['tdm', 'dom', 'esc', 'ctf', 'ffa', 'gun', 'inf', 'sd']) { await
       for (let i = 0; i < 600 && g.phase !== 'over'; i++) { const v = c.actors.find(x => x !== a && x !== c.player && x.alive); if (g.phase === 'live' && v) c.combat.applyDamage(v, 999, a); await new Promise(r => setTimeout(r, 30)); } return g.phase; }, who);
     const end = async () => { await ending(); await p.waitForSelector('.nv-end', { state: 'visible', timeout: 20000 }).catch(() => {}); return ev(() => document.querySelector('.nv-result').innerText.replace(/\s+/g, ' ')); };
     await mode('ffa'); await rules(); await p.click('[data-set=fscore] [data-v="1000"]'); ok('no advanced rules', !(await p.isVisible('[data-rules=adv]')));
-    await H.home(p); await H.go(p, 'multi'); await H.go(p, 'play'); await H.go(p, 'solo'); await p.hover('.nv-page.on [data-mode=ffa]'); await H.home(p); await H.go(p, 'multi'); await H.go(p, 'play'); await H.go(p, 'team'); await p.hover('.nv-page.on [data-mode=tdm]'); ok('score in the description', /3\s?000 points/.test(await p.textContent('.nv-page.on .nv-peek p'))); await shot('ffa_accueil');
+    await H.home(p); await H.go(p, 'multi'); await H.go(p, 'play'); await H.go(p, 'solo'); await p.waitForTimeout(400); await p.hover('.nv-page.on [data-mode=gun]'); await p.hover('.nv-page.on [data-mode=ffa]'); ok('score in the description', /1\s?000 points/.test(await p.textContent('.nv-page.on .nv-peek p'))); await shot('ffa_accueil');
     await mode('ffa'); await play(); ok('target score sent to the game', await locked(true) && await ev(() => __ctx.game.mode === 'ffa' && __ctx.game.scoreToWin === 1000));
     if (part === 'ffalost') { ok('a bot reaches the target', await win(1) === 'over'); const d = await end(); ok('defeat screen: ' + d, /PLACE/.test(d) && /1000/.test(d)); await shot('ffa_defaite'); }
     else {
@@ -106,8 +105,8 @@ for (const m of ['tdm', 'dom', 'esc', 'ctf', 'ffa', 'gun', 'inf', 'sd']) { await
     // kills for one team only, shared between its bots, until the match is over
     const win = ally => p.evaluate(async ally => { const c = __ctx, g = c.game, us = c.player.team;
       for (let i = 0; i < 1200 && g.phase !== 'over'; i++) { const side = a => !a.isPlayer && (a.team === us) === ally, k = c.actors.filter(side)[i % 4], v = c.actors.find(x => !x.isPlayer && x.team !== k.team && x.alive); for (const x of c.actors) { x.protectedUntil = 0; if (x.tdm?.respawnAt) x.tdm.respawnAt = 0; } if (g.phase === 'live' && v) c.combat.applyDamage(v, 999, k); await new Promise(r => setTimeout(r, 30)); } return g.phase; }, ally);
-    await mode('tdm'); await rules(); await p.click('[data-set=tscore] [data-v="3000"]'); await home();
-    ok('score in the description', /3\s?000 points/.test(await ev(() => document.querySelector('.nv-modes [data-v=tdm] .more').textContent))); await shot('tdm_accueil');
+    await mode('tdm'); await rules(); await p.click('[data-set=tscore] [data-v="3000"]'); await home(); await H.go(p, 'multi'); await H.go(p, 'play'); await H.go(p, 'team'); await p.waitForTimeout(400); await p.hover('.nv-page.on [data-mode=dom]'); await p.hover('.nv-page.on [data-mode=tdm]');
+    ok('score in the description', /3\s?000 points/.test(await p.textContent('.nv-page.on .nv-peek p'))); await shot('tdm_accueil');
     await mode('tdm'); await play(); ok('target score and teams sent to the game', await locked(true) && await ev(() => __ctx.game.mode === 'tdm' && __ctx.game.scoreToWin === 3000 && __ctx.actors.length === 10));
     await p.waitForTimeout(400); await ev(() => __ctx.input.exitLock()); await locked(false); await p.waitForTimeout(1500); const info = await ev(() => document.querySelector('.nv-pause').innerText); ok('pause: ' + info.replace(/\s+/g, ' ').slice(0, 120), /3\s?000/.test(info) && !/manche|vies/i.test(info)); await shot('tdm_pause');
     await p.click('.nv-pause [data-act=resume]'); await locked(true); const lost = part === 'tdmlost';
@@ -115,7 +114,7 @@ for (const m of ['tdm', 'dom', 'esc', 'ctf', 'ffa', 'gun', 'inf', 'sd']) { await
     await ending(); await p.waitForSelector('.nv-end', { state: 'visible', timeout: 20000 }).catch(() => {}); const r = await ev(() => document.querySelector('.nv-result').innerText.replace(/\s+/g, ' '));
     ok('end screen: ' + r, (lost ? /DÉFAITE/ : /VICTOIRE/).test(r) && /3\s?000/.test(r) && !/manche/i.test(r)); await shot(lost ? 'tdm_defaite' : 'tdm_victoire');
     await p.click('[data-act=scores]'); ok('final board', await p.isVisible('.nv-sb-end')); await shot('tdm_tableau'); await p.keyboard.press('Escape'); await p.waitForTimeout(1200);
-    await p.click('[data-act=replay]:visible'); await play(); ok('next match from 0', await locked(true) && await ev(() => __ctx.game.phase === 'freeze' && __ctx.game.score.us === 0 && __ctx.game.score.them === 0));
+    await H.back(p); ok('ranking of the match in the lobby', await p.isVisible('.last') && await ev(() => document.querySelectorAll('.pl .sc').length === 10 && !__ctx.world)); await play(); ok('next match from 0', await locked(true) && await ev(() => __ctx.game.phase === 'freeze' && __ctx.game.score.us === 0 && __ctx.game.score.them === 0));
   }
   console.log(bad ? `${bad} FAILED` : 'ALL OK'); await b.close(); process.exit(bad ? 1 : 0);
 })().catch(e => { console.log('FAILED', e.message.slice(0, 600)); process.exit(1); });

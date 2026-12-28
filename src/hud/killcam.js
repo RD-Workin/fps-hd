@@ -15,6 +15,8 @@ import { ITEMS, ITEM_ICONS } from '../gear/items.js';
 import { ARSENAL } from '../weapon/arsenal.js';
 import { iconFor } from './weaponicons.js';
 import { WEAPONS } from '../weapon/index.js';
+import { cardArt } from './cards/index.js';
+import { cardFor } from '../career/cards.js';
 import { createBullets } from './bullets.js';
 import { createFpView } from './fpview.js';
 import { SoldierModel } from '../soldiers/index.js';
@@ -60,11 +62,11 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
   el.innerHTML = `<div class="bar t"></div><div class="bar b"></div>
     <div class="mk foe"><b></b><em></em><i></i></div><div class="mk you"><b>VOUS</b><i></i></div><div class="mk nade"><b>GRENADE</b><i></i></div>
     <div class="cut"></div><div class="xh"></div><div class="tag"><i></i><span></span></div>
-    <div class="info"><div class="k">ÉLIMINÉ PAR</div><div class="who"></div><div class="wpn"></div><div class="row"></div><div class="also"></div><div class="prog"><i></i></div></div>
+    <div class="info"><div class="cd"></div><div class="k">ÉLIMINÉ PAR</div><div class="who"></div><div class="wpn"></div><div class="row"></div><div class="also"></div><div class="prog"><i></i></div></div>
     <div class="skip">${TOUCH ? 'TOUCHEZ POUR PASSER' : '<kbd>ESPACE</kbd> / <kbd>CLIC</kbd> PASSER'}</div>`;
   hudRoot.querySelector('.nv-game')?.appendChild(el);
   const $ = s => el.querySelector(s);
-  const whoEl = $('.who'), rowEl = $('.row'), wpnEl = $('.wpn'), alsoEl = $('.also'), progEl = $('.prog i'), foeEl = $('.mk.foe'), youEl = $('.mk.you'), nadeEl = $('.mk.nade'), tagEl = $('.tag span'), cutEl = $('.cut'), kEl = $('.info .k');
+  const whoEl = $('.who'), rowEl = $('.row'), wpnEl = $('.wpn'), alsoEl = $('.also'), progEl = $('.prog i'), foeEl = $('.mk.foe'), youEl = $('.mk.you'), nadeEl = $('.mk.nade'), tagEl = $('.tag span'), cutEl = $('.cut'), kEl = $('.info .k'), cardEl = $('.info .cd');
 
   // ---------------------------------------------------------------- stand-ins and bullets
   // The killer and the player are played by two soldiers of our own: the real killer may be dead, respawned or rearmed by now.
@@ -268,6 +270,7 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
     el.classList.toggle('ally', !!p.final && ally(killer)); // colours: whose side the killer is on
     kEl.textContent = p.self ? 'TOMBÉ SEUL' : !p.final || p.last ? 'ÉLIMINÉ PAR' : p.kills.length === 1 && p.hs ? 'TIR À LA TÊTE' : TITLE[p.kills.length] || `${p.kills.length} ÉLIMINATIONS D'AFFILÉE`;
     whoEl.textContent = foeEl.firstChild.textContent = nameOf(killer); youEl.firstChild.textContent = nameOf(vic); foeEl.children[1].textContent = `à ${p.dist} m`;
+    cardEl.hidden = !!p.self || !!killer.isZombie && ctx.game?.mode === 'zombie'; cardEl.innerHTML = cardEl.hidden ? '' : cardArt(cardFor(ctx, killer));
     const W = WEAPONS[wid] || {}, A = ARSENAL[wid] || {}, me = p.hurt.get(killer), also = [...p.hurt].filter(([a]) => a !== killer).sort((a, b) => b[1].dmg - a[1].dmg);
     nadeEl.firstChild.textContent = p.wid === 'lightning' ? 'BOMBE' : p.strike ? 'OBUS' : p.wid === 'rcxd' ? 'RC-XD' : p.blade ? 'COUTEAU' : ITEMS[p.wid]?.label || 'GRENADE';
     wpnEl.innerHTML = REWARD[p.wid] ? `${REWARD[p.wid].icon}<div><b>${REWARD[p.wid].name}</b><small>${p.wid === 'strike' ? 'tir indirect' : p.wid === 'lightning' ? 'bombes d\'avion' : 'voiture piégée'}</small></div>` : p.blade ? `${iconFor('throwknife')}<div><b>Couteau de lancer</b><small>lancé à la main</small></div>` : p.frag ? `${ITEM_ICONS[p.wid] || ICONS.frag}<div><b>${ITEMS[p.wid]?.name || 'Grenade'}</b><small>${p.wid === 'claymore' ? 'mine posée au sol' : 'explosion'}</small></div>`

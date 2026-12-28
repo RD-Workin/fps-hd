@@ -2,7 +2,7 @@
 // the pictures of the weapons as they are equipped, for the pages that show several (picture()).
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { hdWeapons } from '../../weapon/hdskin.js';
+import { hdWeapons, wantWeapons } from '../../weapon/hdskin.js';
 import { gunModel } from '../../weapon/gunmodel.js';
 import { PHONE } from '../../core/device.js';
 
@@ -52,12 +52,12 @@ export function createPreview(canvas, seen) {
   return {
     show(...ask) { // weapon, camouflage, attachments
       if (gun && same(want, ask)) return; if (want?.[0] !== ask[0]) { gun?.removeFromParent(); gun = null; } want = ask;
-      hdWeapons.then(L => { if (want !== ask || !R) return; const by = gun?.userData.by; build(L); if (gun) gun.userData.by = by || 0; });
+      wantWeapons(); hdWeapons.then(L => { if (want !== ask || !R) return; const by = gun?.userData.by; build(L); if (gun) gun.userData.by = by || 0; });
     },
     // the same three -> promise of a picture (data URL), null when it cannot be made. The canvas must not be on screen
     async picture(...ask) {
       const key = JSON.stringify(ask); if (pics.has(key)) return pics.get(key);
-      const L = await hdWeapons, m = L && ready() && gunModel(L, ...ask); if (!m) return null;
+      wantWeapons(); const L = await hdWeapons, m = L && ready() && gunModel(L, ...ask); if (!m) return null;
       if (pics.size >= KEPT) pics.delete(pics.keys().next().value); const url = shoot(m); pics.set(key, url); return url;
     },
     made: (...ask) => pics.get(JSON.stringify(ask)),

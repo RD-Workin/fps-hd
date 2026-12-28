@@ -1,11 +1,14 @@
 // Page « lobby »: who is there, the vote for the map, then « Rejoindre la partie ». While it is open it is the first page of the menu.
 // The lobby itself, without DOM: multiplayer/lobby.js. Its settings are the page « Paramètres » (hud/menu.js, hud/botsetup.js).
-// See docs/decisions/multiplayer.md.
+// The vote takes place in the menus, without any map; the one chosen is loaded with the game, by a reload of the page that finds the lobby
+// as it was (world/maps/index.js), its teams made. After the match the page goes back to the menus. See docs/decisions/multiplayer.md.
 import './lobby.css';
-import { MAPS, MAP, RESUME, reloadMap } from '../world/maps/index.js';
+import { MAPS, MAP, RESUME, PLAYING, DIRECT, loadMap, leaveMap } from '../world/maps/index.js';
 import { levelOf, rankOf } from '../career/levels.js';
 import { createLobby } from '../multiplayer/lobby.js';
 import { insignia } from './insignia.js';
+import { cardArt } from './cards/index.js';
+import { botCard } from '../career/cards.js';
 import { challengesList } from './challenges.js';
 
 const ASSET = f => `${import.meta.env?.BASE_URL ?? './'}assets/ui/${f}`;
@@ -14,8 +17,6 @@ const nameOf = id => MAPS.find(m => m.id === id)?.name || '';
 const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
 
 const SKILL = { easy: 'Recrue', normal: 'Normal', veteran: 'Vétéran' };
-// Calling card of a player, 4:1, for p.name / p.skill (a bot) or p.me. Empty until hud/cards/ is in the game.
-const callingCard = () => '';
 
 export const lobbyPage = `<section class="nv-page nv-lobby" data-page="lobby">
       <div class="nv-list">
@@ -28,14 +29,14 @@ export const lobbyPage = `<section class="nv-page nv-lobby" data-page="lobby">
         <button class="nv-play" data-lobby="join"></button>
       </div>
       <aside class="todo" aria-label="Défis en cours"></aside>
-      <div class="who"><p class="st"></p><div class="rows"></div><p class="n"></p><div class="pc" hidden></div></div>
+      <div class="who"><p class="st"></p><p class="last" hidden></p><div class="rows"></div><p class="n"></p><div class="pc" hidden></div></div>
     </section>`;
 
-// h: { menu, modeName, lineup(), hasRoom(map), setMap(id) saves, apply() sends the settings to the game, start(watch), quit(), main() }
+// h: { menu, modeName, lineup(), hasRoom(map), setMap(id) saves, apply() sends the settings to the game, start(watch), results() the match that ends: { map, won, list } }
 export function createLobbyUi(ctx, root, h) {
   const page = root.querySelector('.nv-lobby'), $ = s => page.querySelector(s), rows = $('.rows'), maps = $('.maps'), watchBox = root.querySelector('[data-set="watch"]');
   let L = null, timer = 0, last = 0, watch = false, wanted = '', shown = null;
-  const me = () => ctx.player.name, forMode = m => !m.modes || m.modes.includes(L.mode), loaded = () => L.map === MAP.id;
+  const me = () => ctx.player.name, forMode = m => !m.modes || m.modes.includes(L.mode), loaded = () => PLAYING && L.map === MAP.id;
   const make = mode => createLobby({ mode, me, lineup: h.lineup, maps: () => MAPS.filter(m => forMode(m) && h.hasRoom(m)).map(m => m.id), on });
   const onPage = () => page.classList.contains('on') && page.offsetParent !== null;
 
@@ -46,9 +47,9 @@ export function createLobbyUi(ctx, root, h) {
   }
   function enter(mode) { L = make(mode); watch = false; wanted = key(); reflect(); run(true); h.menu.home(); }
   function close() { L = null; watch = false; run(false); h.apply(); }
-  function leave() { close(); h.menu.leftLobby(); }
+  function leave() { if (PLAYING && !DIRECT) leaveMap({ page: 'play' }); else { close(); h.menu.leftLobby(); } }
   function on(what) {
-    if (what === 'phase' && L.phase === 'ready') { run(false); h.setMap(L.map); if (loaded()) h.apply(); else setTimeout(() => { if (L?.phase === 'ready') reloadMap({ page: 'lobby', watch, ...L.save() }); }, 600); }
+    if (what === 'phase' && L.phase === 'ready') { run(false); h.setMap(L.map); if (loaded()) h.apply(); else setTimeout(() => { if (L?.phase === 'ready') loadMap({ page: 'lobby', watch, ...L.save() }); }, 600); }
     if (what === 'second' && L.phase === 'vote' && L.left <= 5) ctx.audio?.playUi?.('hover');
     if (what === 'phase' && L.phase === 'chosen') ctx.audio?.playUi?.('click');
     render(what);
@@ -57,17 +58,16 @@ export function createLobbyUi(ctx, root, h) {
     if (!L || !loaded() || (L.phase !== 'ready' && L.phase !== 'match')) return;
     L.phase = 'match'; h.start(watch);
   }
-  function again() { h.quit(); L.again(); h.apply(); run(true); h.main(); }
-  function quit() { h.quit(); close(); h.main(); }
+  const again = () => { L.again(h.results()); leaveMap({ page: 'lobby', watch, ...L.save() }); };
 
   // ---------------------------------------------------------------- drawing. Buttons stay the same elements, so that the focus stays too
   const drawn = new Map(), players = new Map(); // seat -> [signature, row]; row -> player
-  const row = p => `<span class="nv-lvl">${insignia(p.level, true)}</span><b>${esc(p.name)}</b>`;
+  const row = (p, s) => `${s ? `<i class="pn${s.place <= 3 ? ' top' : ''}">${s.place || ''}</i>` : ''}<span class="nv-lvl">${insignia(p.level, true)}</span><b>${esc(p.name)}</b>${s?.place ? `<i class="kd">${s.kills} / ${s.deaths}</i><i class="sc">${s.score}</i>` : ''}`; // s: last match
   // who is under the mouse or the focus: calling card, level, and how well a bot plays. Beside the row, over the list when there is no room
   const card = $('.pc'), who = $('.who');
   function details(el) {
     const p = el && players.get(el); shown = p ? el : null; card.hidden = !p; if (!p) return;
-    card.innerHTML = `<div class="cc">${callingCard(p)}</div><div class="id"><span class="nv-lvl">${insignia(p.level, true)}</span><div><b>${esc(p.name)}</b><span>Niveau ${p.level}, ${rankOf(p.level)}</span></div>${p.me ? '' : `<em class="${p.skill}">${SKILL[p.skill]}</em>`}</div>`;
+    card.innerHTML = `<div class="cc">${cardArt(p.me ? ctx.career?.card : botCard(p.name, p.skill))}</div><div class="id"><span class="nv-lvl">${insignia(p.level, true)}</span><div><b>${esc(p.name)}</b><span>Niveau ${p.level}, ${rankOf(p.level)}</span></div>${p.me ? '' : `<em class="${p.skill}">${SKILL[p.skill]}</em>`}</div>`;
     const W = who.getBoundingClientRect(), r = el.getBoundingClientRect(), w = card.offsetWidth, h = card.offsetHeight, L0 = $('.nv-list').getBoundingClientRect(), beside = L0.right < W.left + 1 && r.left - L0.right >= w + 12;
     const y = beside ? r.top + r.height / 2 - h / 2 : r.bottom + 6 + h > Math.min(W.bottom, innerHeight) ? r.top - h - 6 : r.bottom + 6;
     card.style.left = `${beside ? r.left - W.left - w - 12 : Math.min(r.left - W.left, W.width - w)}px`; card.style.top = `${Math.max(beside ? 0 : -W.top, Math.min(y - W.top, W.height - h))}px`;
@@ -75,9 +75,11 @@ export function createLobbyUi(ctx, root, h) {
   function renderRows() {
     const seen = shown;
     const bots = L.players(), mine = { seat: '', me: true, name: me(), level: levelOf(ctx.career?.profile?.xp).level, side: bots[0]?.side === 'all' ? 'all' : 'us' };
-    const list = watch ? bots : [mine, ...bots], split = L.phase === 'ready' || L.phase === 'match', n = L.size - (watch ? 1 : 0), empty = Math.max(0, n - list.length);
+    const rank = new Map((L.last?.list || []).map((s, i) => [s.me ? '' : s.name, { ...s, place: i + 1 }])), won = p => rank.get(p.me ? '' : p.name); // of the last match
+    const list = watch ? bots : [mine, ...bots]; if (L.last) list.sort((a, b) => (won(a)?.place ?? 999) - (won(b)?.place ?? 999));
+    const split = loaded() && !ctx.loading && (L.phase === 'ready' || L.phase === 'match'), n = L.size - (watch ? 1 : 0), empty = Math.max(0, n - list.length);
     const place = (box, all) => { // same order, only what changed is written
-      const want = all.map(p => { const sig = p.name + p.level + p.skill; let d = drawn.get(p.seat); if (!d || d[0] !== sig) { const e = document.createElement('button'); e.className = 'pl' + (p.me ? ' me' : ''); e.innerHTML = row(p); e.style.setProperty('--d', Math.random().toFixed(2)); e.setAttribute('aria-label', `${p.name}, niveau ${p.level}${p.me ? '' : `, ${SKILL[p.skill]}`}`); d = [sig, e]; drawn.set(p.seat, d); } players.set(d[1], p); return d[1]; });
+      const want = all.map(p => { const s = won(p), sig = [p.name, p.level, p.skill, L.last && [s?.place, s?.score, s?.kills, s?.deaths]].join(); let d = drawn.get(p.seat); if (!d || d[0] !== sig) { const e = document.createElement('button'); e.className = 'pl' + (p.me ? ' me' : ''); e.innerHTML = row(p, L.last && (s || {})); e.style.setProperty('--d', Math.random().toFixed(2)); e.setAttribute('aria-label', `${p.name}, niveau ${p.level}${p.me ? '' : `, ${SKILL[p.skill]}`}${s ? `, ${s.place === 1 ? '1er' : s.place + 'e'} de la dernière partie, ${s.score} points` : ''}`); d = [sig, e]; drawn.set(p.seat, d); } players.set(d[1], p); return d[1]; });
       want.forEach((e, i) => { if (box.children[i] !== e) box.insertBefore(e, box.children[i] || null); }); while (box.children.length > want.length) box.lastChild.remove();
     };
     const cols = split && mine.side !== 'all' ? ['us', 'them'] : ['all'], sig = cols.join(); if (rows.dataset.cols !== sig) { details(null); rows.classList.toggle('deal', cols.length > 1); rows.dataset.cols = sig; rows.innerHTML = cols.map(c => `<div class="col ${c}">${c === 'all' ? '' : `<h3>${c === 'us' ? 'Votre équipe' : 'Adversaires'}</h3>`}<div></div></div>`).join(''); }
@@ -85,6 +87,7 @@ export function createLobbyUi(ctx, root, h) {
     if (cols.length === 1) for (let i = 0; i < empty; i++) rows.firstChild.lastChild.insertAdjacentHTML('beforeend', '<div class="pl wait"><b>Recherche…</b></div>');
     const most = cols.length > 1 ? Math.max(...cols.map(c => list.filter(p => p.side === c).length)) : n; rows.style.setProperty('--n', most); rows.classList.toggle('many', cols.length === 1 && n > 24); rows.classList.toggle('crowd', n > 24);
     $('.who .st').textContent = split ? (cols.length > 1 ? 'Les équipes sont formées.' : 'Tout le monde est là.') + (watch ? ' Vous regardez.' : '') : empty ? `Il manque ${plural(empty, 'joueur')}…` : 'Le lobby est complet.';
+    const past = $('.last'); past.hidden = !L.last; if (L.last) past.innerHTML = `<span>Dernière partie : <b>${esc(nameOf(L.last.map))}</b>${L.last.won == null ? '' : `, ${L.last.won ? 'victoire' : 'défaite'}`}</span><i>É / M</i><i>Score</i>`;
     $('.who .n').innerHTML = `<b>${list.length}</b>/${n} joueurs`;
     if (seen) details(seen.isConnected ? seen : null); // the rows may have moved
   }
@@ -119,20 +122,21 @@ export function createLobbyUi(ctx, root, h) {
   watchBox.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v && L) { watch = v === '1'; reflect(); h.apply(); } });
   ctx.events.on('career:profile', () => render());
 
-  if (RESUME?.page === 'lobby' && RESUME.map === MAP.id) { L = make(RESUME.mode); L.load(RESUME); watch = !!RESUME.watch; reflect(); }
+  if (RESUME?.page === 'lobby' && (!RESUME.play || RESUME.map === MAP.id)) { L = make(RESUME.mode); L.load(RESUME); watch = !!RESUME.watch; reflect(); if (!PLAYING) run(true); }
+  ctx.events.on('game:ready', () => render()); // the loading screen goes away: the teams come in
 
   return {
     enter, leave, render, get open() { return !!L; }, get room() { return L; }, get watch() { return watch; },
     get playing() { return L?.phase === 'match'; },
     // the lobby whose players are in the game: once its map is loaded
     get bots() { return L && loaded() && (L.phase === 'ready' || L.phase === 'match') ? L : null; },
-    sync() { if (!L || L.phase === 'match') return; const k = key(); if (k === wanted) return; wanted = k; L.sync(); }, // called after every change of the settings
+    sync() { if (!L || L.phase === 'match') return; const k = key(), was = wanted; if (k === was) return; wanted = k; if (was) L.sync(); }, // called after every change of the settings
     // buttons of the menus that mean something else with a lobby. true: done
     act(a, state) {
       if (!L) return false;
       if (state === 'main') { if (a === 'play') join(); return a === 'play' || a === 'watch'; }
       if (L.phase !== 'match') return false;
-      if (a === 'replay') again(); else if (a === 'modes') quit(); else return a === 'restart';
+      if (a === 'replay') again(); else if (a === 'modes') leaveMap(); else return a === 'restart';
       return true;
     },
   };

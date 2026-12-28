@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
   p.on('pageerror', e => console.log('ERR', e.message));
   await p.addInitScript(() => { try { localStorage.clear(); } catch {} });
   await p.route(u => !u.href.startsWith('http://localhost'), r => r.abort());
-  await p.goto('http://localhost:4173/?bottest', { waitUntil: 'commit' });
+  await p.goto('http://localhost:4173/?carte&bottest', { waitUntil: 'commit' });
   await p.waitForFunction(() => window.__ctx && window.__ctx.bots && window.__botSelfTest, null, { timeout: 120000 });
   await p.waitForTimeout(3000);
   const r = await p.evaluate(async ([set, al, en, rounds]) => {

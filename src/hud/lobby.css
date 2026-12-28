@@ -2,7 +2,7 @@
 /* Lobby (hud/lobby.js), after the one of Modern Warfare 3: the choices and the maps on the left, the players on the right */
 .nv-menu:not(.mpgame) .multi, .nv-menu.mpgame .alone { display: none; }
 .nv-lobby { grid-template: minmax(0, 1fr) / clamp(330px, 27vw, 450px) clamp(250px, 19vw, 330px) minmax(0, 1fr); gap: clamp(20px, 2.4vw, 56px); overflow: hidden; }
-.nv-lobby .nv-list { gap: 0; width: auto; } .nv-menu .nv-lobby h1 { font-size: clamp(32px, 2.9vw, 50px); margin-bottom: 8px; }
+.nv-lobby .nv-list { gap: 0; width: auto; } .nv-menu .nv-lobby h1 { font-size: clamp(32px, 2.35vw, 46px); margin-bottom: 8px; }
 .nv-menu .nv-lobby .nv-list > [data-page] { display: flex; flex-direction: row-reverse; align-items: baseline; justify-content: space-between; gap: 16px; padding-block: 5px 7px; } .nv-menu .nv-lobby .nv-list > button b { font-size: 26px; flex: none; } .nv-lobby .nv-list > button small { min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 
 .nv-lobby .vt { display: flex; align-items: baseline; justify-content: flex-end; gap: 14px; min-height: 40px; margin-top: auto; padding: 6px 20px 4px; font-size: 22px; font-weight: 600; } .nv-lobby .vt b { min-width: 1.3em; font-size: 34px; line-height: 1; text-align: right; } .nv-lobby .late b { color: var(--gold); }
@@ -15,7 +15,7 @@
 .nv-lobby:is([data-phase="chosen"], [data-phase="ready"]) .maps button:not(.won) { opacity: .3; } .nv-lobby[data-phase="ready"] .maps button:not(.won) { display: none; } .nv-lobby[data-phase="ready"] .maps .won { flex-basis: 190px; } .nv-lobby[data-phase="ready"] .maps small { display: none; }
 .nv-menu .nv-lobby .nv-play { flex: none; margin-top: 8px; font-size: 32px; text-align: right; } .nv-menu .nv-lobby .nv-play:disabled { background: rgba(224, 234, 244, .22); color: #fff; font-size: 25px; cursor: default; }
 
-.nv-lobby .who { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px; min-height: 0; max-width: 1060px; }
+.nv-lobby .who { position: relative; display: flex; flex-direction: column; gap: 8px; min-height: 0; max-width: 1060px; } .nv-lobby .rows { flex: 1; min-height: 0; }
 .nv-lobby .st { font-size: 22px; text-align: right; } .nv-lobby .who .n { font-size: 34px; font-weight: 700; text-align: right; color: rgba(236, 243, 249, .8); } .nv-lobby .who .n b { color: #fff; font-size: 44px; }
 .nv-lobby .rows { display: grid; grid-template-columns: minmax(0, 760px); justify-content: end; gap: 0 18px; align-content: start; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(214, 228, 242, .3) transparent; } .nv-lobby .rows[data-cols="us,them"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .nv-lobby .rows.many { grid-template-columns: minmax(0, 1fr); } .nv-lobby .rows.many .col > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 0 12px; }
@@ -28,6 +28,13 @@
 .nv-lobby .pl.me { background: #17566a; } .nv-lobby .pl.me b { font-weight: 800; }
 .nv-lobby .pl.wait { background: rgba(9, 13, 18, .62); } .nv-lobby .pl.wait b { font-weight: 500; color: rgba(236, 243, 249, .62); }
 
+/* ranking of the last match: place, eliminations / deaths, score */
+.nv-lobby .last { display: flex; align-items: baseline; gap: 10px; align-self: flex-end; width: min(760px, 100%); padding-inline: 12px; font-size: 18px; color: rgba(236, 243, 249, .85); } .nv-lobby .last[hidden] { display: none; } .nv-lobby .last span { flex: 1; min-width: 0; } .nv-lobby .last b { color: #fff; }
+.nv-lobby .who i { flex: none; font-style: normal; text-align: right; } .nv-lobby .last i:nth-of-type(1), .nv-lobby .kd { width: 84px; } .nv-lobby .last i:nth-of-type(2), .nv-lobby .sc { width: 76px; } .nv-lobby .pl i { font: 600 18px var(--f-num); } .nv-lobby .kd { color: rgba(236, 243, 249, .8); }
+.nv-lobby .who .pn { width: 26px; color: rgba(236, 243, 249, .8); } .nv-lobby .who .pn.top { color: var(--gold); font-weight: 800; }
+.nv-lobby .last:not([hidden]) ~ .rows .pl { --h: clamp(28px, calc((100vh - 310px) / var(--n, 20)), 52px); }
+.nv-lobby .rows:is(.many, [data-cols="us,them"]) .kd, .nv-lobby .last:has(~ .rows:is(.many, [data-cols="us,them"])) i { display: none; }
+
 /* challenges to keep in mind (hud/challenges.js) */
 .nv-lobby .todo { align-self: end; min-width: 0; } .nv-menu .nv-lobby .todo h3 { margin-bottom: 4px; font-size: 19px; color: #fff; } .nv-lobby .todo h3 small { font-size: 16px; font-weight: 500; color: rgba(236, 243, 249, .8); } .nv-lobby .todo .more { margin-top: 14px; } .nv-lobby .todo ul.more { margin-top: 0; }
 .nv-lobby .todo ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; } .nv-lobby .todo li { position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 0 10px; padding: 7px 10px 9px; background: rgba(9, 13, 18, .86); }
@@ -36,7 +43,7 @@
 
 /* the player under the mouse or the focus */
 .nv-lobby .pc { position: absolute; z-index: 5; width: min(330px, 100%); background: #0c1218; box-shadow: 0 8px 28px rgba(0, 0, 0, .55); pointer-events: none; } .nv-lobby .pc[hidden] { display: none; }
-.nv-lobby .pc .cc { aspect-ratio: 4; background: linear-gradient(100deg, #33475a, #1b2833); } .nv-lobby .pc .cc svg { display: block; width: 100%; height: 100%; } .nv-lobby .pc .cc:empty { display: none; }
+.nv-lobby .pc .cc { aspect-ratio: 4; background: linear-gradient(100deg, #33475a, #1b2833); } .nv-lobby .pc .cc svg { display: block; width: 100%; height: 100%; }
 .nv-lobby .pc .id { display: flex; align-items: center; gap: 12px; padding: 10px 14px; } .nv-lobby .pc .nv-lvl { flex: none; width: 46px; } .nv-lobby .pc .nv-lvl svg { display: block; width: 100%; }
 .nv-lobby .pc .id > div { flex: 1; min-width: 0; } .nv-lobby .pc b { display: block; font-size: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .nv-lobby .pc .id div span { font-size: 17px; color: rgba(236, 243, 249, .85); }
 .nv-lobby .pc em { flex: none; padding: 2px 9px; font-size: 17px; font-weight: 700; font-style: normal; color: #0b1016; background: #cfdae4; } .nv-lobby .pc em.easy { background: #9fd6a3; } .nv-lobby .pc em.veteran { background: var(--gold); }

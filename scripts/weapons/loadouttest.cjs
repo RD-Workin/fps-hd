@@ -8,7 +8,7 @@ const out=process.argv[2];
  p.on('pageerror',e=>errs.push(e.message+' '+(e.stack||'').split('\n')[1]));
  await p.route(u=>!u.href.startsWith('http://localhost'),r=>r.abort());
  await p.addInitScript(()=>localStorage.setItem('nova.classes',JSON.stringify({index:0,list:['rifle','kr7','c2','vega','brisant'].map(w=>({primary:w,secondary:'p9'}))})));
- await p.goto('http://localhost:5199/',{waitUntil:'commit'});
+ await p.goto('http://localhost:5199/?carte=port',{waitUntil:'commit'});
  await p.waitForFunction(()=>window.__ctx&&window.__ctx.hud&&!window.__ctx.loading,null,{timeout:400000});
  console.log('loaded');
  // draw loop stopped: we step by hand

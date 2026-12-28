@@ -14,7 +14,7 @@ const { page, enter } = require('./enter.cjs');
     window.__btn = -1; navigator.getGamepads = () => (window.__usePad ? [{ index: 0, id: 'Test pad', connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === window.__btn, value: +(i === window.__btn) })) }] : []);
   });
   const open = async () => { // new tab = new launch
-    await p?.close(); p = await cx.newPage(); p.on('pageerror', e => { bad++; console.log('PAGE ERROR', e.message, (e.stack || '').split('\n')[1]); }); await load(() => p.goto(process.env.GAME_URL || 'http://localhost:5199/'));
+    await p?.close(); p = await cx.newPage(); p.on('pageerror', e => { bad++; console.log('PAGE ERROR', e.message, (e.stack || '').split('\n')[1]); }); await load(() => p.goto(process.env.GAME_URL || 'http://localhost:5199/?carte=port'));
   };
   const load = async go => { await go(); await p.waitForFunction(() => window.__ctx && !window.__ctx.loading, null, { timeout: 240000 }); await ev(() => { __ctx.world.render = () => {}; }); await p.waitForTimeout(900); };
   const gate = () => p.isVisible('.nv-gate'), me = () => ev(() => { const p = __ctx.career.profile; return p && { name: p.name, actor: __ctx.player.name, xp: p.xp, modes: p.modes, weapons: p.weapons, recent: p.recent, t: __ctx.career.totals() }; });

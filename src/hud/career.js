@@ -10,6 +10,8 @@ import { swatch } from '../weapon/camoskin.js';
 import { WEAPON_UNLOCKS, weaponsBetween, attachBetween, gunOf, weaponLevel } from '../career/unlocks.js';
 import { ATTACH, ATTACH_ICONS } from '../weapon/attachments.js';
 import { insignia, medal } from './insignia.js';
+import { CARD_GROUPS } from '../career/cards.js';
+import { cardArt } from './cards/index.js';
 import { REWARDS } from '../game/streakInfo.js';
 import { NAME_MAX, PROFILES_MAX } from '../career/store.js';
 
@@ -54,9 +56,10 @@ export function createCareerUi(ctx, root, { modeName }) {
     const outcome = r => (r.mode === 'zombie' ? `Vague ${r.wave}` : r.won ? 'Victoire' : r.place ? `${r.place}e place` : 'Défaite');
     const mapOf = r => { const m = r.map !== 'port' && MAPS.find(m => m.id === r.map); return m ? ` · ${esc(m.name)}` : ''; }; // a map may have left the game since
     const score = r => (r.mode === 'zombie' ? plural(r.kills, 'zombie') : `${int(r.us)} — ${int(r.them)}`);
-    const medals = C.medals(), tiers = medals.reduce((n, m) => n + m.tier, 0);
+    const cards = C.cards(), medals = C.medals(), tiers = medals.reduce((n, m) => n + m.tier, 0);
     page.innerHTML = `
       <div class="who">
+        ${cardArt(C.card)}
         <div class="id"><span class="ins">${insignia(l.level)}</span><div><h2>${esc(p.name)}</h2><span>${l.rank}</span></div></div>
         <div class="bar"><i style="--k:${(l.k * 100).toFixed(1)}%"></i></div>
         <p class="xp">${xpLine(l)}</p>
@@ -69,8 +72,8 @@ export function createCareerUi(ctx, root, { modeName }) {
         <p class="soft">Profil créé ${ago(p.created)}. Il est gardé dans ce navigateur, sur cet ordinateur.</p>
       </div>
       <div class="main">
-      <div class="views">${[['stats', 'Statistiques'], ['medals', `Médailles <small>${tiers} / ${medals.length * 4}</small>`], ['unlocks', `Déblocages <small>${WEAPON_UNLOCKS.filter(u => u.level <= l.level).length} / ${WEAPON_UNLOCKS.length}</small>`], ['ranks', 'Grades']].map(([v, n]) => `<button data-view="${v}" class="${v === tab ? 'on' : ''}" aria-pressed="${v === tab}">${n}</button>`).join('')}</div>
-      ${tab === 'medals' ? medalsView(medals) : tab === 'unlocks' ? unlocksView(p, l.level) : tab === 'ranks' ? ranksView(l.level) : `<div class="cols"><div class="sum">
+      <div class="views">${[['stats', 'Statistiques'], ['cards', `Cartes <small>${cards.filter(k => k.won).length} / ${cards.length}</small>`], ['medals', `Médailles <small>${tiers} / ${medals.length * 4}</small>`], ['unlocks', `Déblocages <small>${WEAPON_UNLOCKS.filter(u => u.level <= l.level).length} / ${WEAPON_UNLOCKS.length}</small>`], ['ranks', 'Grades']].map(([v, n]) => `<button data-view="${v}" class="${v === tab ? 'on' : ''}" aria-pressed="${v === tab}">${n}</button>`).join('')}</div>
+      ${tab === 'cards' ? cardsView(cards) : tab === 'medals' ? medalsView(medals) : tab === 'unlocks' ? unlocksView(p, l.level) : tab === 'ranks' ? ranksView(l.level) : `<div class="cols"><div class="sum">
         <h3>Vos statistiques de combat</h3>
         <div class="tiles">${[[int(t.kills), 'Éliminations'], [int(t.deaths), 'Morts'], [ratio(t.kills, t.deaths), 'Éliminations par mort'], [int(t.assists), 'Assistances'],
           [pct(t.hits, t.shots), 'Précision'], [pct(t.hs, t.kills), 'Tirs à la tête'], [int(t.streak), 'Meilleure série'], [int(t.damage), 'Dégâts infligés'],
@@ -89,6 +92,9 @@ export function createCareerUi(ctx, root, { modeName }) {
   }
   // some weapons bring a slot of class with them (weapon/loadout.js)
   const slotName = id => ctx.weapon?.loadout?.slotOf?.(id)?.name || '', withSlot = id => WEAPONS[id].name + (slotName(id) && ` et la classe ${slotName(id)}`);
+  // the cards won can be worn, the others say what they ask for
+  const cardsView = list => `<p class="soft">Votre carte se montre à ceux que vous éliminez. Chacune se gagne avec un défi.</p>${CARD_GROUPS.map(gr => `<h3>${gr}</h3><div class="nv-cards">${list.filter(k => k.group === gr).map(k =>
+    `<button data-card="${k.id}" class="${k.on ? 'on' : k.won ? '' : 'off'}" aria-pressed="${k.on}"${k.won ? '' : ' aria-disabled="true"'}>${cardArt(k.id)}<span class="tx"><b>${esc(k.name)}</b>${k.on ? '<em>Portée</em>' : k.won ? '' : `<em>${int(k.n)} / ${int(k.need)}</em>`}<small>${esc(k.text)}</small>${k.won ? '' : `<i style="--k:${(k.n / k.need * 100).toFixed(0)}%"></i>`}</span></button>`).join('')}</div>`).join('')}`;
   const medalsView = list => ['Combat', 'Modes', 'Armes'].map(g => `<h3>${g}</h3><div class="medals">${list.filter(m => m.group === g).map(m => { const next = m.tiers[m.tier];
     return `<div class="${m.tier ? '' : 'off'}">${medal(m.glyph || m.id, m.tier)}<div><b>${esc(m.name)}</b><small>${esc(m.text)}</small><i style="--k:${(next ? Math.min(100, m.n / next * 100) : 100).toFixed(0)}%"></i><small>${next ? `${int(m.n)} / ${int(next)} pour ${['le bronze', 'l\'argent', 'l\'or', 'le diamant'][m.tier]}, +${int(TIER_XP[m.tier + 1])} XP` : `${int(m.n)}, palier maximum`}</small></div></div>`; }).join('')}</div>`).join('');
   // weapons in the order they come, then the level of each weapon that takes attachments
@@ -99,9 +105,10 @@ export function createCareerUi(ctx, root, { modeName }) {
       <p class="soft">Une arme encore verrouillée peut être ramassée sur un adversaire : elle prend alors des niveaux aussi. Les zombies ne comptent pas.</p>`; };
   const ranksView = level => `<div class="ranks">${Array.from({ length: MAX_LEVEL / 5 + 1 }, (_, i) => { const from = Math.max(1, i * 5), here = Math.floor(level / 5) === i;
     return `<div class="${here ? 'here' : level < from ? 'off' : ''}">${insignia(here ? level : from)}<b>${rankOf(from)}</b><small>${here ? 'Votre grade' : `Niveau ${from}`}</small></div>`; }).join('')}</div>`;
-  let tab = 'stats'; // view of the page: stats | medals | unlocks | ranks
+  let tab = 'stats'; // view of the page: stats | cards | medals | unlocks | ranks
   page.addEventListener('click', e => {
     const b = e.target.closest('button'), v = b?.dataset.view; if (v) { tab = v; render(); page.scrollTop = 0; page.querySelector(`[data-view=${v}]`).focus({ preventScroll: true }); return; }
+    if (b?.dataset.card) { const id = b.dataset.card, y = page.scrollTop; C.wearCard(id); render(); page.scrollTop = y; page.querySelector(`[data-card=${id}]`).focus({ preventScroll: true }); return; }
     if (b?.dataset.p) show(b.dataset.p === 'rename' ? 'rename' : 'pick');
   });
 
@@ -116,6 +123,7 @@ export function createCareerUi(ctx, root, { modeName }) {
   const tierLine = e => (e.medal ? `Médaille ${TIER_NAMES[e.tier].toLowerCase()}` : e.title);
   ctx.events.on('career:earned', e => win({ svg: medal(e.glyph, e.medal ? e.tier : 3), title: e.medal ? `${e.title} · ${TIER_NAMES[e.tier]}` : e.title, text: `${e.text} · +${int(e.xp)} XP` }));
   ctx.events.on('career:camo', e => win({ svg: `<img alt="" src="${swatch(e.camo.id)}">`, title: `Camouflage ${e.camo.name}`, text: `Débloqué sur ${camoName(e.weapon)}` }));
+  ctx.events.on('career:card', ({ card }) => win({ svg: cardArt(card.id), title: `Carte « ${card.name} »`, text: card.text }));
   ctx.events.on('career:level', l => { const won = weaponsBetween(l.from, l.level).map(withSlot).join(', ');
     win({ svg: insignia(l.level), title: `Niveau ${l.level}`, text: [l.level % 5 ? l.rank : `Nouveau grade : ${l.rank}`, won && `Débloqué : ${won}`].filter(Boolean).join(' · ') }); });
   ctx.events.on('career:weapon', g => { const won = attachBetween(g.id, g.from, g.level); win({ svg: gun(g.id), title: `${WEAPONS[g.id].name} · niveau ${g.level}`, text: won.length ? `Débloqué : ${won.map(k => ATTACH[k].name).join(', ')}` : `Niveau ${g.level} sur ${gunOf(C.profile, g.id).max}` }); });
@@ -124,13 +132,13 @@ export function createCareerUi(ctx, root, { modeName }) {
   function xpPanel() {
     const box = $('.nv-xpwon'), m = C.match, p = C.profile; box.hidden = !p || !m?.over; if (box.hidden) return;
     const won = m.earned.filter((e, i) => !e.medal || !m.earned.slice(i + 1).some(o => o.medal === e.medal)).sort((a, b) => b.xp - a.xp).slice(0, 6); // only the best tier of a medal
-    const camos = [...m.camos].reverse().slice(0, 3); won.length = Math.min(won.length, 6 - camos.length); // the rarest come last
+    const camos = [...m.camos].reverse().slice(0, 3); const cards = [...m.cards].sort((a, b) => b.rare - a.rare).slice(0, 3); won.length = Math.min(won.length, Math.max(0, 6 - camos.length - cards.length)); // the rarest come last
     const was = levelOf(m.from), l = levelOf(p.xp), up = l.level > was.level, fresh = [...weaponsBetween(was.level, l.level).map(id => [gun(id), withSlot(id)]),
       ...Object.entries(m.guns).flatMap(([id, from]) => attachBetween(id, from, gunOf(p, id).level).map(k => [ATTACH_ICONS[k], `${ATTACH[k].name} (${WEAPONS[id].name})`]))];
     box.innerHTML = `<div class="hd"><span class="ins">${insignia(l.level)}</span><div><b>${up ? `Niveau ${l.level} atteint` : `Niveau ${l.level}`}</b><span>${l.rank !== was.rank ? `Nouveau grade : ${l.rank}` : l.rank}</span></div><strong>+${int(m.xp)} XP</strong></div>
       <div class="bar"><i style="--k:${(up ? 0 : was.k * 100).toFixed(1)}%"></i></div>
       ${fresh.length ? `<div class="new"><b>Débloqué</b>${fresh.slice(0, 5).map(([svg, n]) => `<span>${svg}${esc(n)}</span>`).join('')}${fresh.length > 5 ? `<span>et ${fresh.length - 5} de plus</span>` : ''}</div>` : ''}
-      <p>${Object.entries(m.gains).map(([k, n]) => `${k} <b>+${int(n)}</b>`).join(' · ')}</p>${won.length + camos.length ? `<ul>${camos.map(e => `<li><img alt="" src="${swatch(e.camo.id)}"><b>${e.camo.name}</b><small>Camouflage ${camoName(e.weapon)}</small></li>`).join('')}${won.map(e => `<li title="${esc(e.text)}">${medal(e.glyph, e.medal ? e.tier : 3)}<b>${esc(e.medal ? e.title : e.text)}</b><small>${tierLine(e)}</small></li>`).join('')}</ul>` : ''}`;
+      <p>${Object.entries(m.gains).map(([k, n]) => `${k} <b>+${int(n)}</b>`).join(' · ')}</p>${won.length + camos.length + cards.length ? `<ul>${cards.map(k => `<li title="${esc(k.text)}">${cardArt(k.id)}<b>${esc(k.name)}</b><small>Carte de visite</small></li>`).join('')}${camos.map(e => `<li><img alt="" src="${swatch(e.camo.id)}"><b>${e.camo.name}</b><small>Camouflage ${camoName(e.weapon)}</small></li>`).join('')}${won.map(e => `<li title="${esc(e.text)}">${medal(e.glyph, e.medal ? e.tier : 3)}<b>${esc(e.medal ? e.title : e.text)}</b><small>${tierLine(e)}</small></li>`).join('')}</ul>` : ''}`;
     const fill = box.querySelector('.bar i'); void fill.offsetWidth; fill.style.setProperty('--k', `${(l.k * 100).toFixed(1)}%`);
   }
 

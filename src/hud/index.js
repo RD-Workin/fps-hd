@@ -27,7 +27,7 @@ import { levelOf } from '../career/levels.js';
 import { createCareerUi } from './career.js';
 import { createMenu, menuMarkup, modeName, MODES } from './menu.js';
 import { PHONE } from '../core/device.js';
-import { LS_HUD as LS_KEY, MAP, MAPS, FORCED, mapFor, reloadMap, currentId } from '../world/maps/index.js';
+import { LS_HUD as LS_KEY, MAP, MAPS, FORCED, PLAYING, mapFor, loadMap, leaveMap, currentId } from '../world/maps/index.js';
 
 const WX_LABEL = { rain: 'PLUIE', storm: 'ORAGE', fog: 'BROUILLARD' };
 const WX_RANDOM = ['clear', 'clear', 'rain', 'storm', 'fog'];
@@ -166,11 +166,13 @@ export function createHud(ctx) {
   let menuMode = 'main', kick = 0, hpGhost = 100, lastHp = 100, sbTimer = 0, killerName = '';
   const dmg = []; // {el, from:{x,z}, t}
   for (const el of E.arcs) dmg.push({ el, from: null, t: 9 });
-  const killcam = (() => { try { return createKillcam(ctx, root, { esc, ICONS }); } catch (e) { console.warn('[hud] killcam', e); return null; } })();
-  const specView = (() => { try { return createSpecView(ctx, root, { esc, ICONS }); } catch (e) { console.warn('[hud] specview', e); return null; } })();
-  const ff = (() => { try { return createFastForward(ctx); } catch (e) { console.warn('[hud] fast-forward', e); return null; } })(); // X held while dead
-  const minimap = (() => { try { return createMinimap(ctx, $('.nv-mm canvas'), $('.nv-mm-zone')); } catch (e) { console.warn('[hud] minimap', e); return null; } })();
-  const bigmap = (() => { try { return createBigMap(ctx, $('.nv-game') || root); } catch (e) { console.warn('[hud] bigmap', e); return null; } })();
+  // what is only on screen during a match does not exist in the page of the menus (menumain.js)
+  const inMatch = (name, make) => { if (!PLAYING) return null; try { return make(); } catch (e) { console.warn('[hud]', name, e); return null; } };
+  const killcam = inMatch('killcam', () => createKillcam(ctx, root, { esc, ICONS }));
+  const specView = inMatch('specview', () => createSpecView(ctx, root, { esc, ICONS }));
+  const ff = inMatch('fast-forward', () => createFastForward(ctx)); // X held while dead
+  const minimap = inMatch('minimap', () => createMinimap(ctx, $('.nv-mm canvas'), $('.nv-mm-zone')));
+  const bigmap = inMatch('bigmap', () => createBigMap(ctx, $('.nv-game') || root));
   // N: minimap zoom cycle — close → wide → whole map (bigmap panel) → close
   let mapZoom = 0;
   addEventListener('keydown', e => {
@@ -359,9 +361,7 @@ export function createHud(ctx) {
   function setMode(m) { settings.mode = m; save(settings); applySettings(); }
   lobby = createLobbyUi(ctx, root, { menu, modeName, focus: el => padNav.set(el), lineup: () => botSetup.lineup(), hasRoom,
     apply: () => applySettings(), setMap(id) { settings.map = id; save(settings); },
-    start(watch) { const g = ctx.game; ctx.spectator?.set(watch); applySettings(); resetLocal(); applyWeather(true); lock(); if (g.started) g.restart(); else g.start(); },
-    quit() { resetLocal(); ctx.spectator?.set(false); ctx.game?.quit?.(); },
-    main: () => showMenu('main') });
+    results: () => lastMatch(), start(watch) { const g = ctx.game; ctx.spectator?.set(watch); applySettings(); resetLocal(); applyWeather(true); lock(); if (g.started) g.restart(); else g.start(); } });
   padNav = createPadNav(ctx, root, { page: () => menu.page, tab: d => menu.cycle(d),
     modal: () => career.open,
     back: () => { if (career.open) career.back(); else if (E.sbEnd.classList.contains('on')) pinEnd(false); else if (!menu.back()) { if (menuMode === 'pause') menuAct('resume'); else if (menuMode === 'live') menuAct('game'); } },
@@ -468,18 +468,14 @@ export function createHud(ctx) {
     const g = ctx.game;
     if (lobby.act(a, menuMode)) return;
     if (a === 'game') ctx.classMenu.close(); // classes open during the match
-    else if (a === 'resume') { // from the first page: the current game keeps its own mode
-      if (g?.started && settings.mode !== g.mode) { settings.mode = g.mode; save(settings); applySettings(); }
-      if (mapNow() !== MAP) { settings.map = MAP.id; save(settings); applySettings(); }
-      lock();
-    } else if (a === 'play' || a === 'watch') { // Zombies; the other modes start from the lobby. watch: bots only (spectator/index.js)
+    else if (a === 'resume') lock();
+    else if (a === 'play' || a === 'watch') { // Zombies; the other modes start from the lobby. watch: bots only (spectator/index.js)
       if (!menu.zombies) return; // Menu button of the gamepad, on another page
-      if (mapNow() !== MAP) { save(settings); E.note.textContent = 'Chargement de la carte…'; reloadMap({ page: 'zombie' }); return; }
+      if (!PLAYING || mapNow() !== MAP) { save(settings); loadMap({ page: 'zombie' }); return; }
       ctx.spectator?.set(a === 'watch');
-      if (g?.started) { restart(); return; } // chosen while another game was on
       applyWeather(true); lock(); g?.start?.();
     } else if (a === 'replay' || a === 'restart') restart();
-    else if (a === 'modes') showMenu('main');
+    else if (a === 'modes') leaveMap();
     else if (a === 'scores') pinEnd(!E.sbEnd.classList.contains('on'));
   }
   function restart() {
@@ -618,12 +614,12 @@ export function createHud(ctx) {
     while (E.toasts.children.length > 3) E.toasts.firstChild.remove();
     setTimeout(() => { t.classList.add('gone'); setTimeout(() => t.remove(), 520); }, 2600);
   }
-  const zonesHud = createZonesHud(ctx, root, { toast, points: showPoints });
-  const escHud = createEscHud(ctx, root, { toast, banner, points: showPoints, hit: () => hitMark(false, false) });
-  const streaksHud = createStreaksHud(ctx, root, { toast, keyLabel: keyL });
-  const nukeHud = createNukeHud(ctx, root);
-  const gunHud = createGunHud(ctx, root, { toast });
-  const spectate = createSpectate(ctx, root, { esc, stat, extra: ex, say, note: systemToast, keyLabel: keyL });
+  const zonesHud = inMatch('zonesHud', () => createZonesHud(ctx, root, { toast, points: showPoints }));
+  const escHud = inMatch('escHud', () => createEscHud(ctx, root, { toast, banner, points: showPoints, hit: () => hitMark(false, false) }));
+  const streaksHud = inMatch('streaksHud', () => createStreaksHud(ctx, root, { toast, keyLabel: keyL }));
+  const nukeHud = inMatch('nukeHud', () => createNukeHud(ctx, root));
+  const gunHud = inMatch('gunHud', () => createGunHud(ctx, root, { toast }));
+  const spectate = inMatch('spectate', () => createSpectate(ctx, root, { esc, stat, extra: ex, say, note: systemToast, keyLabel: keyL }));
   const bq = []; let bTimer = 0, bOn = false;
   function banner(...a) { if (!watching()) say(...a); }
   function say(kind, k, t, s, dur = 2.6, urgent = false) {
@@ -712,6 +708,11 @@ export function createHud(ctx) {
   // ---------------------------------------------------------------- scoreboard
   const sides = () => (watching() ? ['BLEUS', 'ORANGE'] : ['ALLIÉS', 'ENNEMIS']);
   const levelTag = a => { const n = a.isPlayer ? ctx.career?.profile && levelOf(ctx.career.profile.xp).level : a.level; return n ? `<span class="lv" title="Niveau">${n}</span>` : ''; };
+  // the match that ends, for the ranking of the lobby: best player first
+  function lastMatch() {
+    const g = ctx.game, solo = isFfa(), all = solo ? g.standings() : ctx.actors.filter(a => !a.isPlayer || !watching()).sort((a, b) => scoreOf(b) - scoreOf(a) || stat(b).kills - stat(a).kills);
+    return { map: MAP.id, won: watching() ? null : endWon, list: all.map(a => ({ name: a.name, me: a.isPlayer, kills: stat(a).kills, deaths: stat(a).deaths, score: solo ? g.scoreOf(a) : scoreOf(a) })) };
+  }
   const scoreOf = a => stat(a).score ?? stat(a).kills * 100;
   function matchMvp() {
     let best = null;
@@ -969,7 +970,7 @@ export function createHud(ctx) {
     const g = ctx.game, p = ctx.player, w = ctx.weapon;
     tAcc += dt;
     updateBanner(dt);
-    if (!g?.started) spectate.update(0);
+    if (!g?.started) spectate?.update(0);
     if (menuMode === 'main' && !g?.started) return;
     const alive = !!p?.alive;
     cls(root, 'is-dead', !!g?.started && !alive && g.phase !== 'over');

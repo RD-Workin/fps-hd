@@ -1,13 +1,13 @@
 // NaN guard check (dev only): puts a small quad that outputs NaN in front of the camera and counts the black pixels of
 // the final image. Without the bloom guard (world/env.js) the NaN spreads over a large part of the screen.
-// node scripts/perf/nanguard.cjs http://localhost:4173/
+// node scripts/perf/nanguard.cjs http://localhost:4173/?carte
 const { chromium } = require('playwright');
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await b.newPage({ viewport: { width: 480, height: 270 } });
   p.on('pageerror', e => console.log('ERR', e.message));
   p.on('console', m => { if (/error|shader/i.test(m.text())) console.log(m.text().slice(0, 300)); });
-  await p.goto(process.argv[2] || 'http://localhost:4173/', { waitUntil: 'commit' });
+  await p.goto(process.argv[2] || 'http://localhost:4173/?carte=port', { waitUntil: 'commit' });
   await p.waitForFunction(() => window.__ctx?.world?.post, null, { timeout: 300000 });
   await p.waitForTimeout(5000);
   const r = await p.evaluate(() => {

@@ -16,7 +16,7 @@ const out = process.argv[2]; if (out) require('fs').mkdirSync(out, { recursive: 
     localStorage.setItem('nova.profiles', JSON.stringify({ last: 'a', list: [{ id: 'a', name: 'Recrue', xp: low, medals, weapons: { rifle: { kills: 23, hs: 0 } } }, { id: 'b', name: 'Général', xp: high, weapons: all }] }));
     localStorage.setItem('nova.classes', JSON.stringify({ index: 0, list: [{ primary: 'rifle', secondary: 'm50', attach: { muzzle: 'silencer', optic: 'reddot', grip: 'grip', mag: 'bigmag' } }, { primary: 'kr7' }, { primary: 'sniper' }, { primary: 'enclume' }, { primary: 'brisant' }] }));
   }, [at(4) - 50, 1e6]);
-  await p.goto('http://localhost:5199/', { waitUntil: 'commit' });
+  await p.goto('http://localhost:5199/?carte=port', { waitUntil: 'commit' });
   await p.waitForFunction(() => window.__ctx && __ctx.hud && !__ctx.loading, null, { timeout: 240000 }); await p.waitForTimeout(500);
   let s = await ev(async () => { const U = await import('/src/career/unlocks.js'), A = await import('/src/weapon/attachments.js'), L = await import('/src/weapon/loadout.js');
     const arms = [...L.PRIMARIES, ...L.PISTOLS], tracks = Object.fromEntries(arms.map(id => [id, U.trackOf(id)]));

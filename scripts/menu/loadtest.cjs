@@ -10,7 +10,7 @@ const RUNS = [['port', 'sd'], ['ruines', 'dom'], ['ville', 'tdm'], ['archipel', 
     p.on('pageerror', e => errors.push(e.message)); p.on('response', r => /ui\/loading\//.test(r.url()) && asked.push([r.url().split('/').pop(), r.status()]));
     await p.route(/\/main(-\w+)?\.js|\.glb/, () => {}); // the game never starts: only the loading screen runs
     await p.addInitScript(([map, mode]) => localStorage.setItem('nova.hud', JSON.stringify({ map, mode })), [map, mode]);
-    await p.goto(process.env.GAME_URL || 'http://localhost:5199/', { waitUntil: 'commit' });
+    await p.goto(process.env.GAME_URL || 'http://localhost:5199/?carte', { waitUntil: 'commit' });
     const state = () => p.evaluate(() => ({ tip: document.getElementById('ld-tip').textContent, map: document.getElementById('ld-map').textContent, mode: document.getElementById('ld-mode').textContent, pics: [...document.querySelectorAll('.ld-pics img')].map(i => i.src), box: (r => [r.left, r.right, r.bottom, innerWidth, innerHeight])(document.getElementById('ld-tip').getBoundingClientRect()) }));
     await p.waitForSelector('.ld-pics img.on', { timeout: 20000 }); await p.waitForTimeout(1500); const one = await state();
     if (dir) await p.screenshot({ path: `${dir}/${name.replace(/ /g, '-')}.jpg`, type: 'jpeg', quality: 88 });

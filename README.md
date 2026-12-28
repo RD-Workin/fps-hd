@@ -32,6 +32,8 @@ et manette, axe vertical inversé, volume, musique et voix. Météo au choix dan
 Carrière : un pseudo au premier lancement, puis un niveau (50), un grade et les statistiques de combat de ce profil, page Carrière du menu. Trois défis par jour, 32 médailles à quatre paliers et un insigne qui s'embellit à chaque grade. Votre niveau débloque les armes des classes, et le niveau de chaque arme ses accessoires. Voir [docs/decisions/career.md](docs/decisions/career.md) et [docs/decisions/unlocks.md](docs/decisions/unlocks.md).
 Jusqu'à 8 profils par navigateur, choisis au lancement, chacun avec ses niveaux et ses déblocages. Voir [docs/decisions/career.md](docs/decisions/career.md).
 
+Cartes de visite : 45 dessins originaux, chacun gagné avec un défi (Carrière, onglet Cartes). Celle que vous portez se montre dans la killcam de ceux que vous éliminez, et les bots ont la leur. Voir [docs/decisions/cards.md](docs/decisions/cards.md).
+
 Camouflages : 17 par arme et par couteau, à gagner avec des défis propres à chacune (éliminations, tirs à la tête, triplés sans mourir, éliminations enchaînées, tirs de loin), puis l'or, le diamant et Nova. Ils se choisissent dans Classes, sur la page de l'arme ou du couteau. Les bots en portent aussi, plus rares quand ils sont plus forts. Voir [docs/decisions/camos.md](docs/decisions/camos.md).
 
 Armes : 23, de cinq familles (fusils d'assaut, mitraillettes, lourdes, précision, pistolets). Elles s'ouvrent avec le niveau du joueur, jusqu'à la Vipère au niveau 50.

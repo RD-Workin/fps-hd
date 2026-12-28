@@ -3,7 +3,7 @@
 const { chromium } = require('playwright');
 const MODELS = (process.env.MODELS || 'wooden_military_crate,cardboard_box_01,Barrel_01,technical_truck,date_palm,exterior_aircon_unit,street_lamp_01,sandbag_wall,ceramic_vase_02,covered_car').split(',');
 (async () => {
-  const [url = 'http://localhost:4173/', out = '/tmp/shots'] = process.argv.slice(2);
+  const [url = 'http://localhost:4173/?carte=port', out = '/tmp/shots'] = process.argv.slice(2);
   require('fs').mkdirSync(out, { recursive: true });
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await b.newPage({ viewport: { width: 640, height: 400 } });

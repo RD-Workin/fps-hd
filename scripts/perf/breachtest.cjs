@@ -3,7 +3,7 @@ const { chromium } = require('playwright');
 (async () => { const [shot] = process.argv.slice(2);
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-proxy-server'] });
   const p = await b.newPage({ viewport: { width: 1280, height: 720 } }); const errs = []; p.on('pageerror', e => errs.push(e.message));
-  await p.route(u => !u.href.startsWith('http://localhost'), r => r.abort()); await p.goto('http://localhost:4173/', { waitUntil: 'commit' });
+  await p.route(u => !u.href.startsWith('http://localhost'), r => r.abort()); await p.goto('http://localhost:4173/?carte=port', { waitUntil: 'commit' });
   await p.waitForFunction(() => window.__ctx && window.__ctx.bots, null, { timeout: 120000 });
   await p.evaluate(() => { const c = window.__ctx; c.game.setTeamSizes(1, 1); c.game.start(); c.paused = false; c.hud?.showMenu?.(null); });
   await p.waitForTimeout(4000);

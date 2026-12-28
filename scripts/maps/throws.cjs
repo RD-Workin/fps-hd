@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-proxy-server'] });
   const p = await b.newPage({ viewport: { width: 64, height: 36 } }); p.on('pageerror', e => console.log('ERR', e.message));
-  await p.goto(`http://localhost:${process.argv[2] || 4173}/`, { waitUntil: 'commit' });
+  await p.goto(`http://localhost:${process.argv[2] || 4173}/?carte`, { waitUntil: 'commit' });
   await p.waitForFunction(() => window.__ctx?.world?.hiddenRoots, null, { timeout: 180000 });
   console.log(JSON.stringify(await p.evaluate((N) => {
     const c = __ctx, T = __THREE, B = c.world.bounds, F = c.world.nav.floorAt, P = c.physics, R0 = 0.06; c.paused = true; c.world.render = () => {};

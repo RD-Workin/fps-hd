@@ -9,7 +9,7 @@ const out = process.argv[2] === '-' ? '' : process.argv[2];
   p.on('console', m => { if (m.type() === 'warning' && /\[hud\]|\[audio\]/.test(m.text())) errs.push(m.text()); });
   await p.route(u => !u.href.startsWith('http://localhost'), r => r.abort());
   if (out) await p.addInitScript(() => localStorage.setItem('nova.hud', JSON.stringify({ quality: 'high', mode: 'dom' })));
-  await p.goto('http://localhost:5199/', { waitUntil: 'commit' });
+  await p.goto('http://localhost:5199/?carte=port', { waitUntil: 'commit' });
   await p.waitForFunction(() => window.__ctx && window.__ctx.hud && !window.__ctx.loading, null, { timeout: 400000 });
   if (out) { await p.waitForTimeout(3000); await p.screenshot({ path: `${out}/1_menu.png` }); }
   await p.evaluate(() => {

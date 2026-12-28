@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
   p.on('pageerror', e => { bad++; console.log('PAGE ERROR', e.message); });
   await p.addInitScript(() => { try { localStorage.clear(); } catch {} });
   await p.route(u => !u.href.startsWith('http://localhost'), r => r.abort());
-  await p.goto('http://localhost:5199/' + (process.env.QUERY || ''), { waitUntil: 'commit' });
+  await p.goto('http://localhost:5199/' + (process.env.QUERY || '?carte=port'), { waitUntil: 'commit' });
   await p.waitForFunction(() => window.__ctx?.hud && !window.__ctx.loading, null, { timeout: 280000, polling: 500 });
   // gaps: seconds between the player's kills. want: who must be shown, and how many kills
   const CASES = [
