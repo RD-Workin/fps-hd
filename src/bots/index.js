@@ -49,7 +49,7 @@ export function createBots(ctx) {
     // bots set one by one in the menu (hud/botsetup.js): name -> level or 'rand' (drawn for each match), null = off
     levels: null, drawn: new Map(), mid: new Map(),
     skillFor(bot) {
-      let l = this.levels?.[bot.name];
+      let l = this.levels?.[bot.seat];
       if (l === 'rand') { l = this.drawn.get(bot.name); if (!l) this.drawn.set(bot.name, l = SKILL_IDS[Math.random() * SKILL_IDS.length | 0]); }
       if (SKILLS[l]) return SKILLS[l];
       const pt = ctx.player?.team; return pt && bot.team !== pt ? SKILLS[this.level] : SKILLS.normal;

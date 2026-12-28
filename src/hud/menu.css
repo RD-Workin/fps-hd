@@ -30,14 +30,14 @@
 .nv-menu:not(.main) .nv-menu-bg > :not(i) { display: none; }
 .nv-menu:not(.main) .nv-menu-bg i { background-color: rgba(11, 15, 20, .55); }
 .nv-menu[data-page="rules"] .nv-menu-bg i { background-color: rgba(11, 15, 20, .3); }
-.nv-menu:not([data-page="home"], [data-page="rules"]) .nv-menu-bg i { background-color: rgba(11, 15, 20, .84); }
+.nv-menu:not([data-page="home"], [data-page="rules"], [data-page="multi"], [data-page="play"], [data-page="team"], [data-page="solo"], [data-page="lobby"]) .nv-menu-bg i { background-color: rgba(11, 15, 20, .84); }
 
 /* the game's own display is hidden while a menu is open, including the panels that live outside #hud */
 body.nv-menuopen .nv-game, body.nv-menuopen > .nv-scope, body.nv-menuopen > div:not(#app, #hud, #loading, [style]) { visibility: hidden !important; }
 
 /* classes over the match (hud/classmenu.js): the game stays visible, hits taken too, the panels carry their own dark ground */
 .nv-menu.live .nv-menu-bg i { background: rgba(11, 15, 20, .34) !important; }
-.nv-menu.live :is(.nv-logo, .nv-nav, .nv-pk, .nv-chip, .nv-menu-mute) { display: none !important; }
+.nv-menu.live :is(.nv-logo, .nv-chip, .nv-menu-mute) { display: none !important; }
 .nv-live { display: none; } .nv-menu.live .nv-live { display: flex; flex: 1; align-items: center; gap: 6px 22px; min-width: 0; } .nv-live b { font-size: 26px; font-weight: 800; white-space: nowrap; } .nv-live span { font-size: 18px; text-shadow: 0 1px 4px #000; }
 .nv-menu .nv-live button { flex: none; margin-left: auto; min-height: 48px; padding: 8px 18px 10px; font-size: 20px; font-weight: 700; background: var(--sel); color: var(--ink); } .nv-menu .nv-live kbd { margin-left: 8px; border-color: rgba(11, 15, 20, .5); } body.nv-touch .nv-live kbd { display: none; }
 .nv-menu.live .nv-mtop { background: rgba(8, 13, 19, .62); }
@@ -49,13 +49,6 @@ body.nv-menulive .nv-game :is(.nv-vignette, .nv-flash, .nv-dmg) { visibility: vi
 .nv-mtop { display: flex; align-items: center; gap: 14px; padding: 0 var(--pad); height: 76px; }
 .nv-logo { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 600; white-space: nowrap; margin-right: clamp(10px, 3vw, 48px); }
 .nv-logo b { font-weight: 800; } .nv-logo .nv-ico { width: 34px; height: 34px; }
-.nv-nav { display: flex; align-self: stretch; }
-.nv-nav button { position: relative; padding: 0 clamp(12px, 1.5vw, 24px); font-size: 23px; font-weight: 700; color: var(--soft); }
-.nv-nav button:hover { color: #fff; }
-.nv-nav button.on { color: #fff; }
-.nv-nav button.on::after { content: ''; position: absolute; left: clamp(12px, 1.5vw, 24px); right: clamp(12px, 1.5vw, 24px); bottom: 14px; height: 3px; background: var(--sel); animation: nv-line .3s cubic-bezier(.2, .8, .2, 1); }
-@keyframes nv-line { from { transform: scaleX(0); } }
-.nv-menu .nv-pk { display: none; } .nv-menu.pad .nv-pk { display: inline-block; }
 .nv-menu .nv-mute { width: 42px; height: 42px; flex: none; border: 1px solid var(--rule); background: rgba(12, 17, 23, .5); display: inline-flex; align-items: center; justify-content: center; font-size: 21px; }
 .nv-menu .nv-mute:hover { background: rgba(255, 255, 255, .16); }
 .nv-menu .nv-mute.muted { color: var(--danger); border-color: var(--danger); }
@@ -66,57 +59,44 @@ body.nv-menulive .nv-game :is(.nv-vignette, .nv-flash, .nv-dmg) { visibility: vi
 .nv-page { position: absolute; inset: 0; padding: 10px var(--pad) 12px; display: none; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(214, 228, 242, .3) transparent; }
 .nv-page.on { display: grid; }
 .nv-menu { --from: 42px; } .nv-menu[data-dir="back"] { --from: -42px; }
-.nv-page.on > *, .nv-lobby > * { animation: nv-in .42s cubic-bezier(.16, .84, .3, 1) both; }
-.nv-page.on > :nth-child(2), .nv-lobby > :nth-child(2) { animation-delay: .05s; } .nv-page.on > :nth-child(3), .nv-lobby > :nth-child(3) { animation-delay: .1s; } .nv-page.on > :nth-child(n + 4), .nv-lobby > :nth-child(n + 4) { animation-delay: .15s; }
+.nv-page.on > * { animation: nv-in .42s cubic-bezier(.16, .84, .3, 1) both; }
+.nv-page.on > :nth-child(2) { animation-delay: .05s; } .nv-page.on > :nth-child(3) { animation-delay: .1s; } .nv-page.on > :nth-child(n + 4) { animation-delay: .15s; }
 @keyframes nv-in { from { opacity: 0; transform: translateX(var(--from)); } }
 .nv-hd { display: flex; align-items: baseline; gap: 6px 20px; } .nv-hd p { font-size: 20px; color: var(--soft); }
 .nv-menu .nv-hd h2 { font-size: 40px; font-weight: 800; }
 .nv-menu .nv-bk { align-self: center; padding: 7px 16px 8px 12px; font-size: 18px; font-weight: 600; background: rgba(224, 234, 244, .1); transition: background-color .15s, padding .2s; }
 .nv-bk::before { content: ''; display: inline-block; width: 8px; height: 8px; margin: 0 8px 2px 4px; border: solid currentColor; border-width: 0 0 2px 2px; transform: rotate(45deg); }
 .nv-menu .nv-bk:hover { background: rgba(224, 234, 244, .24); padding-left: 6px; padding-right: 22px; }
+.nv-menu .nv-topback { display: none; } .nv-menu:not(.live):is([data-page="arms"], [data-page="career"], [data-page="opts"]) .nv-topback { display: block; }
 .nv-soft { color: var(--soft); }
 
 /* home: what will be played, JOUER, then one line per thing that can be changed */
 .nv-home { grid-template-rows: minmax(0, 1fr); overflow: hidden auto; }
-.nv-lobby, .nv-pause, .nv-end { display: none; }
-.nv-menu.main .nv-lobby { display: flex; flex-direction: column; align-self: end; width: min(470px, 100%); padding-bottom: clamp(4px, 3vh, 40px); }
-.nv-menu .nv-lm { font-size: clamp(48px, 5.4vw, 92px); line-height: .92; max-width: 11em; width: max-content; max-width: min(74vw, 11em); text-shadow: 0 2px 24px rgba(0, 0, 0, .45); }
-.nv-menu .nv-lp { margin: 10px 0 22px; font-size: 22px; font-weight: 500; text-shadow: 0 1px 8px rgba(0, 0, 0, .7); }
+.nv-pause, .nv-end, .nv-menu:not(.main) [data-page="home"] .nv-list { display: none; }
+/* lists of choices, against the left edge: title, then one line per choice, written from the right as in Modern Warfare 3 */
+.nv-list { display: flex; flex-direction: column; gap: 4px; min-height: 0; width: clamp(330px, 34vw, 540px); box-sizing: border-box; margin: -10px 0 -12px calc(var(--pad) * -1); padding: 22px 0 20px var(--pad); background: linear-gradient(90deg, rgba(8, 12, 17, .9), rgba(8, 12, 17, .72)); }
+.nv-menu .nv-list h1 { margin: 6px 20px 18px 0; font-size: clamp(42px, 4vw, 68px); text-align: right; } .nv-menu .nv-list .nv-bk { align-self: flex-start; }
+.nv-menu .nv-list > button:not(.nv-bk, .nv-play) { padding: 11px 20px 13px; text-align: right; background: linear-gradient(270deg, rgba(224, 234, 244, 0), transparent); transition: background-color .15s, padding .2s cubic-bezier(.2, .8, .2, 1); }
+.nv-list > button b { display: block; font-size: clamp(28px, 2.5vw, 40px); font-weight: 700; line-height: 1.05; } .nv-list > button small { display: block; margin-top: 3px; font-size: 18px; color: var(--soft); }
+.nv-menu .nv-list > button:is(:hover, .nv-pf):not(:disabled, .nv-bk, .nv-play) { background: linear-gradient(270deg, rgba(224, 234, 244, .3), rgba(224, 234, 244, .04)); padding-right: 32px; } .nv-list > button:is(:hover, .nv-pf) small { color: #fff; } .nv-menu .nv-list > button:disabled { cursor: default; } .nv-list > button:disabled b { color: var(--soft); }
+.nv-home .nv-list { justify-content: flex-end; padding-bottom: clamp(24px, 7vh, 90px); } .nv-menu .nv-home .nv-list > button b { font-size: clamp(38px, 3.8vw, 64px); font-weight: 800; }
+.nv-menu .nv-list .nv-back { display: none; } .nv-menu.running .nv-list .nv-back { display: block; } .nv-back b { color: var(--sel); }
+.nv-choose { grid-template-columns: auto minmax(0, 1fr); gap: clamp(20px, 5vw, 100px); } .nv-peek { position: relative; align-self: end; max-width: 900px; margin-bottom: 3vh; background: rgba(8, 12, 17, .82); } .nv-peek img { display: block; width: 100%; height: min(52vh, 560px); object-fit: cover; object-position: 50% 45%; } .nv-peek p { min-height: 4.3em; padding: 14px 20px 16px; font-size: 18px; line-height: 1.4; box-sizing: border-box; }
+
 .nv-menu .nv-play { position: relative; overflow: hidden; display: block; width: 100%; padding: 15px 22px 18px; background: var(--sel); color: var(--ink); font-size: 42px; font-weight: 800; line-height: 1; transition: background-color .15s, padding .25s cubic-bezier(.2, .8, .2, 1); }
 .nv-play::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 34%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .55), transparent); transform: translateX(-130%); animation: nv-glint 5.5s ease-in-out 1.2s infinite; }
 @keyframes nv-glint { 0% { transform: translateX(-130%); } 22%, 100% { transform: translateX(330%); } }
 .nv-menu .nv-play:hover, .nv-menu .nv-play.nv-pf { background: #fff; padding-left: 38px; } .nv-menu .nv-play:active { transform: scale(.985); }
-.nv-menu .nv-back { display: none; width: 100%; margin-top: 6px; padding: 9px 22px 10px; font-size: 20px; font-weight: 600; background: rgba(12, 17, 23, .7); } .nv-menu.running .nv-back { display: block; } .nv-menu .nv-back:hover { background: rgba(224, 234, 244, .24); }
-.nv-links { display: flex; flex-direction: column; margin-top: 10px; }
-.nv-menu .nv-links button { display: flex; align-items: baseline; justify-content: space-between; gap: 18px; padding: 10px 14px 11px 22px; border-bottom: 1px solid var(--rule); transition: background-color .15s, padding .2s cubic-bezier(.2, .8, .2, 1); }
-.nv-links small { font-size: 19px; color: rgba(236, 243, 249, .86); white-space: nowrap; } .nv-links b { font-size: 20px; font-weight: 700; text-align: right; }
-.nv-links button::after { content: ''; flex: none; width: 8px; height: 8px; margin-left: -8px; border: solid currentColor; border-width: 2px 2px 0 0; transform: translateY(-2px) rotate(45deg); } .nv-links b { margin-left: auto; }
-.nv-menu .nv-links button:hover, .nv-menu .nv-links .nv-pf { background: rgba(224, 234, 244, .16); padding-left: 32px; }
-.nv-menu .nv-links button:disabled { cursor: default; background: none; padding-left: 22px; } .nv-links button:disabled b { color: var(--soft); font-weight: 600; } .nv-links button:disabled::after { visibility: hidden; }
 
-/* choice made with pictures: the strip under the mouse opens */
-.nv-pick { grid-template-rows: auto minmax(0, 1fr); gap: 16px; }
-.nv-modes { display: grid; min-height: 0; }
-.nv-strips { display: flex; gap: 8px; min-height: 0; }
-.nv-menu .nv-strips button { position: relative; flex: 1 1 0; min-width: 0; overflow: hidden; background: #0e141a; transition: flex-grow .5s cubic-bezier(.2, .8, .2, 1); }
-.nv-strips img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; filter: brightness(.6) saturate(.75); transform: scale(1.02); transition: filter .45s, transform 1.6s cubic-bezier(.2, .7, .2, 1); }
-.nv-strips button::before { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(0deg, rgba(8, 12, 17, .94), rgba(8, 12, 17, .55) 28%, rgba(8, 12, 17, 0) 60%); }
-.nv-strips .tx { position: absolute; z-index: 2; left: 24px; right: 24px; bottom: 22px; }
-.nv-strips b { display: block; font-size: clamp(26px, 2.5vw, 42px); font-weight: 800; line-height: 1; } .nv-strips small { display: block; margin-top: 6px; font-size: 19px; color: rgba(236, 243, 249, .88); }
-.nv-strips .more { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .45s cubic-bezier(.2, .8, .2, 1), opacity .3s; } .nv-strips .more > span { min-height: 0; overflow: hidden; max-width: 58ch; font-family: 'Barlow', 'Segoe UI', system-ui, sans-serif; font-size: 16px; line-height: 1.45; color: rgba(236, 243, 249, .92); } .nv-strips .more > span::before { content: ''; display: block; height: 10px; }
-.nv-menu .nv-strips button:is(:hover, .nv-pf, :focus-visible), .nv-strips:not(:hover):not(:has(.nv-pf)) button.on { flex-grow: 2; }
-.nv-strips button:is(:hover, .nv-pf, :focus-visible) img, .nv-strips:not(:hover):not(:has(.nv-pf)) button.on img { filter: none; transform: scale(1.08); }
-.nv-strips button:is(:hover, .nv-pf, :focus-visible) .more, .nv-strips:not(:hover):not(:has(.nv-pf)) button.on .more { grid-template-rows: 1fr; opacity: 1; }
-.nv-strips button.on::after { content: 'Choisi'; position: absolute; z-index: 2; left: 24px; top: 0; padding: 5px 12px 6px; font-size: 17px; font-weight: 700; background: var(--sel); color: var(--ink); }
-.nv-page.on .nv-strips button { animation: nv-rise .5s cubic-bezier(.16, .84, .3, 1) both; } .nv-strips button:nth-child(2) { animation-delay: .07s !important; } .nv-strips button:nth-child(3) { animation-delay: .14s !important; } .nv-strips button:nth-child(4) { animation-delay: .21s !important; }
 @keyframes nv-rise { from { opacity: 0; transform: translateY(46px); } }
 
 /* rules of the game */
 .nv-rules { grid-template: auto minmax(0, 1fr) / 220px minmax(0, 620px); gap: 22px clamp(24px, 5vw, 90px); align-content: start; } .nv-rules .nv-hd { grid-column: 1 / -1; }
-.nv-rules.live { grid-template-columns: minmax(0, 620px); } .nv-rules.live .nv-tabs { display: none; }
-.nv-rows { align-self: start; padding: 22px 26px 26px; background: rgba(11, 15, 20, .72); } .nv-rows > div { display: flex; flex-direction: column; gap: 22px; } .nv-rows > div + div { margin-top: 22px; } .nv-rules:not(.live) .nv-rows > div { margin-top: 0; animation: nv-in .3s cubic-bezier(.16, .84, .3, 1); }
+.nv-rules.all { grid-template-columns: minmax(0, 620px); } .nv-rules.zm { grid-template-columns: minmax(0, 620px) minmax(260px, 420px); } .nv-rules.all .nv-tabs { display: none; }
+.nv-rows { align-self: start; padding: 22px 26px 26px; background: rgba(11, 15, 20, .72); } .nv-rows > div { display: flex; flex-direction: column; gap: 22px; } .nv-rows > div + div { margin-top: 22px; } .nv-rules:not(.all) .nv-rows > div { margin-top: 0; animation: nv-in .3s cubic-bezier(.16, .84, .3, 1); }
 .nv-row > label { display: block; font-size: 19px; font-weight: 500; margin-bottom: 7px; }
 .nv-row .nv-seg { width: 100%; } .nv-row .nv-seg button { flex: 1 1 auto; }
+.nv-zplay { display: none; align-self: start; } .nv-rules.zm .nv-zplay { display: grid; gap: 6px; } .nv-menu .nv-zplay button:not(.nv-play) { padding: 11px 22px 13px; background: rgba(11, 15, 20, .72); } .nv-menu .nv-zplay button:not(.nv-play):is(:hover, .nv-pf) { background: rgba(224, 234, 244, .2); } .nv-zplay b { display: block; font-size: 23px; font-weight: 700; } .nv-zplay small { font-size: 17px; color: var(--soft); }
 .nv-perfwarn:empty { display: none; }
 .nv-perfwarn { font-size: 16px; color: var(--soft); margin-top: 6px; } .nv-perfwarn.warn { color: var(--gold); }
 
@@ -279,8 +259,8 @@ body.nv-menulive .nv-game :is(.nv-vignette, .nv-flash, .nv-dmg) { visibility: vi
 
 /* focus of the gamepad and of the arrow keys (hud/padnav.js) */
 .nv-hud .nv-pf { outline: 3px solid #fff !important; outline-offset: 2px; }
-.nv-seg button.nv-pf, .nv-nav button.nv-pf { outline-offset: -3px; }
-.nv-lobby .nv-pf, .nv-rows .nv-pf, .nv-strips .nv-pf { outline-offset: -3px; }
+.nv-seg button.nv-pf { outline-offset: -3px; }
+.nv-list .nv-pf, .nv-rows .nv-pf { outline-offset: -3px; }
 
 @media (max-width: 1360px) { .nv-arms { grid-template-columns: 240px minmax(0, 1fr); } }
 @media (max-width: 1240px) {
@@ -288,9 +268,9 @@ body.nv-menulive .nv-game :is(.nv-vignette, .nv-flash, .nv-dmg) { visibility: vi
   .nv-slot { grid-template-columns: minmax(0, 1fr) minmax(250px, 300px); } .nv-cards { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
 }
 @media (max-height: 800px) {
-  .nv-mtop { height: 62px; } .nv-nav button.on::after { bottom: 8px; } .nv-mfoot { height: 40px; }
-  .nv-page { padding-top: 6px; } .nv-pick { gap: 10px; }
-  .nv-menu .nv-lm { font-size: clamp(44px, 4.8vw, 66px); } .nv-menu .nv-lp { margin: 6px 0 14px; font-size: 20px; } .nv-menu .nv-play { font-size: 34px; padding: 11px 22px 14px; } .nv-menu .nv-links button { padding-top: 7px; padding-bottom: 8px; }
+  .nv-mtop { height: 62px; } .nv-mfoot { height: 40px; }
+  .nv-page { padding-top: 6px; }
+  .nv-list { padding-top: 14px; } .nv-menu .nv-list h1 { margin-bottom: 10px; } .nv-menu .nv-play { font-size: 34px; padding: 11px 22px 14px; }
   .nv-menu h2 { font-size: 26px; } .nv-menu .nv-hd h2 { font-size: 34px; } .nv-rows > div { gap: 16px; }
   .nv-menu h1 { font-size: 50px; } .nv-pinfo { margin-bottom: 16px; } .nv-menu .nv-acts button { padding-top: 7px; padding-bottom: 8px; font-size: 20px; } .nv-menu .nv-acts .go { font-size: 25px; }
   .nv-menu .nv-bind { min-height: 34px; } .nv-binds { gap: 10px 20px; margin-top: 10px; } .nv-set { gap: 12px 24px; }
@@ -299,7 +279,7 @@ body.nv-menulive .nv-game :is(.nv-vignette, .nv-flash, .nv-dmg) { visibility: vi
 /* very low window (a phone held sideways, laid out at 1100 px wide): bigger targets, what matters first, the rest scrolls */
 @media (max-height: 560px) {
   .nv-mtop { height: 54px; } .nv-mfoot { display: none; } .nv-page { padding-bottom: 14px; }
-  .nv-menu.main .nv-lobby { align-self: start; padding-bottom: 0; } .nv-menu .nv-lm { font-size: 40px; } .nv-menu .nv-lp { margin: 2px 0 8px; font-size: 18px; } .nv-menu .nv-play { padding: 9px 20px 12px; font-size: 32px; } .nv-menu .nv-links { margin-top: 4px; } .nv-menu .nv-links button { min-height: 48px; align-items: center; padding-top: 4px; padding-bottom: 5px; }
+  .nv-list { overflow-y: auto; } .nv-menu .nv-list h1 { margin: 0 20px 4px 0; font-size: 36px; } .nv-menu .nv-list > button:not(.nv-bk, .nv-play) { min-height: 48px; padding-block: 6px 8px; } .nv-menu .nv-play { padding: 9px 20px 12px; font-size: 32px; } .nv-peek img { height: 44vh; }
   .nv-pause { align-self: start; } .nv-acts { max-width: none; display: grid; grid-template-columns: 1fr 1fr; } .nv-menu .nv-acts button { min-height: 48px; } .nv-pause .nv-acts .go { grid-column: 1 / -1; }
   .nv-menu .nv-bk, .nv-menu .nv-swap, .nv-menu .nv-tabs button, .nv-menu .nv-seg button, .nv-menu .nv-cats button, .nv-menu .nv-breset, .nv-menu .nv-bteam :is([data-add], .mv) { min-height: 48px; } .nv-menu .nv-bteam :is([data-add], .mv) { width: 48px; } .nv-range { min-height: 48px; } .nv-menu .nv-hd h2 { font-size: 30px; }
   .nv-arms { align-content: start; } .nv-menu .nv-ctabs button { min-height: 58px; padding-top: 4px; padding-bottom: 5px; } .nv-menu .nv-cls.shut .nv-cmain { height: 170px; } .nv-menu .nv-cmain { height: 170px; margin-top: 6px; } .nv-cname input { font-size: 30px; } .nv-cname small { display: none; } .nv-cslots .pic { height: 34px; margin-bottom: 4px; } .nv-menu .nv-cslots button { padding: 8px 14px 9px; }
@@ -307,9 +287,8 @@ body.nv-menulive .nv-game :is(.nv-vignette, .nv-flash, .nv-dmg) { visibility: vi
 }
 /* narrow window: one column that scrolls, no strip opens: every text is shown */
 @media (max-width: 860px) {
-  .nv-mtop { gap: 8px; } .nv-logo span { display: none; } .nv-logo { margin-right: 0; } .nv-nav button { font-size: 19px; padding: 0 9px; } .nv-nav button.on::after { left: 9px; right: 9px; }
-  .nv-page.on { display: flex; flex-direction: column; gap: 16px; overflow-y: auto; } .nv-menu.main .nv-lobby { margin-top: auto; align-self: stretch; width: auto; } .nv-pause { align-self: stretch; }
-  .nv-strips { flex-direction: column; } .nv-menu .nv-strips button { flex: none !important; height: 190px; } .nv-strips .more { grid-template-rows: 1fr; opacity: 1; } .nv-strips b { font-size: 27px; }
+  .nv-mtop { gap: 8px; } .nv-logo span { display: none; } .nv-logo { margin-right: 0; }
+  .nv-page.on { display: flex; flex-direction: column; gap: 16px; overflow-y: auto; } .nv-list { flex: none; width: auto; margin-right: calc(var(--pad) * -1); } .nv-peek { align-self: stretch; } .nv-pause { align-self: stretch; }
   .nv-hd { flex-wrap: wrap; } .nv-ctabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); align-self: stretch; } .nv-menu .nv-ctabs button { min-height: 0; padding: 7px 12px 8px; } .nv-ctabs b { font-size: 19px; } .nv-ctabs small { font-size: 16px; } .nv-ctabs img { display: none; } .nv-cslots, .nv-places { grid-template-columns: 1fr 1fr; } .nv-camos { grid-template-columns: repeat(4, minmax(0, 1fr)); } .nv-gunpic { flex: none; height: 30vh; } .nv-gside { align-self: stretch; }
   .nv-binds, .nv-keys { grid-template-columns: 1fr; } .nv-tabs { flex-direction: row; flex-wrap: wrap; }
   .nv-set { grid-template-columns: 1fr; gap: 6px; } .nv-set > label { margin-top: 10px; } .nv-set .nv-range, .nv-mouse .nv-set .nv-range { width: 100%; } .nv-set .nv-seg { justify-self: start; } .nv-row .nv-seg { flex-wrap: wrap; }

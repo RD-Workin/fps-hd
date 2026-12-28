@@ -7,13 +7,13 @@ import { RUINS } from './ruins.js';
 import { CITY } from './ville.js';
 import { ARCHIPEL } from './archipel.js';
 
-// modes: the game modes a map is made for (absent = all). teams: its own team sizes (players per side; key: where the
-// player's choice is kept in the settings, hud/index.js), ffa: opponents.
+// modes: the game modes a map is made for (absent = all). teamMax: players per side at most (absent = 40), ffaMax: opponents
+// at most when everyone is alone (absent = 39), squads: numbers of teams it can take in Escouade (absent = 2).
 export const MAPS = [
   { id: 'port', name: 'Port-Cassis' },
-  { id: 'ruines', name: 'Ville en ruine', modes: ['sd', 'tdm', 'dom', 'ffa', 'gun', 'inf', 'esc'], teams: { key: 'small', presets: [5, 6, 8, 10], max: 10 }, ffaMax: 19, data: RUINS },
-  { id: 'ville', name: 'Centre-ville', modes: ['sd', 'tdm', 'dom', 'ffa', 'gun', 'inf', 'esc'], teams: { key: 'polar', presets: [8, 10, 12, 16], max: 20 }, ffaMax: 31, data: CITY }, // ('polar': the key of the team sizes players already saved)
-  { id: 'archipel', name: 'L’Archipel', modes: ['tdm', 'dom', 'ffa', 'gun', 'inf', 'esc'], teams: { key: 'grand', presets: [8, 10, 12, 16], max: 20 }, ffaMax: 31, squads: [2, 4, 8], data: ARCHIPEL },
+  { id: 'ruines', name: 'Ville en ruine', modes: ['sd', 'tdm', 'dom', 'ffa', 'gun', 'inf', 'esc'], teamMax: 10, ffaMax: 19, data: RUINS },
+  { id: 'ville', name: 'Centre-ville', modes: ['sd', 'tdm', 'dom', 'ffa', 'gun', 'inf', 'esc'], teamMax: 20, ffaMax: 31, data: CITY },
+  { id: 'archipel', name: 'L’Archipel', modes: ['tdm', 'dom', 'ffa', 'gun', 'inf', 'esc'], teamMax: 20, ffaMax: 31, squads: [2, 4, 8], data: ARCHIPEL },
 ];
 const OLD = { polaire: 'ville' }; // maps that were replaced: links and saved settings lead to the new one
 export const currentId = id => OLD[id] || id;
@@ -23,6 +23,10 @@ const known = id => MAPS.some(m => m.id === id);
 export const mapFor = (mode, choice) => MAPS.find(m => m.id === currentId(choice) && (!m.modes || m.modes.includes(mode))) || MAPS[0];
 
 const forced = (() => { try { const q = new URLSearchParams(location.search).get('carte'), id = currentId(q); return known(id) ? id : null; } catch { return null; } })();
+// The menu had something open when it reloaded the page for another map: a lobby (hud/lobby.js) or the page Zombies (hud/menu.js).
+// Read once, and only believed when it is about the map that is loaded.
+const SS_RESUME = 'nova.resume';
+export const RESUME = (() => { try { const s = JSON.parse(sessionStorage.getItem(SS_RESUME)); sessionStorage.removeItem(SS_RESUME); return s; } catch { return null; } })();
 function pick() {
   if (forced) return forced;
   try { const s = JSON.parse(localStorage.getItem(LS_HUD)) || {}; return mapFor(s.mode, s.map).id; } catch { return 'port'; }
@@ -32,7 +36,8 @@ export const FORCED = !!forced;
 export const ALT = MAP.data || null;
 
 // Loads the map chosen in the menu (already saved in the settings): reloads without `?carte=`, which would win over it.
-export function reloadMap() {
+export function reloadMap(resume) {
+  try { sessionStorage.setItem(SS_RESUME, JSON.stringify(resume)); } catch { /* private mode: back to the first page */ }
   const u = new URL(location.href); u.searchParams.delete('carte');
   if (u.href === location.href) location.reload(); else location.replace(u.href);
 }
