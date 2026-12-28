@@ -27,12 +27,13 @@
 ## Bots
 - Infectés : la position de tous les survivants est connue en permanence. Chacun chasse le plus proche, réparti s'il y a déjà du monde, court en
   zigzag, pose sa balise à 10-26 m hors de vue, lance son couteau à 5-22 m ou sur quelqu'un de perché, puis va le reprendre.
-- Survivants : 2 ou 3 groupes à autant d'endroits (Romain, comme dans les vraies parties), dos à dos, qui bougent toutes les 40 à 75 s ; le premier reste
-  avec le joueur, un groupe trop petit rejoint le plus proche. Entre alliés proches (22 m), joueur compris, on se tourne vers l'attaquant de l'autre et
+- Survivants : 2 ou 3 groupes à autant d'endroits (Romain, comme dans les vraies parties), dos à dos, qui bougent toutes les 40 à 75 s ; un groupe trop petit
+  rejoint le plus proche. Le joueur est un survivant parmi d'autres (Romain, 28 déc. 2026) : un ou deux bots proches de lui l'accompagnent (`follow`), et
+  le laissent s'il est à plus de 30 m ou si un infecté est près de lui ou sur le chemin ; aucun groupe ne lui est attaché. Entre alliés proches (22 m), joueur compris, on se tourne vers l'attaquant de l'autre et
   on vient l'aider s'il est caché. Ils entendent un porteur de couteau à 14 m, reculent en tirant et le touchent un peu mieux qu'un tireur.
-- Repère (9 parties sur les trois cartes, joueur immobile, niveau Normal) : 8 gagnées par les infectés, en 1 min 35 à 4 min 20 ; 1 par les survivants.
+- Repère (9 parties sur Port-Cassis, Ville en ruine et Centre-ville, joueur immobile, niveau Normal) : 8 gagnées par les infectés, en 1 min 35 à 4 min 20 ; 1 par les survivants.
 ## Killcam de fin (hud/killcam.js, `noteLast`)
 - Remplace la meilleure action, même pour un tir, une grenade ou une mort sans tueur (« TOMBÉ SEUL »). Au couteau : pas de vol de balle.
 ## Test
-- `node scripts/game/inftest.cjs [dossier|-] [rules|matches|all] [carte]` (serveur vite sur :5199).
+- `node scripts/game/inftest.cjs [dossier|-] [rules|walk|matches|all] [carte]` (serveur vite sur :5199).
 - Apparence des infectés : corps de zombies (voir `zombies.md`, « Apparence »), choisis par `infectedBody` d'après le camp DEF et le mode ; aucun appel à faire ailleurs.

@@ -1,5 +1,6 @@
-// Infecté: node scripts/game/inftest.cjs [outdir|-] [rules|matches|all] [map]   (vite dev server on :5199)
+// Infecté: node scripts/game/inftest.cjs [outdir|-] [rules|walk|matches|all] [map]   (vite dev server on :5199)
 //   rules    the mode's rules with the real keys, HUD, last survivor on the maps, final killcam (pictures if outdir)
+//   walk     the player crosses the map: how many bots follow him, how many infected hunt him
 //   matches  bots alone (the player does not move), 3 matches: who wins, when, how
 const { chromium } = require('playwright'), fs = require('fs');
 (async () => {
@@ -35,7 +36,7 @@ const { chromium } = require('playwright'), fs = require('fs');
   });
   const ev = (f, a) => p.evaluate(f, a), shot = async n => { if (!pics) return; await ev(() => { __ctx.world.render(1 / 60); }); await p.waitForTimeout(500); await p.screenshot({ path: `${out}/${n}.jpg`, type: 'jpeg', quality: 88, timeout: 90000 }); };
   let r;
-  if (what !== 'matches') {
+  if (what === 'rules' || what === 'all') {
     await ev(() => { document.querySelector('.lk-rules').click(); document.querySelector('[data-rules=game]').click(); }); // the menus' page of rules
     r = await ev(() => { const c = __ctx, q = s => document.querySelector(`[data-set="${s}"]`); const set = (s, v) => { q(s).value = v; q(s).dispatchEvent(new Event('input')); q(s).dispatchEvent(new Event('change')); }; set('infN', 8); set('infMin', 3); return { n: c.actors.length, s: c.game.settings, vis: q('infN').offsetHeight > 0, left: Math.round(c.game.roundTimeLeft), txt: '' }; });
     ok('menu: survivors and minutes', r.n === 9 && r.s.survivors === 8 && r.s.minutes === 3 && r.vis && r.left === 180, r); await shot('1_menu');
@@ -113,7 +114,28 @@ const { chromium } = require('playwright'), fs = require('fs');
     r = await ev(() => { const c = __ctx; c.game.setMode('tdm'); c.game.restart(); step(5); return { mode: c.game.mode, team: c.player.team, w: c.weapon.current, melee: c.bots.list.some(x => x.melee) || c.player.melee, k: c.beacons.list.length }; });
     ok('back to another mode: nothing left behind', r.mode === 'tdm' && r.w !== 'knife' && !r.melee && !r.k, r);
   }
-  if (what !== 'rules') {
+  if (what === 'walk' || what === 'all') {
+    // --- the player walks all over the map for a minute (nobody gets hurt): he is one survivor among others for both sides
+    r = await ev(() => { const c = __ctx, P = c.player; begin(c.bots.list[0]); for (const v of c.bots.list.slice(1, 4)) kill(v, c.bots.list[0]); step(130);
+      const h0 = c.combat.applyDamage; c.combat.applyDamage = () => false; const free = c.bots.brain.infection; let path = [], near = 0, most = 0, n = 0, hunted = 0, fair = 0, went = 0;
+      for (let i = 0; i < 1800; i++) {
+        if (!path.length) { const g = free.ground || [], to = g[Math.random() * g.length | 0]; path = to && c.bots.brain.mgr.nav ? (c.bots.brain.mgr.nav.findPath(P.position.x, P.position.z, to.x, to.z) || []).slice() : []; }
+        let left = 4.5 / 30; while (path.length && left > 0) { const q = path[0], d = Math.hypot(q.x - P.position.x, q.z - P.position.z); if (d <= left) { P.position.x = q.x; P.position.z = q.z; left -= d; went += d; path.shift(); } else { P.position.x += (q.x - P.position.x) / d * left; P.position.z += (q.z - P.position.z) / d * left; went += left; left = 0; } }
+        P.velocity.set(0, 0, 0); P.position.y = (c.world.nav?.floorAt?.(P.position.x, P.position.z) ?? P.position.y); step(1, { bots: true, hud: false }); if (i < 450 || i % 15) continue;
+        const S = c.bots.list.filter(b => b.alive && b.team === 'ATK'), I = c.bots.list.filter(b => b.alive && b.team === 'DEF'), k = S.filter(b => b.goal && Math.hypot(b.goal.x - P.position.x, b.goal.z - P.position.z) < 14).length; near += k; most = Math.max(most, k); n++; hunted += I.filter(b => b.prey === P).length; fair += I.length / (S.length + 1); }
+      c.combat.applyDamage = h0; return { followers: +(near / n).toFixed(2), most, of: c.bots.list.filter(b => b.team === 'ATK').length, hunted: +(hunted / n).toFixed(2), fair: +(fair / n).toFixed(2), went: Math.round(went) }; });
+    console.log('     player on the move:', JSON.stringify(r)); ok('one or two bots go with the player, the others live their life', r.followers <= 2.2 && r.went > 100, r);
+    // --- no danger: he comes by a group, then walks 45 m away
+    r = await ev(() => { const c = __ctx, P = c.player, H = c.bots.brain.infection, k = c.bots.list[0]; begin(k); step(30, { bots: true, hud: false });
+      const S = c.bots.list.slice(1), hd = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), floor = q => c.world.nav?.floorAt?.(q.x, q.z) ?? 0, by = n => S.filter(b => hd(b.goal || b.position, P.position) < n).length;
+      const run = (n, walk) => { for (let i = 0; i < n; i++) { k.position.set(P.position.x + 500, 0, P.position.z); walk?.(); P.velocity.set(0, 0, 0); step(1, { bots: true, hud: false }); } };
+      run(300); const q = H.groups[0].members[0].position; P.position.set(q.x + 1, q.y, q.z); run(450); const joined = H.pals.length;
+      const to = H.ground.filter(g => { const d = hd(g, P.position); return d > 32 && d < 60 && H.groups.every(q => hd(g, q.at) > 18); }), g = to[to.length >> 1], path = g ? c.bots.brain.mgr.nav.findPath(P.position.x, P.position.z, g.x, g.z) || [] : []; let went = 0; for (const q of H.groups) q.until = Infinity; // they stay put: only the player could draw them
+      run(900, () => { let left = 4 / 30; while (path.length && left > 0 && went < 45) { const w = path[0], d = hd(w, P.position), m = Math.min(d, left); if (d > 0) { P.position.x += (w.x - P.position.x) / d * m; P.position.z += (w.z - P.position.z) / d * m; } P.position.y = floor(P.position); went += m; left -= m; if (d - m < 0.01) path.shift(); } });
+      return { joined, after: H.pals.length, beside: H.pals.map(b => +hd(b.position, P.position).toFixed(1)), near: by(14), of: S.length, went: Math.round(went) }; });
+    ok('in the calm, one or two come along, not the others ' + JSON.stringify(r), r.went > 30 && r.after >= 1 && r.after <= 2 && r.beside.every(d => d < 18) && r.near <= 4);
+  }
+  if (what === 'matches' || what === 'all') {
     await ev(() => { const c = __ctx; c.game.setMode('inf'); __lock = false; window.K = []; window.B = 0; c.events.on('actor:killed', e => K.push([Math.round(c.game.elapsed), e.weapon, e.victim.team])); c.events.on('beacon:used', () => B++); });
     for (let k = 0; k < 3; k++) {
       await ev(() => { const c = __ctx; K.length = 0; B = 0; c.game.forceFirst = c.bots.list[0]; c.game.restart(); c.hud.showMenu(null); });
