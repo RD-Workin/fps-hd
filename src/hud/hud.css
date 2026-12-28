@@ -259,6 +259,14 @@
 .nv-use .pct { font-family: var(--f-num); font-size: 14px; color: var(--dim); opacity: 0; }
 .nv-use .bar.on + .pct { opacity: 1; }
 
+/* ---------- level with its insignia, next to a name (badge.js): still, it is redrawn with the text around it ---------- */
+.nv-lvl.nv-lvb { text-shadow: none; } .nv-lvl.nv-lvb .sh { display: none; }
+:is(.nv-death, .nv-spect) .nv-lvl.nv-lvb { display: inline-block; vertical-align: middle; margin-right: .3em; }
+.nv-death .t .nv-lvl { width: 32px; margin-top: -4px; } .nv-death .h .nv-lvl { width: 24px; }
+:is(.nv-kc .info, .nv-spv .card) .who { display: flex; align-items: center; gap: 12px; } .nv-kc .info .who { justify-content: flex-end; margin: 3px 0; } .nv-spv .card .who { justify-content: center; margin: 3px 0; }
+.nv-kc .info .who .nv-lvl { width: 40px; } .nv-spv .card .who .nv-lvl, .nv-spect .cine .nv-lvl { width: 36px; } .nv-spect .bot .nv-lvl { width: 32px; }
+.nv-spect :is(.hd, .who) { align-items: center; }
+
 /* ---------- death ---------- */
 .nv-death { position: absolute; left: 0; right: 0; bottom: 22%; display: flex; flex-direction: column; align-items: center; gap: 6px; opacity: 0; transform: translateY(10px); transition: opacity .6s, transform .6s; }
 .nv-hud.is-dead .nv-death { opacity: 1; transform: none; }
@@ -312,7 +320,7 @@
 .nv-sb-end { position: fixed; z-index: 3; pointer-events: auto; max-height: 94vh; overflow-y: auto; box-shadow: 0 20px 80px rgba(0, 0, 0, .6); border-top-color: var(--gold); }
 .nv-sb-end:not(.on) { visibility: hidden; }
 .nv-sb .rk { font-family: var(--f-num); font-variant-numeric: tabular-nums; font-size: 12px; color: var(--dim); min-width: 1.6em; text-align: right; flex: none; }
-.nv-sb .lv { flex: none; min-width: 1.5em; font-family: var(--f-num); font-size: 13px; color: var(--gold); text-align: right; }
+.nv-sb .nv-lvl { width: 21px; } .nv-sb td.n { padding-block: 1px; } .nv-sb tr.dead .nv-lvl { opacity: .6; } @media (max-height: 480px) { .nv-sb .nv-lvl { width: 17px; } }
 .nv-sb tr.me .rk { color: #fff; }
 .nv-sb tr.me td { background: rgba(64, 217, 255, .26); box-shadow: inset 0 1px 0 rgba(64, 217, 255, .7), inset 0 -1px 0 rgba(64, 217, 255, .7); }
 .nv-sb tr.me td:first-child { border-left-color: #fff; }

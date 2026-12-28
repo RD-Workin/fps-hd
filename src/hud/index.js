@@ -25,7 +25,7 @@ import { cardArt } from './cards/index.js';
 import { cardFor } from '../career/cards.js';
 import { createFastForward } from './fastforward.js';
 import { foes, squadColor, squadOf } from '../core/teams.js';
-import { levelOf } from '../career/levels.js';
+import { createBadges } from './badge.js';
 import { createCareerUi } from './career.js';
 import { createMenu, menuMarkup, modeName, MODES } from './menu.js';
 import { PHONE } from '../core/device.js';
@@ -611,8 +611,9 @@ export function createHud(ctx) {
     setTimeout(() => { e.classList.add('gone'); setTimeout(() => e.remove(), 650); }, 5000);
     if (victim.isPlayer) { me.deaths++; killerName = killer?.name || ''; }
   });
+  const killerBadge = createBadges(ctx), watchedBadge = createBadges(ctx);
   ev.on('player:died', ({ killer } = {}) => {
-    html(E.deathT, killer && !killer.isPlayer ? `Éliminé par <b>${esc(killer.name)}</b>` : killer?.isPlayer ? 'Tué par vous-même' : 'Tué par l\'explosion');
+    html(E.deathT, killer && !killer.isPlayer ? `Éliminé par ${killerBadge(killer)}<b>${esc(killer.name)}</b>` : killer?.isPlayer ? 'Tué par vous-même' : 'Tué par l\'explosion');
     if (killer?.isZombie) { html(E.deathH, 'Vous revenez quand la vague est repoussée — observez vos coéquipiers'); return; }
     html(E.deathH, killer?.alive ? `Santé restante de l'adversaire : <b>${Math.max(0, Math.round(killer.health))}</b>` : isCtf() || isFfa() || isTdm() || isInf() ? '' : 'Observez vos coéquipiers jusqu\'à la fin de la manche');
     if (isFfa() || isTdm() || isInf()) me.roundKills = 0; // kill streaks count per life
@@ -721,7 +722,7 @@ export function createHud(ctx) {
 
   // ---------------------------------------------------------------- scoreboard
   const sides = () => (watching() ? ['BLEUS', 'ORANGE'] : ['ALLIÉS', 'ENNEMIS']);
-  const levelTag = a => { const n = a.isPlayer ? ctx.career?.profile && levelOf(ctx.career.profile.xp).level : a.level; return n ? `<span class="lv" title="Niveau">${n}</span>` : ''; };
+  const liveBadge = createBadges(ctx), endBadge = createBadges(ctx);
   // the match that ends, for the ranking of the lobby: best player first
   function lastMatch() {
     const g = ctx.game, solo = isFfa(), all = solo ? g.standings() : ctx.actors.filter(a => !a.isPlayer || !watching()).sort((a, b) => scoreOf(b) - scoreOf(a) || stat(b).kills - stat(a).kills);
@@ -746,7 +747,7 @@ export function createHud(ctx) {
     const g = ctx.game, list = g.standings(), gun = isGun() && !final;
     const row = (a, i) => {
       const s = stat(a), x = extra.get(a) || { assists: 0, hs: 0 }, win = final && a === g.winner;
-      return `<tr class="${a.alive || final ? '' : 'dead'} ${a.isPlayer ? 'me' : ''} ${win ? 'mvp' : ''}"><td class="n"><div class="nm"><span class="rk">${i + 1}</span><span class="st"></span>${levelTag(a)}<span class="nmt">${esc(a.name)}</span>` +
+      return `<tr class="${a.alive || final ? '' : 'dead'} ${a.isPlayer ? 'me' : ''} ${win ? 'mvp' : ''}"><td class="n"><div class="nm"><span class="rk">${i + 1}</span><span class="st"></span>${(final ? endBadge : liveBadge)(a)}<span class="nmt">${esc(a.name)}</span>` +
         `${win ? '<b class="mvpb">VAINQUEUR</b>' : ''}</div></td>` +
         `<td class="num">${s.kills}</td><td class="num">${x.assists}</td><td class="num">${s.deaths}</td><td class="num">${x.hs}</td><td class="num">${Math.round(s.damage || 0)}</td><td class="num sc">${g.scoreOf(a)}</td>${gun ? `<td class="num gw">${gunName(g.weaponFor(a))}</td>` : ''}</tr>`;
     };
@@ -760,7 +761,7 @@ export function createHud(ctx) {
     const mine = a => (inf ? g.isInfected(a) === g.isInfected(p) : isAlly(a)), ours = sorted(actors.filter(mine)), theirs = sorted(actors.filter(a => !mine(a)));
     const row = (a, i) => {
       const s = stat(a), x = extra.get(a) || { assists: 0, hs: 0 }, isMvp = a === mvp;
-      return `<tr class="${a.alive || final ? '' : 'dead'} ${a.isPlayer ? 'me' : ''} ${isMvp ? 'mvp' : ''}${squadColor(ctx, a.team) ? ` sq" style="--tc:${squadColor(ctx, a.team)}` : ''}"><td class="n"><div class="nm"><span class="rk">${i + 1}</span><span class="st"></span>${levelTag(a)}<span class="nmt">${esc(a.name)}</span>` +
+      return `<tr class="${a.alive || final ? '' : 'dead'} ${a.isPlayer ? 'me' : ''} ${isMvp ? 'mvp' : ''}${squadColor(ctx, a.team) ? ` sq" style="--tc:${squadColor(ctx, a.team)}` : ''}"><td class="n"><div class="nm"><span class="rk">${i + 1}</span><span class="st"></span>${(final ? endBadge : liveBadge)(a)}<span class="nmt">${esc(a.name)}</span>` +
         `${isMvp ? '<b class="mvpb">MVP</b>' : ''}${!final && a.hasBomb && (isAlly(a) || watching()) ? ICONS.bomb : ''}${!final && a.hasFlag ? '<b class="flagb">⚑</b>' : ''}` +
         `${!final && a.ctf ? `<small class="lives${a.ctf.out ? ' out' : ''}">${a.ctf.out ? 'ÉLIMINÉ' : a.ctf.lives + ' VIE' + (a.ctf.lives > 1 ? 'S' : '')}</small>` : ''}</div></td>` +
         `<td class="num">${s.kills}</td><td class="num">${x.assists}</td><td class="num">${s.deaths}</td><td class="num">${x.hs}</td><td class="num">${Math.round(s.damage || 0)}</td>` +
@@ -992,7 +993,7 @@ export function createHud(ctx) {
     // spectator first-person view (before the name tags: they must be projected with the camera that gets rendered)
     if (!ctx.paused) { try { specView?.update(dt, { killcam: !!killcam?.active, view: watching() ? ctx.spectator.view : null }); } catch (e) { console.warn('[hud] specview', e); } }
     { const sp = !alive ? ctx.player?.spectating : null; const key = sp ? sp.name + '|' + (specView?.mode || '') : '';
-      if (key !== lastSpec) { lastSpec = key; html(E.deathCd, sp ? cardArt(cardFor(ctx, sp)) : ''); if (sp) html(E.deathH, `Spectateur : <b>${esc(sp.name)}</b>${input?.touchLocked ? '' : ` — clic gauche ou Espace : ${isFfa() ? 'joueur' : 'allié'} suivant · V ou clic droit : vue ${specView?.mode === 'fps' ? '3e personne' : 'FPS'}${isFfa() ? '' : ' · maintenir X : avance rapide'}`}`); } }
+      if (key !== lastSpec) { lastSpec = key; html(E.deathCd, sp ? cardArt(cardFor(ctx, sp)) : ''); if (sp) html(E.deathH, `Spectateur : ${watchedBadge(sp)}<b>${esc(sp.name)}</b>${input?.touchLocked ? '' : ` — clic gauche ou Espace : ${isFfa() ? 'joueur' : 'allié'} suivant · V ou clic droit : vue ${specView?.mode === 'fps' ? '3e personne' : 'FPS'}${isFfa() ? '' : ' · maintenir X : avance rapide'}`}`); } }
 
     // crosshair
     kick = Math.max(0, kick - dt * 60);
