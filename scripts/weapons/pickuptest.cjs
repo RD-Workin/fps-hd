@@ -8,7 +8,7 @@ const [out, map, only] = process.argv.slice(2), modes = only ? only.split(',') :
   const errs = []; p.on('pageerror', e => errs.push(e.message + ' ' + (e.stack || '').split('\n')[1]));
   await p.route(u => !u.href.startsWith('http://localhost'), r => r.abort());
   // map: ?carte=<id> (world/maps/index.js)
-  await p.goto('http://localhost:5199/' + (map ? '?carte=' + map : ''), { waitUntil: 'commit' });
+  await p.goto('http://localhost:5199/' + (map ? '?carte=' + map : '?carte'), { waitUntil: 'commit' });
   await p.waitForFunction(() => window.__ctx && window.__ctx.hud && !window.__ctx.loading, null, { timeout: 400000 });
   await p.evaluate(() => { const c = window.__ctx; window.requestAnimationFrame = () => 0; Object.defineProperty(c.input, 'locked', { get: () => true, configurable: true }); c.world.setQuality('low'); });
   const step = (n, shot) => p.evaluate(([n, shot]) => {
