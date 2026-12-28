@@ -1,8 +1,8 @@
 .nv-menu[data-page="lobby"] .nv-menu-bg i { background-color: rgba(11, 15, 20, .45); }
 /* Lobby (hud/lobby.js), after the one of Modern Warfare 3: the choices and the maps on the left, the players on the right */
 .nv-menu:not(.mpgame) .multi, .nv-menu.mpgame .alone { display: none; }
-.nv-lobby { grid-template: minmax(0, 1fr) / clamp(330px, 30vw, 470px) minmax(0, 1fr); gap: clamp(20px, 5vw, 110px); overflow: hidden; }
-.nv-lobby .nv-list { gap: 0; } .nv-menu .nv-lobby h1 { font-size: clamp(32px, 2.9vw, 50px); margin-bottom: 8px; }
+.nv-lobby { grid-template: minmax(0, 1fr) / clamp(330px, 27vw, 450px) clamp(250px, 19vw, 330px) minmax(0, 1fr); gap: clamp(20px, 2.4vw, 56px); overflow: hidden; }
+.nv-lobby .nv-list { gap: 0; width: auto; } .nv-menu .nv-lobby h1 { font-size: clamp(32px, 2.9vw, 50px); margin-bottom: 8px; }
 .nv-menu .nv-lobby .nv-list > [data-page] { display: flex; flex-direction: row-reverse; align-items: baseline; justify-content: space-between; gap: 16px; padding-block: 5px 7px; } .nv-menu .nv-lobby .nv-list > button b { font-size: 26px; flex: none; } .nv-lobby .nv-list > button small { min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 
 .nv-lobby .vt { display: flex; align-items: baseline; justify-content: flex-end; gap: 14px; min-height: 40px; margin-top: auto; padding: 6px 20px 4px; font-size: 22px; font-weight: 600; } .nv-lobby .vt b { min-width: 1.3em; font-size: 34px; line-height: 1; text-align: right; } .nv-lobby .late b { color: var(--gold); }
@@ -11,24 +11,40 @@
 .nv-lobby .maps img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; filter: brightness(.72) saturate(.85); transition: filter .3s; } .nv-lobby .maps button::before { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(270deg, rgba(8, 12, 17, .88), rgba(8, 12, 17, 0) 75%); }
 .nv-lobby .maps :is(b, small) { position: relative; z-index: 2; } .nv-lobby .maps b { font-size: 25px; font-weight: 700; line-height: 1.1; } .nv-lobby .maps small { margin: 0; font-size: 18px; color: rgba(236, 243, 249, .92); }
 .nv-lobby .maps .open:is(:hover, .nv-pf) img, .nv-lobby .maps :is(.on, .won) img { filter: none; }
-.nv-lobby .maps .on { box-shadow: inset -6px 0 0 var(--sel); } .nv-lobby .maps .on small { color: var(--sel); font-weight: 700; } .nv-lobby .maps .on small::before { content: 'Votre choix · '; } .nv-lobby .maps .won { box-shadow: inset -6px 0 0 var(--gold); } .nv-lobby .maps .full { filter: grayscale(1); opacity: .55; }
+.nv-lobby .maps .on { box-shadow: inset -6px 0 0 var(--sel); } .nv-lobby .maps .on small { color: var(--sel); font-weight: 700; } .nv-lobby .maps .won { box-shadow: inset -6px 0 0 var(--gold); } .nv-lobby .maps .full { filter: grayscale(1); opacity: .55; }
 .nv-lobby:is([data-phase="chosen"], [data-phase="ready"]) .maps button:not(.won) { opacity: .3; } .nv-lobby[data-phase="ready"] .maps button:not(.won) { display: none; } .nv-lobby[data-phase="ready"] .maps .won { flex-basis: 190px; } .nv-lobby[data-phase="ready"] .maps small { display: none; }
 .nv-menu .nv-lobby .nv-play { flex: none; margin-top: 8px; font-size: 32px; text-align: right; } .nv-menu .nv-lobby .nv-play:disabled { background: rgba(224, 234, 244, .22); color: #fff; font-size: 25px; cursor: default; }
 
-.nv-lobby .who { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px; min-height: 0; max-width: 1060px; }
+.nv-lobby .who { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px; min-height: 0; max-width: 1060px; }
 .nv-lobby .st { font-size: 22px; text-align: right; } .nv-lobby .who .n { font-size: 34px; font-weight: 700; text-align: right; color: rgba(236, 243, 249, .8); } .nv-lobby .who .n b { color: #fff; font-size: 44px; }
 .nv-lobby .rows { display: grid; grid-template-columns: minmax(0, 760px); justify-content: end; gap: 0 18px; align-content: start; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(214, 228, 242, .3) transparent; } .nv-lobby .rows[data-cols="us,them"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.nv-lobby .rows.many { grid-template-columns: minmax(0, 1fr); } .nv-lobby .rows.many .col > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 0 12px; } .nv-lobby .rows.crowd .cc { display: none; }
+.nv-lobby .rows.many { grid-template-columns: minmax(0, 1fr); } .nv-lobby .rows.many .col > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 0 12px; }
 .nv-menu .nv-lobby .col h3 { padding-bottom: 4px; margin-bottom: 5px; font-size: 21px; color: #fff; border-bottom: 3px solid var(--ally); } .nv-menu .nv-lobby .them h3 { border-color: var(--enemy); }
-.nv-lobby .pl { --h: clamp(28px, calc((100vh - 270px) / var(--n, 20)), 52px); position: relative; display: flex; align-items: center; gap: 10px; height: calc(var(--h) - 3px); margin-bottom: 3px; padding-right: 12px; background: rgba(9, 13, 18, .86); }
-.nv-lobby .pl .cc { flex: none; height: 100%; aspect-ratio: 4; background: linear-gradient(100deg, rgba(224, 234, 244, .3), rgba(224, 234, 244, .12)); } /* the place of the calling card */
+.nv-lobby .pl { --h: clamp(28px, calc((100vh - 270px) / var(--n, 20)), 52px); position: relative; display: flex; align-items: center; gap: 10px; height: calc(var(--h) - 3px); margin-bottom: 3px; padding-inline: 12px; background: rgba(9, 13, 18, .86); }
+.nv-menu .nv-lobby button.pl { width: 100%; text-align: left; color: #fff; cursor: default; } .nv-menu .nv-lobby button.pl:is(:hover, .nv-pf, :focus-visible) { background: #2b3a48; }
+@media (prefers-reduced-motion: no-preference) { .nv-lobby .deal .pl { animation: nv-deal .35s calc(var(--d, 0) * .7s) both; } @keyframes nv-deal { from { opacity: 0; transform: translateX(-24px); } } }
 .nv-lobby .pl .nv-lvl { flex: none; width: calc(var(--h) * .74); } .nv-lobby .pl .nv-lvl svg { display: block; width: 100%; height: auto; }
-.nv-lobby .pl b { flex: 1; min-width: 0; font-size: 20px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .nv-lobby .pl .cm { flex: none; width: 34px; height: 60%; object-fit: cover; }
-.nv-lobby .pl i { width: 16px; font-style: normal; font-weight: 700; color: var(--sel); opacity: 0; } .nv-lobby .pl.voted i { opacity: 1; }
+.nv-lobby .pl b { flex: 1; min-width: 0; font-size: 20px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nv-lobby .pl.me { background: #17566a; } .nv-lobby .pl.me b { font-weight: 800; }
-.nv-lobby .pl.wait { background: rgba(9, 13, 18, .62); padding-left: 14px; } .nv-lobby .pl.wait b { font-weight: 500; color: rgba(236, 243, 249, .62); }
+.nv-lobby .pl.wait { background: rgba(9, 13, 18, .62); } .nv-lobby .pl.wait b { font-weight: 500; color: rgba(236, 243, 249, .62); }
 
-@media (max-height: 560px) {
-  .nv-lobby { overflow-y: auto; grid-template-columns: 380px minmax(0, 1fr); gap: 22px; } .nv-menu .nv-lobby .nv-list > [data-page] { min-height: 48px; align-items: center; } .nv-lobby .maps button { flex: none !important; } .nv-lobby .who { height: calc(100dvh - 76px); position: sticky; top: 0; }
+/* challenges to keep in mind (hud/challenges.js) */
+.nv-lobby .todo { align-self: end; min-width: 0; } .nv-menu .nv-lobby .todo h3 { margin-bottom: 4px; font-size: 19px; color: #fff; } .nv-lobby .todo h3 small { font-size: 16px; font-weight: 500; color: rgba(236, 243, 249, .8); } .nv-lobby .todo .more { margin-top: 14px; } .nv-lobby .todo ul.more { margin-top: 0; }
+.nv-lobby .todo ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; } .nv-lobby .todo li { position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 0 10px; padding: 7px 10px 9px; background: rgba(9, 13, 18, .86); }
+.nv-lobby .todo li svg { width: 34px; height: 34px; } .nv-lobby .todo li :is(b, span) { display: block; font-size: 16px; line-height: 1.2; } .nv-lobby .todo em { font-style: normal; font-size: 16px; white-space: nowrap; font-family: var(--f-num); } .nv-lobby .todo .ok em { color: var(--gold); }
+.nv-lobby .todo i { position: absolute; inset: auto 0 0; height: 3px; background: linear-gradient(90deg, var(--sel) var(--k), rgba(224, 234, 244, .16) 0); } .nv-lobby .todo .ok i { --sel: var(--gold); }
+
+/* the player under the mouse or the focus */
+.nv-lobby .pc { position: absolute; z-index: 5; width: min(330px, 100%); background: #0c1218; box-shadow: 0 8px 28px rgba(0, 0, 0, .55); pointer-events: none; } .nv-lobby .pc[hidden] { display: none; }
+.nv-lobby .pc .cc { aspect-ratio: 4; background: linear-gradient(100deg, #33475a, #1b2833); } .nv-lobby .pc .cc svg { display: block; width: 100%; height: 100%; } .nv-lobby .pc .cc:empty { display: none; }
+.nv-lobby .pc .id { display: flex; align-items: center; gap: 12px; padding: 10px 14px; } .nv-lobby .pc .nv-lvl { flex: none; width: 46px; } .nv-lobby .pc .nv-lvl svg { display: block; width: 100%; }
+.nv-lobby .pc .id > div { flex: 1; min-width: 0; } .nv-lobby .pc b { display: block; font-size: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .nv-lobby .pc .id div span { font-size: 17px; color: rgba(236, 243, 249, .85); }
+.nv-lobby .pc em { flex: none; padding: 2px 9px; font-size: 17px; font-weight: 700; font-style: normal; color: #0b1016; background: #cfdae4; } .nv-lobby .pc em.easy { background: #9fd6a3; } .nv-lobby .pc em.veteran { background: var(--gold); }
+
+@media (min-width: 861px) and (max-width: 1240px), (max-height: 720px) and (min-width: 861px) { /* no room for a third column: the ones of the day, under the players */
+  .nv-lobby { grid-template: minmax(0, 1fr) auto / clamp(330px, 34vw, 420px) minmax(0, 1fr); } .nv-lobby .nv-list { grid-row: 1 / 3; } .nv-lobby .who { grid-area: 1 / 2; } .nv-lobby .todo { grid-area: 2 / 2; } .nv-lobby .todo .more { display: none; } .nv-lobby .todo ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
-@media (max-width: 860px) { .nv-lobby .who { flex: none; } .nv-lobby .rows { overflow: visible; grid-template-columns: minmax(0, 1fr) !important; } .nv-lobby .maps button { flex: none !important; height: 84px; } }
+@media (max-height: 560px) {
+  .nv-lobby { overflow-y: auto; grid-template: auto auto / 380px minmax(0, 1fr); gap: 22px; } .nv-menu .nv-lobby .nv-list > [data-page] { min-height: 48px; align-items: center; } .nv-lobby .maps button { flex: none !important; } .nv-lobby .who { height: calc(100dvh - 76px); position: sticky; top: 0; }
+}
+@media (max-width: 860px) { .nv-lobby .todo { align-self: stretch; order: 1; } .nv-lobby .who { flex: none; } .nv-lobby .rows { overflow: visible; grid-template-columns: minmax(0, 1fr) !important; } .nv-lobby .maps button { flex: none !important; height: 84px; } }

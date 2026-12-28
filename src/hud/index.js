@@ -367,7 +367,7 @@ export function createHud(ctx) {
     back: () => { if (career.open) career.back(); else if (E.sbEnd.classList.contains('on')) pinEnd(false); else if (!menu.back()) { if (menuMode === 'pause') menuAct('resume'); else if (menuMode === 'live') menuAct('game'); } },
     play: () => menuAct(menuMode === 'live' ? 'game' : menuMode === 'pause' ? 'resume' : menuMode === 'end' ? 'replay' : 'play') });
   E.side.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { settings.side = v; save(settings); applySettings(); if (ctx.game?.started) systemToast('Camp appliqué à la prochaine partie'); } });
-  E.skill.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { const adv = b.dataset.v === 'adv'; settings.bots.on = adv; if (!adv) settings.skill = b.dataset.v; save(settings); applySettings(); if (ctx.game?.started && !adv) systemToast(`Difficulté des ennemis : ${b.textContent}`); } });
+  E.skill.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { const adv = b.dataset.v === 'adv'; settings.bots.on = adv; if (!adv) settings.skill = b.dataset.v; save(settings); applySettings(); if (ctx.game?.started && !adv) systemToast(`Niveau des bots : ${b.textContent}`); } });
   E.night.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v && v !== settings.night) { settings.night = v; save(settings); applySettings(); if (ctx.game?.started) systemToast(v === 'night' ? `Ops de nuit : lampe torche sur ${keyL('KeyF')}` : 'Retour au jour'); } });
   E.zprog.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (v) { settings.zprog = v; save(settings); applySettings(); if (ctx.game?.started && zmode()) toast('Appliqué à partir de la prochaine vague'); } });
   E.sens.addEventListener('input', () => { settings.sens = +E.sens.value; save(settings); applySettings(); });
@@ -1058,5 +1058,5 @@ export function createHud(ctx) {
   }
   let matchExitScheduled = false;
 
-  return { update, toast, banner, showMenu, killcam, menu, get coversScene() { return menu.covers; } };
+  return { update, toast, banner, showMenu, killcam, menu, lobby, get coversScene() { return menu.covers; } };
 }

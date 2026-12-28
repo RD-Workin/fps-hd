@@ -1,5 +1,5 @@
-// Page « Réglage avancé des bots » (Paramètres of the lobby > Niveau des ennemis > Avancé): level of each bot, and its side in the modes with two
-// sides. The quick setting (one level for all the enemies) stays as it is: it is what a bot nobody has touched follows.
+// Page « Réglage avancé des bots » (Paramètres of the lobby > Niveau des bots > Avancé): level of each bot, and its side in the modes with two
+// sides. The quick setting (one level for all the bots, teams drawn by the lobby) stays as it is: it is what a bot nobody has touched follows.
 // settings.bots = { on, lv: { seat: level | 'rand' }, camp (Escouade) }; the sides go with the sizes of the teams: size().camp =
 // { seat: 'us' | 'them' }. A seat is a name of game/roster.js; the page shows the pseudonym of who sits there (multiplayer/identity.js). Names and teams: game/roster.js. During a match the page shows who is playing: levels only.
 import { teamNames, soloNames } from '../game/roster.js';
@@ -35,10 +35,10 @@ export function createBotSetup(ctx, el, h) {
     return [{ side: 'us', names: t.us }, { side: 'them', names: t.them }];
   }
   const plan = () => ({ on: !!B.on, camp: { ...camp() } });
-  const levelOf = (name, side) => (B.on && levels.has(B.lv[name]) ? B.lv[name] : side === 'us' ? 'normal' : h.settings.skill);
-  const shown = () => Object.fromEntries(teams().flatMap(t => t.names.map(n => [n, levelOf(n, t.side)])));
-  /** everyone wanted in the lobby, whatever the match behind the page: [{ seat, side, lv }] */
-  const lineup = () => teams(h.extra()).flatMap(t => t.names.map(seat => ({ seat, side: t.side, lv: levelOf(seat, t.side) })));
+  const levelOf = name => (B.on && levels.has(B.lv[name]) ? B.lv[name] : h.settings.skill);
+  const shown = () => Object.fromEntries(teams().flatMap(t => t.names.map(n => [n, levelOf(n)])));
+  /** everyone wanted in the lobby, or in the match going on: [{ seat, side, lv, draw }], see multiplayer/lobby.js */
+  const lineup = () => teams(h.extra()).flatMap(t => t.names.map(seat => ({ seat, side: t.side, lv: levelOf(seat), draw: !B.on && t.side !== 'all' })));
   const nameOf = (seat, lv) => (h.live() && ctx.bots?.list.find(b => b.seat === seat)?.name) || h.alias(seat, lv) || seat;
   function summary() {
     const all = Object.values(shown()), s = n => (n > 1 ? 's' : '');
@@ -51,11 +51,11 @@ export function createBotSetup(ctx, el, h) {
   const least = side => (side === 'us' ? 0 : 1);
   function move(name, from) {
     const to = from === 'us' ? 'them' : 'us', T = teams(), dest = T.find(t => t.side === to).names, c = { ...camp() }, s = h.size();
-    for (const t of T) for (const n of t.names) if (n === name) B.lv[n] = levelOf(n, from); // it keeps the level shown
+    for (const t of T) for (const n of t.names) if (n === name) B.lv[n] = levelOf(n); // it keeps the level shown
     c[name] = to;
     if (full(to) || T.find(t => t.side === from).names.length <= least(from)) {
       const back = dest[dest.length - 1]; if (!back) return;
-      B.lv[back] = levelOf(back, to); c[back] = from;
+      c[back] = from;
     } else {
       const was = s.was && same(s, s.was.left) ? s.was : { allies: s.allies, enemies: s.enemies };
       s.allies += to === 'us' ? 1 : -1; s.enemies += to === 'us' ? -1 : 1; s.was = { ...was, left: { allies: s.allies, enemies: s.enemies } };
@@ -86,7 +86,7 @@ export function createBotSetup(ctx, el, h) {
       page.scrollTop = top;
     }
     for (const t of T) {
-      const col = box.querySelector(`[data-side="${t.side}"]`), lv = t.names.map(n => levelOf(n, t.side));
+      const col = box.querySelector(`[data-side="${t.side}"]`), lv = t.names.map(levelOf);
       const mark = (row, v) => { for (const b of row.querySelectorAll('[data-lv]')) { const on = b.dataset.lv === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); } };
       col.querySelectorAll('.ls .nv-bot').forEach((r, i) => { const n = nameOf(t.names[i], lv[i]); mark(r, lv[i]); r.querySelector('b span').textContent = n; r.querySelector('.mv')?.setAttribute('aria-label', `Envoyer ${n} ${r.querySelector('.mv').dataset.to}`); });
       const all = col.querySelector('.nv-bot.all'); if (all) mark(all, lv.every(v => v === lv[0]) ? lv[0] : null);

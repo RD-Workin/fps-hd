@@ -2,14 +2,10 @@
 // A bot keeps its seat, the name of game/roster.js under which the menu sets it (hud/botsetup.js); what everybody reads is its pseudonym.
 import { SKILLS } from '../bots/skill.js';
 import { botCamo } from '../bots/camos.js';
+import { pseudonym } from './pseudonyms.js';
 
 const LEVELS = { easy: [1, 14], normal: [15, 34], veteran: [35, 50] };
-const TAGS = {
-  easy: ['PouletPanique', 'JeViseLeSol', 'MamieGaming', 'OuEstLaBombe', 'Tonton_Lag', 'Biscotte', 'PasLaTete', 'Stagiaire', 'ChaussetteSale', 'OupsGrenade', 'Tartiflette', 'JeRechargeEncore', 'PtitSuisse', 'MauvaisePioche', 'Croquette', 'ManetteCassee', 'DebutantFier', 'Moule_Frite', 'JaiPasVu', 'Doudou', 'PerduSurLaCarte', 'Knacki', 'LeVoisinDuDessous', 'Endive', 'CestQuiLui', 'Raclette', 'Papy_Clic', 'TropDeSensi', 'Pantoufle', 'Coquillette'],
-  normal: ['Renard_Gris', 'Kev_Assaut', 'Mistral', 'LeBreton', 'Ragondin', 'Pixel_Rouge', 'Nono_Tactique', 'Marmotte', 'Baroudeur', 'Capitaine_Flan', 'Orage', 'Le_Facteur', 'Boussole', 'Grizzly', 'Radar', 'Sanglier', 'Milou_FPS', 'Kraken', 'Garde_Fou', 'Castor', 'Bourrasque', 'Polochon', 'Le_Plombier', 'Tornade', 'Ricochet', 'Balise', 'Commando_Chou', 'Mirador', 'Sirocco', 'Bison'],
-  veteran: ['xX_Faucheuse_Xx', 'ZeroPitie', 'Spectre', 'UneBalleUnMort', 'Le_Dernier_Vu', 'Minuit', 'Vautour', 'SansRetour', 'Foudre_Noire', 'Le_Notaire', 'Cobra', 'Silence', 'Tarentule', 'Fossoyeur', 'Oeil_De_Lynx', 'Hors_De_Portee', 'NuitBlanche', 'Le_Chirurgien', 'Venin', 'Ombre', 'Carnage_Poli', 'Goule', 'Dix_Sur_Dix', 'Requiem', 'Obsidienne', 'Phantom_FR', 'La_Derniere_Heure', 'Hyene', 'TropTard', 'Glacial'],
-};
-export const LEVEL_IDS = Object.keys(LEVELS);
+const LEVEL_IDS = Object.keys(LEVELS);
 
 export function createIdentities(rnd = Math.random) {
   const all = new Map(), rolls = new Map(), key = (seat, skill) => `${skill}/${seat}`; // rolls: level of play drawn for a bot left to chance
@@ -21,8 +17,7 @@ export function createIdentities(rnd = Math.random) {
     of(seat, lv, taken = '') {
       const skill = this.skill(seat, lv), k = key(seat, skill), had = all.get(k), low = s => s.toLocaleLowerCase('fr');
       if (had && low(had.name) !== low(taken)) return had;
-      const used = new Set([taken, ...[...all.values()].map(w => w.name)].map(low)), free = TAGS[skill].filter(n => !used.has(low(n)));
-      let name = free.length ? pick(free) : ''; while (!name || used.has(low(name))) name = `${pick(TAGS[skill])}${10 + (rnd() * 990 | 0)}`;
+      const used = new Set([taken, ...[...all.values()].map(w => w.name)].map(low)), name = pseudonym(skill, n => used.has(low(n)), rnd);
       const [a, b] = LEVELS[skill], luck = [rnd(), rnd()], who = { seat, skill, name, level: a + (rnd() * (b - a + 1) | 0), luck, camo: botCamo(SKILLS[skill].camos, ...luck) };
       all.set(k, who); return who;
     },

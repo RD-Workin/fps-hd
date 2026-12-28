@@ -150,7 +150,7 @@ export function menuMarkup() {
           ${row('inf', 'Tenir pendant', range('infMin', 1, 20, 1))}
           ${row('ffa', 'Score à atteindre', seg('fscore', [[1000, '1 000'], [2000, '2 000'], [3000, '3 000'], [5000, '5 000']]))}
           ${row('zombie', 'La difficulté monte par', seg('zprog', [['count', 'Nombre'], ['speed', 'Vitesse'], ['both', 'Les deux']]))}
-          ${row(TEAMS + ' esc ffa gun inf', 'Niveau des ennemis', seg('skill', [['easy', 'Recrue'], ['normal', 'Normal'], ['veteran', 'Vétéran'], ['adv', 'Avancé']]) + '<div class="nv-botsum"></div>', true)}
+          ${row(TEAMS + ' esc ffa gun inf', 'Niveau des bots', seg('skill', [['easy', 'Recrue'], ['normal', 'Normal'], ['veteran', 'Vétéran'], ['adv', 'Avancé']]) + '<div class="nv-botsum"></div>', true)}
           ${row(TEAMS + ' zombie', '<span class="al">Bots alliés</span>', range('allies', 0, 39, 1))}
           ${row(TEAMS + ' esc ffa gun inf', 'Votre place', seg('watch', [[0, 'Jouer'], [1, 'Regarder les bots jouer']]))}
         </div>
