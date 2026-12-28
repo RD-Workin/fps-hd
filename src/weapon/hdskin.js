@@ -108,6 +108,7 @@ export const VM_FIT = {
 // Models with named moving parts (arsenal.glb, sniper.glb): points in the model's OWN axes (own: bore on x = 0), not from its
 // bbox centre; `named`: meshes mag, slide / charger, pump, bolt, bolt_handle are the moving parts. They are added to the two tables above.
 //  bolt = [along, up] of the bolt axis, knob = [along, up, right] of its handle knob (right hand while the bolt is worked)
+//  muzzle = [along, up] of the end of the barrel, for a model where something else is further forward (folded bipod)
 //  dot: radius of the red dot drawn at the front sight point (red-dot sights)
 //  straight: stock without a pistol grip; pull: direction the magazine comes out (default down)
 const own = (anchor, fit) => ({ anchor: { own: true, ...anchor }, fit: { named: true, ...fit } });
@@ -133,7 +134,7 @@ Object.assign(NAMED, {
   orage: own({ grip: [-0.128, -0.052], fore: [0.18, -0.002] }, { palm: [0.2, -0.023], sight: [[-0.1625, 0.0735], [0.1225, 0.0735]], mag: [-0.017, 0.078, -0.186, -0.076] }),
   colosse: own({ grip: [-0.198, -0.054], fore: [0.16, -0.028] }, { palm: [0.2, -0.05], sight: [[-0.22, 0.069], [0.13, 0.069]], mag: [-0.034, 0.081, -0.15, -0.064], bolt: [-0.19, 0], knob: [-0.1975, -0.0235, 0.055] }),
   tonnerre: own({ grip: [-0.14, -0.056], fore: [0.18, -0.026] }, { palm: [0.2, -0.048], sight: [[-0.115, 0.064], [0.335, 0.064]], mag: [-0.011, 0.098, -0.212, -0.066] }),
-  rempart: own({ grip: [-0.176, -0.058], fore: [0.21, -0.028] }, { palm: [0.23, -0.05], sight: [[-0.08, 0.072], [0.372, 0.072]], mag: [-0.036, 0.109, -0.15, -0.045] }),
+  rempart: own({ grip: [-0.176, -0.058], fore: [0.21, -0.028], muzzle: [0.574, 0.004] }, { palm: [0.23, -0.05], sight: [[-0.08, 0.072], [0.372, 0.072]], mag: [-0.036, 0.109, -0.15, -0.045] }),
   guepe: own({ grip: [-0.06, -0.026], fore: null }, { palm: null, sight: [[-0.055, 0.0235], [0.145, 0.0235]], mag: [-0.09, -0.01, -0.18, -0.006] }),
   lynx: own({ grip: [-0.06, -0.026], fore: null }, { palm: null, sight: [[-0.058, 0.033], [-0.021, 0.033]], dot: 0.0008, mag: [-0.09, -0.01, -0.14, -0.006] }),
 });
@@ -156,7 +157,7 @@ export function fitMatrix(src, id, k = VM_K) {
   const fi = frameInv(src), v = new THREE.Vector3(), mz = new THREE.Vector3(); let n = 0;
   src.traverse(o => { if (!o.isMesh) return; const P = o.geometry.attributes.position, w = new THREE.Matrix4().multiplyMatrices(fi, o.matrixWorld);
     for (let i = 0; i < P.count; i += 3) { v.fromBufferAttribute(P, i).applyMatrix4(w); if (v.z < sb.min.z + 0.02) { mz.add(v); n++; } } });
-  if (n) mz.divideScalar(n).setZ(sb.min.z); else mz.set(0, g.y + 0.04, sb.min.z);
+  if (A.muzzle) mz.copy(anchorPt(sb, A.muzzle, A.own)); else if (n) mz.divideScalar(n).setZ(sb.min.z); else mz.set(0, g.y + 0.04, sb.min.z);
   return { m, sb, top: GRIP_TOP.y + (sb.max.y - g.y) * k, fore: A.fore ? anchorPt(sb, A.fore, A.own).applyMatrix4(m) : null, muzzle: mz.applyMatrix4(m) };
 }
 
