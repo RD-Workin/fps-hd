@@ -9,8 +9,8 @@ Le thème a été choisi par le joueur parmi six maquettes (24/12/2026) ; il rem
 ## Choix de la carte (`src/world/maps/index.js`)
 - Une seule source : le réglage du menu (`nova.hud` : `mode` + `map`). `mapFor(mode, choix)` donne la carte jouée ; les modes sans
   version ici (drapeau, Zombies) restent sur Port-Cassis. `?carte=ruines` force la carte pour les tests.
-- Les données du monde sont lues une fois au chargement : changer de carte recharge la page. Le bouton « Jouer » devient « Charger la
-  carte » quand la carte voulue n'est pas celle qui est chargée, donc parcourir les modes ne recharge rien.
+- Les données du monde sont lues une fois au chargement : la page se recharge avec la carte au lancement d'une
+  partie, et sans carte en revenant aux menus ([menu.md](menu.md)).
 - Seule la carte choisie est téléchargée : `boot.js` précharge les gros fichiers de Port-Cassis seulement pour elle.
 - Effectifs propres à la carte (`settings.small`) : 6 c 6 par défaut, 10 c 10 au plus, 19 adversaires au plus en Mêlée générale.
 

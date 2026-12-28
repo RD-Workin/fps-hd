@@ -1,4 +1,4 @@
-// Menu test: node scripts/menu/menutest.cjs <part> [outdir]   parts: mouse | flow | ffa | ffalost | tdm | tdmlost | bots   (vite dev server on :5199, or GAME_URL=…)
+// Menu test: node scripts/menu/menutest.cjs <part> [outdir]   parts: mouse | flow | ffa | ffalost | tdm | tdmlost | bots | zombies   (vite dev server on :5199, or GAME_URL=…)
 // Drives the real page with the mouse and the keyboard, checks what the game received. The lobby itself, the maps and the gamepad: lobbytest.cjs. Exit code 1 on failure.
 const { chromium } = require('playwright');
 const H = require('./enter.cjs');
@@ -71,7 +71,7 @@ for (const m of ['tdm', 'dom', 'esc', 'ctf', 'ffa', 'gun', 'inf', 'sd']) { await
     for (const t of ['xh', 'pad', 'snd', 'gfx']) { await p.click(`[data-tab=${t}]`); ok(`settings ${t}`, await p.isVisible(`[data-pane=${t}]`)); }
     await p.click('[data-set=quality] [data-v=medium]'); ok('quality', await ev(() => __ctx.world.quality === 'medium'));
   }
-  if (part === 'flow') { // home (arrow keys) -> lobby -> game -> pause -> end screen -> lobby. Zombies: restart
+  if (part === 'flow') { // home (arrow keys) -> lobby -> game -> pause -> end screen -> lobby
     const walk = async (key, test, n = 8) => { for (let i = 0; i < n && !(await ev(test)); i++) await p.keyboard.press(key); return ev(test); };
     ok('arrow keys: Multijoueur', await walk('ArrowDown', () => document.activeElement?.dataset.page === 'multi')); await p.keyboard.press('Enter'); ok('arrow keys: Jouer', await at() === 'multi' && await walk('ArrowDown', () => document.activeElement?.dataset.page === 'play')); await p.keyboard.press('Enter');
     ok('arrow keys: Équipe', await walk('ArrowDown', () => document.activeElement?.dataset.page === 'team')); await p.keyboard.press('Enter'); ok('arrow keys: Capture du drapeau', await walk('ArrowDown', () => document.activeElement?.dataset.mode === 'ctf')); await p.keyboard.press('Enter'); ok('Enter opens its lobby', (await hud()).mode === 'ctf' && await at() === 'lobby');
@@ -83,7 +83,11 @@ for (const m of ['tdm', 'dom', 'esc', 'ctf', 'ffa', 'gun', 'inf', 'sd']) { await
     await ev(() => { Object.defineProperty(__ctx.game, 'score', { value: { us: 3000, them: 2100 }, configurable: true }); __ctx.game.lastResult = { weWon: true }; __ctx.game.phase = 'over'; __ctx.events.emit('match:end', { weWon: true, score: __ctx.game.score }); __ctx.input.exitLock(); }); await locked(false); await p.waitForTimeout(1200);
     await shot('fin'); ok('end screen', await p.isVisible('.nv-end') && await ev(() => document.querySelector('.nv-result .r').textContent === 'VICTOIRE'));
     await p.click('[data-act=scores]'); ok('final board', await p.isVisible('.nv-sb-end')); await p.keyboard.press('Escape'); await p.waitForTimeout(400); await H.back(p); ok('back to the lobby', await at() === 'lobby'); await play(); ok('next match', await locked(true) && await ev(() => __ctx.game.phase !== 'over'));
-    await pause(); await quit(); await p.click('.nv-home [data-mode=zombie]'); await H.reload(p, () => p.click('.nv-zplay .nv-play')); await p.click('.nv-zplay .nv-play'); ok('Zombies', await locked(true) && await ev(() => __ctx.game.mode === 'zombie')); await pause(); await p.click('.nv-pause [data-act=restart]'); ok('restart asks to confirm', await ev(() => !__ctx.input.locked && !!document.querySelector('.sure'))); await p.click('.nv-pause [data-act=restart]'); ok('restart', await locked(true));
+  }
+  if (part === 'zombies') { // start, restart
+    const locked = v => p.waitForFunction(v => __ctx.input.locked === v, v, { timeout: 8000 }).then(() => true, () => false);
+    const pause = async () => { await p.waitForTimeout(400); await ev(() => __ctx.input.exitLock()); await locked(false); await p.waitForTimeout(1500); };
+    await p.click('.nv-home [data-mode=zombie]'); await p.click('.nv-zplay .nv-play'); ok('Zombies', await locked(true) && await ev(() => __ctx.game.mode === 'zombie')); await pause(); await p.click('.nv-pause [data-act=restart]'); ok('restart asks to confirm', await ev(() => !__ctx.input.locked && !!document.querySelector('.sure'))); await p.click('.nv-pause [data-act=restart]'); ok('restart', await locked(true));
   }
   if (part === 'ffa' || part === 'ffalost') { // Mêlée générale: target score from the menu, then a real win (ffa) or defeat (ffalost)
     const locked = v => p.waitForFunction(v => __ctx.input.locked === v, v, { timeout: 8000 }).then(() => true, () => false);

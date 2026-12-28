@@ -219,10 +219,10 @@ model.js (procedural soldier), nav.js (grid A*, `node src/bots/navtest.mjs`), se
   (2,7 → 2,6 ms par image en 20c20).
 
 ## Bots réglés un par un (28 déc. 2026)
-- Demande de Romain : des parties plus variées, avec le niveau et l'équipe de chaque bot, sans perdre le réglage rapide. « Niveau des ennemis » garde
+- Demande de Romain : des parties plus variées, avec le niveau et l'équipe de chaque bot, sans perdre le réglage rapide. « Niveau des bots » garde
   Recrue / Normal / Vétéran, et « Avancé » ouvre la page `hud/botsetup.js`. Un autre niveau rapide la coupe, ses choix restent gardés.
-- **Niveau** : par nom (`settings.bots.lv`), envoyé par `bots.setLevels`. Un bot jamais touché suit le réglage rapide (allié : Normal). « Au hasard » : tiré au
-  premier tour de chaque partie. Les décisions prises par toute une équipe (`skillForTeam`) suivent le niveau du milieu de l'équipe.
+- **Niveau** : par nom (`settings.bots.lv`), envoyé par `bots.setLevels`. Un bot jamais touché suit le réglage rapide (allié compris). « Au hasard » : tiré pour
+  chaque joueur du lobby et gardé avec lui. Les décisions prises par toute une équipe (`skillForTeam`) suivent le niveau du milieu de l'équipe.
 - **Camp** : gardé avec les tailles d'équipe, donc par carte (`size().camp`) ; Escouade garde le sien et n'accepte que des échanges (équipes égales). Équipe pleine :
   le dernier bot d'en face vient en échange. Noms et équipes : `game/roster.js` ; un camp changé vaut à la prochaine partie (`rosterStale`), un niveau tout de suite.
 - Mêlée générale, Course aux armes, Infecté : une seule liste, et ce sont ces noms qui jouent (sinon ils sont tirés au sort). Zombies : non proposé.
