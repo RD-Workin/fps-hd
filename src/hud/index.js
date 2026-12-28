@@ -20,6 +20,8 @@ import { createStreaksHud } from './streaks.js';
 import { REWARD } from '../game/streakInfo.js';
 import { createNukeHud } from './nuke.js';
 import { createSpectate } from './spectate.js';
+import { cardArt } from './cards/index.js';
+import { cardFor } from '../career/cards.js';
 import { createFastForward } from './fastforward.js';
 import { foes, squadColor, squadOf } from '../core/teams.js';
 import { createCareerUi } from './career.js';
@@ -91,7 +93,7 @@ function markup() {
   <div class="nv-am nv-alive-only nv-shadow"><div class="top"><span class="wi">${iconFor('rifle', 'sm')}</span><span class="wn">NV-4</span></div>
     <div class="main"><span class="mag nv-num">30</span><span class="res nv-num"><small>/</small><span>90</span></span></div><div class="nv-pips"></div></div>
   <div class="nv-use nv-alive-only nv-shadow"><div class="lab"></div><div class="bar"><i></i></div><div class="pct">0 %</div></div>
-  <div class="nv-death nv-shadow"><div class="band"><div class="k">VOUS ÊTES MORT</div><div class="t"></div><div class="r"></div><div class="h"></div></div></div>
+  <div class="nv-death nv-shadow"><div class="band"><div class="k">VOUS ÊTES MORT</div><div class="t"></div><div class="r"></div><div class="h"></div></div><div class="cd"></div></div>
   <div class="nv-sb"><div class="hd"><h2>TABLEAU DES SCORES</h2><div class="meta"></div></div><div class="tb"></div></div>
 </div>
 ${menuMarkup()}`;
@@ -119,7 +121,7 @@ export function createHud(ctx) {
     aimT: $('[data-set="aimT"]'), crouchT: $('[data-set="crouchT"]'), adsSens: $('[data-set="adsSens"]'), binds: $('.nv-binds'), bindReset: $('.nv-bind-reset'),
     xhColor: $('[data-set="xhColor"]'), xhLen: $('[data-set="xhLen"]'), xhThick: $('[data-set="xhThick"]'), xhDot: $('[data-set="xhDot"]'), xhDyn: $('[data-set="xhDyn"]'), xhPrev: $('.nv-xhp .nv-xh'), hpFill: $('.nv-hp .fill'), hpGhost: $('.nv-hp .ghost'), sound: $('.nv-sound'), am: $('.nv-am'),
     wn: $('.nv-am .wn'), wi: $('.nv-am .wi'), mag: $('.nv-am .mag'), res: $('.nv-am .res span'), pips: $('.nv-pips'), use: $('.nv-use'), useLab: $('.nv-use .lab'),
-    useBar: $('.nv-use .bar'), useFill: $('.nv-use .bar i'), usePct: $('.nv-use .pct'), deathT: $('.nv-death .t'), deathH: $('.nv-death .h'),
+    useBar: $('.nv-use .bar'), useFill: $('.nv-use .bar i'), usePct: $('.nv-use .pct'), deathT: $('.nv-death .t'), deathH: $('.nv-death .h'), deathCd: $('.nv-death .cd'),
     sb: $('.nv-sb'), sbMeta: $('.nv-sb .meta'), sbTb: $('.nv-sb .tb'), menu: $('.nv-menu'), note: $('.nv-note'), pinfo: $('.nv-pinfo'),
     sbEnd: $('.nv-sb-end'), sbEndMeta: $('.nv-sb-end .meta'), sbEndTb: $('.nv-sb-end .tb'),
     result: $('.nv-result'), statgrid: $('.nv-statgrid'),
@@ -964,7 +966,7 @@ export function createHud(ctx) {
     // spectator first-person view (before the name tags: they must be projected with the camera that gets rendered)
     if (!ctx.paused) { try { specView?.update(dt, { killcam: !!killcam?.active, view: watching() ? ctx.spectator.view : null }); } catch (e) { console.warn('[hud] specview', e); } }
     { const sp = !alive ? ctx.player?.spectating : null; const key = sp ? sp.name + '|' + (specView?.mode || '') : '';
-      if (key !== lastSpec) { lastSpec = key; if (sp) html(E.deathH, `Spectateur : <b>${esc(sp.name)}</b>${input?.touchLocked ? '' : ` — clic gauche ou Espace : ${isFfa() ? 'joueur' : 'allié'} suivant · V ou clic droit : vue ${specView?.mode === 'fps' ? '3e personne' : 'FPS'}${isFfa() ? '' : ' · maintenir X : avance rapide'}`}`); } }
+      if (key !== lastSpec) { lastSpec = key; html(E.deathCd, sp ? cardArt(cardFor(ctx, sp)) : ''); if (sp) html(E.deathH, `Spectateur : <b>${esc(sp.name)}</b>${input?.touchLocked ? '' : ` — clic gauche ou Espace : ${isFfa() ? 'joueur' : 'allié'} suivant · V ou clic droit : vue ${specView?.mode === 'fps' ? '3e personne' : 'FPS'}${isFfa() ? '' : ' · maintenir X : avance rapide'}`}`); } }
 
     // crosshair
     kick = Math.max(0, kick - dt * 60);

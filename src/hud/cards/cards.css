@@ -26,3 +26,7 @@
 /* killcam: card of the killer above his name */
 .nv-kc .info .cd { width: 340px; margin: 0 0 8px auto; } .nv-kc .info .cd .nv-card { border: 2px solid rgba(255, 255, 255, .85); box-sizing: border-box; }
 @media (max-width: 700px), (max-height: 480px) { .nv-kc .info .cd { width: 200px; margin-bottom: 4px; } }
+
+/* player being watched: after a death (over his shoulder, through his eyes), and spectator mode */
+.nv-death .cd { position: absolute; top: calc(100% + 6px); width: 272px; } .nv-spv .card .cd { width: 300px; margin: 0 auto 8px; } .nv-spect .cd { margin: -12px -16px 10px; } .nv-spect .cine .cd { width: 340px; margin: 0 auto 8px; }
+@media (max-height: 480px) { .nv-death .cd, .nv-spv .card .cd { width: 160px; } .nv-spect .cine .cd { width: 200px; } }
