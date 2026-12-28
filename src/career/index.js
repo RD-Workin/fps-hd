@@ -8,7 +8,7 @@ import { MAP } from '../world/maps/index.js';
 import { XP, levelOf } from './levels.js';
 import { gunOf, createUnlocks } from './unlocks.js';
 import { MEDALS, TIER_XP, tierOf, DAILY_XP, DAILY_BONUS, dailyFor, dayKey } from './challenges.js';
-import { claimCamos, challenge, hasCamo, CAMOS, doubleTime } from './camos.js';
+import { claimCamos, challenge, hasCamo, CAMOS, doubleTime, farFrom } from './camos.js';
 import { createStore, blank, COUNTERS, MAXED } from './store.js';
 
 const SESSION = 'nova.profileChosen'; // changing map reloads the page: do not ask again who is playing
@@ -61,9 +61,10 @@ export function createCareer(ctx) {
   let run = {}, lastKill = {}; // with each weapon: kills since the last death, time of the last kill
   const behind = v => { const a = me.position, b = v.position, dx = b.x - a.x, dz = b.z - a.z; return -Math.sin(v.yaw) * dx - Math.cos(v.yaw) * dz > 0.5 * Math.hypot(dx, dz); }; // he looks away from the player
   function camoKill(id, w, victim) {
-    run[id] = (run[id] || 0) + 1; w.streak = Math.max(w.streak || 0, run[id]);
+    run[id] = (run[id] || 0) + 1; if (run[id] % 3 === 0) w.triples = (w.triples || 0) + 1;
     if (ctx.time - (lastKill[id] ?? -99) <= doubleTime(id)) w.doubles = (w.doubles || 0) + 1; lastKill[id] = ctx.time;
-    if (id === 'knife' && behind(victim)) w.back = (w.back || 0) + 1;
+    if (id === 'knife') { if (behind(victim)) w.back = (w.back || 0) + 1; if (!me.onGround) w.air = (w.air || 0) + 1; }
+    else if (Math.hypot(victim.position.x - me.position.x, victim.position.z - me.position.z) >= farFrom(id)) w.far = (w.far || 0) + 1;
     for (const e of claimCamos(profile)) { match?.camos.push(e); ev.emit('career:camo', e); }
   }
 
@@ -88,7 +89,7 @@ export function createCareer(ctx) {
     if (!victim || !match || match.over) return;
     if (victim === me) { count('deaths'); match.deaths++; streak = 0; run = {}; } else if (foes(me, victim)) {
       if (killer === me) {
-        const w = victim.isZombie ? null : (profile && (profile.weapons[weapon || 'autre'] ||= { kills: 0, hs: 0, streak: 0, doubles: 0 }));
+        const w = victim.isZombie ? null : (profile && (profile.weapons[weapon || 'autre'] ||= { kills: 0, hs: 0, triples: 0, doubles: 0 }));
         count('kills'); count('streak', ++streak); const from = w && gunOf(profile, weapon).level; if (w) w.kills++;
         if (headshot) { count('hs'); if (w) w.hs++; } if (w) camoKill(weapon || 'autre', w, victim);
         gain('Éliminations', victim.isZombie ? XP.ZOMBIE : XP.KILL + (headshot ? XP.HEADSHOT : 0));

@@ -22,7 +22,7 @@ const { chromium } = require('playwright');
 
   // the page of a weapon: Classes > the weapon, or the pistol > Camouflages
   const open = async w => { await p.click('.nv-nav [data-page=arms]'); if (/knife/.test(w)) { await p.click('.nv-cslots [data-slot=knife]'); if (w === 'throwknife') await p.click('.nv-swap'); return; } const pistol = await ev(w => { const L = __ctx.weapon.loadout, side = !L.items.some(d => d.id === w); L.edit(L.index, { [side ? 'secondary' : 'primary']: w }); return side; }, w); await p.click(pistol ? '.nv-cslots [data-slot=secondary]' : '.nv-cmain'); await p.click('[data-tab-gun=camo]'); };
-  await open('rifle'); await p.waitForTimeout(1500); ok('tab: 15 camouflages, the weapon in 3D', await p.locator('.nv-camos button').count() === 16 && await p.locator('.nv-gunpic.three').count() === 1);
+  await open('rifle'); await p.waitForTimeout(1500); ok('tab: 17 camouflages, the weapon in 3D', await p.locator('.nv-camos button').count() === 18 && await p.locator('.nv-gunpic.three').count() === 1);
   await p.click('.nv-camos [data-c=braise]'); await p.waitForTimeout(900);
   ok('locked one: shown, not worn', await ev(() => __ctx.career.camoOf('rifle') === null) && /40 éliminations d'un tir à la tête \(2 sur 40\)/.test(await p.textContent('.box > p')), await p.textContent('.box > p')); await shot('1_verrouille');
   await p.click('.nv-camos [data-c=foret]'); await p.waitForTimeout(900); ok('won one: worn', await ev(() => __ctx.career.camoOf('rifle')) === 'foret'); await shot('2_equipe');
@@ -35,26 +35,29 @@ const { chromium } = require('playwright');
   const r = await ev(() => {
     const c = __ctx, P = c.player, E = c.events, got = []; E.on('career:camo', e => got.push(`${e.weapon}:${e.camo.id}`)); c.hud.banner = () => {};
     const only = (n, d) => { for (const f of [...E.map.get(n)]) if (/match|profile|hurt|progress/.test(f) && !/banner|roundKills|bomb|ensureStats/.test(f)) f(d); };
-    const kill = (weapon, headshot, dt = 10, front = false) => { c.time += dt; only('actor:killed', { killer: P, victim: { team: 'x', stats: {}, yaw: P.yaw + (front ? Math.PI : 0), position: { x: P.position.x - Math.sin(P.yaw), y: 0, z: P.position.z - Math.cos(P.yaw) } }, headshot, weapon }); }, die = () => only('actor:killed', { killer: null, victim: P });
+    const kill = (weapon, headshot, dt = 10, front = false, m = 1) => { c.time += dt; only('actor:killed', { killer: P, victim: { team: 'x', stats: {}, yaw: P.yaw + (front ? Math.PI : 0), position: { x: P.position.x - Math.sin(P.yaw) * m, y: 0, z: P.position.z - Math.cos(P.yaw) * m } }, headshot, weapon }); }, die = () => only('actor:killed', { killer: null, victim: P });
     only('round:start', { round: 1 }); const S = {}, take = k => { S[k] = got.splice(0).join(); };
     kill('kr7'); kill('kr7'); die(); kill('kr7'); kill('kr7'); take('a'); kill('kr7'); take('streak'); die();
     kill('kr7'); kill('kr7', false, 3); kill('kr7', false, 3); kill('kr7', false, 5); take('b'); die(); kill('kr7', false, 9); kill('kr7', false, 2); take('double'); die();
     for (let i = 0; i < 5; i++) { kill('kr7', true); die(); } take('heads');
-    for (let i = 0; i < 200; i++) kill('kr7', true, 2); take('gold');
+    for (let i = 0; i < 3; i++) { kill('kr7'); kill('kr7'); kill('kr7'); die(); } S.t3 = c.career.profile.weapons.kr7.triples; take('triples');
+    for (let i = 0; i < 5; i++) kill('kr7', false, 10, false, 29); take('near'); for (let i = 0; i < 5; i++) kill('kr7', false, 10, false, 31); take('far');
+    for (let i = 0; i < 200; i++) kill('kr7', true, 2, false, 50); take('gold');
     const all = window.__arms;
-    for (const w of all.filter(w => c.weapon.defs[w]?.cat === 'rifle')) for (let i = 0; i < 160; i++) kill(w, true, 2); take('diamond');
-    const K = () => c.career.profile.weapons.knife; for (let i = 0; i < 3; i++) kill('knife', false, 20, true); S.front = K().back; take('k0'); for (let i = 0; i < 3; i++) kill('knife', false, 20); S.back = K().back; S.kb = got.splice(0).join();
+    for (const w of all.filter(w => c.weapon.defs[w]?.cat === 'rifle')) for (let i = 0; i < 160; i++) kill(w, true, 2, false, 50); take('diamond');
+    const g = P.onGround; P.onGround = true; const K = () => c.career.profile.weapons.knife; for (let i = 0; i < 3; i++) kill('knife', false, 20, true); S.front = K().back; take('k0'); for (let i = 0; i < 3; i++) kill('knife', false, 20); S.back = K().back; S.kb = got.splice(0).join(); P.onGround = false; for (let i = 0; i < 3; i++) kill('knife', false, 20); S.air = got.splice(0).join(); for (let i = 0; i < 7; i++) kill('knife', false, 20); P.onGround = g;
     die(); kill('throwknife', false, 9); kill('throwknife', false, 9); kill('throwknife', false, 9); take('thrown');
-    const guns = all.filter(w => !/knife/.test(w)); for (const w of guns) for (let i = 0; i < 160; i++) kill(w, true, 2);
-    S.guns = guns.every(w => c.career.profile.camos[w].won.length === 15) && !c.career.profile.camos.knife.won.includes('nova'); for (const w of all) for (let i = 0; i < 160; i++) kill(w, true, 2);
-    S.nova = all.every(w => c.career.profile.camos[w].won.length === 15); kill('frag'); kill(undefined); return S;
+    const guns = all.filter(w => !/knife/.test(w)); for (const w of guns) for (let i = 0; i < 160; i++) kill(w, true, 2, false, 50);
+    S.guns = guns.every(w => c.career.profile.camos[w].won.length === 17) && !c.career.profile.camos.knife.won.includes('nova'); for (const w of all) for (let i = 0; i < 160; i++) kill(w, true, 2, false, 50);
+    S.nova = all.every(w => c.career.profile.camos[w].won.length === 17); kill('frag'); kill(undefined); return S;
   });
   ok('three in a row without dying, not two + two', r.a === '' && r.streak === 'kr7:ecailles', r); ok('chained: under 4 s, three times', !/carbone/.test(r.b) && /kr7:carbone/.test(r.double), r);
-  ok('five heads', /kr7:tigre/.test(r.heads), r); ok('the twelve give the gold', /kr7:or$/.test(r.gold) && !/diamant/.test(r.gold), r.gold);
+  ok('five heads', /kr7:tigre/.test(r.heads), r); ok('triples add up from life to life', r.t3 >= 4 && /kr7:cerisier/.test(r.b + r.double + r.heads + r.triples), r); ok('long shots from 30 m with a rifle', !/relief/.test(r.near) && /kr7:relief/.test(r.far), r); ok('knife: kills in the air instead', /knife:relief/.test(r.air), r.air);
+  ok('the first fourteen give the gold', /kr7:or$/.test(r.gold) && !/diamant/.test(r.gold), r.gold);
   ok('gold on every rifle gives them the diamond', ['rifle', 'kr7', 'c2'].every(w => r.diamond.includes(`${w}:diamant`)) && !/nova/.test(r.diamond), r.diamond); ok('everything gives Nova', r.nova);
   ok('knife: in the back only when he looks away', !r.front && r.back === 3 && /knife:tigre/.test(r.kb), r); ok('thrown knives chained under 10 s', /throwknife:carbone/.test(r.thrown), r.thrown); ok('Nova of the guns does not ask for the knives', r.guns);
 
-  for (const [w, c] of [['rifle', 'or'], ['kr7', 'nova'], ['sniper', 'diamant'], ['vega', 'cranes'], ['m50', 'or'], ['brisant', 'braise'], ['sr3', 'cerisier'], ['frelon', 'ecailles'], ['enclume', 'tigre'], ['p9', 'ruche'], ['g45', 'foudre'], ['c2', 'carbone'], ['faucon', 'foret'], ['mistral', 'nova'], ['guepard', 'cranes'], ['rafale', 'foudre'], ['vipere', 'or'], ['orage', 'braise'], ['colosse', 'diamant'], ['tonnerre', 'tigre'], ['rempart', 'desert'], ['guepe', 'cerisier'], ['lynx', 'ecailles'], ['knife', 'or'], ['throwknife', 'nova'], ['knife', 'cerisier'], ['throwknife', 'ecailles'], ['knife', 'diamant']]) {
+  for (const [w, c] of [['rifle', 'or'], ['kr7', 'nova'], ['sniper', 'diamant'], ['vega', 'cranes'], ['m50', 'or'], ['brisant', 'braise'], ['sr3', 'cerisier'], ['frelon', 'ecailles'], ['enclume', 'tigre'], ['p9', 'ruche'], ['g45', 'foudre'], ['c2', 'carbone'], ['rifle', 'relief'], ['kr7', 'aurore'], ['sniper', 'aurore'], ['m50', 'relief'], ['faucon', 'foret'], ['mistral', 'nova'], ['guepard', 'cranes'], ['rafale', 'foudre'], ['vipere', 'or'], ['orage', 'braise'], ['colosse', 'diamant'], ['tonnerre', 'tigre'], ['rempart', 'desert'], ['guepe', 'cerisier'], ['lynx', 'ecailles'], ['knife', 'or'], ['throwknife', 'nova'], ['knife', 'cerisier'], ['throwknife', 'ecailles'], ['knife', 'diamant']]) {
     await open(w); await p.click(`.nv-camos [data-c=${c}]`); await p.waitForTimeout(700); await p.locator('.nv-gunpic').screenshot({ path: `${out}/arme_${w}_${c}.png` });
     if (await ev(w => __ctx.career.camoOf(w), w) !== c) ok(`${w} wears ${c}`, false);
   }

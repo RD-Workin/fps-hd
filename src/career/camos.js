@@ -13,19 +13,26 @@ export const CATS = { rifle: 'Fusils', smg: 'Pistolets-mitrailleurs', heavy: 'Ar
 const IN_CAT = { rifle: 'tous les fusils', smg: 'tous les pistolets-mitrailleurs', heavy: 'toutes les armes lourdes', sniper: 'toutes les armes de précision', pistol: 'tous les pistolets', blade: 'les deux couteaux' };
 export const doubleTime = w => (w === 'throwknife' ? 10 : 4); // seconds between two kills with the same weapon to count as chained
 
+// metres from which a kill is a long shot: far for that kind of weapon, still common on every map. Not for the combat knife
+const FAR = { rifle: 30, smg: 20, heavy: 30, sniper: 45, pistol: 18, blade: 12 };
+export const farFrom = w => (WEAPONS[w]?.pellets ? 12 : FAR[camoCat(w)]);
+
 // key: counter of the weapon in the profile. need: [usual, weapons that kill more slowly, knives]
 const KEYS = {
   kills: n => `${n} éliminations`,
   hs: n => `${n} éliminations d'un tir à la tête`,
-  streak: n => `${n} éliminations d'affilée sans mourir`,
-  doubles: (n, w) => `${n} éliminations à moins de ${doubleTime(w)} s de la précédente`,
+  triples: n => (n > 1 ? `${n} fois 3 éliminations d'affilée sans mourir, au total` : '3 éliminations d\'affilée sans mourir'), // added up from match to match: no long streak to hold
+  doubles: (n, w) => `${n} éliminations à moins de ${doubleTime(w)} s de la précédente, au total`,
+  far: (n, w) => `${n} éliminations à ${farFrom(w)} m ou plus`,
+  air: n => `${n} éliminations en plein saut`,
   back: n => `${n} éliminations dans le dos`,
 };
 const BASE = [
   ['desert', 'Désert', 'kills', [10, 5, 5]], ['foret', 'Forêt', 'kills', [30, 15, 15]], ['urbain', 'Urbain', 'kills', [75, 40, 40]], ['arctique', 'Arctique', 'kills', [150, 80, 80]],
   ['tigre', 'Tigre', 'hs', [5, 3, 3]], ['cranes', 'Crânes', 'hs', [15, 8, 8]], ['braise', 'Braise', 'hs', [40, 20, 20]],
-  ['ecailles', 'Écailles', 'streak', [3, 2, 2]], ['cerisier', 'Cerisier', 'streak', [5, 3, 3]], ['ruche', 'Ruche', 'streak', [8, 5, 5]],
+  ['ecailles', 'Écailles', 'triples', [1, 1, 1]], ['cerisier', 'Cerisier', 'triples', [3, 2, 2]], ['ruche', 'Ruche', 'triples', [5, 3, 3]],
   ['carbone', 'Carbone', 'doubles', [3, 2, 2]], ['foudre', 'Foudre', 'doubles', [10, 5, 5]],
+  ['relief', 'Relief', 'far', [5, 3, 3]], ['aurore', 'Aurore', 'far', [20, 10, 10]],
 ].map(([id, name, key, need]) => ({ id, name, key, need }));
 // the last three ask for the others; on: what is counted
 export const CAMOS = [...BASE, { id: 'or', name: 'Or', on: 'weapon' }, { id: 'diamant', name: 'Diamant', on: 'cat' }, { id: 'nova', name: 'Nova', on: 'all' }];
@@ -38,10 +45,10 @@ export const hasCamo = (p, w, id) => !!p?.camos?.[w]?.won.includes(id);
 // challenge of a camouflage on a weapon for a profile: { text, n, need }
 export function challenge(p, w, c) {
   const has = (list, id) => list.filter(o => hasCamo(p, o, id)).length;
-  if (c.on === 'weapon') return { text: 'Débloquer les 12 premiers camouflages de cette arme', n: BASE.filter(b => hasCamo(p, w, b.id)).length, need: BASE.length };
+  if (c.on === 'weapon') return { text: `Débloquer les ${BASE.length} premiers camouflages de cette arme`, n: BASE.filter(b => hasCamo(p, w, b.id)).length, need: BASE.length };
   if (c.on === 'cat') { const l = sameCat(w); return { text: `Débloquer l'or sur ${IN_CAT[camoCat(w)]}`, n: has(l, 'or'), need: l.length }; }
   if (c.on === 'all') { const l = BLADES[w] ? CAMO_WEAPONS : GUNS; return { text: `Débloquer le diamant sur toutes les armes${BLADES[w] ? ' et les deux couteaux' : ''}`, n: has(l, 'diamant'), need: l.length }; } // the guns do not ask for the knives
-  const need = c.need[pace(w)], key = w === 'knife' && c.key === 'hs' ? 'back' : c.key; // a blow of the knife has no head shot
+  const need = c.need[pace(w)], key = (w === 'knife' && { hs: 'back', far: 'air' }[c.key]) || c.key; // a blow of the knife has neither head shot nor distance
   return { text: KEYS[key](need, w), n: Math.min(need, p?.weapons[w]?.[key] || 0), need };
 }
 
