@@ -15,7 +15,7 @@ import { cleanPicks } from '../game/streakInfo.js';
 import { LETHALS, TACTICALS } from '../gear/items.js';
 
 const KEY = 'nova.classes', OLD = 'nova.weapon'; // OLD: the single weapon chosen before the classes existed
-export const PRIMARIES = ['rifle', 'kr7', 'c2', 'faucon', 'mistral', 'frelon', 'vega', 'guepard', 'rafale', 'vipere', 'brisant', 'tonnerre', 'enclume', 'rempart', 'sr3', 'orage', 'sniper', 'colosse'];
+export const PRIMARIES = ['rifle', 'kr7', 'c2', 'faucon', 'mistral', 'trident', 'frelon', 'vega', 'guepard', 'rafale', 'vipere', 'murene', 'brisant', 'tonnerre', 'enclume', 'rempart', 'sr3', 'orage', 'sniper', 'colosse'];
 export const PISTOLS = ['p9', 'g45', 'm50', 'lynx', 'guepe'];
 export const NAME_MAX = 16;
 export const DEFAULTS = [

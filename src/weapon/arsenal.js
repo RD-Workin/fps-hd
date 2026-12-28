@@ -5,6 +5,7 @@
 //   cat 'pistol'|'smg'|'heavy'|'rifle'|'sniper', slot 'primary'|'secondary', side 'ATK'|'DEF'|undefined (both),
 //   rangeMod (damage x per 12.7 m), spread {base, move, air, bloom, maxBloom, recover, ads}, recoil {pitch, yaw, climb},
 //   pellets + pelletCone (shotgun), pump (s, pump-action cycle), shell {start, per, end} (shell-by-shell reload), bolt (s), scope,
+//   burst {shots, pause}: a pull fires `shots` rounds `interval` apart, then the weapon waits `pause` (held: burst after burst),
 //   scopeFov, model (models/index.js), adsZ (ADS depth; ADS height comes from the model's sightY), chargeHand / chargePull,
 //   (left hand offset to the charging handle / slide during a reload), chargeTravel, lockBack (slide stays back when empty),
 //   adsEyeGrip (HD models: eye distance behind the grip when aiming; default 0.13, pistols 0.3; sight line from hdskin.js VM_FIT)
@@ -149,6 +150,22 @@ export const ARSENAL = {
     model: 'vipere', base: [0.15, -0.135, -0.4], brot: [0, 0.04, 0], adsZ: -0.2, adsFov: 58, adsEyeGrip: 0.24, foregrip: true, gripMag: true, magHand: [0, -0.16, 0.06], palm: [0, -0.045, -0.2], chargeTravel: 0.03,
     sound: { name: 'rifle', rate: 1.42, gain: 0.78 }, bot: { accuracy: 0.52, rangeK: 38, burst: [4, 9], interval: 0.063 },
   },
+  trident: {
+    id: 'trident', name: 'TR-3 Trident', label: "FUSIL D'ASSAUT", blurb: '5.56 · 30 coups · par rafales de 3', cat: 'rifle', slot: 'primary',
+    magSize: 30, reserve: 120, maxReserve: 120, loot: 30, interval: 0.055, auto: true, burst: { shots: 3, pause: 0.28 }, // three hits to the body kill up to 30 m
+    dmg: 36, headMult: 3, rangeMod: 0.97, reloadTac: 2.4, reloadEmpty: 2.8,
+    spread: { base: 0.005, move: 0.026, air: 0.055, bloom: 0.003, maxBloom: 0.04, recover: 0.09, ads: 0.72 }, recoil: { pitch: 0.0095, yaw: 0.005 },
+    model: 'trident', base: [0.15, -0.15, -0.38], brot: [0, 0.04, 0], adsZ: -0.2, adsFov: 54, adsEyeGrip: 0.2, magHand: [0, -0.165, 0.22], palm: [0, -0.045, -0.3], chargeTravel: 0.05,
+    sound: { name: 'rifle', rate: 1.04, gain: 1 }, bot: { accuracy: 0.52, rangeK: 58 },
+  },
+  murene: {
+    id: 'murene', name: 'Murène', label: 'PISTOLET-MITRAILLEUR', blurb: '9 mm · 36 coups · par rafales de 3', cat: 'smg', slot: 'primary',
+    magSize: 36, reserve: 144, maxReserve: 144, loot: 36, interval: 0.05, auto: true, burst: { shots: 3, pause: 0.17 },
+    dmg: 30, headMult: 4, rangeMod: 0.84, reloadTac: 2.2, reloadEmpty: 2.6,
+    spread: { base: 0.007, move: 0.012, air: 0.05, bloom: 0.003, maxBloom: 0.035, recover: 0.1, ads: 0.5 }, recoil: { pitch: 0.0080, yaw: 0.005 },
+    model: 'murene', base: [0.15, -0.135, -0.38], brot: [0, 0.04, 0], adsZ: -0.2, adsFov: 60, adsEyeGrip: 0.22, magHand: [0, -0.155, 0.155], palm: [0, -0.045, -0.2], chargeTravel: 0.045,
+    sound: { name: 'rifle', rate: 1.3, gain: 0.76 }, bot: { accuracy: 0.52, rangeK: 38 },
+  },
   orage: {
     id: 'orage', name: 'DM-10 Orage', label: 'FUSIL DE PRÉCISION', blurb: 'Semi-automatique · 20 coups', cat: 'sniper', slot: 'primary',
     magSize: 20, reserve: 60, maxReserve: 60, loot: 10, interval: 0.26, auto: false,
@@ -201,4 +218,6 @@ export const ARSENAL = {
   },
 };
 
+// rounds per minute with the trigger held, pauses between the bursts included
+export const rpmOf = d => Math.round(60 / (d.burst ? ((d.burst.shots - 1) * d.interval + d.burst.pause) / d.burst.shots : d.interval));
 export const DEFAULT_PISTOL = { ATK: 'p9', DEF: 'g45' };

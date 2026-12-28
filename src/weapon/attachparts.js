@@ -9,13 +9,13 @@ import { fitAttach } from './attachments.js';
 import { opticsLib, vmMat } from './hdskin.js';
 import { reticleMesh, frontPane } from './reticle.js';
 
-// optic: z of its middle (viewmodel space). clip: the weapon's own red-dot sight, taken off for another optic
+// optic: z of its middle (viewmodel space). clip: the weapon's own red-dot sight or rear ring, taken off for another optic
 // ([along0, along1, up] in the model's own axes, everything above `up`). bore: shift of the silencer from the measured muzzle
 // ext: way the longer magazine grows (default down), k: how much
 const PLACE = {
   rifle: { optic: -0.035 }, kr7: { optic: -0.03 }, c2: { optic: -0.045, clip: [-0.012, 0.05, 0.0215] }, frelon: { optic: -0.03, ext: 'x' },
   vega: { optic: 0.005, k: 1.9 }, brisant: { optic: -0.09 }, enclume: { optic: -0.03, ext: 'all', k: 1.18 }, sr3: { k: 1.45 }, sniper: { k: 1.45 },
-  faucon: { optic: -0.03 }, mistral: { optic: -0.05 }, guepard: { optic: -0.03 }, rafale: { optic: -0.06, clip: [0.015, 0.11, 0.0725], k: 1.2 }, vipere: { optic: -0.03, k: 1.5 }, tonnerre: { optic: -0.05 }, rempart: { optic: -0.04, ext: 'all', k: 1.15 },
+  faucon: { optic: -0.03 }, mistral: { optic: -0.05 }, guepard: { optic: -0.03 }, rafale: { optic: -0.06, clip: [0.015, 0.11, 0.0725], k: 1.2 }, vipere: { optic: -0.03, k: 1.5 }, trident: { optic: -0.03, clip: [-0.106, -0.074, 0.0638] }, murene: { optic: -0.03, clip: [-0.128, -0.096, 0.0418] }, tonnerre: { optic: -0.05 }, rempart: { optic: -0.04, ext: 'all', k: 1.15 },
   orage: { k: 1.35 }, colosse: { k: 1.4 },
 };
 const SIGHT_UP = 0.009;

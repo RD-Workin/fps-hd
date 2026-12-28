@@ -2,10 +2,10 @@
 // Dealt from a shuffled deck rather than drawn one by one, so that even a squad of four shows different silhouettes.
 // Same deck for both teams: the mix must not tilt the attack / defence balance.
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-// Each visit draws the models met on the bots: 8 weapons and 2 scoped rifles out of 18. Everything gets seen from one visit to the
+// Each visit draws the models met on the bots: 8 weapons and 2 scoped rifles out of 20. Everything gets seen from one visit to the
 // next, and the video memory (a texture set per model seen up close) stays what it was with 9 primary weapons.
 const some = (n, ids) => shuffle([...ids]).slice(0, n);
-const RIFLES = some(4, ['rifle', 'kr7', 'c2', 'faucon', 'mistral']), SMG = some(2, ['frelon', 'vega', 'guepard', 'rafale', 'vipere']), SHOTGUN = some(1, ['brisant', 'tonnerre']), LMG = some(1, ['enclume', 'rempart']);
+const RIFLES = some(4, ['rifle', 'kr7', 'c2', 'faucon', 'mistral', 'trident']), SMG = some(2, ['frelon', 'vega', 'guepard', 'rafale', 'vipere', 'murene']), SHOTGUN = some(1, ['brisant', 'tonnerre']), LMG = some(1, ['enclume', 'rempart']);
 const DECK = [...RIFLES, ...some(2, RIFLES), ...SMG, ...SHOTGUN, ...LMG];
 const AUTO = [...RIFLES, ...LMG]; // against the zombie horde: automatic weapons with reach only
 const QUICK = some(1, ['sr3', 'orage'])[0], HEAVY = some(1, ['sniper', 'sniper', 'colosse'])[0];

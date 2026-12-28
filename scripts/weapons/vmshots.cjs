@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
 (async () => {
   const [out = '/tmp/vm', ...argIds] = process.argv.slice(2);
   require('fs').mkdirSync(out, { recursive: true });
-  const ids = argIds.length ? argIds : ['rifle', 'sniper', 'p9', 'g45', 'm50', 'frelon', 'vega', 'brisant', 'enclume', 'kr7', 'c2', 'sr3', 'faucon', 'mistral', 'guepard', 'rafale', 'vipere', 'orage', 'colosse', 'tonnerre', 'rempart', 'guepe', 'lynx'];
+  const ids = argIds.length ? argIds : ['rifle', 'sniper', 'p9', 'g45', 'm50', 'frelon', 'vega', 'brisant', 'enclume', 'kr7', 'c2', 'sr3', 'faucon', 'mistral', 'guepard', 'rafale', 'vipere', 'trident', 'murene', 'orage', 'colosse', 'tonnerre', 'rempart', 'guepe', 'lynx'];
   const frames = (process.env.FRAMES || '0.08,0.2,0.35,0.48,0.53,0.65,0.75,0.9').split(',').map(Number);
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-proxy-server'] });
   const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
