@@ -19,7 +19,7 @@ const SCENES = {
   const p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.on('pageerror', e => console.log('error', e.message)); p.on('console', m => /error/i.test(m.type()) && console.log(m.text().slice(0, 600)));
   await p.addInitScript(q => localStorage.setItem('nova.hud', JSON.stringify({ quality: q, mode: localStorage.lookMode || 'sd' })), process.env.QUALITY || 'medium');
   const inf = !only.length || only.includes('infected'), scenes = Object.entries(SCENES).filter(([k]) => !only.length || only.includes(k));
-  await p.goto('http://localhost:5199/'); if (scenes.length) await p.waitForFunction(() => window.__ctx && !window.__ctx.loading, null, { timeout: 300000 });
+  await p.goto('http://localhost:5199/?carte'); if (scenes.length) await p.waitForFunction(() => window.__ctx && !window.__ctx.loading, null, { timeout: 300000 });
   if (scenes.length) await p.evaluate(async () => { const c = __ctx; c.game.setTeamSizes(1, 1); c.game.start(); c.loading = true; window.__horde = (await import('/src/zombies/index.js')).createHorde(c); console.log('ready', await __horde.ready); for (const x of c.bots.list) { x.position.set(0, -80, 0); x.model.pose(x.poseState(0)); } });
   for (const [id, s] of scenes) {
     const r = await p.evaluate(s => {

@@ -60,16 +60,16 @@ const SIDEARM = { id: 'p9', in: 10, out: 15, draw: 0.45 }, DEALT = ['gun', 'inf'
 const STEPS = 14; // m within which somebody running up with a knife is noticed, even from behind
 
 export class Bot {
-  constructor(ctx, mgr, { name, team, ally }) {
+  constructor(ctx, mgr, { name, team, ally, seat = name, level = null, luck = null }) { // seat, level, luck: multiplayer/identity.js
     this.ctx = ctx; this.mgr = mgr;
-    this.id = 'bot' + nextId++; this.name = name; this.team = team; this.ally = !!ally; this.isPlayer = false; this.isBot = true;
+    this.id = 'bot' + nextId++; this.name = name; this.seat = seat; this.level = level; this.team = team; this.ally = !!ally; this.isPlayer = false; this.isBot = true;
     this.alive = true; this.health = 100; this.position = new THREE.Vector3(); this.velocity = new THREE.Vector3();
     this.radius = 0.35; this.height = 1.8; this.hasBomb = false; this.lastShotTime = -100; this.frozen = false;
     this.yaw = 0; this.pitch = 0; this.moveSpeed = 0; this.onGround = true;
     this.model = new SoldierModel(team, ctx); ctx.scene.add(this.model.root);
     this.hb = { head: new THREE.Vector3(), hips: new THREE.Vector3(), neck: new THREE.Vector3(), segs: [] };
     for (let i = 0; i < 9; i++) this.hb.segs.push({ a: new THREE.Vector3(), b: new THREE.Vector3(), r: 0.08 });
-    this.luck = [Math.random(), Math.random()]; this.camo = null;
+    this.luck = luck || [Math.random(), Math.random()]; this.camo = null;
     this.percT = Math.random() * 0.12; this.resetAI();
   }
   get skill() { return this.mgr.skillFor?.(this) ?? NORMAL; }

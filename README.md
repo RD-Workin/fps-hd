@@ -18,18 +18,18 @@ Toutes les touches du clavier se changent dans Réglages, onglet Commandes.
 
 Manette (Xbox, PlayStation, la plupart des manettes USB / Bluetooth) : stick gauche se déplacer (incliner peu = marcher) · stick droit viser · RT tirer ·
 LT viser · A sauter · B s'accroupir · X recharger · Y poser/désamorcer · LB / RB équipement tactique · R3 équipement létal · L3 en courant sprint · croix ←/→ arme, ↑ carte, ↓ récompense de série prête, sinon (ou appui long) lampe · Vue scores · Menu pause.
-Menus : quatre pages (Jouer, Classes, Carrière, Réglages) et leurs sous-menus, à la souris, aux flèches + Entrée ou à la manette (A choisir, B retour). Voir [docs/decisions/menu.md](docs/decisions/menu.md). Aide à la visée et vibrations réglables.
+Menus : Multijoueur (profil, classes, puis un lobby avec vote de la carte et classement de la dernière partie), Zombies et Réglages, à la souris, aux flèches + Entrée ou à la manette (A choisir, B retour). La carte ne se charge qu'au lancement de la partie. Voir [docs/decisions/menu.md](docs/decisions/menu.md) et [docs/decisions/multiplayer.md](docs/decisions/multiplayer.md). Aide à la visée et vibrations réglables.
 
 Téléphone et tablette : même adresse, à l'horizontale. Pouce gauche se déplacer (pousser loin = sprint), pouce droit viser, boutons à l'écran ; séries, grenades, armes, carte et score se touchent directement. Voir [docs/decisions/mobile.md](docs/decisions/mobile.md).
 
-Mode spectateur : le bouton « Regarder les bots jouer », sous JOUER, lance la partie choisie sans vous, dans tous les modes et sur toutes les cartes. K : vue cinématique, qui choisit seule les plans sur les actions importantes · clic gauche / droit : bot suivant / précédent · V : de ses yeux ou de l'extérieur ·
+Mode spectateur : « Regarder les bots jouer », dans les Paramètres du lobby ou la page Zombies, lance la partie choisie sans vous, dans tous les modes et sur toutes les cartes. K : vue cinématique, qui choisit seule les plans sur les actions importantes · clic gauche / droit : bot suivant / précédent · V : de ses yeux ou de l'extérieur ·
 F : caméra libre (ZQSD, Espace / C, Maj, molette) · L : liste des bots · P : figer · X : accélérer · G : masquer l'analyse. Voir [docs/decisions/spectator.md](docs/decisions/spectator.md).
 
 Menu RÉGLAGES : qualité graphique (basse, moyenne, haute), résolution de rendu, champ de vision, compteur d'i/s, réticule (couleur, taille, point), viser et s'accroupir en maintenant ou en basculant, sensibilité en visée, sensibilité souris
 et manette, axe vertical inversé, volume, musique et voix. Météo au choix dans la partie : dégagé, pluie, orage, brouillard ou aléatoire
 (le brouillard et la pluie réduisent aussi la vue des bots). Jarres, pots et caisses le long des murs se brisent sous les balles.
 
-Carrière : un pseudo au premier lancement, puis un niveau (50), un grade et les statistiques de combat de ce profil, page Carrière du menu. Trois défis par jour, 32 médailles à quatre paliers et un insigne qui s'embellit à chaque grade. Votre niveau débloque les armes des classes, et le niveau de chaque arme ses accessoires. Voir [docs/decisions/career.md](docs/decisions/career.md) et [docs/decisions/unlocks.md](docs/decisions/unlocks.md).
+Carrière : un pseudo au premier lancement, puis un niveau (50), un grade et les statistiques de combat de ce profil, page Profil du menu. Trois défis par jour, 32 médailles à quatre paliers et un insigne qui s'embellit à chaque grade. Votre niveau débloque les armes des classes, et le niveau de chaque arme ses accessoires. Voir [docs/decisions/career.md](docs/decisions/career.md) et [docs/decisions/unlocks.md](docs/decisions/unlocks.md).
 Jusqu'à 8 profils par navigateur, choisis au lancement, chacun avec ses niveaux et ses déblocages. Voir [docs/decisions/career.md](docs/decisions/career.md).
 
 Cartes de visite : 45 dessins originaux, chacun gagné avec un défi (Carrière, onglet Cartes). Celle que vous portez se montre dans la killcam de ceux que vous éliminez, et les bots ont la leur. Voir [docs/decisions/cards.md](docs/decisions/cards.md).

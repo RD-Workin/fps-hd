@@ -11,7 +11,7 @@ const out = process.argv[2] === '-' ? '' : process.argv[2], parts = (process.arg
   p.on('console', m => { if (m.type() === 'warning' && /\[hud\]|\[audio\]/.test(m.text())) errs.push(m.text()); });
   await p.route(u => !u.href.startsWith('http://localhost'), r => r.abort());
   await p.addInitScript(() => { if (!localStorage.getItem('nova.profiles')) localStorage.setItem('nova.profiles', JSON.stringify({ last: 'test', list: [{ id: 'test', name: 'Testeur' }] })); }); // otherwise the menu asks who is playing
-  await p.goto('http://localhost:5199/', { waitUntil: 'commit' });
+  await p.goto('http://localhost:5199/?carte', { waitUntil: 'commit' });
   await p.waitForFunction(() => window.__ctx && window.__ctx.hud && !window.__ctx.loading, null, { timeout: 400000 });
   await p.evaluate(() => {
     const c = window.__ctx; window.requestAnimationFrame = () => 0; c.world.setQuality('low'); c.paused = false;

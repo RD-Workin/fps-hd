@@ -9,7 +9,7 @@ require('fs').mkdirSync(out, { recursive: true });
   p.on('pageerror', e => { bad++; console.log('PAGE ERROR', e.message); }); p.on('console', m => { if (/THREE.*(Shader|Program)|GL_INVALID/.test(m.text())) { bad++; console.log(m.text().slice(0, 900)); } });
   await p.addInitScript(() => { let r = 7; Math.random = () => (r = (r * 16807) % 2147483647) / 2147483647; localStorage.setItem('nova.classes', JSON.stringify({ index: 0, list: [{ primary: 'rifle', attach: { optic: 'holo' } }] }));
     localStorage.setItem('nova.profiles', JSON.stringify({ last: 't', list: [{ id: 't', name: 'Testeur', xp: 1e6, weapons: { rifle: { kills: 9999 } } }] })); });
-  await p.goto(`http://localhost:${process.env.PORT || 5199}/`, { waitUntil: 'commit' });
+  await p.goto(`http://localhost:${process.env.PORT || 5199}/?carte`, { waitUntil: 'commit' });
   await p.waitForFunction(() => window.__ctx && __ctx.hud && !__ctx.loading, null, { timeout: 240000 });
   await p.evaluate(q => { const c = __ctx; window.requestAnimationFrame = () => 0; Object.defineProperty(c.input, 'locked', { get: () => true, configurable: true }); c.world.setQuality(q);
     window.step = (n, mx = 0, my = 0) => { for (let i = 0; i < n; i++) { const dt = 1 / 30; c.time += dt; c.paused = false; c.weapon.update(dt); c.input.mouseDX = mx; c.input.mouseDY = my; } c.input.mouseDX = c.input.mouseDY = 0; };

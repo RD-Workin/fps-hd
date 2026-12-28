@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
   const errs = []; p.on('pageerror', e => errs.push(e.message + ' ' + (e.stack || '').split('\n').slice(0, 3).join(' | ')));
   await p.addInitScript(() => { try { localStorage.clear(); } catch {} });
   await p.route(u => !u.href.startsWith('http://localhost'), r => r.abort());
-  await p.goto('http://localhost:5199/', { waitUntil: 'commit' });
+  await p.goto('http://localhost:5199/?carte=port', { waitUntil: 'commit' });
   await p.waitForFunction(() => window.__ctx && window.__ctx.bots && window.__ctx.hud, null, { timeout: 120000 });
   await p.waitForTimeout(3000);
   await p.evaluate(() => { const c = window.__ctx; c.game.setMode('sd'); c.game.setTeamSizes(2, 2); c.game.start(); document.querySelector('.nv-menu')?.classList.remove('on'); });

@@ -1,6 +1,7 @@
 // Weapons unlocked by the level of the player, attachments by the level of each weapon, in the real game: node scripts/menu/unlocktest.cjs [outdir]   (vite dev server on :5199). Exit code 1 on failure.
 // Locked choices of the menu, stand-in weapons, unlock in the middle of a match, announcement, end screen, daily weapon, other profile.
 const { chromium } = require('playwright');
+const { page } = require('./enter.cjs');
 const out = process.argv[2]; if (out) require('fs').mkdirSync(out, { recursive: true });
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-proxy-server'] });
@@ -15,7 +16,7 @@ const out = process.argv[2]; if (out) require('fs').mkdirSync(out, { recursive: 
     localStorage.setItem('nova.profiles', JSON.stringify({ last: 'a', list: [{ id: 'a', name: 'Recrue', xp: low, medals, weapons: { rifle: { kills: 23, hs: 0 } } }, { id: 'b', name: 'Général', xp: high, weapons: all }] }));
     localStorage.setItem('nova.classes', JSON.stringify({ index: 0, list: [{ primary: 'rifle', secondary: 'm50', attach: { muzzle: 'silencer', optic: 'reddot', grip: 'grip', mag: 'bigmag' } }, { primary: 'kr7' }, { primary: 'sniper' }, { primary: 'enclume' }, { primary: 'brisant' }] }));
   }, [at(4) - 50, 1e6]);
-  await p.goto('http://localhost:5199/', { waitUntil: 'commit' });
+  await p.goto('http://localhost:5199/?carte=port', { waitUntil: 'commit' });
   await p.waitForFunction(() => window.__ctx && __ctx.hud && !__ctx.loading, null, { timeout: 240000 }); await p.waitForTimeout(500);
   let s = await ev(async () => { const U = await import('/src/career/unlocks.js'), A = await import('/src/weapon/attachments.js'), L = await import('/src/weapon/loadout.js');
     const arms = [...L.PRIMARIES, ...L.PISTOLS], tracks = Object.fromEntries(arms.map(id => [id, U.trackOf(id)]));
@@ -26,7 +27,7 @@ const out = process.argv[2]; if (out) require('fs').mkdirSync(out, { recursive: 
   s = await ev(() => __ctx.weapon.loadout.classes.map(c => [c.primary, c.secondary, Object.values(c.attach).filter(Boolean).join()])); // player level 3, NV-4 level 3 (23 kills)
   ok('stand-ins and open attachments only', JSON.stringify(s) === JSON.stringify([['rifle', 'p9', 'reddot,grip'], ['rifle', 'p9', ''], ['sr3', 'p9', ''], ['enclume', 'p9', ''], ['brisant', 'p9', '']]), s); // a closed slot: the class as it will open
   const saved = () => ev(() => JSON.parse(localStorage.getItem('nova.classes')).list);
-  await p.click('.nv-nav [data-page=arms]'); await p.click('.nv-cmain'); await p.click('.nv-swap'); await p.click('.nv-cards [data-w=kr7]'); await shot('classes_verrou');
+  await page(p, 'arms'); await p.click('.nv-cmain'); await p.click('.nv-swap'); await p.click('.nv-cards [data-w=kr7]'); await shot('classes_verrou');
   ok('locked weapon: described, not taken', /niveau 25/.test(await p.innerText('.nv-wview')) && (await saved())[0].primary === 'rifle', await p.innerText('.nv-wview'));
   ok('locks on the list', (await p.locator('.nv-slot .nv-cards .locked').count()) === await ev(() => __ctx.weapon.loadout.items.filter(d => d.cat === 'rifle' && __ctx.weapon.loadout.lockOf(d.id)).length), await p.locator('.nv-slot .nv-cards .locked').count());
   await p.click('.nv-cats [data-cat=smg]'); await p.click('.nv-cards [data-w=frelon]'); ok('open weapon taken', (await saved())[0].primary === 'frelon'); await p.click('.nv-swap'); await p.click('.nv-cats [data-cat=rifle]'); await p.click('.nv-cards [data-w=rifle]');

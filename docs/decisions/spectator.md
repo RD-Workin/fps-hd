@@ -2,7 +2,7 @@
 
 ## Demande
 - Romain (26 déc. 2026) : lancer des parties sans jouer pour analyser les bots, en caméra libre ou en suivant un bot précis.
-- Choisi par Claude : disponible dans tous les modes et sur toutes les cartes, bouton « Regarder les bots jouer » sous JOUER, mêmes réglages de partie.
+- Choisi par Claude : disponible dans tous les modes et sur toutes les cartes, « Votre place > Regarder les bots jouer » dans les Paramètres du lobby, ou bouton de la page Zombies, mêmes réglages de partie.
   Un bot prend la place du joueur, donc les équipes gardent leur taille. Rien ne compte pour la carrière.
 - « Niveau des ennemis » ne règle que les orange, les bleus restent en Normal, comme en jouant.
 ## Technique

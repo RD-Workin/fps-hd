@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
   const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
   const errs = []; p.on('pageerror', e => errs.push(e.message + ' ' + (e.stack || '').split('\n')[1]));
   await p.route(u => !u.href.startsWith('http://localhost'), r => r.abort());
-  await p.goto('http://localhost:5199/', { waitUntil: 'commit' });
+  await p.goto('http://localhost:5199/?carte=port', { waitUntil: 'commit' });
   await p.waitForFunction(() => window.__ctx && window.__ctx.hud && !window.__ctx.loading, null, { timeout: 400000 });
   await p.evaluate(() => { const c = window.__ctx; window.requestAnimationFrame = () => 0; Object.defineProperty(c.input, 'locked', { get: () => true, configurable: true }); c.world.setQuality('low'); });
   const step = (n, shot) => p.evaluate(([n, shot]) => {

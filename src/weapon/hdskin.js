@@ -9,6 +9,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { track } from '../core/loading.js';
 import { patchViewmodel, getMaterials } from './viewmodel.js';
 import { reticleMesh } from './reticle.js';
+import { PLAYING } from '../world/maps/index.js';
 
 const BASE = (import.meta.env?.BASE_URL ?? '/') + 'assets/weapons/';
 // weapons.glb = NV-4, G45, M50; arsenal.glb = eight others and arsenal2.glb = the eleven variants (scripts/gfx/arsenal_hd), sniper.glb = the SR-8
@@ -16,8 +17,9 @@ const BASE = (import.meta.env?.BASE_URL ?? '/') + 'assets/weapons/';
 // load keeps its procedural kit.
 const loadGlb = f => new Promise((res, rej) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(BASE + f, res, track(f), rej));
 let lib = null, sights = null; // sights: scene of optics.glb (attachments, scripts/gfx/optics), null = weapons keep their own sights
+let begin; // in the menus the models are only fetched for the pages of the classes: wantWeapons()
 export const hdWeapons = (typeof location !== 'undefined' && /[?&]hd=0\b/.test(location.search)) ? Promise.resolve(null)
-  : Promise.all([loadGlb('weapons.glb'), ...['arsenal.glb', 'arsenal2.glb', 'sniper.glb', 'optics.glb'].map(f => loadGlb(f).catch(e => { console.warn('[weapon]', f, 'unavailable', e); return null; }))]).then(([g, ...named]) => {
+  : new Promise(r => { begin = r; }).then(() => Promise.all([loadGlb('weapons.glb'), ...['arsenal.glb', 'arsenal2.glb', 'sniper.glb', 'optics.glb'].map(f => loadGlb(f).catch(e => { console.warn('[weapon]', f, 'unavailable', e); return null; }))])).then(([g, ...named]) => {
     sights = named.pop()?.scene || null;
     const L = {};
     fixHeightMaps(g.scene);
@@ -37,6 +39,8 @@ export const hdWeapons = (typeof location !== 'undefined' && /[?&]hd=0\b/.test(l
     }
     return lib = L;
   }).catch(e => { console.warn('[weapon] HD models unavailable', e); return null; });
+export const wantWeapons = () => begin?.();
+if (PLAYING) wantWeapons();
 export const hdLib = () => lib, opticsLib = () => sights;
 // The M50 Magnum's source model ships HEIGHT maps (grey, ~127) in the normal-map slot of its slide, frame and grip. Read
 // as a normal map, grey 127 decodes to a ~zero vector: normalize(0) is NaN on real GPUs (Metal / D3D; the software

@@ -10,7 +10,7 @@ const out = process.argv[2];
   const ok = (v, m, x) => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', m, v ? '' : JSON.stringify(x)); };
   await p.addInitScript(() => localStorage.setItem('nova.classes', JSON.stringify({ index: 0, list: [['frag', 'flash'], ['sticky', 'stim'], ['claymore', 'sensor'], ['claymore', 'smoke'], ['knife', 'beacon']].map(([lethal, tactical]) => ({ primary: 'rifle', secondary: 'm50', lethal, tactical })) })));
   await p.addInitScript(() => localStorage.setItem('nova.profiles', JSON.stringify({ last: 't', list: [{ id: 't', name: 'Testeur', xp: 1e6 }] })));
-  await p.goto(process.env.GAME_URL || 'http://localhost:5199/', { waitUntil: 'commit' });
+  await p.goto(process.env.GAME_URL || 'http://localhost:5199/?carte=port', { waitUntil: 'commit' });
   await p.waitForFunction(() => window.__ctx && window.__ctx.hud && !window.__ctx.loading, null, { timeout: 400000 });
   await p.evaluate(() => {
     const c = window.__ctx; window.requestAnimationFrame = () => 0; Object.defineProperty(c.input, 'locked', { get: () => true, configurable: true }); c.world.setQuality('low');

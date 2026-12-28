@@ -2,7 +2,7 @@
 // shadow refresh, POS=[x,y,z,yaw], SEED=n). Prints object (top 2 parents) / calls / k triangles summed over 4 frames.
 const { chromium } = require('playwright');
 (async () => {
-  const url = process.argv[2] || 'http://localhost:4173/';
+  const url = process.argv[2] || 'http://localhost:4173/?carte=port';
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await b.newPage({ viewport: { width: 480, height: 270 } });
   p.on('pageerror', e => console.log('ERR', e.message));

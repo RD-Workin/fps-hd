@@ -1,6 +1,7 @@
 // Touch test: node scripts/touch/touchtest.cjs [play|menu|streaks|layout|back] [outdir]   (npx vite build && npx vite preview --port 4173, or GAME_URL=…)
 // An emulated iPhone held sideways, real touch events with several fingers (CDP). Exit code 1 on failure.
 const { chromium } = require('playwright');
+const { page, open, go, vote, lobby } = require('../menu/enter.cjs');
 (async () => {
   const [part = 'play', out = '/tmp/touch'] = process.argv.slice(2); require('fs').mkdirSync(out, { recursive: true });
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -14,7 +15,7 @@ const { chromium } = require('playwright');
   const frames = n => ev(n => new Promise(r => { const g = () => (n-- > 0 ? requestAnimationFrame(g) : r()); g(); }), n);
   await p.addInitScript(() => localStorage.getItem('nova.hud') || localStorage.setItem('nova.hud', '{"rscale":50}')); // software rendering: half the resolution
   await p.addInitScript(() => localStorage.getItem('nova.profiles') || localStorage.setItem('nova.profiles', JSON.stringify({ last: 'test', list: [{ id: 'test', name: 'Testeur', xp: 1e6 }] })));
-  await p.goto(process.env.GAME_URL || 'http://localhost:4173/', { waitUntil: 'commit' });
+  await p.goto(process.env.GAME_URL || 'http://localhost:4173/?carte=port', { waitUntil: 'commit' });
   await p.waitForFunction(() => window.__ctx && !__ctx.loading, null, { timeout: 400000 }); await wait(900);
   const W = await ev(() => innerWidth); ok('page 1100 px wide', W === 1100, `${W} x ${await ev(() => innerHeight)}`);
   const live = new Map(); // fingers on the screen, in page px
@@ -24,14 +25,16 @@ const { chromium } = require('playwright');
   const press = async (id, s) => { const q = await at(s); if (!q) { ok('visible: ' + s, false); return; } await down(id, ...q); };
   const tap = async s => { await press(9, s); await wait(60); await up(9); await wait(120); };
   const st = f => ev(f);
+  const begin = async () => { await p.waitForFunction(() => __ctx.game.phase !== 'menu', null, { timeout: 60000 }); await ev(() => { if (__ctx.game.phase === 'freeze') __ctx.game.phaseTimeLeft = 0.01; }); await p.waitForFunction(() => __ctx.game.phase === 'live', null, { timeout: 60000 }); }; // without the preparation: slow here
+  const tapPlay = async () => { await ev(() => document.querySelector('.nv-lobby .nv-play').scrollIntoView({ block: 'nearest' })); await tap('.nv-lobby .nv-play'); };
 
   await shot('1_accueil');
   ok('phone settings', await st(() => __ctx.world.quality === 'low'));
   ok('large textures reduced', await st(() => { let m = 0; __ctx.scene.traverse(o => { for (const x of [].concat(o.material || [])) for (const key in x) if (x[key]?.isCompressedTexture) m = Math.max(m, x[key].mipmaps[0].width); }); return m > 0 && m <= 512; }));
   const done = async () => { await b.close(); console.log(bad ? `${bad} failure(s)` : 'all good'); process.exit(bad ? 1 : 0); };
   if (part === 'menu') { // pages of the menu, phone upright, match between bots
-    for (const g of ['arms', 'career', 'opts', 'home']) { await tap(`.nv-nav [data-page=${g}]`); await wait(500); ok('page ' + g, await ev(g => document.querySelector('.nv-menu').dataset.page === g, g)); await shot('14_' + g); }
-    await ev(() => document.querySelector('.nv-watch').scrollIntoView()); await tap('.nv-watch'); await p.waitForFunction(() => __ctx.game.phase === 'live' && __ctx.spectator.on, null, { timeout: 60000 }); await frames(4); await shot('15_regarder');
+    for (const g of ['arms', 'career', 'opts']) { await page(p, g); await wait(500); ok('page ' + g, await ev(g => document.querySelector('.nv-menu').dataset.page === g, g)); await shot('14_' + g); }
+    await open(p, 'tdm'); await go(p, 'rules'); await ev(() => document.querySelector('[data-set=watch]').scrollIntoView()); await wait(500); await tap('[data-set=watch] [data-v="1"]'); await ev(() => document.querySelector('.nv-page.on .nv-bk').click()); await vote(p); await wait(500); await tapPlay(); await p.waitForFunction(() => __ctx.game.phase === 'freeze' && __ctx.spectator.on, null, { timeout: 60000 }); await begin(); await frames(4); await shot('15_regarder');
     const who = () => st(() => __ctx.spectator.target?.name), w0 = await who(); await tap('[data-b=next]'); await frames(3); ok('next bot', (await who()) !== w0, `${w0} -> ${await who()}`);
     await tap('[data-b=fly]'); await frames(3); ok('free camera', await st(() => __ctx.spectator.free)); const c0 = await st(() => __ctx.camera.position.toArray()); await down(1, 170, 300); await move(1, 170, 240); await frames(8); await up(1);
     ok('the stick flies it', await ev(c => Math.hypot(...__ctx.camera.position.toArray().map((v, i) => v - c[i])) > 0.5, c0)); await shot('16_camera_libre');
@@ -43,7 +46,7 @@ const { chromium } = require('playwright');
     const box = s => ev(s => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width }; }, s), css = (s, k) => ev(([s, k]) => getComputedStyle(document.querySelector(s))[k], [s, k]);
     const slide = (s, v) => ev(([s, v]) => { const i = document.querySelector(s); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); }, [s, v]);
     const drag = async (s, dx, dy) => { const q = await box(s); await down(1, q.x, q.y); await move(1, q.x + dx / 2, q.y + dy / 2); await move(1, q.x + dx, q.y + dy); await up(1); return q; };
-    const openEd = async () => { await tap('.nv-nav [data-page=opts]'); await wait(300); await tap('.nv-tabs [data-tab=touch]'); await wait(400); await shot('20_reglage_tactile'); await tap('.nv-tlay'); await wait(300); };
+    const openEd = async () => { await page(p, 'opts'); await wait(300); await tap('.nv-tabs [data-tab=touch]'); await wait(400); await shot('20_reglage_tactile'); await tap('.nv-tlay'); await wait(300); };
     await openEd(); ok('editor open', await st(() => __ctx.touch.layout.editing)); await shot('21_disposition');
     const f0 = await drag('#nv-touch .fire', -120, -60), f1 = await box('#nv-touch .fire'); ok('fire moved with the finger', Math.abs(f1.x - f0.x + 120) < 2 && Math.abs(f1.y - f0.y + 60) < 2, `${f1.x - f0.x} ${f1.y - f0.y}`);
     await slide('#nv-tedit input.s', 150); await slide('#nv-tedit input.o', 40); ok('larger', Math.abs((await box('#nv-touch .fire')).w - 162) < 1); ok('see-through', await css('#nv-touch .fire', 'opacity') === '0.4'); await shot('22_tir_choisi');
@@ -54,7 +57,7 @@ const { chromium } = require('playwright');
     await tap('#nv-tedit [data-act=done]'); ok('closed, back on the page', await st(() => !__ctx.touch.layout.editing && document.querySelector('.nv-menu').dataset.page === 'opts'));
     await tap('[data-set=stickMode] [data-v="1"]');
     await p.reload({ waitUntil: 'commit' }); await p.waitForFunction(() => window.__ctx && !__ctx.loading, null, { timeout: 200000 }); await wait(900);
-    await tap('.nv-play'); await frames(3); await st(() => { __ctx.bots.list.forEach(b => { b.update = () => {}; }); setInterval(() => { __ctx.player.health = 100; }, 50); }); await p.waitForFunction(() => __ctx.game.phase === 'live', null, { timeout: 60000 }); await frames(3);
+    await lobby(p, 'sd'); await wait(500); await tapPlay(); await frames(3); await st(() => { __ctx.bots.list.forEach(b => { b.update = () => {}; }); setInterval(() => { __ctx.player.health = 100; }, 50); }); await begin(); await frames(3);
     const f2 = await box('#nv-touch .fire'), s2 = await box('#nv-touch .stick .ring'); ok('kept in game after a reload', Math.abs(f2.w - 162) < 1 && Math.abs(f2.x - f1.x) < 2 && Math.abs(s2.x - s1.x) < 2 && Math.abs(s2.y - s1.y) < 2); await shot('23_en_jeu');
     ok('the map too', (await box('.nv-mm')).y > 150); await down(1, 420, 380); await move(1, 420, 330); await frames(2); ok('fixed stick: not taken from elsewhere', await st(() => !__ctx.input.stick)); await up(1);
     await down(1, s2.x, s2.y); await move(1, s2.x, s2.y - 60); await frames(3); ok('fixed stick walks', await st(() => __ctx.input.forward > 0.8)); await up(1);
@@ -66,15 +69,15 @@ const { chromium } = require('playwright');
   if (part === 'back') { // back in the app: iOS gives the size of the other orientation, then the right one without any event
     const view = () => st(() => { const r = __ctx.renderer.domElement.getBoundingClientRect(), d = __ctx.renderer.getSize(new __THREE.Vector2()); return { box: [r.width, r.height], drawn: [d.x, d.y], aspect: __ctx.camera.aspect, W: innerWidth, H: innerHeight }; });
     const good = v => v.box[0] === v.W && v.box[1] === v.H && v.drawn[0] === v.W && v.drawn[1] === v.H && Math.abs(v.aspect - v.W / v.H) < 1e-3;
-    await tap('.nv-play'); await p.waitForFunction(() => __ctx.game.phase === 'live', null, { timeout: 60000 }); await frames(3); await shot('30_avant');
+    await lobby(p, 'sd'); await wait(500); await tapPlay(); await begin(); await frames(3); await shot('30_avant');
     await st(() => { window.__size = ['innerWidth', 'innerHeight'].map(k => [k, Object.getOwnPropertyDescriptor(window, k)]); Object.defineProperty(window, 'innerWidth', { configurable: true, get: () => 2384 }); Object.defineProperty(window, 'innerHeight', { configurable: true, get: () => 1100 }); dispatchEvent(new Event('resize')); __ctx.world.setQuality(__ctx.world.quality); });
     await frames(3); await st(() => { for (const [k, d] of __size) Object.defineProperty(window, k, d); }); await frames(3); const v = await view(); ok('wrong size announced: the view still fills the screen', good(v), JSON.stringify(v)); await shot('31_retour');
     await p.setViewportSize({ width: 390, height: 700 }); await wait(800); await p.setViewportSize({ width: 844, height: 380 }); await wait(500); await frames(3); const v2 = await view(); ok('turned and back', good(v2), JSON.stringify(v2)); await done();
   }
   if (part === 'streaks') { // the ones driven or aimed: RC-XD, lightning; the vest over the health
-    await st(() => __ctx.weapon.loadout.edit(0, { streaks: ['rcxd', 'vest', 'lightning'] })); await tap('.nv-nav [data-page=arms]'); await wait(400); await tap('.nv-cslots [data-slot=streaks]'); await wait(500); await shot('17_series'); await tap('.nv-nav [data-page=home]'); await wait(400);
-    await tap('.nv-play'); await st(() => { __ctx.bots.list.forEach(b => { b.update = () => {}; }); setInterval(() => { __ctx.player.health = 100; }, 50); });
-    await p.waitForFunction(() => __ctx.game.phase === 'live', null, { timeout: 60000 });
+    await st(() => __ctx.weapon.loadout.edit(0, { streaks: ['rcxd', 'vest', 'lightning'] })); await page(p, 'arms'); await wait(400); await tap('.nv-cslots [data-slot=streaks]'); await wait(500); await shot('17_series'); 
+    await lobby(p, 'sd'); await wait(500); await tapPlay(); await st(() => { __ctx.bots.list.forEach(b => { b.update = () => {}; }); setInterval(() => { __ctx.player.health = 100; }, 50); });
+    await begin();
     await st(() => { const s = __ctx.streaks.of(__ctx.player); for (const id of ['rcxd', 'vest', 'lightning']) s.stock[id] = 1; window.__booms = 0; __ctx.events.on('strike:impact', () => __booms++); }); await frames(3);
     await tap('.nv-streaks .t[data-id=vest]'); await frames(3); ok('vest from its tile', await st(() => __ctx.player.shield > 0));
     const mag = () => st(() => __ctx.weapon.mag), m0 = await mag(); await tap('.nv-streaks .t[data-id=rcxd]'); await frames(3); ok('driving the RC-XD', await st(() => __ctx.rcxd.driving)); ok('only its buttons', !(await at('#nv-touch [data-b=aim].on')) && !!(await at('#nv-touch [data-b=fire].on')));
@@ -84,14 +87,14 @@ const { chromium } = require('playwright');
     for (let i = 1; i <= 3; i++) { await down(5, 500, 200); await move(5, 530, 200 + i * 5); await frames(2); await up(5); await tap('[data-b=fire]'); await frames(3); if (i === 2) { ok('two targets picked', await st(() => __ctx.strike.marks.length === 2)); await shot('19_foudroiement'); } }
     ok('lightning called', await st(() => !__ctx.strike.aiming && __ctx.lightning.active)); await done();
   }
-  await tap('.nv-play'); await frames(4);
+  await lobby(p, 'sd'); await wait(500); await tapPlay(); await frames(4);
   ok('JOUER starts touch play', await st(() => __ctx.input.touchLocked && __ctx.game.started && !__ctx.paused));
   await wait(1500); await shot('2_debut');
   await tap('[data-b=cls]'); await wait(700); const t0 = await st(() => __ctx.time); await frames(3); ok('classes over the match, which goes on', await ev(t => document.querySelector('.nv-menu.on.live') && !__ctx.paused && __ctx.input.browsing && __ctx.time > t && document.querySelector('.nv-arms.on') != null, t0)); await shot('2_classes_en_jeu');
   await tap('.nv-ctabs [data-i="1"]'); await frames(2); ok('class chosen with a finger', await st(() => __ctx.weapon.loadout.index === 1)); await tap('.nv-ctabs [data-i="0"]'); await wait(500);
   await tap('.nv-live button'); await frames(2); ok('back in the game', await st(() => __ctx.input.touchLocked && !__ctx.input.browsing && !__ctx.paused && !document.querySelector('.nv-menu.on')));
   await st(() => { const g = __ctx.game; __ctx.bots.list.forEach(b => { b.update = () => {}; }); window.__god = setInterval(() => { __ctx.player.health = 100; }, 50); });
-  await p.waitForFunction(() => __ctx.game.phase === 'live', null, { timeout: 60000 }); await frames(3);
+  await begin(); await frames(3);
 
   // stick
   const pos = () => st(() => ({ x: __ctx.player.position.x, z: __ctx.player.position.z, yaw: __ctx.player.yaw }));
@@ -110,7 +113,7 @@ const { chromium } = require('playwright');
   // buttons
   await tap('[data-b=aim]'); await frames(12); ok('aim down sights', await st(() => __ctx.weapon.aiming)); await shot('5_visee'); await tap('[data-b=aim]'); await frames(2); ok('sights released', await st(() => !__ctx.input.aimDown));
   await tap('[data-b=crouch]'); await frames(8); ok('crouched', await st(() => __ctx.player.height < 1.5)); await tap('[data-b=jump]'); await frames(2); ok('jump, standing', await st(() => !__ctx.input.crouch && !__ctx.player.onGround));
-  await tap('[data-b=reload]'); await frames(2); ok('reload', await st(() => __ctx.weapon.reloading)); await p.waitForFunction(() => !__ctx.weapon.reloading, null, { timeout: 30000 });
+  await tap('[data-b=reload]'); await frames(2); ok('reload', await st(() => __ctx.weapon.reloading)); await p.waitForFunction(() => !__ctx.weapon.reloading, null, { timeout: 90000 });
   await tap('[data-b=knife]'); await frames(2); ok('quick knife', await st(() => !!__ctx.weapon.knifing)); await p.waitForFunction(() => !__ctx.weapon.knifing, null, { timeout: 30000 });
   await tap('.nv-slots .s:nth-child(2)'); await frames(3); ok('pistol from its slot', await st(() => __ctx.weapon.current === __ctx.weapon.slots.secondary)); await tap('.nv-slots .s:nth-child(1)'); await wait(3000);
   const kit = () => st(() => JSON.stringify(__ctx.grenades.inventory(__ctx.player))), k0 = await kit();

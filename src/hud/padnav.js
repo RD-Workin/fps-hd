@@ -1,9 +1,9 @@
 // Menus without the mouse: spatial focus over the visible buttons / sliders of the open menu, for the gamepad (D-pad or
-// left stick, A activates, B goes back, LB / RB switch pages, Menu = JOUER / REPRENDRE) and the arrow keys + Enter.
+// left stick, A activates, B goes back, LB / RB switch tabs, Menu = JOUER / REPRENDRE) and the arrow keys + Enter.
 // On a slider ← → change the value. Reads ctx.gamepad.nav (edge-triggered, core/gamepad.js).
 export function createPadNav(ctx, root, h) {
   // where the focus starts on each page
-  const START = { home: '.nv-play, .nv-acts .go', career: '.nv-career .views .on', gun: '.nv-places .on' }, FIRST = ['.nv-page.on .on', '.nv-page.on button:not(.nv-bk)', '.nv-page.on input'];
+  const START = { home: '.nv-acts .go', rules: '.nv-zplay .nv-play', lobby: '.nv-list > .nv-play, .maps .open', career: '.nv-career .views .on', gun: '.nv-places .on' }, FIRST = ['.nv-page.on .on', '.nv-page.on button:not(.nv-bk)', '.nv-page.on input'];
   let focus = null;
   const shown = el => el.offsetParent !== null && getComputedStyle(el).visibility !== 'hidden';
   function layer() {

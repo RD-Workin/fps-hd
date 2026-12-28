@@ -2,6 +2,7 @@
 // Challenges counted from real events (kills, heads, streak without dying, chained kills), gold, diamond and Nova, saving, the
 // menu page (locked: looked at, not worn), the paint on the weapon in hand, on the ground and on the player's soldier.
 const { chromium } = require('playwright');
+const { page, enter } = require('./enter.cjs');
 (async () => {
   const out = process.argv[2] || '/tmp/camos'; require('fs').mkdirSync(out, { recursive: true });
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-proxy-server'] });
@@ -16,12 +17,12 @@ const { chromium } = require('playwright');
     if (!localStorage.getItem('nova.profiles')) localStorage.setItem('nova.profiles', JSON.stringify({ last: 'm', list: [{ id: 'm', name: 'Maxime', xp: 1e6, modes: { tdm: { kills: 34 } }, weapons: { rifle: { kills: 34, hs: 2 } }, camos: { kr7: { won: 'x', on: 'or' } } }] }));
   });
   const load = async go => { await go(); await p.waitForFunction(() => window.__ctx && !window.__ctx.loading, null, { timeout: 300000 }); await ev(() => { window.__render = __ctx.world.render; __ctx.world.render = () => {}; }); await p.waitForTimeout(800); };
-  await load(() => p.goto(process.env.GAME_URL || 'http://localhost:5199/'));
+  await load(() => p.goto(process.env.GAME_URL || 'http://localhost:5199/?carte=port'));
   const won = w => ev(w => __ctx.career.profile.camos[w]?.won.join() || '', w);
   ok('kills made before count, damaged entry ignored', await won('rifle') === 'desert,foret' && await ev(() => __ctx.career.camoOf('kr7') === null), await won('rifle'));
 
   // the page of a weapon: Classes > the weapon, or the pistol > Camouflages
-  const open = async w => { await p.click('.nv-nav [data-page=arms]'); if (/knife/.test(w)) { await p.click('.nv-cslots [data-slot=knife]'); if (w === 'throwknife') await p.click('.nv-swap'); return; } const pistol = await ev(w => { const L = __ctx.weapon.loadout, side = !L.items.some(d => d.id === w); L.edit(L.index, { [side ? 'secondary' : 'primary']: w }); return side; }, w); await p.click(pistol ? '.nv-cslots [data-slot=secondary]' : '.nv-cmain'); await p.click('[data-tab-gun=camo]'); };
+  const open = async w => { await page(p, 'arms'); if (/knife/.test(w)) { await p.click('.nv-cslots [data-slot=knife]'); if (w === 'throwknife') await p.click('.nv-swap'); return; } const pistol = await ev(w => { const L = __ctx.weapon.loadout, side = !L.items.some(d => d.id === w); L.edit(L.index, { [side ? 'secondary' : 'primary']: w }); return side; }, w); await p.click(pistol ? '.nv-cslots [data-slot=secondary]' : '.nv-cmain'); await p.click('[data-tab-gun=camo]'); };
   await open('rifle'); await p.waitForTimeout(1500); ok('tab: 17 camouflages, the weapon in 3D', await p.locator('.nv-camos button').count() === 18 && await p.locator('.nv-gunpic.three').count() === 1);
   await p.click('.nv-camos [data-c=braise]'); await p.waitForTimeout(900);
   ok('locked one: shown, not worn', await ev(() => __ctx.career.camoOf('rifle') === null) && /40 éliminations d'un tir à la tête \(2 sur 40\)/.test(await p.textContent('.box > p')), await p.textContent('.box > p')); await shot('1_verrouille');
@@ -66,7 +67,7 @@ const { chromium } = require('playwright');
   ok('in the hands of his soldier', /\+nova/.test(third.mine) && !/\+/.test(third.bare), third);
 
   // in the game, in the scene's light
-  await p.click('.nv-nav [data-page=home]'); await p.click('.nv-play'); await p.waitForFunction(() => __ctx.game.started, null, { timeout: 20000 }); await p.waitForTimeout(1500);
+  await enter(p); await p.waitForFunction(() => __ctx.game.started, null, { timeout: 20000 }); await p.waitForTimeout(1500);
   await ev(() => { window.requestAnimationFrame = () => 0; });
   for (const w of ['rifle', 'kr7', 'sniper', 'vega', 'm50', 'vipere', 'enclume']) {
     await ev(async w => { const c = __ctx; c.paused = false; c.weapon.give(w); await new Promise(r => setTimeout(r, 50)); for (let i = 0; i < 45; i++) { c.time += 1 / 30; c.player.update(1 / 30); c.weapon.update(1 / 30); } c.world.render = __render; c.world.render(1 / 30); }, w); await shot(`jeu_${w}`);

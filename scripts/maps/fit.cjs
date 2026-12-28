@@ -10,7 +10,7 @@ const { chromium } = require('playwright'), fs = require('fs'), path = require('
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-proxy-server'] });
   const p = await b.newPage({ viewport: { width: 64, height: 36 } }); p.on('pageerror', e => console.log('ERR', e.message));
-  await p.goto(`http://localhost:${process.argv[2] || 4173}/?fit=0`, { waitUntil: 'commit' });
+  await p.goto(`http://localhost:${process.argv[2] || 4173}/?carte&fit=0`, { waitUntil: 'commit' });
   await p.waitForFunction(() => window.__ctx?.world?.shots, null, { timeout: 180000 });
   const out = await p.evaluate(() => {
     const c = __ctx, T = __THREE, P = c.physics, S = P.shape, B = c.world.bounds, F0 = c.world.nav.floorAt, V = 0.1; c.paused = true; c.world.render = () => {};

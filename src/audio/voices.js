@@ -29,7 +29,7 @@ export function createVoices(ctx, au) { // au: { ac, bank, play, duck, volume() 
   const voices = {
     ready: false, announcer, callouts,
     update(dt) {
-      if (!loading) { if (!ctx.loading) loadAll(); return; } // the map and the soldiers first
+      if (!loading) { if (ctx.world && !ctx.loading) loadAll(); return; } // the map and the soldiers first; nobody speaks in the menus
       if (!ctx.paused) { announcer.update(); callouts.update(dt); }
     },
   };

@@ -2,20 +2,21 @@
 // go on, the player's team out = end of his match with his place, the last one wins, nothing left in the next mode.
 // node scripts/game/squadtest.cjs [outdir]   (vite dev server on :5199, or URL=...). With an outdir: only pictures (PHONE=1: on a phone). The draw loop is stopped.
 const { chromium, devices } = require('playwright');
+const { open, go } = require('../menu/enter.cjs');
 const out = process.argv[2], url = process.env.URL || 'http://localhost:5199/';
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-proxy-server'] });
   const p = await b.newPage(process.env.PHONE ? devices['iPhone 14 landscape'] : out ? { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2 } : { viewport: { width: 640, height: 360 } }), errs = []; let fails = 0;
   p.on('pageerror', e => errs.push(e.message + ' ' + (e.stack || '').split('\n')[1])); p.on('console', m => { if (m.type() === 'warning' && /\[hud\]|\[audio\]/.test(m.text())) errs.push(m.text()); });
   await p.route(u => !u.href.startsWith('http://localhost'), r => r.abort());
-  await p.addInitScript(o => { localStorage.setItem('nova.hud', JSON.stringify({ quality: o ? 'high' : 'low', mode: 'esc', escT: 4, escN: 6 })); localStorage.setItem('nova.profiles', JSON.stringify({ last: 't', list: [{ id: 't', name: 'Test' }] })); }, !!out);
+  await p.addInitScript(o => { localStorage.setItem('nova.hud', JSON.stringify({ quality: o ? 'high' : 'low', mode: 'esc', escT: 4, escN: 6, v: 2 })); localStorage.setItem('nova.profiles', JSON.stringify({ last: 't', list: [{ id: 't', name: 'Test' }] })); }, !!out);
   await p.goto(url + '?carte=archipel', { waitUntil: 'commit' });
   await p.waitForFunction(() => window.__ctx?.hud && !window.__ctx.loading, null, { timeout: 400000 });
   p.setDefaultTimeout(150000);
   const run = (f, a) => p.evaluate(f, a), ok = (c, m, x) => { if (!c) fails++; console.log(c ? 'OK  ' : 'FAIL', m, c ? '' : JSON.stringify(x)); };
   if (out) {
     await p.waitForTimeout(2500); await p.screenshot({ path: `${out}/1_accueil.png` });
-    if (process.env.PHONE) await p.evaluate(() => document.querySelector('.lk-rules').click()); else await p.click('.lk-rules'); await p.waitForTimeout(700); await p.screenshot({ path: `${out}/2_regles.png` });
+    await open(p, 'esc'); await p.waitForTimeout(700); await p.screenshot({ path: `${out}/1_lobby.png` }); await go(p, 'rules'); await p.waitForTimeout(700); await p.screenshot({ path: `${out}/2_regles.png` });
   }
   await run(() => {
     const c = window.__ctx; window.requestAnimationFrame = () => 0; c.paused = false; Object.defineProperty(c.input, 'locked', { get: () => true, configurable: true });

@@ -3,6 +3,7 @@
 //   walk     the player crosses the map: how many bots follow him, how many infected hunt him
 //   matches  bots alone (the player does not move), 3 matches: who wins, when, how
 const { chromium } = require('playwright'), fs = require('fs');
+const { open } = require('../menu/enter.cjs');
 (async () => {
   const [out = '-', what = 'all', map = 'port'] = process.argv.slice(2), pics = out !== '-'; if (pics) fs.mkdirSync(out, { recursive: true });
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-proxy-server'] });
@@ -12,7 +13,7 @@ const { chromium } = require('playwright'), fs = require('fs');
   const ok = (name, v, x) => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', name, v || x === undefined ? '' : JSON.stringify(x)); };
   await p.route(u => !u.href.startsWith('http://localhost'), r => r.abort());
   await p.addInitScript(map => { localStorage.setItem('nova.hud', JSON.stringify({ quality: 'medium', mode: 'inf', map })); localStorage.setItem('nova.profiles', JSON.stringify({ last: 'test', list: [{ id: 'test', name: 'Testeur' }] })); }, map);
-  await p.goto(process.env.GAME_URL || 'http://localhost:5199/', { waitUntil: 'commit' }); await p.waitForFunction(() => window.__ctx?.hud && !window.__ctx.loading, null, { timeout: 400000 });
+  await p.goto(process.env.GAME_URL || 'http://localhost:5199/?carte', { waitUntil: 'commit' }); await p.waitForFunction(() => window.__ctx?.hud && !window.__ctx.loading, null, { timeout: 400000 });
   await p.evaluate(() => {
     const c = __ctx; window.requestAnimationFrame = () => 0; window.__lock = false; Object.defineProperty(c.input, 'locked', { get: () => window.__lock, configurable: true });
     window.V3 = (x, y, z) => new c.THREE.Vector3(x, y, z);
@@ -37,11 +38,11 @@ const { chromium } = require('playwright'), fs = require('fs');
   const ev = (f, a) => p.evaluate(f, a), shot = async n => { if (!pics) return; await ev(() => { __ctx.world.render(1 / 60); }); await p.waitForTimeout(500); await p.screenshot({ path: `${out}/${n}.jpg`, type: 'jpeg', quality: 88, timeout: 90000 }); };
   let r;
   if (what === 'rules' || what === 'all') {
-    await ev(() => { document.querySelector('.lk-rules').click(); document.querySelector('[data-rules=game]').click(); }); // the menus' page of rules
+    await open(p, 'inf'); await ev(() => { document.querySelector('.nv-lobby .lk-rules').click(); document.querySelector('[data-rules=game]').click(); }); // « Paramètres » of the lobby
     r = await ev(() => { const c = __ctx, q = s => document.querySelector(`[data-set="${s}"]`); const set = (s, v) => { q(s).value = v; q(s).dispatchEvent(new Event('input')); q(s).dispatchEvent(new Event('change')); }; set('infN', 8); set('infMin', 3); return { n: c.actors.length, s: c.game.settings, vis: q('infN').offsetHeight > 0, left: Math.round(c.game.roundTimeLeft), txt: '' }; });
     ok('menu: survivors and minutes', r.n === 9 && r.s.survivors === 8 && r.s.minutes === 3 && r.vis && r.left === 180, r); await shot('1_menu');
 
-    r = await ev(async () => { const c = __ctx, g = c.game, q = document.querySelector('[data-set="infK"]'), set = v => { q.value = v; q.dispatchEvent(new Event('input')); q.dispatchEvent(new Event('change')); }; set(3); const vis = q.offsetHeight > 0, n = c.actors.length, txt = document.querySelector('.nv-menu').textContent; g.restart(); c.hud.showMenu(null); let k = 0; while (!g.first && k++ < 500) step(1); step(3); const inf = c.actors.filter(a => a.team === 'DEF'); const o = { vis, n, txt, inf: inf.length, knives: inf.every(a => (a.isPlayer ? c.weapon.current : a.weaponId) === 'knife' && c.grenades.inventory(a).knife === 1 && c.grenades.inventory(a).beacon === 1), score: { ...g.score }, b: document.querySelector('.nv-banner')?.innerText.replace(/\s+/g, ' ') }; set(1); c.game.restart(); return { ...o, after: c.actors.length }; });
+    r = await ev(async () => { const c = __ctx, g = c.game, q = document.querySelector('[data-set="infK"]'), set = v => { q.value = v; q.dispatchEvent(new Event('input')); q.dispatchEvent(new Event('change')); }; set(3); const vis = q.offsetHeight > 0, n = c.actors.length, txt = (await import('/src/hud/menu.js')).MODES.find(m => m.id === 'inf').text(JSON.parse(localStorage.getItem('nova.hud'))); g.restart(); c.hud.showMenu(null); let k = 0; while (!g.first && k++ < 500) step(1); step(3); const inf = c.actors.filter(a => a.team === 'DEF'); const o = { vis, n, txt, inf: inf.length, knives: inf.every(a => (a.isPlayer ? c.weapon.current : a.weaponId) === 'knife' && c.grenades.inventory(a).knife === 1 && c.grenades.inventory(a).beacon === 1), score: { ...g.score }, b: document.querySelector('.nv-banner')?.innerText.replace(/\s+/g, ' ') }; set(1); c.game.restart(); return { ...o, after: c.actors.length }; });
     ok('three infected at the start, knife only, then one again', r.vis && r.n === 11 && r.inf === 3 && r.knives && r.score.us + r.score.them === 11 && /3 joueurs/.test(r.txt) && r.after === 9, r);
     // --- the start: all survivors, all over the map, one of them turned after 10 s where he stands
     r = await ev(() => { const c = __ctx, g = c.game; g.restart(); c.hud.showMenu(null); const P = c.actors.map(a => a.position.clone()), near = P.map((p, i) => Math.min(...P.filter((_, k) => k !== i).map(q => q.distanceTo(p)))), S = Math.max(...P.flatMap(p => P.map(q => q.distanceTo(p)))), B = c.world.coreBounds || c.world.bounds;
@@ -115,6 +116,7 @@ const { chromium } = require('playwright'), fs = require('fs');
     ok('back to another mode: nothing left behind', r.mode === 'tdm' && r.w !== 'knife' && !r.melee && !r.k, r);
   }
   if (what === 'walk' || what === 'all') {
+    await ev(() => __ctx.game.setMode('inf')); // the rules end in another mode
     // --- the player walks all over the map for a minute (nobody gets hurt): he is one survivor among others for both sides
     r = await ev(() => { const c = __ctx, P = c.player; begin(c.bots.list[0]); for (const v of c.bots.list.slice(1, 4)) kill(v, c.bots.list[0]); step(130);
       const h0 = c.combat.applyDamage; c.combat.applyDamage = () => false; const free = c.bots.brain.infection; let path = [], near = 0, most = 0, n = 0, hunted = 0, fair = 0, went = 0;

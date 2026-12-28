@@ -4,7 +4,7 @@
 // npx vite build && npx vite preview --port 4173 ; node scripts/perf/gpumem.cjs http://localhost:4173/ [spinFrames]
 const { chromium } = require('playwright');
 (async () => {
-  const url = process.argv[2] || 'http://localhost:4173/';
+  const url = process.argv[2] || 'http://localhost:4173/?carte';
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await b.newPage({ viewport: { width: 640, height: 360 } });
   p.on('pageerror', e => console.log('ERR', e.message));
