@@ -10,7 +10,7 @@ modèles plutôt que des cubes, uniquement des ressources gratuites.
 - `BASES` (1 à 8 dans le sens des aiguilles : antenne, 20 départs), `FOUR` = 2, 4, 6, 8 (la même île tournée d'un quart de tour, jamais en miroir),
   `DROPS` : 8 points de colis. Le mode dessine les antennes et les colis : garder 2 m libres autour.
 - Les modes à deux camps jouent des îles 6 (ATK) et 2 (DEF). Pas de bombe ni de drapeau ici.
-- L'eau est hors jeu : murs invisibles le long des rives (`open` : seuls les pieds sont arrêtés, balles, regards et grenades passent), et pour
+- L'eau est hors jeu : une corde sur piquets le long des rives montre où l'on s'arrête (`SHORE` dans `plan.mjs`) ; derrière, un mur (`open` : seuls les pieds sont arrêtés, balles, regards et grenades passent), et pour
   les bots l'eau compte comme un mur (sinon un but tombé dans l'eau les bloquait contre la rive : 2,2 % du temps en Domination, 0 ensuite).
 - `world.seaAt(x, z)` : une grenade tombée dans l'eau coule sur place au lieu de rouler sur le sol invisible à y = 0.
 
@@ -27,6 +27,7 @@ modèles plutôt que des cubes, uniquement des ressources gratuites.
 - `smallmap.cjs 4173 archipel` : 500 trajets marchés, 0 bloqué, 0 ligne de vue d'une base à l'autre, plus longue 89 m, 95 % sous 24 m.
 - `stuck.cjs` en 16 c 16, 90 s simulées : 0 % de temps bloqué en Match à mort, Domination et Mêlée générale.
 - `shots.cjs` : 0 % de mur invisible, 0,1 % de tir à travers le décor (pétales, voulu).
+- `walk.cjs` (« 4173/?carte=archipel&x= ») : 0,1 % des arrêts du joueur sur rien de visible (29 % avant les cordes, les murs d'escalier pleins, le socle carré du phare et les boîtes posées pièce par pièce sur caisses, tonneaux et sacs). `shots.cjs` ne voit que les balles : passer les deux après chaque changement de la carte.
 - Avec 31 bots, qualité haute : 385 à 412 appels et 1,3 M triangles sur les vues les plus chargées (Centre-ville : 345 et 1,3 M). Mémoire de textures
   sans compression : 703 Mo contre 888 pour Centre-ville avec le même outil.
 - Pas encore mesuré sur une vraie machine.
