@@ -664,6 +664,11 @@ export function createWeapon(ctx) {
         root.rotation.x = (root.rotation.x - BROT.x) * m + BROT.x * (1 - k) + K.ADSR * k;
         root.rotation.y = (root.rotation.y - BROT.y) * m + BROT.y * (1 - k);
         root.rotation.z = (root.rotation.z - BROT.z) * m + BROT.z * (1 - k);
+        if (vm.floats) { // red dot / holographic: the housing drifts a little, its reticle stays on the target (reticle.js)
+          const lim = v => 0.0026 * Math.tanh(v / 0.0026);
+          root.position.x += k * lim(sway.x.x * 0.3 + Math.sin(bobT) * 0.0012 * bobAmp + Math.sin(breathe * 0.8) * 0.0003);
+          root.position.y += k * lim(-sway.x.y * 0.3 - Math.abs(Math.cos(bobT)) * 0.001 * bobAmp + Math.sin(breathe * 1.6) * 0.0004 + pos.x.y * 0.004);
+        }
       }
       if (quickT >= 0) gunAside(quickT, root);
       // arms: shoulders with the camera, hands on the weapon where the reload / bolt / pump puts them
