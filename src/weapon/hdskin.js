@@ -12,7 +12,7 @@ import { reticleMesh } from './reticle.js';
 import { PLAYING } from '../world/maps/index.js';
 
 const BASE = (import.meta.env?.BASE_URL ?? '/') + 'assets/weapons/';
-// weapons.glb = NV-4, G45, M50; arsenal.glb = eight others and arsenal2.glb = the eleven variants (scripts/gfx/arsenal_hd), sniper.glb = the SR-8
+// weapons.glb = NV-4, G45, M50; arsenal.glb = eight others and arsenal2.glb = the thirteen variants (scripts/gfx/arsenal_hd), sniper.glb = the SR-8
 // (scripts/gfx/sniper_hd): textured models with their moving parts as named meshes (NAMED below). A weapon whose file fails to
 // load keeps its procedural kit.
 const loadGlb = f => new Promise((res, rej) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(BASE + f, res, track(f), rej));
@@ -129,13 +129,15 @@ const NAMED = {
   kr7: own({ grip: [-0.175, -0.055], fore: [0.12, -0.012] }, { palm: [0.13, -0.034], sight: [[0.028, 0.045], [0.39, 0.045]], mag: [-0.067, 0.078, -0.202, -0.06] }),
   sr3: own({ grip: [-0.245, -0.045], fore: [0.06, -0.02], straight: true }, { palm: [0.06, -0.034], sight: [[-0.205, 0.0465], [-0.005, 0.0465]], mag: [-0.149, -0.078, -0.08, -0.045], bolt: [-0.2, 0.001], knob: [-0.206, -0.002, 0.024] }),
 };
-// eleven variants (arsenal2.glb): read off the coordinates of scripts/gfx/arsenal_hd/models.py
+// thirteen variants (arsenal2.glb): read off the coordinates of scripts/gfx/arsenal_hd/models.py
 Object.assign(NAMED, {
   faucon: own({ grip: [0.075, -0.052], fore: [0.25, -0.019] }, { palm: [0.25, -0.041], sight: [[0.02, 0.062], [0.322, 0.062]], mag: [-0.108, -0.012, -0.201, -0.078] }),
   mistral: own({ grip: [-0.158, -0.054], fore: [0.18, -0.010] }, { palm: [0.19, -0.031], sight: [[-0.135, 0.064], [0.305, 0.064]], mag: [-0.018, 0.08, -0.186, -0.078] }),
   guepard: own({ grip: [-0.152, -0.05], fore: [0.175, -0.008] }, { palm: [0.178, -0.03], sight: [[-0.13, 0.054], [0.2615, 0.052]], mag: [0.044, 0.132, -0.2, -0.054] }),
   rafale: own({ grip: [-0.062, -0.046], fore: [0.085, -0.095], pull: [0, 1, 0] }, { palm: [0.085, -0.118], sight: [[0.03, 0.09], [0.1, 0.09]], dot: 0.0009, mag: [-0.193, 0.019, 0.034, 0.036] }),
   vipere: own({ grip: [-0.08, -0.044], fore: [0.113, -0.06], pull: [0, -0.966, 0.259] }, { palm: [0.113, -0.05], sight: [[-0.128, 0.066], [0.162, 0.066]], mag: [-0.13, -0.05, -0.23, -0.15] }),
+  trident: own({ grip: [-0.142, -0.052], fore: [0.215, -0.012] }, { palm: [0.215, -0.041], sight: [[-0.09, 0.0865], [0.13, 0.0865]], mag: [-0.007, 0.093, -0.197, -0.072] }),
+  murene: own({ grip: [-0.122, -0.048], fore: [0.13, -0.012] }, { palm: [0.13, -0.042], sight: [[-0.112, 0.065], [0.18, 0.065]], mag: [0, 0.067, -0.199, -0.066] }),
   orage: own({ grip: [-0.128, -0.052], fore: [0.18, -0.002] }, { palm: [0.2, -0.023], sight: [[-0.1625, 0.0735], [0.1225, 0.0735]], mag: [-0.017, 0.078, -0.186, -0.076] }),
   colosse: own({ grip: [-0.198, -0.054], fore: [0.16, -0.028] }, { palm: [0.2, -0.05], sight: [[-0.22, 0.069], [0.13, 0.069]], mag: [-0.034, 0.081, -0.15, -0.064], bolt: [-0.19, 0], knob: [-0.1975, -0.0235, 0.055] }),
   tonnerre: own({ grip: [-0.14, -0.056], fore: [0.18, -0.026] }, { palm: [0.2, -0.048], sight: [[-0.115, 0.064], [0.335, 0.064]], mag: [-0.011, 0.098, -0.212, -0.066] }),

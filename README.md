@@ -36,7 +36,7 @@ Cartes de visite : 45 dessins originaux, chacun gagné avec un défi (Carrière,
 
 Camouflages : 17 par arme et par couteau, à gagner avec des défis propres à chacune (éliminations, tirs à la tête, triplés sans mourir, éliminations enchaînées, tirs de loin), puis l'or, le diamant et Nova. Ils se choisissent dans Classes, sur la page de l'arme ou du couteau. Les bots en portent aussi, plus rares quand ils sont plus forts. Voir [docs/decisions/camos.md](docs/decisions/camos.md).
 
-Armes : 23, de cinq familles (fusils d'assaut, mitraillettes, lourdes, précision, pistolets). Elles s'ouvrent avec le niveau du joueur, jusqu'à la Vipère au niveau 50.
+Armes : 25, de cinq familles (fusils d'assaut, mitraillettes, lourdes, précision, pistolets). Elles s'ouvrent avec le niveau du joueur, jusqu'à la Vipère au niveau 50. Deux tirent par rafales de 3 balles : le Trident (fusil d'assaut) et la Murène (mitraillette).
 
 Classes : hors Course aux armes et Infecté, on joue avec l'une de ses cinq classes, à composer dans la page Classes : nom, arme principale et ses accessoires (silencieux, viseur, poignée, grand chargeur, voir [docs/decisions/attachments.md](docs/decisions/attachments.md)), pistolet,
 un équipement létal (grenade, grenade collante, Claymore, couteau de lancer) et un tactique (fumigène, flash, détecteur, seringue, balise tactique). Elle se choisit avant la partie, ou pendant,

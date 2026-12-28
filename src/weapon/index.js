@@ -265,7 +265,7 @@ export function createWeapon(ctx) {
   const arms = createArms(ctx, camera), ast = { h: new THREE.Vector3(), mag: 0, pouch: 0, pump: 0, reach: 0, lift: 0, back: 0, knob: null, axis: null };
   // springs: position (m) and rotation (rad) offsets of the whole viewmodel
   const pos = new Spring(240, 22), rot = new Spring(220, 18), sway = new Spring(120, 16), land = new Spring(160, 14);
-  let cooldown = 0, flashT = 0, flashF = 0, reloadT = 0, reloadDur = 2, emptyReload = false, drawT = 1, bobT = 0, bobAmp = 0, breathe = 0;
+  let cooldown = 0, burstLeft = 0, flashT = 0, flashF = 0, reloadT = 0, reloadDur = 2, emptyReload = false, drawT = 1, bobT = 0, bobAmp = 0, breathe = 0;
   let wasGround = true, lastVy = 0, fireHeat = 0, smokeT = 0, dryT = 0, chargerKick = 0, boltT = -1, boltEjected = false, scopeK = 0;
   let shellSt = null, shellT = 0, switchTo = null, clickT = 0, sprintK = 0;
   let swingT = -1, swingSide = 1, struck = true; // knife: time since the blow started, -1 at rest
@@ -304,7 +304,7 @@ export function createWeapon(ctx) {
       const st = keep ? this.ammo[d.id] : null;
       this.mag = st ? st.mag : d.magSize; this.reserve = st ? st.reserve : d.reserve; this.reloading = false; this.reloadProgress = 0; this.bloom = 0; this.shotIndex = 0;
       drawT = 0; pos.reset(); rot.reset(); vm.mag.visible = !vm.noMag; vm.magFresh.visible = false; vm.mag.position.copy(k.MAG_REST); vm.mag.rotation.copy(k.MAG_ROT); fireHeat = 0;
-      boltT = -1; this.cycling = false; this.adsK = 0; scopeK = 0; cooldown = 0; shellSt = null; swingT = -1; if (d.melee || !player.alive) quickT = -1;
+      boltT = -1; this.cycling = false; this.adsK = 0; scopeK = 0; cooldown = burstLeft = 0; shellSt = null; swingT = -1; if (d.melee || !player.alive) quickT = -1;
       if (vm.bolt) { vm.bolt.position.copy(k.BOLT_REST); vm.bolt.rotation.set(0, 0, 0); }
       if (vm.pump) vm.pump.position.z = k.PUMP_REST;
       events.emit('weapon:equip', { id: d.id, name: d.name, switched });
@@ -499,7 +499,7 @@ export function createWeapon(ctx) {
       const air = player.onGround ? 0 : 1;
       if (sniper) this.spread = this.scoped ? (S.scoped + moving * S.scopedMove + air * S.scopedAir) * (inp.crouch ? 0.6 : 1) : (S.base + moving * S.move + air * S.air);
       else this.spread = (S.base + this.bloom + moving * S.move + air * S.air) * (inp.crouch ? 0.6 : 1) * (1 - S.ads * this.adsK);
-      if (!inp.fireDown) this.shotIndex = 0;
+      if (!inp.fireDown && !burstLeft) this.shotIndex = 0;
       // ammo from corpses: walk over a dead soldier to take his spare magazine
       if (player.alive && this.reserve < def.maxReserve) {
         for (const a of ctx.actors) {
@@ -552,16 +552,17 @@ export function createWeapon(ctx) {
         if (quickT > QUICK.end || !player.alive) quickT = -1;
       }
       if (quickKey > 0 && !def.melee && quickCd <= 0 && quickT < 0 && this.canFire()) this.quickKnife();
-      const trigger = (def.auto && inp.fireDown) || clickT > 0;
+      const trigger = (def.auto && inp.fireDown) || clickT > 0 || burstLeft > 0; // a burst goes to its end by itself
       if (def.melee) {
         if (swingT >= 0) { swingT += dt; if (!struck && swingT >= MELEE.hitAt && swingT <= MELEE.hitEnd && player.alive) this.strike(); if (swingT > MELEE.swing) swingT = -1; }
         if ((trigger || inp.fireDown || quickKey > 0) && cooldown <= 0 && drawT > 0.5 && this.canFire()) { clickT = quickKey = 0; cooldown = def.interval; this.slash(); }
       } else if (trigger && cooldown <= 0 && (!this.reloading || shellSt === 'end') && !this.cycling && !this.knifing && drawT > 0.6 && sprintK < 0.3 && this.canFire()) {
         clickT = 0;
         if (shellSt) { this.reloading = false; shellSt = null; this.reloadProgress = 0; }
-        if (this.mag > 0) { const late = def.auto ? Math.max(cooldown, -dt) : 0; this.fire(); cooldown = def.interval + late; } // the remainder is kept: same rate of fire at any frame rate
+        if (this.mag > 0) { const late = def.auto ? Math.max(cooldown, -dt) : 0; if (def.burst && !burstLeft) { burstLeft = def.burst.shots; this.shotIndex = 0; } this.fire(); if (burstLeft && (--burstLeft === 0 || !this.mag)) { burstLeft = 0; cooldown = def.burst.pause + late; } else cooldown = def.interval + late; } // the remainder is kept: same rate of fire at any frame rate
         else if (!this._dry) { this._dry = true; cooldown = 0.25; dryT = 1; events.emit('weapon:dryfire'); this.startReload(); }
       }
+      else if (burstLeft && cooldown <= 0) { burstLeft = 0; cooldown = def.burst.pause; } // cut short (sprint, reload, knife...)
       if (!inp.fireDown) this._dry = false;
       this.animate(dt, inp);
     },
