@@ -11,8 +11,8 @@ const out = process.argv[2];
   await p.route(u => !u.href.startsWith('http://localhost'), r => r.abort());
   await p.addInitScript(o => localStorage.setItem('nova.hud', JSON.stringify({ quality: o ? 'high' : 'low', mode: 'esc' })), !!out);
   await p.addInitScript(() => localStorage.setItem('nova.profiles', JSON.stringify({ last: 't', list: [{ id: 't', name: 'Test' }] })));
-  await p.goto(`http://localhost:5199/${process.env.CARTE ? '?carte=' + process.env.CARTE : ''}`, { waitUntil: 'commit' });
-  await p.waitForFunction(() => window.__ctx && window.__ctx.hud && !window.__ctx.loading, null, { timeout: 400000 });
+  await p.goto(`http://localhost:5199/?carte=${process.env.CARTE || 'port'}`, { waitUntil: 'commit' });
+  await p.waitForFunction(() => window.__ctx && window.__ctx.hud && window.__ctx.game && window.__ctx.bots && !window.__ctx.loading, null, { timeout: 400000 });
   if (out) { await p.waitForTimeout(3000); await p.screenshot({ path: `${out}/1_menu.png` }); }
   await p.evaluate(() => {
     const c = window.__ctx; window.requestAnimationFrame = () => 0; c.paused = false;

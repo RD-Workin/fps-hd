@@ -34,6 +34,18 @@
 - Un sixième de l'équipe garde l'antenne, davantage quand elle est attaquée, le reste attaque ; un seul va à chaque colis.
 - Les attaquants prennent des rues différentes, se placent à moins de 12 m et vident leur chargeur sur l'antenne. 60 % tirent dessus avant de s'occuper des
   défenseurs. Ils gardent leurs explosifs pour elle.
+- Antenne détruite (demande de Romain, 28 déc. 2026) : plus personne ne garde ni ne va aux colis, toute l'équipe attaque ensemble (`allin`). Elle se regroupe
+  (20 s au plus), puis avance de zone en zone en attendant les derniers (9 s au plus), par les rues où elle n'a pas perdu quelqu'un, et entre dans la base
+  ennemie d'un coup. À plus de 2 équipes elle vise une seule antenne, gardée jusqu'à sa chute : proche, déjà abîmée, avec peu de soldats en face.
+  Mesuré avec `scripts/bots/allin.cjs` (antennes adverses à 40 % de vie ; à 15 % pour 55 des 103 assauts à 2 équipes), assauts qui détruisent une antenne, avec et sans :
+  | Carte | Groupé | Chacun de son côté |
+  |---|---|---|
+  | L'Archipel, 4 équipes de 6 | 9 sur 37 | 1 sur 37 |
+  | L'Archipel, 8 équipes de 4 | 5 sur 38 | 1 sur 38 |
+  | Ville en ruine, Centre-ville, Port-Cassis (2 équipes) | 1 sur 103 | 1 sur 103 |
+
+  À 2 équipes l'ennemi revient sans cesse sur le chemin : l'assaut n'aboutit presque jamais, groupé ou non. Sans gain, non gardés : fumigène à l'entrée,
+  regroupement plus court, avancer sans s'arrêter pour les ennemis lointains, tous tirer d'abord sur l'antenne.
 - Réglages (`PLAY`) comparés en faisant jouer une équipe de bots avec un réglage contre une équipe sans : `DUEL='{"save":1}' node scripts/bots/escouade.cjs …`.
   | Réglage essayé | Parties gagnées par l'équipe qui l'a | Gardé |
   |---|---|---|
