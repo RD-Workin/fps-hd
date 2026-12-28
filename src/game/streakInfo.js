@@ -25,10 +25,9 @@ export const REWARDS = [
 export const REWARD = Object.fromEntries(REWARDS.map(r => [r.id, r]));
 // rewards that kill by themselves, under their id as `weapon`: their kills do not count for the next reward
 export const isStreakKill = weapon => ['rcxd', 'strike', 'lightning', 'heli', 'pack'].includes(weapon);
-// a class takes PICKS of them, the nuke always comes on top (weapon/loadout.js)
+// a class takes up to PICKS of them, the nuke always comes on top (weapon/loadout.js)
 export const PICKS = 3, CHOICES = REWARDS.filter(r => r.id !== 'nuke').map(r => r.id), DEFAULT_PICKS = ['drone', 'supply', 'strike'];
 export function cleanPicks(list, fallback = DEFAULT_PICKS) {
-  const ok = [...new Set(Array.isArray(list) ? list : [])].filter(id => CHOICES.includes(id)).slice(0, PICKS);
-  for (const id of [...fallback, ...CHOICES]) if (ok.length < PICKS && !ok.includes(id)) ok.push(id);
-  return ok; // in the order they were chosen: the oldest gives its place to a new one (hud/classes.js)
+  // fewer is allowed, even none: the player can take them off. In the order they were chosen: the oldest gives its place to a new one (hud/classes.js)
+  return Array.isArray(list) ? [...new Set(list)].filter(id => CHOICES.includes(id)).slice(0, PICKS) : [...fallback];
 }

@@ -4,7 +4,7 @@ import { WEAPONS } from '../weapon/index.js';
 import { PISTOLS, NAME_MAX, SLOT_ORDER } from '../weapon/loadout.js';
 import { namesOf, withAttach, ATTACH } from '../weapon/attachments.js';
 import { ITEMS, ITEM_ICONS, LETHALS, TACTICALS, countFor } from '../gear/items.js';
-import { REWARDS, REWARD, PICKS } from '../game/streakInfo.js';
+import { REWARDS, REWARD, PICKS, CHOICES } from '../game/streakInfo.js';
 import { BLADES } from '../career/camos.js';
 import { createPreview } from './armory/preview.js';
 import { PAD } from './padlock.js';
@@ -73,7 +73,7 @@ export function createClassesUi(ctx, el, menu) {
     m.querySelector('b').textContent = WEAPONS[c.primary].name; m.querySelector('em').textContent = worn.join(', ') || 'Sans accessoire';
     const k = ctx.career?.camos?.('knife').find(c => c.on); $('.nv-cslots [data-slot=knife] b').textContent = k ? k.name : 'Sans camouflage'; // the same knife for every class: only its look changes
     for (const b of $$('.nv-cslots button:not([data-slot=knife], [data-slot=streaks])')) { const s = b.dataset.slot; b.querySelector('.pic').innerHTML = picOf(s, c[s]); b.querySelector('b').textContent = nameOf(s, c[s]); b.querySelector('small').textContent = SLOTS[s] + waits(s); }
-    const f = byPrice(c.streaks), w = $('.nv-cslots [data-slot=streaks]'); w.querySelector('.pic').innerHTML = f.map(r => `<span class="nv-rwi">${r.icon}</span>`).join(''); w.querySelector('b').textContent = f.map(r => r.short || r.name).join(', ');
+    const f = byPrice(c.streaks), w = $('.nv-cslots [data-slot=streaks]'); w.querySelector('.pic').innerHTML = f.map(r => `<span class="nv-rwi">${r.icon}</span>`).join(''); w.querySelector('b').textContent = f.map(r => r.short || r.name).join(', ') || 'Aucune';
     m.querySelector('small').textContent = SLOTS.primary + waits('primary');
   }
   // the class keeps what it asks for: a locked weapon is replaced by a close one until the level is reached
@@ -86,9 +86,9 @@ export function createClassesUi(ctx, el, menu) {
     $('.nv-slot h2').textContent = SLOTS[slot]; $('.nv-slot .nv-hd p').textContent = c.name;
     cats.hidden = slot !== 'primary'; cats.innerHTML = used.map(k => `<button data-cat="${k}" class="${k === cat ? 'on' : ''}" aria-pressed="${k === cat}">${CATS[k]}</button>`).join('');
     list.classList.toggle('items', isItem(slot));
-    if (slot === 'streaks') { // several at once, so the page stays open; the nuke is not a choice: shown last, always on
-      list.innerHTML = REWARDS.map(r => { const on = r.id === 'nuke' || c.streaks.includes(r.id); return `<button data-w="${r.id}" class="${on ? 'on' : ''}" aria-pressed="${on}"><span class="nv-rwi">${r.icon}</span><b>${r.name}</b><small>${r.kills} éliminations${r.id === 'nuke' ? ', toujours disponible' : ''}</small></button>`; }).join('');
-      look = REWARD[look] ? look : byPrice(c.streaks)[0].id; describe(look); return;
+    if (slot === 'streaks') { // several at once, so the page stays open, and a chosen one is taken off by the same click; the nuke is not a choice: not listed
+      list.innerHTML = byPrice(CHOICES).map(r => { const on = c.streaks.includes(r.id); return `<button data-w="${r.id}" class="${on ? 'on' : ''}" aria-pressed="${on}"><span class="nv-rwi">${r.icon}</span><b>${r.name}</b><small>${r.kills} éliminations</small></button>`; }).join('');
+      look = CHOICES.includes(look) ? look : (byPrice(c.streaks)[0] || REWARDS[0]).id; describe(look); return;
     }
     list.innerHTML = inSlot().map(id => { const lock = lockOf(ctx, isItem(slot) ? 'item' : 'weapon', id); return `<button data-w="${id}" class="${id === c[slot] ? 'on' : ''}${lock ? ' locked' : ''}" aria-pressed="${id === c[slot]}">${picOf(slot, id)}<b>${nameOf(slot, id)}</b>${lockTag(lock)}</button>`; }).join('');
     look = inSlot().includes(c[slot]) ? c[slot] : inSlot()[0]; describe(look);
@@ -97,7 +97,7 @@ export function createClassesUi(ctx, el, menu) {
     if (!id) { view.innerHTML = ''; return; }
     if (slot === 'streaks') {
       const r = REWARD[id], key = ctx.input.binds?.label(r.code) ?? '';
-      view.innerHTML = `<div class="big"><span class="nv-rwi">${r.icon}</span></div><h3>${r.name}</h3><p>${r.text}</p><p class="k">Toutes les ${r.kills} éliminations sans mourir. Touche <kbd>${esc(key)}</kbd></p><p class="k">${PICKS} séries par classe : une nouvelle prend la place de la plus ancienne choisie. La nuke est toujours disponible.</p>`;
+      view.innerHTML = `<div class="big"><span class="nv-rwi">${r.icon}</span></div><h3>${r.name}</h3><p>${r.text}</p><p class="k">Toutes les ${r.kills} éliminations sans mourir. Touche <kbd>${esc(key)}</kbd></p><p class="k">${L().current.streaks.includes(id) ? 'Dans la classe : cliquez pour la retirer.' : L().current.streaks.length < PICKS ? 'Cliquez pour l\'ajouter.' : 'Cliquez pour l\'ajouter à la place de la plus ancienne choisie.'} ${PICKS} séries au plus par classe, et la nuke à ${REWARD.nuke.kills} éliminations en plus.</p>`;
     } else if (isItem(slot)) {
       const I = ITEMS[id], n = I.n, sd = countFor(id, 'sd'), key = ctx.input.binds?.label(slot === 'lethal' ? 'KeyV' : 'KeyG') ?? '';
       view.innerHTML = `<div class="big">${ITEM_ICONS[id]}</div><h3>${I.name}</h3><p>${I.text}</p><p class="k">${n} par vie${sd !== n ? `, ${sd} en Recherche & Destruction` : ''}. Touche <kbd>${esc(key)}</kbd></p>`;
@@ -131,7 +131,7 @@ export function createClassesUi(ctx, el, menu) {
       if (BLADES[s] && page === 'gun') { held = s; drawGun(); } else if (isGun(s) && !b.classList.contains('nv-swap')) { held = s; menu.goto('gun'); } else { slot = s; if (s === 'primary') cat = L().items.find(d => d.id === L().current.primary)?.cat || cat; menu.goto('slot'); } }
     else if (b.dataset.cat) { cat = b.dataset.cat; drawSlot(); cats.querySelector('.on')?.focus({ preventScroll: true }); }
     else if (b.dataset.tabGun) { tab = b.dataset.tabGun; drawGun(); gtabs.querySelector('.on')?.focus({ preventScroll: true }); }
-    else if (b.parentElement === list && slot === 'streaks') { const id = look = b.dataset.w; if (id !== 'nuke') L().edit(L().index, { streaks: [...L().current.streaks.filter(x => x !== id), id].slice(-PICKS) }); drawSlot(); list.querySelector(`[data-w=${id}]`)?.focus({ preventScroll: true }); }
+    else if (b.parentElement === list && slot === 'streaks') { const id = look = b.dataset.w; const s = L().current.streaks; L().edit(L().index, { streaks: s.includes(id) ? s.filter(x => x !== id) : [...s, id].slice(-PICKS) }); drawSlot(); list.querySelector(`[data-w=${id}]`)?.focus({ preventScroll: true }); }
     else if (b.parentElement === list && !b.classList.contains('locked')) { L().edit(L().index, { [slot]: b.dataset.w }); menu.back(); }
   });
   const peek = e => { const id = e.target.closest?.('[data-w]')?.dataset.w; if (id && id !== look) { look = id; describe(id); } };
