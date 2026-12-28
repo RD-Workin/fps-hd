@@ -8,6 +8,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { track } from '../core/loading.js';
 import { patchViewmodel, getMaterials } from './viewmodel.js';
+import { reticleMesh } from './reticle.js';
 
 const BASE = (import.meta.env?.BASE_URL ?? '/') + 'assets/weapons/';
 // weapons.glb = NV-4, G45, M50; arsenal.glb = eight others and arsenal2.glb = the eleven variants (scripts/gfx/arsenal_hd), sniper.glb = the SR-8
@@ -288,8 +289,8 @@ export function skinViewmodel(vm, id, L = lib) {
     const to = !F.named ? null : /^(slide|charger)$/.test(partName(o)) ? vm.charger : partName(o) === 'pump' ? vm.pump : null; if (to) sliding.push([c, to]);
   } });
   if (F.dot) {
-    const dot = new THREE.Mesh(new THREE.CircleGeometry(F.dot, 16), patchViewmodel(new THREE.MeshBasicMaterial({ color: 0xff2a1a, toneMapped: false })));
-    dot.position.copy(anchorPt(sb, F.sight[1], A?.own)); dot.frustumCulled = false; dot.renderOrder = 11; dot.userData.hd = true; hd.add(dot);
+    const dot = reticleMesh(new THREE.CircleGeometry(F.dot * 7, 32), { shape: `dotD(p, ${F.dot.toFixed(5)})`, halo: 0.6 });
+    dot.position.copy(anchorPt(sb, F.sight[1], A?.own)); dot.userData.hd = true; hd.add(dot);
   }
   vm.rifle.add(hd);
   for (const o of meshes) o.visible = false;
