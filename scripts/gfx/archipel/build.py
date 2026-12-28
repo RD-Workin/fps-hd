@@ -119,8 +119,8 @@ def hut(i, b, h):
                 for e in (u - .6, u + .6): fbox(beam, f, e - .05, e + .05, y0 - .06, y1 + .06, 0, .08, 'nypy')
                 for y in (y0 - .06, y1 + .06): fbox(beam, f, u - .72, u + .72, y - .05, y + .05, 0, .10, '')
                 sh = M('peint', PAINT[(i + 1 + s + k // 2) % 6])
-                if k % 3 == 0: # a shutter held open by a stick
-                    q = [at(f, u - .55, y1, .1), at(f, u + .55, y1, .1), at(f, u + .55, y1 - .5, .8), at(f, u - .55, y1 - .5, .8)]; two(sh, *q); slim.tube([at(f, u - .35, y1 - .5, .78), at(f, u - .35, y0, .06)], .02, 4, cap=False)
+                if k % 3 == 0: # a shutter held open by a stick, above the heads: one walks along the wall
+                    q = [at(f, u - .55, y1, .1), at(f, u + .55, y1, .1), at(f, u + .55, y1 - .28, .8), at(f, u - .55, y1 - .28, .8)]; two(sh, *q); slim.tube([at(f, u - .35, y1 - .28, .76), at(f, u - .35, y1 - .52, .06)], .02, 4, cap=False)
                 else:
                     for g in (-1, 1): fbox(sh, f, *sorted((u + g * .66, u + g * 1.14)), y0, y1, 0, .055)
         fbox(beam, f, a, c, h - .22, h, 0, .08)
@@ -184,16 +184,27 @@ def parasol(x, z, y, c):
         for i in range(9): zz = z - .95 + i * .166; plank[2].box(x + sx - .33, y + .33, zz, x + sx + .33, y + .352, zz + .14, '')
         two(plank[2], (x + sx - .33, y + .34, z + .55), (x + sx + .33, y + .34, z + .55), (x + sx + .33, y + .9, z + 1.08), (x + sx - .33, y + .9, z + 1.08)); col[0].box(x + sx - .27, y + .353, z - .8, x + sx + .27, y + .375, z + .52)
 
+def shore(ax, d, line, a, c, seen): # posts and two ropes: what stops the feet at the edge of the water
+    pt = lambda u, y: (u, y, line) if ax == 'x' else (line, y, u); n = max(1, round((c - a) / 2.6)); P = [a + (c - a) * k / n for k in range(n + 1)]
+    for u in P:
+        k = (round(pt(u, 0)[0], 1), round(pt(u, 0)[2], 1))
+        if k in seen: continue
+        seen.add(k); t = 1.02 + R.uniform(-.05, .07); slim.tube([pt(u, -.5), pt(u, t)], .07, 6, .058); lash(pt(u, .88), .078)
+    for h, s in ((.9, .14), (.48, .10)): rope.tube([pt(u + (v - u) * t / 3, h - s * 4 * (t / 3) * (1 - t / 3)) for u, v in zip(P, P[1:]) for t in range(3)] + [pt(c, h)], .024, 3, cap=False)
+
 def lighthouse():
     # terrace: a coral wall, a wooden floor, four stairs between low walls
     for a, b in ((-12.02, -4.0), (4.0, 12.02)):
         for f in (('x', -12, -1, a, b), ('x', 12, 1, a, b), ('z', -12, -1, a, b), ('z', 12, 1, a, b)): fquad(coral, f, a, b, -.4, 2.86, .02); fbox(stone, f, a, b, 2.80, 3.0, -.35, .1, 'ny')
+    for f in (('x', -12, -1), ('x', 12, 1), ('z', -12, -1), ('z', 12, 1)): fbox(stone, f, -4, 4, 2.7, 3.0, -.35, 0, 'ny') # sill at the top of the stairs
     for i in range(80):
         z = -11.7 + i * .2925; m, q = plank[R.randrange(4)], plank[R.randrange(4)]; m.box(-11.7, 2.9, z, -.01, 3.0 - R.uniform(0, .012), z + .28, 'nynxpx'); q.box(.01, 2.9, z, 11.7, 3.0 - R.uniform(0, .012), z + .28, 'nynxpx')
     for s in (-1, 1):
         for k in range(12):
             t, h = 18 - k * .5, (k + 1) * .25; a, b = s * t, s * (t - .5); stone.box(-4, h - .26, a, 4, h, b, 'nypxnx'); stone.box(a, h - .26, -4, b, h, 4, 'nypznz')
-    lathe(coral, [(3.0, 2.9), (3.0, 3.5), (2.9, 3.65), (2.82, 3.8)]); rad = lambda y: 1.72 + 1.1 * ((22 - y) / 18.3) ** 1.5; n = 6
+    # square foot, as wide as what stops the players; the round tower starts above the heads
+    for f in (('x', -3, -1, -3, 3), ('x', 3, 1, -3, 3), ('z', -3, -1, -3, 3), ('z', 3, 1, -3, 3)): fquad(coral, f, -3, 3, 2.9, 6.0, 0)
+    stone.box(-3.12, 5.95, -3.12, 3.12, 6.15, 3.12, ''); lathe(coral, [(2.95, 6.15), (2.9, 6.4), (2.7, 6.6), (2.55, 6.7)]); rad = lambda y: 1.72 + 1.1 * ((22 - y) / 18.3) ** 1.5; n = 6
     for k in range(6): y0 = 3.75 + k * 3.04; lathe(red if k % 2 else white, [(rad(y0 + 3.04 * i / 3), y0 + 3.04 * i / 3) for i in range(4)])
     lathe(white, [(rad(21.4) + .02, 21.4), (1.95, 21.7), (2.45, 21.95), (2.75, 22.1), (2.8, 22.35), (2.7, 22.42), (0, 22.42)]); lathe(white, [(1.35, 22.4), (1.35, 23.0), (1.42, 23.05), (1.1, 23.08)]); lathe(M('uni', (.35, .55, .60)), [(1.18, 23.05), (1.18, 24.9)], 16)
     lathe(red, [(1.6, 24.85), (1.62, 24.98), (1.45, 25.15), (1.2, 25.6), (.75, 26.0), (.25, 26.25), (.2, 26.45), (.28, 26.6), (.2, 26.8), (.04, 26.95), (.03, 27.9)], 20)
@@ -207,13 +218,13 @@ def lighthouse():
             white.tube([p + q * .06 for p in ring] + [ring[0] + q * .06], .085, 5); mid = c + q * .05
             for i in range(len(ring) - 1): p, r = ring[i] + q * .05, ring[i + 1] + q * .05; dark.quad(mid, r, p, p, [(0, 0)] * 4)
     for a in (0, math.pi / 2, math.pi, -math.pi / 2): # doors
-        q = Vector((C_(a), 0, S_(a))); w = Vector((-q.z, 0, q.x)); X = lambda u, y, o: q * (2.86 + o) + w * u + Vector((0, y, 0)); arc = [X(.62 * C_(t), 4.75 + .62 * S_(t), .14) for t in [i * math.pi / 8 for i in range(9)]]; coral.tube([X(.62, 3, .14)] + arc + [X(-.62, 3, .14)], .15, 6); door = M('peint', TURQ)
+        q = Vector((C_(a), 0, S_(a))); w = Vector((-q.z, 0, q.x)); X = lambda u, y, o: q * (2.92 + o) + w * u + Vector((0, y, 0)); arc = [X(.62 * C_(t), 4.75 + .62 * S_(t), .14) for t in [i * math.pi / 8 for i in range(9)]]; coral.tube([X(.62, 3, .14)] + arc + [X(-.62, 3, .14)], .15, 6); door = M('peint', TURQ)
         for i in range(8): door.quad(X(0, 4.75, .15), arc[i + 1], arc[i], arc[i])
         door.quad(X(.62, 3, .15), X(-.62, 3, .15), X(-.62, 4.75, .15), X(.62, 4.75, .15), [(0, 0), (1.2, 0), (1.2, 1.7), (0, 1.7)])
 
 for i, b in enumerate(PLAN['HUTS']): # the small ones around the lighthouse stay low
     hut(i, b, 2.95 + (2.65 if (i * 5) % 8 in (0, 3) and max(map(abs, b)) > 30 else 0))
-for i, b in enumerate(PLAN['GARDENS']): wall(coral, b, -.3, 2.4, i, .1)
+for i, b in enumerate(PLAN['GARDENS']): wall(coral, b, -.3, 2.4, i, .1, corner=.3)
 for b in PLAN['SHELTERS']: shelter(b)
 for b in PLAN['BRIDGES_AT']: bridge(b)
 for i, (x0, x1, z0, z1, h, y, kind) in enumerate(PLAN['COVERS']):
@@ -221,7 +232,8 @@ for i, (x0, x1, z0, z1, h, y, kind) in enumerate(PLAN['COVERS']):
     if kind == 'panel': screen(b, y, h, i)
     elif kind == 'wall': wall(coral, b, y - .3, h + .5, i, .28, .3)
     elif kind == 'boat': boat(b, y - .05, 1.36, (BLANC, TURQ, CORAIL)[i % 3])
-lighthouse()
+lighthouse(); posts = set()
+for r in PLAN['SHORE']: shore(*r, posts)
 for i in range(8): # beach: one parasol per base, off the walkable sand
     a, b = ((27.5, 89.3), (89.3, 27.5))[i % 2]; sx, sz = ((1, -1), (1, 1), (-1, 1), (-1, -1))[i // 2]; parasol(a * sx, b * sz, -.28, (TURQ, CORAIL, JAUNE)[i % 3])
 

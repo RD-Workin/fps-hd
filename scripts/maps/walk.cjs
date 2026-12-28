@@ -1,7 +1,7 @@
 // Walk audit: sends the player's own body (physics.moveActor) in every direction all over the map.
 //   invisible: it is stopped with > 30 cm of nothing drawn in front of it, from knee to head (a graze of < 10 cm on an edge is not counted) · through: its centre
 //   crosses something drawn between knee and head
-// usage: node scripts/maps/walk.cjs [port] [n walks] [n lines]   (vite preview running)
+// usage: node scripts/maps/walk.cjs [port] [n walks] [n lines]   (vite preview running); another map: "4173/?carte=archipel&x="
 const { chromium } = require('playwright');
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-proxy-server'] });
@@ -14,7 +14,7 @@ const { chromium } = require('playwright');
     const D = [[1, 0], [-1, 0], [0, 1], [0, -1], [0.707, 0.707], [-0.707, 0.707], [0.707, -0.707], [-0.707, -0.707]], inv = new Map(), thr = new Map(); let stops = 0, nInv = 0, nThr = 0, walks = 0;
     const o = new T.Vector3(), d = new T.Vector3(), add = (m, k, v) => { let e = m.get(k); if (!e) m.set(k, e = { n: 0, ...v }); e.n++; };
     // free space drawn in front of the body: the nearest face over its width and height
-    const gap = (x, y, z, dx, dz) => { let g = 9; for (let h = 0.4; h < H; h += 0.1) for (const s of [-0.45, -0.34, -0.17, 0, 0.17, 0.34, 0.45]) { const t = S.cast(x - dz * s, y + h, z + dx * s, dx, 0, dz, 9); if (t < g) g = t; const u = P.movable.raycast(o.set(x - dz * s, y + h, z + dx * s), d.set(dx, 0, dz), g); if (u) g = u.distance; } return g; };
+    const gap = (x, y, z, dx, dz) => { let g = 9; for (let h = 0.4; h < H; h += 0.02) for (const s of [-0.45, -0.34, -0.17, 0, 0.17, 0.34, 0.45]) { const t = S.cast(x - dz * s, y + h, z + dx * s, dx, 0, dz, 9); if (t < g) g = t; const u = P.movable.raycast(o.set(x - dz * s, y + h, z + dx * s), d.set(dx, 0, dz), g); if (u) g = u.distance; } return g; };
     while (walks < N) {
       const x = B.minX + R() * (B.maxX - B.minX), z = B.minZ + R() * (B.maxZ - B.minZ), f = F(x, z); if (f == null || !P._free(x, f + 0.05, z, RAD, H, null)) continue; walks++;
       for (const [dx, dz] of D.slice(0, 4)) {

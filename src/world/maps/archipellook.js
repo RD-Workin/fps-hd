@@ -32,7 +32,13 @@ export function buildArchipel(T, ALT, addSolid) {
 
   // ---------- boxes ----------
   const unseen = new Proxy({}, { get: () => ({ box() {}, quad() {}, add() {} }) });
-  buildTerrain(T, unseen, (b, material, o = {}) => { addSolid(b, 'concrete', o); if (o.parapet) g('corail').box(b.min.x - 0.05, Math.max(0, b.max.y - 1.35), b.min.z - 0.05, b.max.x + 0.05, b.max.y, b.max.z + 0.05, STONE); }); // terrace of the lighthouse
+  // terrace of the lighthouse: walls drawn from the sand up, as solid as they look; beside the stairs they climb with the steps, metre by metre
+  const coral = b => g('corail').box(b.min.x - 0.05, Math.max(0, b.min.y - 0.1), b.min.z - 0.05, b.max.x + 0.05, b.max.y, b.max.z + 0.05, STONE);
+  buildTerrain(T, unseen, (b, material, o = {}) => {
+    if (!o.parapet || !o.stair) { addSolid(b, 'concrete', o); if (o.parapet) coral(b); return; }
+    const ax = b.max.x - b.min.x > b.max.z - b.min.z ? 'x' : 'z', n = Math.round(b.max[ax] - b.min[ax]), mid = (b.min[ax] + b.max[ax]) / 2;
+    for (let i = 0; i < n; i++) { const c = b.clone(); c.min[ax] = b.min[ax] + i; c.max[ax] = c.min[ax] + 1; const out = mid < 0 ? c.min[ax] - b.min[ax] + 1 : b.max[ax] - c.max[ax] + 1; c.max.y = (out / n) * 3 + 1; addSolid(c, 'concrete', { ...o, navH: 4 }); coral(c); }
+  });
   for (const r of ALT.HUTS) solid(r, 0, 4.4, 'wood', { navH: 12 });
   for (const r of ALT.GARDENS) solid(r, 0, 2.3, 'concrete', { navH: 12 });
   for (const r of ALT.ROCKS) solid(r, -3, 4, 'concrete', { navH: 12 });
@@ -41,7 +47,13 @@ export function buildArchipel(T, ALT, addSolid) {
     for (const x of [x0 + 0.2, (x0 + x1) / 2, x1 - 0.2]) for (const z of [z0 + 0.2, z1 - 0.2]) solid([x - 0.17, x + 0.17, z - 0.17, z + 0.17], 0, 3, 'wood');
     addSolid(B3(x0 - 0.6, 3.05, z0 - 0.6, x1 + 0.6, 5, z1 + 0.6), 'wood', { navH: 0 });
   }
-  for (const [x0, x1, z0, z1, h, y, k] of ALT.COVERS) solid([x0, x1, z0, z1], y, y + h, k === 'bags' ? 'dirt' : k === 'wall' || k === 'rock' ? 'concrete' : 'wood');
+  // the bots walk round the whole footprint of a cover; the players' feet meet what is drawn on it (screens here, crates, barrels and bags below)
+  const LOOSE = /pile|barrels|bags/, screen = 0.17; // screen: half its thickness, bamboo included
+  for (const [x0, x1, z0, z1, h, y, k] of ALT.COVERS) {
+    if (LOOSE.test(k) && h < 2) { solid([x0, x1, z0, z1], y, y + h, 'wood', { navOnly: true }); continue; }
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, x = x1 - x0 > z1 - z0; if (k === 'panel') solid([x0, x1, z0, z1], y, y + h, 'wood', { navOnly: true });
+    solid(k !== 'panel' ? [x0, x1, z0, z1] : x ? [x0, x1, cz - screen, cz + screen] : [cx - screen, cx + screen, z0, z1], y, y + h, k === 'wall' || k === 'rock' ? 'concrete' : 'wood', { noNav: k === 'panel' });
+  }
   // the lagoon is out of play: an invisible wall along every shore, on the side of the water. Bullets, eyes and grenades cross it
   const land = (i, j) => { const c = T.at(i, j); return i >= 0 && j >= 0 && i < GW && j < GH && c !== 'w' && c !== '#'; }, runs = new Map();
   for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) if (land(i, j)) for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -71,6 +83,8 @@ export function buildArchipel(T, ALT, addSolid) {
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(colr, 3)); geo.setIndex(ix); geo.computeVertexNormals();
   const plain = (c = 0xffffff) => new THREE.MeshStandardMaterial({ color: c, vertexColors: true, roughness: 0.95 }), bare = { sable: plain(0xe9d5a8), corail: plain() };
   const sand = new THREE.Mesh(geo, bare.sable); sand.name = 'map_sable'; sand.receiveShadow = true; sand.castShadow = false; sand.matrixAutoUpdate = false;
+  // bottom of the lagoon: seen at a low angle through the shallows, past the end of the beach; without it the sky showed there
+  const bed = new THREE.Mesh(new THREE.PlaneGeometry(1700, 1700).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x2f9c98, roughness: 1 })); bed.position.y = -3.2; bed.name = 'map_fond'; bed.castShadow = false; bed.updateMatrix(); bed.matrixAutoUpdate = false;
   const depth = (x, z) => { const i = Math.round(x - X(0)), j = Math.round(z - X(0)); return i < 0 || j < 0 || i >= N || j >= N ? 99 : shore[at(i, j)]; };
   const sea = lagoon({ level: SEA, N, x0: X(0), height: (i, j) => beach(X(i), X(j), shore[at(i, j)]), dist: (i, j) => shore[at(i, j)] });
 
@@ -79,14 +93,20 @@ export function buildArchipel(T, ALT, addSolid) {
   ALT.COVERS.forEach((c, i) => { const y = c[5], h = c[4], k = c[6], { cx, cz, x, u, v } = across(c), P = (a, b) => (x ? [cx + a, cz + b] : [cx + b, cz + a]), half = i % 8, turn = half % 2 ? Math.PI : 0;
     const crateA = (a, b, yy, L, W, H) => { const [px, pz] = P(a, b); prop('caisse_a', px, yy, pz, (x ? 0 : Math.PI / 2) + turn, { fit: [L, H, W] }); }, crateB = (a, b, yy, L, W, H) => { const [px, pz] = P(a, b); prop('caisse_b', px, yy, pz, (x ? Math.PI / 2 : 0) + turn, { fit: [W, H, L] }); };
     const put = (n, a, b, yy, s, ry = R() * TAU) => { const [px, pz] = P(a, b); prop(n, px, yy, pz, ry, { s: [s, s, s] }); };
-    if (k === 'bags') { prop('sacs', cx, y, cz, (x ? Math.PI / 2 : 0) + turn, { fit: [v + 0.1, h, u + 0.1] }); return; }
+    // what is loose stops the feet piece by piece: [a, b] = middle, L x W = size, along and across the cover
+    const body = (a, b, L, W, top, m = 'wood') => { const [px, pz] = P(a, b), dx = (x ? L : W) / 2, dz = (x ? W : L) / 2; solid([px - dx, px + dx, pz - dz, pz + dz], y, y + top, m, { noNav: true }); };
+    const barrel = (n, a, b, s) => { put(n, a, b, y, s); body(a, b, 0.68 * s, 0.68 * s, 0.86 * s); };
+    if (k === 'bags') { // the bags lie in an arc: its middle, its shoulders, its ends
+      const q = (x ? -1 : 1) * (turn ? -1 : 1); for (const g of [-1, 1]) { body(g * u * 0.31, q * 0.07, u * 0.16, 0.45, h, 'dirt'); body(g * u * 0.44, -q * 0.2, u * 0.13, 0.5, h, 'dirt'); } body(0, q * 0.27, u * 0.46, 0.35, h, 'dirt');
+      prop('sacs', cx, y, cz, (x ? Math.PI / 2 : 0) + turn, { fit: [v + 0.1, h, u + 0.1] }); return; }
     if (k === 'rock') { prop('roche_a', cx, y - 0.5, cz, turn, { fit: [(x ? u : v) * 1.12, h + 0.6, (x ? v : u) * 1.2] }); return; }
-    if (k === 'barrels') { if (u < 1.5) { put('tonneau_a', -0.24 * u, -0.22 * v, y, 0.95); put('tonneau_b', 0.24 * u, 0.2 * v, y, 0.98); put('tonneau_a', -0.24 * u, 0.28 * v, y, 0.72); } else for (const q of [-1, 0, 1]) put(q ? 'tonneau_a' : 'tonneau_b', q * u * 0.33, q * 0.12, y, 0.98); return; }
+    if (k === 'barrels') { if (u < 1.5) { barrel('tonneau_a', -0.24 * u, -0.22 * v, 0.95); barrel('tonneau_b', 0.24 * u, 0.2 * v, 0.98); barrel('tonneau_a', -0.24 * u, 0.28 * v, 0.72); } else for (const q of [-1, 0, 1]) barrel(q ? 'tonneau_a' : 'tonneau_b', q * u * 0.33, q * 0.12, 0.98); return; }
     if (k !== 'pile') return;
     if (h > 2) { const top = u > 2.3 ? 0.98 : 0.92; for (const s of [-1, 1]) { crateA(0, s * v / 4, y, u * 0.98, v * 0.48, top); crateB(s * u / 4, 0, y + top, u * 0.46, v * 0.9, 0.86); } put('tonneau_b', -u * 0.24, 0, y + top + 0.86, 0.66); put('panier', u * 0.2, -0.2, y + top + 0.86, 1.8); put('jarre_a', u * 0.24, v * 0.2, y + top + 0.86, 0.95); return; }
     const kind = Math.floor(i / 8) % 3;
-    if (kind === 0) { crateA(-u * 0.19, 0, y, u * 0.6, v * 0.94, 1.05); put('tonneau_a', u * 0.32, 0, y, 1.1); } else if (kind === 1) { crateB(-u * 0.17, 0, y, u * 0.64, v * 0.86, 0.6); const [a, b] = P(-u * 0.17, 0); prop('coffre', a, y + 0.6, b, x ? turn : Math.PI / 2 + turn, { s: [0.95, 0.82, 0.95] }); put('tonneau_b', u * 0.33, 0, y, 1.1); }
-    else { crateA(-u * 0.24, 0, y, u * 0.48, v * 0.9, 0.98); crateB(u * 0.25, 0, y, u * 0.46, v * 0.86, 0.94); }
+    if (kind === 0) { crateA(-u * 0.19, 0, y, u * 0.6, v * 0.94, 1.05); body(-u * 0.19, 0, u * 0.6, v * 0.94, 1.05); barrel('tonneau_a', u * 0.32, 0, 1.1); }
+    else if (kind === 1) { crateB(-u * 0.17, 0, y, u * 0.64, v * 0.86, 0.6); const [a, b] = P(-u * 0.17, 0); prop('coffre', a, y + 0.6, b, x ? turn : Math.PI / 2 + turn, { s: [0.95, 0.82, 0.95] }); body(-u * 0.17, 0, u * 0.64, v * 0.86, 1.05); barrel('tonneau_b', u * 0.33, 0, 1.1); }
+    else { crateA(-u * 0.24, 0, y, u * 0.48, v * 0.9, 0.98); body(-u * 0.24, 0, u * 0.48, v * 0.9, 0.98); crateB(u * 0.25, 0, y, u * 0.46, v * 0.86, 0.94); body(u * 0.25, 0, u * 0.46, v * 0.86, 0.94); }
   });
 
   // ---------- plants, palms and rocks: drawn for one eighth, set down eight times ----------
@@ -125,7 +145,7 @@ export function buildArchipel(T, ALT, addSolid) {
   // plain stand-in for what map.glb draws, taken away once it is here
   const grey = new Geo(2), box = (r, y0, y1, c) => grey.box(r[0], y0, r[2], r[1], y1, r[3], c); for (const r of ALT.HUTS) box(r, 0, 4.4, col(0xc79a62)); for (const r of ALT.BRIDGES_AT) box(r, -0.12, 0, col(0x9c7a54)); for (const r of ALT.COVERS) if (/panel|wall|boat/.test(r[6])) box(r, r[5], r[5] + r[4], col(0xc79a62)); box(ALT.TOWER, 0, 24, col(0xf3ede0)); box([-12, 12, -12, 12], 0, 2.98, col(0xcabfa8));
   const stand = grey.mesh(plain()); stand.name = 'map_grey';
-  const meshes = [sand, corail, stand]; for (const m of meshes) m.userData.static = true;
+  const meshes = [sand, bed, corail, stand]; for (const m of meshes) m.userData.static = true;
   async function load(material) { // the built part of the map, on its scans
     const { scene } = await new Promise((ok, no) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(DIR + 'map.glb', ok, track('map.glb'), no)), out = [];
     scene.updateMatrixWorld(true); scene.traverse(o => { if (o.isMesh) out.push(o); });
