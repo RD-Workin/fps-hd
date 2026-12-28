@@ -9,6 +9,7 @@
 // While it plays, ctx.replay is set: live bots do not pose their model, live shots make no effect or sound.
 // Final killcam (playBest, after the end banner): the best action of the match, by anybody on anybody. Every kill is scored
 // with the ones the same killer made just before; the best one so far is kept as a clip, a copy of the recorder's last seconds.
+// Killcam of the round (playRound, Recherche & Destruction, between two rounds): same replay, of the last kill of the round.
 import { TOUCH } from '../core/device.js';
 import { camoFor } from '../weapon/camoskin.js';
 import { ITEMS, ITEM_ICONS } from '../gear/items.js';
@@ -154,7 +155,7 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
     noteKill(killer, victim, how); noteLast(killer, victim, how);
   });
   ctx.events.on('player:died', ({ killer } = {}) => {
-    if (!killer || killer.isPlayer || killer.isZombie || !killer.position || ctx.game?.phase === 'over' || far(lastHit.wid)) return;
+    if (closing || !killer || killer.isPlayer || killer.isZombie || !killer.position || ctx.game?.phase === 'over' || far(lastHit.wid)) return;
     pending = { killer, victim: ctx.player, kills: [], team: killer.team, at: ctx.time, wait: KC.DELAY, dist: Math.round(killer.position.distanceTo(ctx.player.position)), hp: Math.max(0, Math.round(killer.health ?? 100)), ...lastHit, hurt };
     if (!pending.frag) rig.newState(rig.widOf({ weaponId: WEAPONS[pending.wid] ? pending.wid : killer.weaponId })); // built before the replay starts
     record(); // the exact moment of the shot
@@ -163,14 +164,18 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
   // ---------------------------------------------------------------- the best action of the match
   const runs = new Map(); // killer -> his last kills, close to each other
   let best = null, cand = null; // cand: kept at the end of the frame, once its shot is recorded
+  let lastKill = null, lastCand = null, closing = false; // the same for the last kill of the round; closing: the round is over, its killcam comes
   function noteKill(killer, victim, how) {
     runs.delete(victim);
+    if (ctx.game?.mode === 'sd' && how.frag && killer && !killer.alive && ctx.game.phase === 'live' && foes(killer, victim) && !far(how.wid)) // his grenade outlived him
+      lastCand = { killer, hp: 0, kills: [{ t: ctx.time, victim, dist: Math.round(killer.position.distanceTo(victim.position)), ...how, wid: REWARD[how.wid] || ITEMS[how.wid] ? how.wid : null }] };
     if (ctx.game?.phase !== 'live' || !killer?.alive || !foes(killer, victim) || victim.isZombie || killer.isZombie || far(how.wid)) return;
     const t = ctx.time; let run = runs.get(killer);
     if (!run || t - run.at(-1).t > BEST.GAP) runs.set(killer, run = []);
     run.push({ t, victim, dist: Math.round(killer.position.distanceTo(victim.position)), ...how, wid: WEAPONS[how.wid] || REWARD[how.wid] ? how.wid : null });
     while (t - run[0].t > BEST.SPAN) run.shift();
     const hp = Math.max(0, Math.round(killer.health ?? 100)), score = scoreAction(run, hp, !!killer.isPlayer);
+    if (ctx.game.mode === 'sd') lastCand = { killer, hp, kills: run.slice() };
     if (score > Math.max(best?.score ?? 0, cand?.score ?? 0)) cand = { killer, hp, score, kills: run.slice() };
   }
   // Infecté won by the infected: the replay is always the death of the last survivor, whoever or whatever killed him
@@ -179,12 +184,21 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
     const by = killer?.position && killer !== victim ? killer : null, k = { t: ctx.time, victim, ...how, wid: WEAPONS[how.wid] || REWARD[how.wid] ? how.wid : null, dist: by ? Math.round(by.position.distanceTo(victim.position)) : 0, ...(by ? null : { frag: true, melee: false, fell: !how.frag }) };
     cand = { last: true, self: !by, killer: by || victim, hp: Math.max(0, Math.round(by?.health ?? 0)), score: Infinity, kills: [k] };
   }
-  function keepBest() {
-    record(); const c = cand, k = c.kills; cand = null;
+  function keep(c) { // -> the action with its clip, or null
+    const k = c.kills;
     const clip = clipFrom(k[0].t - (k[0].frag ? KC.LEAD_FRAG : BEST.LEAD) - 0.05), end = k.at(-1); // killed the moment he came back: nothing to show
-    if (clip.frames.length > (c.last ? 1 : 10) && lerpActor(sample(clip.frames, end.t - 1e-4), end.victim, {})) best = { ...c, clip };
+    if (clip.frames.length > (c.last ? 1 : 10) && lerpActor(sample(clip.frames, end.t - 1e-4), end.victim, {})) return { ...c, clip };
+    return null;
   }
-  ctx.events.on('round:start', ({ round } = {}) => { runs.clear(); cand = null; roundAt = ctx.time; if (round === 1) best = null; });
+  function keepKills() {
+    record(); if (cand) best = keep(cand) || best; if (lastCand) lastKill = keep(lastCand) || lastKill;
+    cand = lastCand = null;
+  }
+  ctx.events.on('round:end', ({ matchOver } = {}) => {
+    if (ctx.game?.mode !== 'sd' || matchOver || !(lastCand || lastKill)) return;
+    closing = true; if ((lastCand || lastKill).kills.at(-1).victim.isPlayer) { pending = null; if (!kc?.final) stop(); } // the player's own death, not shown twice
+  });
+  ctx.events.on('round:start', ({ round } = {}) => { runs.clear(); cand = lastCand = lastKill = null; closing = false; roundAt = ctx.time; if (round === 1) best = null; });
 
   const abort = () => { pending = null; stop(); };
   for (const e of ['round:start', 'player:respawn', 'match:end']) ctx.events.on(e, abort);
@@ -263,10 +277,10 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
     };
     K.att = shot?.att; if (!p.frag) K.fp = eyesOf(K);
     if (p.frag) K.blast = pickBlast(nade ? nade.pts.at(-1).p : chest, chest, eyeK);
-    ctx.replay = { mute: true, final: !!p.final };
+    ctx.replay = { mute: true, final: !!p.final, round: !!p.round };
     if (p.final) startFinal(K, ally);
     const nameOf = a => (a.isPlayer ? 'VOUS' : a.name || 'Ennemi');
-    tagEl.textContent = p.last ? 'DERNIER SURVIVANT' : p.final ? 'ACTION DE LA PARTIE' : 'KILLCAM'; el.classList.toggle('final', !!p.final);
+    tagEl.textContent = p.last ? 'DERNIER SURVIVANT' : p.round ? 'KILLCAM DE LA MANCHE' : p.final ? 'ACTION DE LA PARTIE' : 'KILLCAM'; el.classList.toggle('final', !!p.final);
     el.classList.toggle('ally', !!p.final && ally(killer)); // colours: whose side the killer is on
     kEl.textContent = p.self ? 'TOMBÉ SEUL' : !p.final || p.last ? 'ÉLIMINÉ PAR' : p.kills.length === 1 && p.hs ? 'TIR À LA TÊTE' : TITLE[p.kills.length] || `${p.kills.length} ÉLIMINATIONS D'AFFILÉE`;
     whoEl.textContent = foeEl.firstChild.textContent = nameOf(killer); youEl.firstChild.textContent = nameOf(vic); foeEl.children[1].textContent = `à ${p.dist} m`;
@@ -283,9 +297,10 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
       : also.length ? 'Aussi touché par ' + also.slice(0, 2).map(([a, h]) => `<b>${esc(a.name || 'Ennemi')}</b> (${Math.round(h.dmg)})`).join(', ') : '';
     el.classList.add('on'); hudRoot.classList.add('is-killcam');
   }
-  function playBest() { // false: no kill worth showing in this match
-    pending = null; stop(); const b = best; if (!b) return false;
-    const k = b.kills.at(-1); start({ ...b, ...k, at: k.t, team: b.clip.teams.get(b.killer), hurt: new Map(), final: true });
+  const playBest = () => playFinal(best), playRound = () => playFinal(lastKill, true);
+  function playFinal(b, round = false) { // false: no kill worth showing in this match / round
+    pending = null; stop(); if (!b) return false;
+    const k = b.kills.at(-1); start({ ...b, ...k, at: k.t, team: b.clip.teams.get(b.killer), hurt: new Map(), final: true, round });
     return !!kc;
   }
 
@@ -534,14 +549,15 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
     get active() { return !!kc; },
     get state() { return kc; }, // tests
     get best() { return best; },
-    playBest, abort,
+    get lastKill() { return lastKill; },
+    playBest, playRound, abort,
     update(dt) {
       if (ctx.paused) return;
       const p = ctx.player, input = ctx.input;
       if (kc && !kc.final && ctx.nuke?.viewing) stop();
       if (p?.alive) { if (kc && !kc.final) stop(); pending = null; hp = p.health; if (hp >= 100 && hurt.size) hurt = new Map(); }
       if ((recAcc += dt) >= 1 / HZ) { recAcc = 0; record(); }
-      if (cand) keepBest();
+      if (cand || lastCand) keepKills();
       const jump = !!input?.jump, pressed = input?.firePressed || (jump && !jumpHeld);
       jumpHeld = jump;
       if (pending && (pending.wait -= dt) <= 0) { const q = pending; pending = null; hurt = new Map(); start(q); }
