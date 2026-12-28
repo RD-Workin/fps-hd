@@ -18,7 +18,7 @@ const _v = new THREE.Vector3(), _d = new THREE.Vector3(), DOWN = new THREE.Vecto
 export function createDrops(ctx, game) {
   const enabled = () => game.started && game.mode !== 'zombie' && !game.weaponFor && ['freeze', 'live', 'post'].includes(game.phase);
   // the weapons the player carries (reset at every round / respawn), the single weapon of a bot
-  const kitOf = a => a.isPlayer ? ctx.weapon.carried : { primary: null, secondary: null, [slotOf(a.weaponId)]: a.weaponId };
+  const kitOf = a => a.isPlayer ? ctx.weapon.carried : { primary: null, secondary: null, [slotOf(a.mainId || a.weaponId)]: a.mainId || a.weaponId }; // (a marksman with his pistol out drops his rifle)
   const list = [];
   const ev = (n, p) => ctx.events?.emit?.(n, p);
   const prompt = makePrompt(() => ctx.input?.binds?.label('KeyE') ?? 'E');
@@ -60,7 +60,7 @@ export function createDrops(ctx, game) {
   const nameOf = id => ctx.weapon?.defs?.[id]?.name || ARSENAL[id]?.name || id; // NV-4 and SR-8 are named in weapon/index.js
   function ammoOf(a) {
     if (a.isPlayer) { const w = ctx.weapon; return { mag: w.mag, reserve: w.reserve }; }
-    return { mag: a.mag ?? null, reserve: null };
+    return { mag: (a.mainId ? a.mainMag : a.mag) ?? null, reserve: null };
   }
   // drop `id`: falls at the feet (death / swap)
   function dropFrom(a, id) {

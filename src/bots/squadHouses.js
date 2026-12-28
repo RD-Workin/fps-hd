@@ -87,7 +87,7 @@ export class HouseClear {
       // as the team's marksman (overwatch over the execute, then over the planted bomb); only with 4+ alive members
       if (ok && C.why === 'overwatch' && m.length >= 4) {
         const sp = this.brain.highSpots(t.site.name).find(s => this.inside(C.H, s));
-        const who = sp && [C.a, C.b].filter(b => b.alive).sort((p, q) => hd(p.position, sp) - hd(q.position, sp))[0];
+        const who = sp && [C.a, C.b].filter(b => b.alive).sort((p, q) => hd(p.position, sp) + (p.style?.front || 0) * -8 - hd(q.position, sp) - (q.style?.front || 0) * -8)[0]; // rather the longer weapon
         if (who) { this.brain.plan.ow ||= new Map(); this.brain.plan.ow.set(who, { ...sp, site: t.site.name }); }
       }
       t.clear = null; t.clearCool = now + 10; return false;

@@ -71,7 +71,7 @@ export class RelayPlay {
       let n = Math.max(1, Math.round(bots.length * P.guards)); if (!enemies.length) n = Math.max(1, Math.round(n / 2));
       if (P.lead && enemies.some(e => e.hp / e.max < r.hp / r.max - P.lead)) n = 1; // about to win the race
       if (hit || near) { const back = bots.filter(b => hd(b.position, r.position) < HOME).length; n = Math.min(bots.length, Math.max(n, Math.min(back, hit ? near + 3 : near + 2))); }
-      pick(n, b => hd(b.position, r.position) - (now(b) === 'guard' ? KEEP : 0), 'guard');
+      pick(n, b => hd(b.position, r.position) - (now(b) === 'guard' ? KEEP : 0) + (b.style?.home || 0), 'guard');
     }
     // one bot per parcel; not the player's, when he is already on it
     const me = ctx.player, wanted = g.parcels.filter(c => (c.here || c.left < 9) && !(me?.alive && me.team === r.team && hd(me.position, c.position) < 14));
@@ -106,7 +106,7 @@ export class RelayPlay {
     if (!r || r.i >= r.way.length) {
       const load = new Float32Array(lanes.zones.length), P = this.play(b.team); if (P.wary) for (const f of this.falls) if (f.team === b.team) load[f.k] += P.wary;
       for (const o of mates) { const q = o !== b && this.trips.get(o); if (q) for (let i = q.i; i < q.way.length; i++) load[q.way[i]]++; }
-      const from = lanes.zoneAt(b.position), way = lanes.route(from, lanes.zoneAt(to), load);
+      const from = lanes.zoneAt(b.position), way = lanes.route(from, lanes.zoneAt(to), load, b);
       r = { way: way?.length ? way : [from], i: 0, end: to }; lanes.aim(r, t); this.trips.set(b, r);
     }
     b.goal = { x: r.p.x, z: r.p.z, y: r.p.y, tol: 2, speed: this.play(b.team).dash ? 'sprint' : 'run', huntRange, spread: true, push: this.drives(b) };

@@ -16,6 +16,11 @@ export function actionOf(ctx, b) {
     case 'dive': return `Court se couvrir de ${who}`;
     case 'back': return `Recule face à ${who}`;
     case 'fight': return b.reloadT >= 0 ? `Recharge face à ${who}` : t < b.reactUntil ? `Repère ${who}` : `Tire sur ${who}`;
+    case 'close': return `Fonce au contact de ${who}`;
+    case 'pass': return `Évite un duel à distance avec ${who}`;
+    case 'lurk': return 'Attend au coin, à portée de son arme';
+    case 'shift': return 'Change de position après ses tirs';
+    case 'watch': return `Garde ${who} en ligne de mire`;
     case 'push': return 'Fonce après sa flash';
     case 'trade': return `Venge un équipier, cherche ${name(b.trade?.who)}`;
     case 'cover': return b.reloadT >= 0 ? 'Recharge à couvert' : 'Récupère à couvert';

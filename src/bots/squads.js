@@ -10,6 +10,7 @@
 // contact splits: one base of fire holds and watches the threat, one flanker goes around it, the rest hold.
 // Cost: per brain tick (0.4 s) O(members) + one flank search (≤ 14 nav samples) per team in contact, cached 3 s.
 import { HouseClear } from './squadHouses.js';
+import { streetOpen } from './style.js';
 const hd = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const rand = (a, b) => a + Math.random() * (b - a);
 const TRAIL_STEP = 1.5, TRAIL_MAX = 48;   // breadcrumbs of the point: 72 m of history
@@ -65,7 +66,8 @@ export class Squads {
       if (tgtOf.has(k)) tgt = tgtOf.get(k);
       const hand = (routes[tgt.name] || []).filter(l => hd({ x: l[0][0], z: l[0][1] }, from) < 30);
       const lanes = hand.length ? hand : B.autoRoutes(from, tgt);
-      const route = this.freeLane(lanes, used, tgt); used.push(route); // teams take different streets, whatever their site
+      g.sort((a, b) => (a.style?.front ?? 1) - (b.style?.front ?? 1)); // short weapons lead, the marksman closes the column
+      const route = this.freeLane(lanes, used, tgt, g); used.push(route); // teams take different streets, whatever their site
       const stageI = this.stageIndex(route, tgt);
       // teams that leave by the same street go one after the other, not as one crowd
       const sameWay = teams.filter(o => sameStart(o.route, route)).length;
@@ -82,10 +84,11 @@ export class Squads {
 
   // the street with the fewest points in common with those of the other teams (a bit of chance, so rounds differ);
   // the first 12 m and the site itself are shared by all and do not count
-  freeLane(lanes, used, tgt) {
-    let best = null, bs = Infinity;
+  // `men`: a small preference for the narrow or the long street, from the weapons of the team
+  freeLane(lanes, used, tgt, men = []) {
+    let best = null, bs = Infinity; const like = men.reduce((n, b) => n + (b.style?.open || 0), 0) / Math.max(1, men.length);
     for (const l of lanes) {
-      let s = rand(0, 0.35);
+      let s = rand(0, 0.35) + (like ? like * 0.8 * streetOpen(this.nav, l) : 0);
       const mid = l.filter(q => hd({ x: q[0], z: q[1] }, tgt.center) > 14 && Math.hypot(q[0] - l[0][0], q[1] - l[0][1]) > 1);
       for (const o of used) s += mid.filter(q => o.some(r => Math.hypot(q[0] - r[0], q[1] - r[1]) < 11)).length / Math.max(1, mid.length);
       s += 0.7 * used.filter(o => sameStart(o, l)).length; // two streets that open on the same corner are one street at the go
@@ -371,7 +374,7 @@ export class Squads {
       if (best && bs > 0.8) t.flank = { ...best, c: { x: c.x, z: c.z }, who: null };
     }
     // the flanker: the rear-most free member (keeps the point and the support facing the threat)
-    const fl = t.flank && free.length >= 2 ? (free.find(b => b === t.flank.who) || free[free.length - 1]) : null;
+    const fl = t.flank && free.length >= 2 ? (free.find(b => b === t.flank.who) || [...free].reverse().reduce((a, b) => ((b.style?.open || 0) > (a.style?.open || 0) ? b : a))) : null; // rather a short weapon
     if (fl) t.flank.who = fl;
     const rearGuard = free.length >= 3 ? free[free.length - 1] === fl ? free[free.length - 2] : free[free.length - 1] : null;
     let fan = 0;
