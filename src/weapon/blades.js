@@ -5,7 +5,8 @@ import { buildThrowKnife } from '../gear/knife.js';
 import { setBlade } from './camoskin.js';
 
 // the materials of the weapon in hand draw with their own projection: ordinary copies here
-const copies = new Map(), plain = m => copies.get(m) || copies.set(m, Object.assign(new THREE.MeshStandardMaterial().copy(m), { name: m.name })).get(m);
+const copies = new Map();
+export const plain = m => copies.get(m) || copies.set(m, Object.assign(new THREE.MeshStandardMaterial().copy(m), { name: m.name })).get(m);
 
 export function bladeModel(id, camo = null) {
   const g = new THREE.Group(); let k;

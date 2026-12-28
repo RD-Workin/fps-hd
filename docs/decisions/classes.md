@@ -30,3 +30,14 @@ classes personnalisées qu'on peut choisir avant la partie ; pour les bots ça s
 - Ils posent en tenant une position, ou derrière eux dans un passage de moins de 5 m. Un ennemi peut voir l'objet à temps et tirer dessus (`skill.dodge`).
 ## Tests
 `scripts/weapons/geartest.cjs [dossier]`, `scripts/weapons/loadouttest.cjs`, `scripts/menu/menutest.cjs mouse`, `scripts/menu/classmenutest.cjs [dossier]` (classes en pleine partie).
+
+## Équipement visible sur les armes (28 déc. 2026)
+
+Romain : « Quand on est dans les classes, il faut qu'on puisse voir les éléments sélectionnés (accessoires sur l'arme, camouflages, etc.) ». Choix de Claude pour le détail :
+
+- Page Classes, liste des armes et menu pendant la partie : une arme équipée est montrée telle qu'elle est portée (accessoires montés, camouflage), pistolet et couteau compris. Une arme nue garde sa photo `assets/ui/weapons/<id>.webp`. Sous l'arme principale : l'icône et le nom de chaque accessoire, puis le motif du camouflage.
+- Page de l'arme : l'arme en 3D porte les accessoires de la classe ; celui qui est sous la souris y est monté sans être choisi, comme les camouflages.
+- `src/weapon/gunmodel.js` : `gunModel(L, id, camo, att)` pose les accessoires avec `dress()` sur un kit minimal, puis remplace les matériaux de la vue à la première personne (projection à part) par des copies ordinaires.
+- `src/hud/armory/preview.js` : `picture(id, camo, att)` rend l'image avec le même cadrage que les photos, dans le seul contexte WebGL de l'aperçu (mémoire de l'iPhone). 40 images gardées ; plus petites sur téléphone. Fabriquées une par une, seulement pour ce qui est à l'écran ; la photo reste en attendant, ou si WebGL échoue.
+- Le silencieux et la flamme du Rempart étaient posés au bout du bipied replié, plus avancé que le canon : point `muzzle` dans `hdskin.js`.
+- Test : `node scripts/menu/equiptest.cjs [dossier]`.

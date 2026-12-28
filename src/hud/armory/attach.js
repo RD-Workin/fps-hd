@@ -9,7 +9,7 @@ const icon = k => (k ? ATTACH_ICONS[k] : '<i class="none"></i>');
 
 export const attach = {
   id: 'attach', name: 'Accessoires', ready: (ctx, weapon) => SLOTS.some(([s]) => optionsFor(weapon, s).length),
-  render(box, { ctx, weapon, index, changed }) {
+  render(box, { ctx, weapon, index, changed, tryOn }) {
     const L = ctx.weapon.loadout, worn = fitAttach(weapon, L.classes[index].attach), places = SLOTS.filter(([s]) => optionsFor(weapon, s).length);
     if (!places.some(([s]) => s === place)) place = places[0]?.[0];
     const now = worn[place] || null;
@@ -17,8 +17,10 @@ export const attach = {
       <div class="nv-cards small">${[null, ...optionsFor(weapon, place)].map(k => { const lock = k && lockOf(ctx, 'attach', k, weapon);
         return `<button data-part="${k || ''}" class="${k === now ? 'on' : ''}${lock ? ' locked' : ''}" aria-pressed="${k === now}">${icon(k)}<b>${k ? ATTACH[k].name : 'Aucun'}</b>${lockTag(lock)}</button>`; }).join('')}</div>
       <p class="nv-soft">${now ? ATTACH[now].text : 'Un accessoire par emplacement.'}</p>`;
-    const p = box.querySelector('p'), was = p.textContent; // the attachment under the mouse or the focus is described, with what is missing to get it
-    const tell = e => { const k = e.type !== 'pointerleave' && e.target.closest('[data-part]')?.dataset.part, lock = k && lockOf(ctx, 'attach', k, weapon), n = lock && killsTo(L.profile, weapon, lock.need);
+    const p = box.querySelector('p'), was = p.textContent; let wait = 0; // the attachment under the mouse or the focus is described and shown on the weapon, with what is missing to get it
+    const tell = e => { const part = e.type !== 'pointerleave' && e.target.closest('[data-part]');
+      clearTimeout(wait); wait = setTimeout(() => { if (box.contains(p)) tryOn(part ? { ...worn, [place]: part.dataset.part || null } : worn); }, 110); // passing over a row builds nothing
+      const k = e.type !== 'pointerleave' && e.target.closest('[data-part]')?.dataset.part, lock = k && lockOf(ctx, 'attach', k, weapon), n = lock && killsTo(L.profile, weapon, lock.need);
       p.textContent = !k ? was : ATTACH[k].text + (lock ? ` Se débloque au niveau ${lock.need} de cette arme : encore ${n} élimination${n > 1 ? 's' : ''}.` : ''); };
     box.onpointerover = box.onpointerleave = tell; box.querySelectorAll('[data-part]').forEach(b => { b.onfocus = tell; });
     box.onclick = e => {
