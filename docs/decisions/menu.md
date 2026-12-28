@@ -13,7 +13,7 @@ Demandes de Romain (déc. 2026) : un menu facile à comprendre, « jeu triple AA
 - `?carte=<id>` (ou `?carte` : celle des réglages) charge tout de suite la carte et le jeu : pour les tests.
 ## Pages (menu.js)
 - `home` > `multi` > `play` > `team` / `solo` > `lobby`. `rules` (« Paramètres ») : onglets Partie / Ambiance / Avancé ; pour Zombies, c'est la page qui lance.
-- Zombies : « Jouer » charge la carte et revient sur la page, « Commencer » lance (le navigateur demande un clic pour prendre la souris).
+- Zombies : « Jouer » charge la carte, puis la partie démarre seule, comme depuis le lobby.
 - `bots` (depuis `rules`, Niveau des bots > Avancé) : `hud/botsetup.js`, voir « Bots réglés un par un » dans [bots.md](bots.md).
 - `arms` (les 5 classes) > `gun` (l'arme et ses onglets) > `slot` (ce qu'un emplacement peut porter, par catégorie) : hud/classes.js.
 - `goto(page, to)` empile dans `trail`, `back()` dépile.

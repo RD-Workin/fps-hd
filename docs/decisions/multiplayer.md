@@ -2,9 +2,10 @@
 
 Demandes de Romain (28 déc. 2026) : un vrai lobby à la Call of Duty avant de brancher le jeu en ligne. Des bots prennent les places.
 ## Le lobby (multiplayer/lobby.js, sans DOM ni réseau)
-- Phases : `vote` > `chosen` (3 s) > `ready` (carte chargée, équipes formées) > `match`.
+- Phases : `vote` > `chosen` (8 s : « Carte validée, début dans N », les équipes se forment à l'écran) > `ready` (la carte charge) > `match`, dès qu'elle est chargée.
 - Toutes les cartes du mode peuvent être votées, sauf celles trop petites pour les réglages. Les bots ne votent pas : le vote du joueur lance le chrono (10 s), il peut changer d'avis.
-- La carte se charge à la fin du vote ([menu.md](menu.md)), les équipes s'affichent ensuite. « Rejoindre la partie » demande un clic, imposé par le navigateur pour prendre la souris.
+- Ordre des jeux officiels (Romain, 28 déc.) : vote, décompte avec les équipes, chargement ([menu.md](menu.md)), partie. Aucun bouton pour rejoindre.
+- Le navigateur ne donne la souris et le son qu'après un clic ou une touche. La partie démarre sans attendre (`input.handsFree`, core/input.js) : une ligne le dit, le premier clic ou la première touche prend la souris. Manette et doigts : rien à faire.
 - Équipes tirées au hasard à chaque partie. Celles faites dans « Avancé » sont respectées, et montrées comme un tirage (`draw` absent).
 - Réglage rapide : tous les bots au même niveau, alliés compris, puisque les équipes sont tirées. Pour des niveaux différents : « Avancé ».
 - Pour jouer en ligne : les arrivées viendront d'un serveur et `counts()` ajoutera les votes des autres ; l'écran ne lit que cet objet.
@@ -20,6 +21,7 @@ Demandes de Romain (28 déc. 2026) : un vrai lobby à la Call of Duty avant de b
 - Il reste affiché pendant le vote puis dans les équipes (score seul). Quitter le lobby l'efface, le suivant a de nouveaux joueurs.
 ## L'écran (hud/lobby.js)
 - À gauche Classe, Profil, Paramètres et les cartes ; au milieu les défis (hud/challenges.js : ceux du jour, puis le camouflage et la médaille les plus proches) ; à droite les joueurs.
+- « Paramètres » mène aussi à Commandes et à Image et son : la page Réglages de l'accueil, dont « Retour » ramène au lobby (joueurs et vote gardés).
 - Le chrono s'arrête quand une autre page est ouverte. Les lignes restent les mêmes éléments, pour garder le focus de la manette.
 ## Tests
 `scripts/menu/lobbytest.cjs vote|teams|match|map|modes|pad|phone|logic`. Chemin des autres tests vers une partie : `scripts/menu/enter.cjs`.

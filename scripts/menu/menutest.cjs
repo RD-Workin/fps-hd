@@ -18,14 +18,14 @@ const H = require('./enter.cjs');
 
   const at = () => H.at(p), home = () => H.home(p), page = id => H.page(p, id);
   // lobby of a mode / its « Paramètres » / the match, on the map that is loaded
-  const mode = m => H.open(p, m), play = () => H.vote(p).then(() => H.join(p)), lobbyBack = async () => { for (let i = 0; i < 4 && await at() !== 'lobby'; i++) await p.keyboard.press('Escape'); };
+  const mode = m => H.open(p, m), play = () => H.vote(p).then(() => H.started(p)), lobbyBack = async () => { for (let i = 0; i < 4 && await at() !== 'lobby'; i++) await p.keyboard.press('Escape'); };
   const rules = async (tab = 'game') => { await lobbyBack(); await p.click('.nv-lobby .lk-rules'); await p.click(`[data-rules=${tab}]`); };
   const quit = () => H.quit(p);
 
   if (part === 'bots') { // Paramètres > Niveau des bots > Avancé: level and side of each bot, the quick setting still there. Bots are found by their seat
     const lv = n => p.evaluate(n => { const b = __ctx.bots.list.find(b => b.seat === n), S = __ctx.bots.skills; return b && [Object.keys(S).find(k => S[k] === __ctx.bots.skillOf(b)), b.team === __ctx.player.team ? 'us' : 'them'].join(); }, n);
     const bot = n => `.nv-bot[data-name="${n}"]`, sizes = () => ev(() => { const l = __ctx.hud.lobby.room.roster(); return [l.us.length, l.them.length].join(); }), adv = async () => { await rules(); await p.click('[data-set=skill] [data-v=adv]'); };
-    const start = async () => { await lobbyBack(); await play(); await p.waitForFunction(() => __ctx.game.started && __ctx.game.phase !== 'over' && !__ctx.paused, null, { timeout: 20000 }); }, menuOut = async () => { await p.waitForTimeout(400); await ev(() => document.exitPointerLock()); await p.waitForSelector('.nv-acts [data-act=modes]:visible'); await p.waitForTimeout(1300); };
+    const start = async () => { await lobbyBack(); await play(); await p.waitForFunction(() => __ctx.game.started && __ctx.game.phase !== 'over' && !__ctx.paused, null, { timeout: 20000 }); }, menuOut = async () => { await p.waitForTimeout(400); await ev(() => __ctx.input.exitLock()); await p.waitForSelector('.nv-acts [data-act=modes]:visible'); await p.waitForTimeout(1300); };
     const again = async m => { await menuOut(); await quit(); await mode(m); }, settled = async n => { await p.waitForTimeout(700); await shot(n); }; // the page slides in
     await mode('tdm'); await rules(); await p.click('[data-set=skill] [data-v=veteran]'); ok('quick setting: every bot veteran', await ev(() => Object.values(__ctx.hud.lobby.room.levels()).every(l => l === 'veteran')));
     await p.click('[data-set=skill] [data-v=adv]'); ok('Avancé opens the page', await at() === 'bots'); ok('starts from the quick setting', await p.isVisible(bot('Spectre') + ' .on[data-lv=veteran]') && await p.isVisible(bot('Faucon') + ' .on[data-lv=veteran]'));
@@ -77,7 +77,7 @@ for (const m of ['tdm', 'dom', 'esc', 'ctf', 'ffa', 'gun', 'inf', 'sd']) { await
     ok('arrow keys: Équipe', await walk('ArrowDown', () => document.activeElement?.dataset.page === 'team')); await p.keyboard.press('Enter'); ok('arrow keys: Capture du drapeau', await walk('ArrowDown', () => document.activeElement?.dataset.mode === 'ctf')); await p.keyboard.press('Enter'); ok('Enter opens its lobby', (await hud()).mode === 'ctf' && await at() === 'lobby');
     const locked = v => p.waitForFunction(v => __ctx.input.locked === v, v, { timeout: 8000 }).then(() => true, () => false);
     const pause = async () => { await p.waitForTimeout(400); await ev(() => __ctx.input.exitLock()); await locked(false); await p.waitForTimeout(1500); }; // Chrome refuses a new lock for a moment
-    ok('arrow keys: vote', await walk('ArrowDown', () => !!document.activeElement?.dataset.map)); await p.keyboard.press('Enter'); await H.skip(p); await p.waitForTimeout(200); ok('arrow keys: Rejoindre la partie', await walk('ArrowDown', () => !!document.activeElement?.matches('.nv-lobby .nv-play'))); await p.keyboard.press('Enter');
+    ok('arrow keys: vote', await walk('ArrowDown', () => !!document.activeElement?.dataset.map)); await p.keyboard.press('Enter'); await H.skip(p);
     ok('the game starts', await locked(true) && await ev(() => __ctx.game.started && __ctx.game.mode === 'ctf' && !document.querySelector('.nv-menu.on'))); await pause(); ok('pause menu', await p.isVisible('.nv-pause') && !(await p.isVisible('.nv-play'))); await shot('pause'); await quit();
     await mode('tdm'); await rules(); await p.click('[data-set=tscore] [data-v="3000"]'); await lobbyBack(); await play(); ok('new game in the new mode', await locked(true) && await ev(() => __ctx.game.mode === 'tdm' && __ctx.game.scoreToWin === 3000));
     await ev(() => { Object.defineProperty(__ctx.game, 'score', { value: { us: 3000, them: 2100 }, configurable: true }); __ctx.game.lastResult = { weWon: true }; __ctx.game.phase = 'over'; __ctx.events.emit('match:end', { weWon: true, score: __ctx.game.score }); __ctx.input.exitLock(); }); await locked(false); await p.waitForTimeout(1200);

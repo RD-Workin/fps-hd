@@ -4,7 +4,7 @@
 //   home > multi > career (Profil) | arms (Création de classe) | play > team | solo > lobby      Escouade: play > lobby
 //        > rules (Zombies: its settings and JOUER)
 //        > opts (Réglages)
-//   lobby (hud/lobby.js) > arms | career | rules (Paramètres) > bots (each bot: hud/botsetup.js)
+//   lobby (hud/lobby.js) > arms | career | rules (Paramètres) > bots (each bot: hud/botsetup.js) | opts
 //   arms > gun (the weapon) > slot (what a slot can hold): hud/classes.js, hud/armory/
 import './menu.css';
 import { ICONS } from './icons.js';
@@ -13,7 +13,7 @@ import { botsPage } from './botsetup.js';
 import { createBackdrop } from './backdrop.js';
 import { lobbyPage } from './lobby.js';
 import { careerPage, careerChip, profileGate } from './career.js';
-import { MAP, RESUME, PLAYING, DIRECT, mapFor } from '../world/maps/index.js';
+import { MAP, mapFor } from '../world/maps/index.js';
 import { MODE_NAMES } from '../game/modeNames.js';
 
 const ASSET = f => `${import.meta.env?.BASE_URL ?? './'}assets/ui/${f}`;
@@ -132,7 +132,7 @@ export function menuMarkup() {
 
     <section class="nv-page nv-rules" data-page="rules">
       <div class="nv-hd">${back}<h2></h2><p></p></div>
-      <div class="nv-tabs"><button data-rules="game">Partie</button><button data-rules="mood">Ambiance</button><button data-rules="adv">Avancé</button></div>
+      <div class="nv-tabs"><button data-rules="game">Partie</button><button data-rules="mood">Ambiance</button><button data-rules="adv">Avancé</button><hr><button data-act="goto" data-page="opts" data-to="keys">Commandes</button><button data-act="goto" data-page="opts" data-to="gfx">Image et son</button></div>
       <div class="nv-rows">
         <div data-group="game">
           ${row(TEAMS, 'Taille des équipes', seg('preset', [5, 6, 8, 10, 12, 16, 20, 40].map(n => [n, `${n} c ${n}`])) + '<div class="nv-perfwarn"></div>')}
@@ -169,6 +169,7 @@ export function menuMarkup() {
       <div class="nv-zplay">
         <button class="nv-play" data-act="play">Jouer</button>
         ${item('class="lk-arms" data-act="goto" data-page="arms"', 'Votre classe')}
+        ${item('data-act="goto" data-page="opts" data-to="keys"', 'Commandes et réglages', 'Touches, souris, image et son')}
         ${item('class="nv-watch" data-act="watch"', 'Regarder les bots jouer', 'Sans vous, avec une caméra libre')}
       </div>
     </section>
@@ -233,7 +234,7 @@ export function menuMarkup() {
   </main>
 
   <footer class="nv-mfoot"><span class="kb"><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> naviguer</span><span class="kb"><kbd>Entrée</kbd> choisir</span><span class="kb bk"><kbd>Échap</kbd> retour</span>
-    <span class="pd"><kbd>A</kbd> choisir</span><span class="pd bk"><kbd>B</kbd> retour</span><span class="pd"><kbd>Menu</kbd> jouer</span><div class="nv-note" role="status"></div></footer>
+    <span class="pd"><kbd>A</kbd> choisir</span><span class="pd bk"><kbd>B</kbd> retour</span><span class="pd mn"><kbd>Menu</kbd> jouer</span><div class="nv-note" role="status"></div></footer>
   ${profileGate}
   <div class="nv-sb nv-sb-end"><div class="hd"><h2>TABLEAU FINAL</h2><div class="meta"></div><button class="nv-sb-x" data-sfx title="Fermer (Échap)">✕</button></div><div class="tb"></div><div class="nv-sb-leg">É éliminations · A assistances · M morts · TÊTE éliminations à la tête · DÉG dégâts infligés · <span class="obj">OBJ poses + désamorçages</span> · MVP manches MVP</div></div>
 </div>`;
@@ -268,12 +269,11 @@ export function createMenu(ctx, root, h) {
   const home = () => { trail = []; show(base(), 'back'); };
   function back() {
     if (page === 'lobby') { lobby().leave(); return true; }
-    if (PLAYING && !DIRECT && zombies() && page === 'rules') { h.act('modes'); return true; } // the map leaves the memory with its page
     if (page === 'home' || (state === 'live' && page === 'arms')) return false;
     show(trail.pop() || base(), 'back'); return true;
   }
   // LB / RB: the tabs of the page
-  function cycle(d) { const t = $$('.nv-page.on .nv-tabs button').filter(b => !b.hidden), i = t.findIndex(b => b.classList.contains('on')); if (t.length && t[0].offsetParent) t[(i + d + t.length) % t.length].click(); }
+  function cycle(d) { const t = $$('.nv-page.on .nv-tabs button:not([data-act])').filter(b => !b.hidden), i = t.findIndex(b => b.classList.contains('on')); if (t.length && t[0].offsetParent) t[(i + d + t.length) % t.length].click(); }
   // picture and rules of the mode under the mouse or the focus
   function peek(id) { const box = $('.nv-page.on .nv-peek'), M = MODES.find(m => m.id === id); if (!box) return; const src = ASSET(`modes/${id}.jpg`), img = box.firstElementChild; if (img.getAttribute('src') !== src) img.src = src; box.lastElementChild.textContent = M.text(settings); }
   for (const t of ['pointerover', 'focusin']) el.addEventListener(t, e => { const id = e.target.closest?.('.nv-choose [data-mode]')?.dataset.mode; if (id) peek(id); });
@@ -320,7 +320,6 @@ export function createMenu(ctx, root, h) {
   function refresh(s = settings) {
     settings = s; mode = paused() ? ctx.game?.mode ?? s.mode : s.mode;
     const m = mapFor(mode, s.map);
-    $('.nv-zplay .nv-play').textContent = PLAYING ? 'Commencer' : 'Jouer'; $('.nv-watch').hidden = !PLAYING; // « Jouer » loads the map first (hud/index.js)
     $('.nv-row .al').textContent = mode === 'zombie' ? 'Alliés avec vous' : 'Bots alliés';
     backdrop.set(mode === 'ctf' || mode === 'zombie' ? `modes/${mode}` : `maps/${m.id}`, s); // these two have a picture of their own
     { const B = h.bots(), t = s.bots.on && B?.summary(); $('.nv-botsum').textContent = t ? `Bots réglés un par un : ${t}.` : ''; if (page === 'bots') B?.render(); }
@@ -336,7 +335,6 @@ export function createMenu(ctx, root, h) {
     $('.nv-acts [data-page="arms"]').hidden = !classes || !own || !!ctx.spectator?.on;
   }
   ctx.events.on('loadout:change', weapon);
-  let resume = RESUME?.page; // what was open when the page was reloaded (world/maps/index.js); the lobby finds itself
   const pad = () => el.classList.toggle('pad', !!ctx.gamepad?.connected);
   ctx.events.on('gamepad:connected', pad); ctx.events.on('gamepad:disconnected', pad); pad();
   home();
@@ -355,7 +353,7 @@ export function createMenu(ctx, root, h) {
       state = s; el.classList.remove('main', 'pause', 'end', 'live'); el.classList.toggle('on', !!s); backdrop.run(s === 'main'); if (!s) return;
       el.classList.add(s);
       el.classList.toggle('mpgame', !!lobby()?.playing);
-      home(); refresh(); if (s === 'main' && resume) { const r = resume; resume = null; if (r === 'zombie' && mode === 'zombie') goto('rules'); else if (r === 'play') this.leftLobby(); }
+      home(); refresh();
       if (s === 'live') { trail = []; show('arms', 'fwd'); $('.nv-live kbd').textContent = ctx.input.binds?.label('KeyP') ?? ''; $('.nv-live span').textContent = ctx.game.phase === 'freeze' && ctx.player.alive ? 'La classe choisie s\'applique tout de suite.' : `La partie continue. La classe choisie arrive à votre prochaine ${ctx.game.mode === 'sd' ? 'manche' : 'vie'}.`; }
     },
   };

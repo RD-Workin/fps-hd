@@ -533,3 +533,7 @@ body.nv-finalcam > div:not(#app, #hud, #loading, [style]), body.nv-finalcam > .n
 .nv-emarks .nv-z svg { width: 19px; height: 19px; }
 .nv-emarks .parcel .nv-z { --c: var(--gold); color: var(--gold); }
 
+
+/* match started by itself, the mouse not taken yet */
+.nv-grab { position: absolute; left: 50%; bottom: 24%; margin: 0; padding: 7px 16px; transform: translateX(-50%); background: rgba(9, 13, 18, .78); color: #fff; font-size: 18px; font-weight: 600; pointer-events: none; display: none; } .nv-grab.on { display: block; }
+.nv-nocursor, .nv-nocursor * { cursor: none !important; }

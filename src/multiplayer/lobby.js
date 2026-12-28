@@ -1,9 +1,9 @@
 // A lobby: who is there, and the vote for the map. No DOM, no network: bots take every place but the player's, and they do not vote. To play
 // online later, the arrivals have to come from a server and counts() has to add the votes of the others; the screen (hud/lobby.js) only reads this object.
-//   phase 'vote' (players come in; the first vote starts the clock) > 'chosen' (the result is shown) > 'ready' (map loaded, teams made) > 'match'
+//   phase 'vote' (players come in; the first vote starts the clock) > 'chosen' (map settled, the teams are made and shown, countdown) > 'ready' (the map loads) > 'match'
 import { createIdentities } from './identity.js';
 
-export const VOTE = 10, SHOWN = 3;
+export const VOTE = 10, SHOWN = 8;
 
 // h: lineup() -> [{ seat, side: 'us' | 'them' | 'all', lv, draw }] bots wanted by the settings (draw: the side only counts places, the teams are
 // drawn at random; otherwise the player has made them, page « Avancé », and the screen shows them just the same), maps() -> ids that can be voted, me() -> pseudonym
