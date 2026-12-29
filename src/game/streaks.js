@@ -11,7 +11,7 @@
 // game.noKillRewards (Escouade): kills give nothing, the rewards come from elsewhere through streaks.give.
 // See docs/decisions/streaks.md.
 import { foes } from '../core/teams.js';
-import { REWARDS, REWARD, CHOICES, PICKS, isStreakKill } from './streakInfo.js';
+import { REWARDS, REWARD, CHOICES, PICKS, SLOT_KEYS, isStreakKill } from './streakInfo.js';
 import { createTargets } from './targets.js';
 import { createDrone } from './drone.js';
 import { createRcxd } from './rcxd.js';
@@ -28,12 +28,13 @@ const ASSISTS = 2; // as many as one kill
 const draw = () => { const a = [...CHOICES]; while (a.length > PICKS) a.splice(Math.random() * a.length | 0, 1); return a; };
 
 export function createStreaks(ctx) {
-  let all = new Map(); // actor -> {count, assists, run, got, stock}, for this match; count: kills in a row; run: kills and pairs of assists since the rewards were last open; got: those locked
-  const of = a => { let s = all.get(a); if (!s) all.set(a, s = { count: 0, assists: 0, run: 0, got: new Set(), stock: Object.fromEntries(REWARDS.map(r => [r.id, 0])), at: 0, picks: a.isPlayer ? null : draw() }); return s; }; // at: time of the last reward
+  let all = new Map(); // actor -> {count, assists, run, got, stock}, for this match; count: kills in a row; run: kills and pairs of assists since the rewards were last open; got: those locked; order: in stock, the oldest first
+  const of = a => { let s = all.get(a); if (!s) all.set(a, s = { count: 0, assists: 0, run: 0, got: new Set(), order: [], stock: Object.fromEntries(REWARDS.map(r => [r.id, 0])), at: 0, picks: a.isPlayer ? null : draw() }); return s; }; // at: time of the last reward
   const picksOf = a => of(a).picks || (ctx.weapon?.loadout?.on !== false && ctx.weapon?.loadout?.active?.streaks) || CHOICES;
   const chosen = (id, a) => id === 'nuke' || picksOf(a).includes(id);
   // all those he can earn are locked: they open again. Also when a change of class between two rounds leaves only locked ones
   const renew = (a, s) => { const ids = picksOf(a).filter(id => streaks.allowed(id, a)); if (!s.got.size || !ids.every(id => s.got.has(id))) return false; s.got.clear(); s.run = 0; return ids.length > 1; };
+  const add = (s, id) => { s.stock[id]++; s.at = ctx.time; if (!s.order.includes(id)) s.order.push(id); };
   const streaks = {
     list: REWARDS,
     get enabled() { return ctx.game?.mode !== 'zombie' && !ctx.game?.noStreaks; },
@@ -46,17 +47,25 @@ export function createStreaks(ctx) {
     toward(id, a = ctx.player) { const s = of(a), k = REWARD[id].kills; return id === 'nuke' ? s.count % k : Math.min(s.run, k); },
     half: (a = ctx.player) => of(a).assists % ASSISTS > 0, // an assist waits for the next one
     // one more in stock, not earned by kills (e.g. found in a crate); `launch` of the reward then uses it as usual
-    give(a, id) { const s = of(a); s.stock[id]++; s.at = ctx.time; if (id === 'pack') ctx.pack.warm(); if (a.isPlayer) ctx.events.emit('streak:ready', { id, streak: 0, stock: s.stock[id], given: true }); },
+    give(a, id) { const s = of(a); add(s, id); if (id === 'pack') ctx.pack.warm(); if (a.isPlayer) ctx.events.emit('streak:ready', { id, streak: 0, stock: s.stock[id], given: true }); },
     get count() { return of(ctx.player).count; }, // the player's
     get stock() { return of(ctx.player).stock; },
     // common conditions of every reward: one in stock, round running, owner alive
     ready(id, a = ctx.player) { return this.enabled && this.allowed(id, a) && of(a).stock[id] > 0 && ctx.game?.phase === 'live' && !!a?.alive; },
-    spend(id, a = ctx.player) { of(a).stock[id]--; },
+    spend(id, a = ctx.player) { const s = of(a); s.stock[id]--; s.order = s.order.filter(x => x !== id); if (s.stock[id] > 0) s.order.push(id); },
+    // the player's rewards waiting to be used, the oldest first: place 1 is the first key. Not the one at work already, nor one
+    // that only one can use at a time and somebody else is using (`taken`)
+    get queue() {
+      const s = of(ctx.player), at = id => { const i = s.order.indexOf(id); return i < 0 ? REWARDS.length : i; };
+      return REWARDS.map(r => r.id).filter(id => s.stock[id] > 0 && this.allowed(id, ctx.player) && !ctx[id].active && !ctx[id].taken).sort((a, b) => at(a) - at(b));
+    },
+    // used by the player whatever its place: its tile under the finger, the D-pad (again: closes the map of a strike)
+    launch(id) { return !!id && this.enabled && ctx[id].launch(); },
     // shown on the HUD: those of the class and those in stock or at work;
     // a nuke that the target score leaves no time to earn (20 kills win a default Mêlée générale) is not shown
     possible(r) { const g = ctx.game; return this.allowed(r.id, ctx.player) && (chosen(r.id, ctx.player) || this.stock[r.id] > 0 || ctx[r.id].active) && !(g?.rules?.KILL && g.scoreToWin / g.rules.KILL <= r.kills); },
-    // gamepad: reward used now by the D-pad (core/gamepad.js), the nuke before the others
-    get next() { return ctx.nuke.canLaunch ? REWARDS.find(r => r.id === 'nuke') : REWARDS.find(r => ctx[r.id].canLaunch) || null; },
+    // gamepad: reward used now by the D-pad (core/gamepad.js): the nuke, else the first of the line
+    get next() { return ctx.nuke.canLaunch ? 'nuke' : this.queue.find(id => this.ready(id)) || ''; },
     update(dt) { for (const r of REWARDS) ctx[r.id].update(dt); if (streaks.enabled) bots.update(); },
   };
   ctx.streaks = streaks;
@@ -66,7 +75,7 @@ export function createStreaks(ctx) {
   const bots = createBotStreaks(ctx);
 
   function reward(a, s, id) {
-    s.stock[id]++; s.at = ctx.time; if (id !== 'nuke') s.got.add(id);
+    add(s, id); if (id !== 'nuke') s.got.add(id);
     ctx.events.emit('streak:earned', { actor: a, id });
     if (a.isPlayer) ctx.events.emit('streak:ready', { id, streak: REWARD[id].kills, stock: s.stock[id] });
   }
@@ -99,7 +108,7 @@ export function createStreaks(ctx) {
   ctx.events.on('match:end', () => { cancel(); ctx.nuke.cancel(); });
   addEventListener('keydown', e => {
     if (e.repeat || ctx.paused || !ctx.input.locked) return;
-    const r = REWARDS.find(x => x.code === e.code); if (r) ctx[r.id].launch();
+    const n = SLOT_KEYS.indexOf(e.code); if (n >= 0) streaks.launch(streaks.queue[n]);
   });
   return streaks;
 }

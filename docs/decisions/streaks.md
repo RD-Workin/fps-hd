@@ -8,19 +8,19 @@ et « s'assurer que les bots utilisent bien leur killstreak » (jusque-là, seul
 dessus »), une veste balistique « pour ajouter du shield », et « un nombre de kill à atteindre pour les débloquer (selon leur efficacité) ».
 Il a choisi **trois séries par classe, plus la nuke toujours disponible** : l'écran de jeu garde quatre pastilles.
 ## Règles communes
-- `REWARDS` dans `src/game/streakInfo.js` (prix, touche, noms, texte, icône : la seule liste, lue par le HUD, les classes, les touches, la carrière et la killcam).
+- `REWARDS` dans `src/game/streakInfo.js` (prix, noms, texte, icône : la seule liste, lue par le HUD, les classes, les touches, la carrière et la killcam).
 
-| Série | Kills | Touche | Kills par usage (bots, MME 10c10 et Domination 14c14) |
-|---|---|---|---|
-| Drone | 3 | A | renseignement |
-| RC-XD | 4 | J | 0,6 |
-| Caisse | 5 | Y | soin et munitions |
-| Veste | 6 | B | une deuxième vie |
-| Mortier | 7 | U | 1,5 |
-| Foudroiement | 9 | K | 2,0 |
-| Meute | 10 | O | 1,4, et elle occupe tout le camp d'en face |
-| Hélicoptère | 12 | L | 2,2 |
-| Nuke | 25 | I | la partie |
+| Série | Kills | Kills par usage (bots, MME 10c10 et Domination 14c14) |
+|---|---|---|
+| Drone | 3 | renseignement |
+| RC-XD | 4 | 0,6 |
+| Caisse | 5 | soin et munitions |
+| Veste | 6 | une deuxième vie |
+| Mortier | 7 | 1,5 |
+| Foudroiement | 9 | 2,0 |
+| Meute | 10 | 1,4, et elle occupe tout le camp d'en face |
+| Hélicoptère | 12 | 2,2 |
+| Nuke | 25 | la partie |
 
   Mesure : `node scripts/bots/streaks.cjs tdm 10 640 11 give` et `dom 14 640 13 give` (une série offerte toutes les 8 s). 10 à 17 usages de chaque par partie : un ordre de grandeur, pas plus.
 - Choix par classe : `streaks` dans `src/weapon/loadout.js` (page Classes). Une nouvelle prend la place de la plus ancienne choisie. 28 déc. 2026, Romain : cliquer sur une série choisie la retire, et la nuke n'est plus dans la liste (comprise de base, rappelée dans la description). Une classe peut donc avoir moins de trois séries, même aucune : `cleanPicks` ne complète plus la liste. Seules les séries choisies se gagnent ; une série en stock reste utilisable
@@ -38,7 +38,10 @@ Il a choisi **trois séries par classe, plus la nuke toujours disponible** : l'�
 - Mourir remet la série à zéro mais garde les récompenses gagnées ; elles se cumulent. Survivre à la manche garde la série ; tout repart à
   zéro à la manche 1. Un début de manche arrête ce qui est en cours.
 - Utilisable vivant, en phase `live`. Tous les modes sauf Zombies (horde déjà visible, kills trop faciles) et Course aux armes (`game.noStreaks`).
-- Manette, croix ↓ : appui court = nuke si elle est prête, sinon première récompense prête (drone, caisse, frappe), appui long ou rien de prêt = lampe.
+- 29 déc. 2026, Romain : les touches ne visent plus une série mais une place dans la file (`SLOT_KEYS`, `streaks.queue`) : A lance la première prête, 3, 4 et 5 la 2e, la 3e, la 4e
+  (défauts choisis par Claude, réglables dans Commandes). La plus ancienne d'abord, les suivantes avancent : A plusieurs fois les lance toutes (une frappe attend le choix de la cible).
+  Hors de la file : une série déjà en cours, et une série unique qu'un autre utilise (`taken` : hélicoptère, meute, nuke, foudroiement), pastille « ATTEND ». 3, 4 et 5 ne lancent plus les grenades.
+- Manette, croix ↓ : appui court = nuke si elle est prête, sinon la première de la file, appui long ou rien de prêt = lampe.
 ## Drone — `DRONE = { DURATION: 15 }`
 Tous les ennemis vivants en direct sur la minimap (petit point au bord si hors de portée) et la carte (N). Une mort n'arrête pas le vol.
 ## Caisse — `SUPPLY = { DURATION: 25, RADIUS: 2.6, HEAL: 30 }`

@@ -51,9 +51,9 @@ export function createGamepad(ctx) {
   const tap = code => { key('keydown', code, ''); key('keyup', code, ''); };
   let r3T = -1; // R3: time held while it may still be a tap
   let upT = -1; // D-pad ↑: time held while it may still be a tap
-  let downT = 0, downCode = ''; // D-pad ↓: time held, reward to launch on release
+  let downT = 0, downId = ''; // D-pad ↓: time held, reward to launch on release
   function releaseAll() {
-    downCode = ''; r3T = upT = -1;
+    downId = ''; r3T = upT = -1;
     for (const [, code, k] of KEYMAP) release(code, k);
     for (const c of ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ShiftLeft', 'KeyZ', 'KeyX', 'KeyV']) release(c, '');
     sprint = false;
@@ -94,9 +94,9 @@ export function createGamepad(ctx) {
       else if (now[BTN.R3]) { if (r3T >= 0 && (r3T += dt) > 0.18) { r3T = -1; press('KeyV', ''); } }
       else { if (r3T >= 0) { r3T = -1; tap('IntlBackslash'); } release('KeyV', 'v'); }
       // D-pad ↓: tap = next kill streak reward when one is ready (or close the strike map), held or none ready = lamp
-      if (edge(BTN.DOWN)) { downT = 0; downCode = ctx.strike?.aiming ? ctx.streaks.list.find(r => r.id === ctx.strike.aimingId).code : ctx.streaks?.next?.code || ''; if (!downCode) tap('KeyF'); }
-      else if (now[BTN.DOWN] && downCode && (downT += dt) > 0.35) { downCode = ''; tap('KeyF'); }
-      else if (!now[BTN.DOWN] && downCode) { const c = downCode; downCode = ''; tap(c); }
+      if (edge(BTN.DOWN)) { downT = 0; downId = ctx.strike?.aimingId || ctx.streaks?.next || ''; if (!downId) tap('KeyF'); }
+      else if (now[BTN.DOWN] && downId && (downT += dt) > 0.35) { downId = ''; tap('KeyF'); }
+      else if (!now[BTN.DOWN] && downId) { const id = downId; downId = ''; if (!ctx.paused) ctx.streaks.launch(id); }
       // D-pad ↑: tap = map zoom, held = classes
       if (edge(BTN.UP)) upT = 0;
       else if (now[BTN.UP]) { if (upT >= 0 && (upT += dt) > 0.35) { upT = -1; tap('KeyP'); if (!input.locked) { releaseAll(); prev.splice(0, now.length, ...now); return; } } }

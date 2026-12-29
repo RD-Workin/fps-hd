@@ -1,5 +1,5 @@
 // RC-XD (kill streak reward, game/streaks.js): a small car carrying a charge. The player drives it for DURATION seconds, his
-// soldier standing still where he was: he can be killed meanwhile, which sets the charge off. Left click, the key again or the
+// soldier standing still where he was: he can be killed meanwhile, which sets the charge off. Left click, its tile again or the
 // end of the battery do too. A bot's car finds its way by itself to the closest enemy. One bullet destroys it (no blast).
 // View from behind the car: this file moves the camera after the player and the weapon have been updated (main.js).
 import * as THREE from 'three';
@@ -137,6 +137,7 @@ export function createRcxd(ctx) {
     get timeLeft() { return mine ? Math.max(0, mine.until - ctx.time) : 0; },
     duration: RCXD.DURATION,
     can(a) { return !of(a) && cars.some(c => !c.alive) && ctx.streaks.ready('rcxd', a) && !a.frozen; },
+    get taken() { return cars.every(c => c.alive); },
     get canLaunch() { return this.can(ctx.player) && !ctx.strike?.aiming && !ctx.grenades?.busy; },
     launch(a = ctx.player) {
       if (a.isPlayer) { if (mine) { boom(mine); return true; } if (!this.canLaunch) return false; }
