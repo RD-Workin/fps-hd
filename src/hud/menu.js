@@ -205,7 +205,7 @@ export function menuMarkup() {
             </div>
           </div>
           <div class="nv-keysr">
-            <div class="hd"><h2>Touches</h2><p>Cliquez sur une touche pour la changer.</p><button class="nv-bind-reset" data-sfx>Touches par défaut</button></div>
+            <div class="hd"><h2>Touches</h2><p>Cliquez sur une touche pour la changer : clavier ou clic molette.</p><button class="nv-bind-reset" data-sfx>Touches par défaut</button></div>
             <div class="nv-binds"></div>
           </div>
         </div>

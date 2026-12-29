@@ -1,6 +1,6 @@
 // Rebindable keys. Every module keeps listening to its canonical code (KeyG = smoke, KeyC = crouch…); this layer sits in
 // front of them (first capture listener on window, installed by core/input.js) and rewrites the physical key pressed into
-// the canonical code of the action bound to it. Saved in localStorage 'nova.keys' as { canonical: physical }.
+// the canonical code of the action bound to it. The click of the mouse wheel is one more physical key, 'MouseMiddle'. Saved in localStorage 'nova.keys' as { canonical: physical }.
 import { REWARDS } from '../game/streakInfo.js';
 
 export const ACTIONS = [
@@ -18,7 +18,7 @@ const RESERVED = new Set(['Escape', 'F3', 'F5', 'F11', 'F12', 'MetaLeft', 'MetaR
 // labels when the browser cannot tell the layout: AZERTY, like the rest of the interface
 const AZERTY = { KeyQ: 'A', KeyA: 'Q', KeyW: 'Z', KeyZ: 'W', KeyM: ',', Semicolon: 'M', Comma: ';', Period: ':', Slash: '!' };
 const NAMED = { Space: 'Espace', Tab: 'Tab', ShiftLeft: 'Maj', ShiftRight: 'Maj D', ControlLeft: 'Ctrl', ControlRight: 'Ctrl D', AltLeft: 'Alt', AltRight: 'Alt Gr', CapsLock: 'Verr. maj', Enter: 'Entrée',
-  Backspace: 'Retour', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', IntlBackslash: '<', Backquote: '²' };
+  Backspace: 'Retour', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', IntlBackslash: '<', Backquote: '²', MouseMiddle: 'Clic molette' };
 
 // name of a physical key, for the player; layout: the browser's own map of the keyboard, when it gives one
 export const keyName = (p, layout) => NAMED[p] || layout?.get(p)?.toUpperCase() || AZERTY[p] || p.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'Pavé ');
@@ -49,7 +49,7 @@ export function createKeybinds() {
       save(); binds.onChange?.(); return true;
     },
     reset() { map = {}; save(); binds.onChange?.(); },
-    captureNext(fn) { capture = fn; }, // next key pressed goes to fn(code), null = cancelled (Escape)
+    captureNext(fn) { capture = fn; }, // next key pressed (or click of the wheel) goes to fn(code), null = cancelled (Escape)
   };
   navigator.keyboard?.getLayoutMap?.().then(m => { layout = m; binds.onChange?.(); }, () => {});
   const translate = e => {
@@ -65,5 +65,14 @@ export function createKeybinds() {
     if (c) dispatchEvent(new KeyboardEvent(e.type, { code: c, key: c, repeat: e.repeat, bubbles: true }));
   };
   addEventListener('keydown', translate, true); addEventListener('keyup', translate, true);
+  // the event goes on (the other listeners ignore this button), only the scrolling of the page by the browser is stopped
+  const wheelClick = e => {
+    if (e.button !== 1 || !e.isTrusted) return;
+    e.preventDefault();
+    if (capture && e.type === 'mousedown') { const f = capture; capture = null; f('MouseMiddle'); return; }
+    const c = actionOf('MouseMiddle');
+    if (c) dispatchEvent(new KeyboardEvent(e.type === 'mousedown' ? 'keydown' : 'keyup', { code: c, key: c, bubbles: true }));
+  };
+  addEventListener('mousedown', wheelClick, true); addEventListener('mouseup', wheelClick, true);
   return binds;
 }

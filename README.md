@@ -14,7 +14,7 @@ par `.github/workflows/pages.yml` ; activer une fois Settings > Pages > Source =
 
 Contrôles : ZQSD (AZERTY) se déplacer · souris viser · clic gauche tirer · clic droit viser · R recharger · E poser/désamorcer · passer sur un cadavre = munitions ·
 Maj sprinter (endurance limitée) · W marcher sans bruit · Espace sauter · C s'accroupir · V équipement létal · G ou T équipement tactique (Course aux armes : V grenade, G fumigène, T flash) · A drone, J RC-XD, Y caisse, B veste, U frappe, K foudroiement, O meute, L hélicoptère, I nuke (séries de kills) · 1 arme principale, 2 pistolet (ou molette) · Tab scores · mort : maintenir X = avance rapide · H lâcher la bombe · E ramasser l'arme visée (adversaire mort, tous les modes sauf Zombies et Course aux armes) · mort : clic/Espace allié suivant, V ou clic droit vue FPS de l'allié · M couper le son · F3 compteur de perfs · Échap pause.
-Toutes les touches du clavier se changent dans Réglages, onglet Commandes.
+Toutes les touches du clavier se changent dans Réglages, onglet Commandes ; le clic molette peut remplacer n'importe laquelle.
 
 Manette (Xbox, PlayStation, la plupart des manettes USB / Bluetooth) : stick gauche se déplacer (incliner peu = marcher) · stick droit viser · RT tirer ·
 LT viser · A sauter · B s'accroupir · X recharger · Y poser/désamorcer · LB / RB équipement tactique · R3 équipement létal · L3 en courant sprint · croix ←/→ arme, ↑ carte, ↓ récompense de série prête, sinon (ou appui long) lampe · Vue scores · Menu pause.
@@ -33,7 +33,7 @@ Carrière : un pseudo au premier lancement, puis un niveau (50), un grade et les
 Le profil analyse aussi chaque arme (ratio, précision, rythme, distance), vos dernières parties, vos cartes et ce qui vous élimine le plus.
 Jusqu'à 8 profils par navigateur, choisis au lancement, chacun avec ses niveaux et ses déblocages. Voir [docs/decisions/career.md](docs/decisions/career.md).
 
-Cartes de visite : 45 dessins originaux, chacun gagné avec un défi (Carrière, onglet Cartes). Celle que vous portez se montre dans la killcam de ceux que vous éliminez, et les bots ont la leur. Voir [docs/decisions/cards.md](docs/decisions/cards.md).
+Cartes de visite : 75 dessins originaux, chacun gagné avec un défi (Carrière, onglet Cartes). Celle que vous portez se montre dans la killcam de ceux que vous éliminez, et les bots ont la leur. Voir [docs/decisions/cards.md](docs/decisions/cards.md).
 
 Camouflages : 17 par arme et par couteau, à gagner avec des défis propres à chacune (éliminations, tirs à la tête, triplés sans mourir, éliminations enchaînées, tirs de loin), puis l'or, le diamant et Nova. Ils se choisissent dans Classes, sur la page de l'arme ou du couteau. Les bots en portent aussi, plus rares quand ils sont plus forts. Voir [docs/decisions/camos.md](docs/decisions/camos.md).
 
