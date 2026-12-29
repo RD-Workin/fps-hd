@@ -79,7 +79,7 @@ const out = process.argv[2] === '-' ? '' : process.argv[2], parts = (process.arg
     // nuke: the match is won whatever the score, by the player who is even dead by then
     const nk = () => p.evaluate(() => { const c = window.__ctx; return { stock: c.streaks.stock.nuke, on: c.nuke.active, left: c.nuke.timeLeft, box: document.querySelector('.nv-nuke').classList.contains('on'), ph: c.game.phase, res: { ...c.game.lastResult, mvp: null }, score: c.game.score, foes: window.foes().length, mates: window.mates().length, kills: c.player.stats.kills, tile: document.querySelector('[data-id=nuke]').innerText.replace(/\s+/g, ' ') }; });
     for (let k = 0; k < 40 && !(await st()).alive; k++) await step(15);
-    await p.evaluate(() => { window.__ctx.streaks.of(window.__ctx.player).count = 24; }); await kill(1); await step(1); let k = await nk(); ok(k.stock === 1 && /I/.test(k.tile), m + ' 25 kills: nuke', k);
+    await p.evaluate(() => { window.__ctx.streaks.of(window.__ctx.player).count = 24; }); await kill(1); await step(1); let k = await nk(); ok(k.stock === 1 && / A$/.test(k.tile), m + ' 25 kills: nuke', k);
     await use('nuke'); await step(2); k = await nk(); ok(k.on && k.box && k.left > 9 && k.stock === 0, m + ' nuke: countdown', k);
     if (m === 'sd') await shot('5_nuke_compte_a_rebours');
     if (m === 'tdm' || m === 'ctf') await p.evaluate(() => { const c = window.__ctx; c.player.protectedUntil = 0; c.combat.applyDamage(c.player, 999, c.bots.list[0], {}); });
