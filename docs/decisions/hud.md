@@ -48,4 +48,5 @@
 - Accueil, pause, fin de partie, pages Classes / Réglages : voir menu.md. Tout est gardé dans `nova.hud`.
 - Menus à la manette et au clavier : `hud/padnav.js` (focus spatial `.nv-pf`, A / B / LB-RB / Menu), lit `ctx.gamepad.nav`.
 - Touches : `core/keybinds.js` réécrit la touche physique en code canonique avant tous les modules ; `keys:changed` rafraîchit les libellés.
+  Le clic molette est une touche comme les autres (`MouseMiddle`, demandé par Romain le 29 déc. 2026 pour le couteau). Test : `menutest.cjs wheel`.
   Onglet RÉTICULE (couleur, longueur, épaisseur, point, écartement). Réglages dans `nova.hud`, touches dans `nova.keys`.
