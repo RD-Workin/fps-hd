@@ -10,7 +10,8 @@ import { gunOf, createUnlocks } from './unlocks.js';
 import { MEDALS, TIER_XP, tierOf, DAILY_XP, DAILY_BONUS, dailyFor, dayKey } from './challenges.js';
 import { claimCamos, challenge, hasCamo, CAMOS, doubleTime, farFrom } from './camos.js';
 import { CARDS, FIRST_CARD, claimCards } from './cards.js';
-import { createStore, blank, COUNTERS, MAXED } from './store.js';
+import { createStore, blank, blankMap, COUNTERS, MAXED, RECENT_MAX } from './store.js';
+import { createArms } from './arms.js';
 
 const SESSION = 'nova.profileChosen'; // changing map reloads the page: do not ask again who is playing
 const chosen = () => { try { return sessionStorage.getItem(SESSION) === '1'; } catch { return false; } };
@@ -74,20 +75,22 @@ export function createCareer(ctx) {
     for (const e of claimCamos(profile)) { match?.camos.push(e); ev.emit('career:camo', e); }
   }
 
+  const arms = createArms(ctx, () => profile, () => !!match && !match.over && mode() !== 'zombie'); // weapon by weapon (arms.js)
+
   // damage and zones taken are only kept in player.stats, which every mode replaces at the start of a match
   function syncStats() { if (me.stats !== seen) { seen = me.stats; seenDamage = seenCaptures = 0; } return seen; }
   function flush() {
     if (!profile) return;
     if (match) {
       const s = syncStats(), d = s?.damage || 0; count('damage', d - seenDamage); seenDamage = d;
-      count('time', ctx.time - timeAt); timeAt = ctx.time; profile.played = Date.now();
+      count('time', ctx.time - timeAt); timeAt = ctx.time; arms.tick(); profile.played = Date.now();
     }
     store.save(profile);
   }
 
   ev.on('round:start', ({ round } = {}) => {
     if (ctx.spectator?.on) { match = null; return; } if (round !== 1) return; // watching bots earns nothing
-    match = { mode: mode(), xp: 0, gains: {}, from: profile?.xp || 0, earned: [], camos: [], cards: [], guns: {}, deaths: 0, kills: 0, over: false }; streak = 0; run = {}; lastKill = {}; nemesis = null; timeAt = ctx.time; seen = null; syncStats();
+    match = { mode: mode(), xp: 0, gains: {}, from: profile?.xp || 0, earned: [], camos: [], cards: [], guns: {}, deaths: 0, kills: 0, over: false }; streak = 0; run = {}; lastKill = {}; nemesis = null; timeAt = ctx.time; seen = null; syncStats(); arms.start();
   });
   ev.on('weapon:fire', () => count('shots'));
   ev.on('weapon:hit', ({ weapon } = {}) => { if (WEAPONS[weapon] && !WEAPONS[weapon].melee) count('hits'); });
@@ -121,9 +124,10 @@ export function createCareer(ctx) {
     if (z) count('wave', wave || 0); else if (weWon) { c.wins++; gain('Victoire', XP.WIN); }
     const clean = !z && !!weWon && !match.deaths && match.kills >= 3; if (clean) c.clean++;
     progress({ type: 'match', mode: mode(), won: !!weWon, clean });
-    match.over = true;
+    arms.tick(); match.over = true;
+    if (!z) { const m = (profile.maps[MAP.id] ||= blankMap()); m.matches++; if (weWon) m.wins++; m.kills += p.kills || 0; m.deaths += p.deaths || 0; }
     profile.recent.unshift({ at: Date.now(), mode: mode(), map: MAP.id, won: !!weWon, place: place || 0, wave: wave || 0, us: score?.us ?? 0, them: score?.them ?? 0, kills: p.kills || 0, deaths: p.deaths || 0, xp: match.xp });
-    profile.recent.length = Math.min(10, profile.recent.length);
+    profile.recent.length = Math.min(RECENT_MAX, profile.recent.length);
     flush(); // nothing more is saved until the next match
   });
   // a match left halfway keeps its kills and XP, but is neither a win nor a defeat
@@ -134,7 +138,7 @@ export function createCareer(ctx) {
   function enter(p) {
     if (profile && !match?.over) flush();
     profile = p; streak = 0; run = {}; lastKill = {}; nemesis = null; me.name = p.name; store.use(p);
-    if (match) { match.xp = 0; match.gains = {}; match.earned = []; match.guns = {}; match.camos = []; match.cards = []; match.from = p.xp; timeAt = ctx.time; seenDamage = syncStats()?.damage || 0; }
+    if (match) { match.xp = 0; match.gains = {}; match.earned = []; match.guns = {}; match.camos = []; match.cards = []; match.from = p.xp; timeAt = ctx.time; seenDamage = syncStats()?.damage || 0; arms.start(me.alive && ctx.game?.phase === 'live'); }
     claimCamos(p); // kills made before the camouflages existed
     today(); medalsWon(true); if (match) match.gains = {}, match.xp = 0, match.from = p.xp; // medals already deserved when they were added to the game
     try { sessionStorage.setItem(SESSION, '1'); } catch { /* private mode */ }

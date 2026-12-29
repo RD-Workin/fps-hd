@@ -12,21 +12,13 @@ import { ATTACH, ATTACH_ICONS } from '../weapon/attachments.js';
 import { insignia, medal } from './insignia.js';
 import { CARD_GROUPS } from '../career/cards.js';
 import { cardArt } from './cards/index.js';
-import { REWARDS } from '../game/streakInfo.js';
+import { esc, int, pct, ratio, plural, duration, OTHER, gun, armsView, formView, mapsView, bindTips } from './careerstats.js';
 import { NAME_MAX, PROFILES_MAX } from '../career/store.js';
 
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const int = n => Math.round(n || 0).toLocaleString('fr-FR');
-const pct = (a, b) => (b ? `${Math.min(100, Math.round(a / b * 100))} %` : '—');
-const ratio = (k, d) => (k || d ? (k / Math.max(1, d)).toFixed(2).replace('.', ',') : '—');
-const plural = (n, one, many = one + 's') => `${int(n)} ${n > 1 ? many : one}`;
-const duration = s => { const m = Math.floor(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; };
 const ago = t => {
   const d = new Date(t), day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), n = Math.round((day(new Date()) - day(d)) / 864e5);
   return n <= 0 ? 'aujourd\'hui' : n === 1 ? 'hier' : n < 7 ? `il y a ${n} jours` : `le ${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}`;
 };
-const OTHER = { frag: 'Grenade', sticky: 'Grenade collante', claymore: 'Claymore', throwknife: 'Couteau de lancer', knife: 'Couteau', ...Object.fromEntries(REWARDS.map(r => [r.id, r.name])) };
-const gun = w => `<img alt="" src="${import.meta.env?.BASE_URL ?? './'}assets/ui/weapons/${w}.webp">`;
 const nextWeapon = level => WEAPON_UNLOCKS.find(u => u.level > level);
 const badge = n => `<span class="nv-lvl">${insignia(n, true)}</span>`;
 const xpLine = l => (l.max ? 'Niveau maximum atteint' : `${int(l.into)} / ${int(l.need)} XP`);
@@ -72,20 +64,22 @@ export function createCareerUi(ctx, root, { modeName }) {
         <p class="soft">Profil créé ${ago(p.created)}. Il est gardé dans ce navigateur, sur cet ordinateur.</p>
       </div>
       <div class="main">
-      <div class="views">${[['stats', 'Statistiques'], ['cards', `Cartes <small>${cards.filter(k => k.won).length} / ${cards.length}</small>`], ['medals', `Médailles <small>${tiers} / ${medals.length * 4}</small>`], ['unlocks', `Déblocages <small>${WEAPON_UNLOCKS.filter(u => u.level <= l.level).length} / ${WEAPON_UNLOCKS.length}</small>`], ['ranks', 'Grades']].map(([v, n]) => `<button data-view="${v}" class="${v === tab ? 'on' : ''}" aria-pressed="${v === tab}">${n}</button>`).join('')}</div>
-      ${tab === 'cards' ? cardsView(cards) : tab === 'medals' ? medalsView(medals) : tab === 'unlocks' ? unlocksView(p, l.level) : tab === 'ranks' ? ranksView(l.level) : `<div class="cols"><div class="sum">
+      <div class="views">${[['stats', 'Statistiques'], ['arms', 'Armes'], ['cards', `Cartes <small>${cards.filter(k => k.won).length} / ${cards.length}</small>`], ['medals', `Médailles <small>${tiers} / ${medals.length * 4}</small>`], ['unlocks', `Déblocages <small>${WEAPON_UNLOCKS.filter(u => u.level <= l.level).length} / ${WEAPON_UNLOCKS.length}</small>`], ['ranks', 'Grades']].map(([v, n]) => `<button data-view="${v}" class="${v === tab ? 'on' : ''}" aria-pressed="${v === tab}">${n}</button>`).join('')}</div>
+      ${tab === 'arms' ? `<div class="armsview">${armsView(p, sort, group)}</div>` : tab === 'cards' ? cardsView(cards) : tab === 'medals' ? medalsView(medals) : tab === 'unlocks' ? unlocksView(p, l.level) : tab === 'ranks' ? ranksView(l.level) : `<div class="cols"><div class="sum">
         <h3>Vos statistiques de combat</h3>
         <div class="tiles">${[[int(t.kills), 'Éliminations'], [int(t.deaths), 'Morts'], [ratio(t.kills, t.deaths), 'Éliminations par mort'], [int(t.assists), 'Assistances'],
           [pct(t.hits, t.shots), 'Précision'], [pct(t.hs, t.kills), 'Tirs à la tête'], [int(t.streak), 'Meilleure série'], [int(t.damage), 'Dégâts infligés'],
           [int(t.matches), 'Parties finies'], [pct(t.wins, t.matches), 'Victoires'], [int(t.obj), 'Objectifs'], [duration(t.time), 'Temps en jeu']].map(tile).join('')}</div>
+        ${formView(p, { modeName, mapOf, ago })}
         <h3>Par mode</h3>
         ${modes.length ? `<table><tr><th>Mode</th><th>Parties</th><th>Victoires</th><th>Éliminations</th><th>Morts</th><th>Élim. par mort</th></tr>${modes.map(([m, c]) =>
           `<tr><td>${esc(modeName(m) || m)}</td><td>${int(c.matches)}</td><td>${int(c.wins)}</td><td>${int(c.kills)}</td><td>${int(c.deaths)}</td><td>${ratio(c.kills, c.deaths)}</td></tr>`).join('')}</table>` : '<p class="soft">Vos résultats apparaîtront ici après votre première partie.</p>'}
+        ${mapsView(p)}
         ${z && (z.kills || z.matches) ? `<p class="zom"><b>Zombies</b> ${z.wave ? `Record : vague ${int(z.wave)}. ` : ''}${plural(z.kills, 'zombie éliminé', 'zombies éliminés')} en ${plural(z.matches, 'partie')}. Comptés à part.</p>` : ''}
       </div>
       <div class="side">
         <h3>Armes les plus efficaces</h3>
-        ${arms.length ? `<ul class="arms">${arms.map(([w, c]) => `<li>${WEAPONS[w] ? gun(w) : '<i></i>'}<b>${esc(WEAPONS[w]?.name || OTHER[w])}</b><span>${plural(c.kills, 'élimination')}</span></li>`).join('')}</ul>` : '<p class="soft">Aucune élimination pour le moment.</p>'}
+        ${arms.length ? `<ul class="arms">${arms.map(([w, c]) => `<li>${WEAPONS[w] ? gun(w) : '<i></i>'}<b>${esc(WEAPONS[w]?.name || OTHER[w])}</b><span>${plural(c.kills, 'élimination')}</span></li>`).join('')}</ul><button class="more" data-view="arms">Analyse par arme</button>` : '<p class="soft">Aucune élimination pour le moment.</p>'}
         <h3>Dernières parties</h3>
         ${p.recent.length ? `<ul class="last">${p.recent.slice(0, 6).map(r => `<li class="${r.mode === 'zombie' ? '' : r.won ? 'win' : 'lose'}"><b>${outcome(r)}</b><span>${score(r)}</span><small>${esc(modeName(r.mode))}${mapOf(r)}, ${ago(r.at)}</small><small>+${int(r.xp)} XP</small></li>`).join('')}</ul>` : '<p class="soft">Aucune partie terminée pour le moment.</p>'}
       </div></div>`}</div>`;
@@ -105,9 +99,12 @@ export function createCareerUi(ctx, root, { modeName }) {
       <p class="soft">Une arme encore verrouillée peut être ramassée sur un adversaire : elle prend alors des niveaux aussi. Les zombies ne comptent pas.</p>`; };
   const ranksView = level => `<div class="ranks">${Array.from({ length: MAX_LEVEL / 5 + 1 }, (_, i) => { const from = Math.max(1, i * 5), here = Math.floor(level / 5) === i;
     return `<div class="${here ? 'here' : level < from ? 'off' : ''}">${insignia(here ? level : from)}<b>${rankOf(from)}</b><small>${here ? 'Votre grade' : `Niveau ${from}`}</small></div>`; }).join('')}</div>`;
-  let tab = 'stats'; // view of the page: stats | cards | medals | unlocks | ranks
+  let sort = 'kills', group = 'all'; // page Armes: column that orders the table, kind of weapon shown
+  let tab = 'stats'; // view of the page: stats | arms | cards | medals | unlocks | ranks
+  bindTips(page);
   page.addEventListener('click', e => {
-    const b = e.target.closest('button'), v = b?.dataset.view; if (v) { tab = v; render(); page.scrollTop = 0; page.querySelector(`[data-view=${v}]`).focus({ preventScroll: true }); return; }
+    const b = e.target.closest('button'), v = b?.dataset.view; if (v) { tab = v; render(); page.scrollTop = 0; page.querySelector(`.views [data-view=${v}]`).focus({ preventScroll: true }); return; }
+    for (const k of ['sort', 'group']) if (b?.dataset[k]) { const id = b.dataset[k], y = page.scrollTop, x = page.querySelector('.wide').scrollLeft; if (k === 'sort') sort = id; else group = id; page.querySelector('.armsview').innerHTML = armsView(C.profile, sort, group); page.scrollTop = y; page.querySelector('.wide').scrollLeft = x; page.querySelector(`[data-${k}=${id}]`)?.focus({ preventScroll: true }); return; }
     if (b?.dataset.card) { const id = b.dataset.card, y = page.scrollTop; C.wearCard(id); render(); page.scrollTop = y; page.querySelector(`[data-card=${id}]`).focus({ preventScroll: true }); return; }
     if (b?.dataset.p) show(b.dataset.p === 'rename' ? 'rename' : 'pick');
   });

@@ -1,0 +1,27 @@
+/* Statistics of the page Profil (hud/careerstats.js): tab « Armes », last matches, maps. Shares the menu's variables. */
+.nv-career > .main { min-width: 0; } .nv-career { --win: #2fa9d6; --lose: #e5626c; }
+.nv-career .bests { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px; margin: 8px 0 22px; }
+.nv-career .bests > div { padding: 10px 14px 11px; background: rgba(224, 234, 244, .1); } .nv-career .bests img { display: block; width: 100%; height: 48px; object-fit: contain; object-position: left; filter: brightness(1.6); margin-bottom: 6px; }
+.nv-career .bests :is(small, b, span) { display: block; line-height: 1.2; } .nv-career .bests small { font-size: 16px; color: var(--soft); } .nv-career .bests b { font-size: 22px; } .nv-career .bests span { font-size: 17px; }
+.nv-career .kinds { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0 6px; }
+.nv-menu .nv-career .kinds button { padding: 5px 13px 6px; font-size: 17px; font-weight: 600; color: var(--soft); background: rgba(224, 234, 244, .08); } .nv-menu .nv-career .kinds button:hover { color: #fff; } .nv-menu .nv-career .kinds .on { color: var(--ink); background: var(--sel); }
+.nv-career .wide { overflow-x: auto; scrollbar-width: thin; }
+.nv-career .guntable { min-width: 760px; } .nv-career .guntable td:first-child { white-space: nowrap; }
+.nv-career .guntable .pic, .nv-career .killers .pic { display: inline-block; width: 78px; height: 30px; margin-right: 12px; vertical-align: middle; } .nv-career .guntable img, .nv-career .killers img { width: 78px; height: 30px; object-fit: contain; filter: brightness(1.6); }
+.nv-menu .nv-career th button { padding: 2px 0 3px; font-size: 16px; font-weight: 500; color: var(--soft); border-bottom: 2px solid transparent; white-space: nowrap; } .nv-menu .nv-career th button:hover { color: #fff; } .nv-menu .nv-career th .on { color: #fff; font-weight: 700; border-bottom-color: var(--sel); }
+.nv-career .guntable .by { background: rgba(224, 234, 244, .06); } .nv-career .guntable .no { color: var(--soft); font-weight: 400; } .nv-career .guntable td { padding-right: 6px; } .nv-career .guntable th { padding-right: 6px; }
+.nv-career .guntable td i { display: block; height: 3px; margin-top: 2px; background: linear-gradient(270deg, var(--sel) var(--k), rgba(224, 234, 244, .14) 0); }
+.nv-career tfoot td { border-bottom: 0; font-weight: 700; } .nv-career .wide + .soft { margin: 8px 0 22px; max-width: 78ch; }
+.nv-career .killers li { display: grid; grid-template-columns: 78px minmax(110px, 170px) minmax(60px, 1fr) 130px; align-items: center; gap: 12px; min-height: 40px; border-bottom: 1px solid var(--rule); } .nv-career .killers .pic { margin: 0; }
+.nv-career .killers i { height: 8px; width: var(--k); min-width: 3px; background: var(--lose); border-radius: 0 4px 4px 0; } .nv-career .killers li > span:last-child { text-align: right; }
+.nv-menu .nv-career .more { padding: 6px 14px 7px; margin: -14px 0 22px; font-size: 17px; font-weight: 600; background: rgba(224, 234, 244, .1); } .nv-menu .nv-career .more:hover { background: rgba(224, 234, 244, .22); }
+.nv-career .sp { margin-top: 24px; }
+
+.nv-career .form { position: relative; margin: 10px 0 24px; }
+.nv-career .plot { position: relative; display: flex; gap: 2px; height: 120px; padding-right: 44px; border-bottom: 1px solid var(--rule); }
+.nv-menu .nv-career .plot button { flex: 1; max-width: 44px; height: 100%; padding: 0; display: flex; align-items: flex-end; justify-content: center; background: none; } .nv-menu .nv-career .plot button:is(:hover, :focus-visible) { background: rgba(224, 234, 244, .1); }
+.nv-career .plot button i { width: min(100%, 24px); height: var(--k); min-height: 2px; background: var(--c); border-radius: 4px 4px 0 0; } .nv-career .form .win { --c: var(--win); } .nv-career .form .lose { --c: var(--lose); }
+.nv-career .plot hr { position: absolute; left: 0; right: 44px; bottom: var(--k); margin: 0; border: 0; border-top: 2px dashed rgba(255, 255, 255, .7); pointer-events: none; } .nv-career .plot em { position: absolute; right: 0; bottom: calc(var(--k) - 11px); width: 38px; font: 700 18px/22px var(--f-num); }
+.nv-career .key { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 7px; font-size: 16px; color: var(--soft); } .nv-career .key span { display: flex; align-items: center; gap: 7px; } .nv-career .key i { width: 11px; height: 11px; border-radius: 2px; background: var(--c); } .nv-career .key .avg i { height: 0; width: 18px; border-radius: 0; border-top: 2px dashed rgba(255, 255, 255, .7); background: none; } .nv-career .key .dir { margin-left: auto; }
+.nv-career .form .tip { position: absolute; bottom: calc(100% + 4px); left: 0; padding: 7px 12px 8px; background: #0b0f14; border: 1px solid var(--rule); font-size: 16px; line-height: 1.25; white-space: nowrap; pointer-events: none; opacity: 0; } .nv-career .form .tip.on { opacity: 1; } .nv-career .tip :is(b, span) { display: block; } .nv-career .tip span { color: var(--soft); }
+@media (max-width: 860px) { .nv-career .views { flex-wrap: wrap; } .nv-career .killers li { grid-template-columns: 1fr auto; } .nv-career .killers .pic { display: none; } .nv-career .killers i { grid-column: 1 / -1; grid-row: 2; margin-bottom: 6px; } }
