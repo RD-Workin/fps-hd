@@ -1,4 +1,4 @@
-// Menu test: node scripts/menu/menutest.cjs <part> [outdir]   parts: mouse | flow | ffa | ffalost | tdm | tdmlost | bots | zombies   (vite dev server on :5199, or GAME_URL=…)
+// Menu test: node scripts/menu/menutest.cjs <part> [outdir]   parts: mouse | wheel | flow | ffa | ffalost | tdm | tdmlost | bots | zombies   (vite dev server on :5199, or GAME_URL=…)
 // Drives the real page with the mouse and the keyboard, checks what the game received. The lobby itself, the maps and the gamepad: lobbytest.cjs. Exit code 1 on failure.
 const { chromium } = require('playwright');
 const H = require('./enter.cjs');
@@ -70,6 +70,19 @@ for (const m of ['tdm', 'dom', 'esc', 'ctf', 'ffa', 'gun', 'inf', 'sd']) { await
     await p.click('.nv-bind[data-code=KeyG]'); await p.keyboard.press('Escape'); ok('Escape cancels the capture, stays on the page', await p.isVisible('.nv-binds')); await shot('commandes'); await p.click('.nv-bind-reset'); ok('default keys', await ev(() => __ctx.input.binds.keyOf('KeyG') === 'KeyG'));
     for (const t of ['xh', 'pad', 'snd', 'gfx']) { await p.click(`[data-tab=${t}]`); ok(`settings ${t}`, await p.isVisible(`[data-pane=${t}]`)); }
     await p.click('[data-set=quality] [data-v=medium]'); ok('quality', await ev(() => __ctx.world.quality === 'medium'));
+  }
+  if (part === 'wheel') { // the click of the wheel is a key like the others: chosen in the settings, then the knife in a match
+    const wheel = { button: 'middle' }, kbd = c => p.textContent(`.nv-bind[data-code=${c}] kbd`), bind = async c => { await p.click(`.nv-bind[data-code=${c}]`); await p.mouse.click(700, 400, wheel); }, keyOf = c => p.evaluate(c => __ctx.input.binds.keyOf(c), c);
+    await mode('tdm'); await page('opts'); await p.click('[data-tab=keys]'); await bind('KeyG'); ok('smoke on the wheel', await kbd('KeyG') === 'Clic molette');
+    await bind('IntlBackslash'); ok('knife on the wheel, keys exchanged', await kbd('IntlBackslash') === 'Clic molette' && await keyOf('KeyG') === 'IntlBackslash'); await shot('molette-reglages');
+    await p.click('.nv-bind-reset'); ok('default keys', await keyOf('IntlBackslash') === 'IntlBackslash'); await bind('IntlBackslash');
+    await mode('tdm'); await play(); await p.waitForFunction(() => __ctx.game.phase === 'live' && __ctx.player.alive && !__ctx.paused, null, { timeout: 60000 }); // the page may have been loaded again: read from the saved keys
+    ok('kept for the match', await keyOf('IntlBackslash') === 'MouseMiddle');
+    await ev(() => { window.blows = 0; window.held = []; window.prevented = null; __ctx.player.protectedUntil = 1e9; __ctx.events.on('weapon:melee', () => window.blows++); addEventListener('mousedown', e => { if (e.button === 1) window.prevented = e.defaultPrevented; }); });
+    await p.mouse.down(wheel); await p.waitForFunction(() => window.blows, null, { timeout: 15000 }).catch(() => {}); ok('one click, one blow, no scrolling of the page', await ev(() => window.blows === 1 && window.prevented && __ctx.input.keys.has('IntlBackslash')));
+    await p.mouse.up(wheel); ok('released', await ev(() => !__ctx.input.keys.has('IntlBackslash')));
+    await ev(() => { __ctx.input.binds.set('KeyC', 'MouseMiddle'); }); await p.mouse.down(wheel); const low = await ev(() => __ctx.input.crouch); await p.mouse.up(wheel); ok('held like a key: crouched as long as it is down', low && !(await ev(() => __ctx.input.crouch)));
+    await ev(() => { for (const c of ['KeyV', 'KeyG']) { __ctx.input.binds.set(c, 'MouseMiddle'); } }); await p.waitForTimeout(800); await shot('molette-en-jeu');
   }
   if (part === 'flow') { // home (arrow keys) -> lobby -> game -> pause -> end screen -> lobby
     const walk = async (key, test, n = 8) => { for (let i = 0; i < n && !(await ev(test)); i++) await p.keyboard.press(key); return ev(test); };
