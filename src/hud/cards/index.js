@@ -3,9 +3,10 @@
 import './cards.css';
 import COMBAT from './combat.js';
 import MODES from './modes.js';
+import MORE from './more.js';
 import { svg } from './draw.js';
 import { FIRST_CARD } from '../../career/cards.js';
 
-export const ART = { ...COMBAT, ...MODES };
+export const ART = { ...COMBAT, ...MODES, ...MORE };
 const drawn = {}; // drawings hold no id: the same text serves everywhere
 export const cardArt = id => { const k = ART[id] ? id : FIRST_CARD; return (drawn[k] ||= svg(ART[k]())); };

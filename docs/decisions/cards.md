@@ -3,10 +3,13 @@
 Demande de Romain (28 déc. 2026) : « des cartes de visites visibles avec de vraies petits designs droles, attachés au défi auxquelles ils se
 rapportent », dans l'esprit des Calling Cards de MW3. Dessins, noms, défis et seuils : choix de Claude. Aucun dessin ne vient du jeu d'origine.
 ## Règles
-- 45 cartes en 6 groupes. Deux sont offertes ; les autres se gagnent avec un défi. Aucun XP, aucun avantage en jeu.
+- 75 cartes en 6 groupes (45 le 28 déc. ; 30 de plus le 29, Romain : « plus de défis et de longévité »). Deux sont offertes ; les autres se gagnent avec un défi. Aucun XP, aucun avantage en jeu.
 - Les défis lisent ce que le profil compte déjà (modes, armes, camouflages, niveau) : ce qui a été fait avant compte, sans annonce.
 - « Coups d'éclat » : compteurs neufs dans `profile.feats` (`self`, `revenge`, `ghost`, `jump`, `heli`, `nuke`), à partir de zéro. Vengeance : éliminer
   celui qui vous a tué en dernier, une fois par mort. Les zombies ne comptent pas.
+- Compteurs du 29 déc. : `triple` et `penta` (3 et 5 éliminations, chacune à moins de 4 s de la précédente ; une même série compte une fois), `low` (20 points
+  de vie ou moins), `far` (balle, 70 m ou plus), `last` (chargeur vide après le tir), `crouch`, `rcxd` (ennemi détruit), `defuse`, `flag`, `relay`,
+  `map_<carte>` (victoires par carte). Romain, 29 déc. : aucun défi sur les idées écartées (glissade, atouts, nouveaux modes, prestige, jeu en ligne).
 - Une carte gagnée le reste, même si son seuil change ensuite.
 - Bots (Romain, 28 déc. : adaptées à leur difficulté) : `rare` de 0 à 3 sur chaque carte, chances par niveau dans `CHANCES`. La carte est tirée du
   nom et du niveau, donc la même du lobby à la partie. `bot.card = id` en impose une autre.
@@ -24,6 +27,6 @@ rapportent », dans l'esprit des Calling Cards de MW3. Dessins, noms, défis et 
 - Visibles : profil, killcam (tueur), action de la partie, annonce et écran de fin, et le joueur que l'on regarde (Romain, 28 déc.) : après sa
   mort, de dos ou par ses yeux, et en mode spectateur, fiche du bot et vue cinématique. L'annonce et la fin ne montrent que les cartes gagnées.
 ## Ajouter une carte
-Une ligne dans `GROUPS` (career/cards.js) et un dessin du même id dans `combat.js` ou `modes.js`. Le test vérifie que les deux vont ensemble.
+Une ligne dans `GROUPS` (career/cards.js) et un dessin du même id dans `combat.js`, `modes.js` ou `more.js`. Le test vérifie que les deux vont ensemble.
 ## Tests
 `node scripts/menu/cardtest.cjs [dossier]`.
