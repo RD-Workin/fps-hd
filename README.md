@@ -39,7 +39,7 @@ Camouflages : 17 par arme et par couteau, à gagner avec des défis propres à c
 
 Armes : 25, de cinq familles (fusils d'assaut, mitraillettes, lourdes, précision, pistolets). Elles s'ouvrent avec le niveau du joueur, jusqu'à la Vipère au niveau 50. Deux tirent par rafales de 3 balles : le Trident (fusil d'assaut) et la Murène (mitraillette).
 
-Classes : hors Course aux armes et Infecté, on joue avec l'une de ses cinq classes, à composer dans la page Classes : nom, arme principale et ses accessoires (silencieux, viseur, poignée, grand chargeur, voir [docs/decisions/attachments.md](docs/decisions/attachments.md)), pistolet,
+Classes : hors Course aux armes et Infecté, on joue avec l'une de ses cinq classes, à composer dans la page Classes : nom, arme principale et pistolet avec leurs accessoires (bouche, viseur, poignée, laser, chargeur, voir [docs/decisions/attachments.md](docs/decisions/attachments.md)),
 un équipement létal (grenade, grenade collante, Claymore, couteau de lancer) et un tactique (fumigène, flash, détecteur, seringue, balise tactique). Elle se choisit avant la partie, ou pendant,
 avec P (bouton Classes sur téléphone) : la partie continue derrière. Trois des cinq classes s'ouvrent en même temps que leur arme. Voir [docs/decisions/classes.md](docs/decisions/classes.md). L'arme d'un mort reste au sol : la viser et appuyer sur E l'échange contre la sienne, jusqu'à la fin de la manche ou de la vie.
 

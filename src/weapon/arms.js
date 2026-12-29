@@ -21,6 +21,7 @@ const FOREGRIP = hold([-0.021, -0.028, 0.017], [-0.1, -0.12, -1], [1, 0.05, -0.3
 const AWAY = hold([-0.35, -0.62, 0.2], [0.4, 0.3, -0.86], [0.8, -0.5, 0.1], 'relax'); // left hand out of view
 const SUPPORT = vm([-0.034, -0.046, -0.012], [0.42, -0.25, -0.87], [0.95, 0.12, 0.2], 'support');
 const FORE = hold([-0.007, 0.027, 0.01], [0.5, 0.12, -0.86], [0.35, 0.93, 0.05], 'hold'); // from the palm point (hdskin.js: under the handguard)
+const ANGLED = hold([-0.007, -0.001, 0.018], [0.42, 0.42, -0.8], [0.35, 0.86, 0.36], 'hold'); // lower, against the slope of the angled grip
 const MAG = hold([-0.018, 0.0, 0.014], [0.3, 0.3, -0.9], [0.95, 0.25, 0.25], 'mag'); // from the grab point
 const MAG_PISTOL = hold([-0.012, -0.012, 0.012], [0.45, 0.2, -0.87], [0.55, 0.83, 0], 'mag');
 const MAG_SIDE = hold([0, -0.02, 0.012], [0.5, 0.12, -0.86], [0.2, 0.97, 0.05], 'mag'); // magazine on the side: held from below
@@ -49,7 +50,7 @@ function armsMat(A, world) {
 // hold points of a weapon. palm: left palm point (vm space), f: hdskin.js fit (magazine, bolt) or null
 export function armHolds(id, def, palm, f = null) {
   if (def?.melee) return { left: AWAY, right: FIST, mag: MAG, palm: palm.clone(), bolt: null };
-  const pistol = def?.cat === 'pistol', left = copyHold(hold([0, 0, 0], [0, 0, -1], [1, 0, 0], 'relax'), pistol ? SUPPORT : def?.att?.grip || def?.foregrip ? FOREGRIP : FORE);
+  const pistol = def?.cat === 'pistol', left = copyHold(hold([0, 0, 0], [0, 0, -1], [1, 0, 0], 'relax'), pistol ? SUPPORT : def?.att?.grip === 'grip' || def?.foregrip ? FOREGRIP : def?.att?.grip === 'angled' ? ANGLED : FORE);
   if (!pistol) left.c.add(palm);
   return { left, right: ANCHOR[id]?.straight ? STOCK : GRIP, mag: def?.shell ? SHELL : pistol || def?.gripMag ? MAG_PISTOL : ANCHOR[id]?.pull?.[0] ? MAG_SIDE : MAG, palm: palm.clone(), bolt: f?.bolt || null };
 }

@@ -10,6 +10,7 @@
 // Final killcam (playBest, after the end banner): the best action of the match, by anybody on anybody. Every kill is scored
 // with the ones the same killer made just before; the best one so far is kept as a clip, a copy of the recorder's last seconds.
 // Killcam of the round (playRound, Recherche & Destruction, between two rounds): same replay, of the last kill of the round.
+import { silent, noFlash } from '../weapon/attachments.js';
 import { TOUCH } from '../core/device.js';
 import { camoFor } from '../weapon/camoskin.js';
 import { ITEMS, ITEM_ICONS } from '../gear/items.js';
@@ -374,7 +375,7 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
   const muzzleOf = (st, r, out) => (st?.muzzle?.getWorldPosition ? st.muzzle.getWorldPosition(out) : out.set(r.x, r.y + 1.4, r.z));
   function sound(K, pos, slow, att) {
     const snd = WEAPONS[K.wid]?.sound;
-    try { ctx.audio?.play?.(att?.muzzle ? 'silenced' : snd?.name || (K.wid === 'sniper' ? 'sniper' : 'rifle'), { pos, occlude: false, gain: 0.9 * (snd?.gain ?? 1), prio: 4, max: 4, send: 0.3, pitchVar: 0.03, rate: (snd?.rate ?? 1) * (slow ? 0.75 : 1) }); } catch { /* audio not ready */ }
+    try { ctx.audio?.play?.(silent(att) ? 'silenced' : snd?.name || (K.wid === 'sniper' ? 'sniper' : 'rifle'), { pos, occlude: false, gain: 0.9 * (snd?.gain ?? 1), prio: 4, max: 4, send: 0.3, pitchVar: 0.03, rate: (snd?.rate ?? 1) * (slow ? 0.75 : 1) }); } catch { /* audio not ready */ }
   }
   function boom(p, strike) {
     fx(e => (strike ? e.shell : e.frag)?.(p)); try { ctx.audio?.play?.('explosion', { pos: p, gain: 0.7, prio: 5 }); } catch { /* audio not ready */ }
@@ -393,7 +394,7 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
     const to = s.end ? s.end : (d => ctx.physics?.raycast?.(from, d, 120)?.point || V().copy(from).addScaledVector(d, 120))(s.dir);
     const L = from.distanceTo(to);
     bullets.spawn({ from, to, dur: Math.max(0.05, L / KC.SPEED), color: foe ? K.col.foe : mine ? K.col.you : COL.other, width: foe ? 5 : mine ? 3.5 : 2.2, life: foe ? 0.9 : 0.35, onHit: b => splash(b, s.hit) });
-    if (foe && K.eyes) rig.fire(K.fp); else if ((foe || mine) && !s.att?.muzzle) fx(e => e.muzzleFlash?.(from.clone(), V().subVectors(to, from).normalize()));
+    if (foe && K.eyes) rig.fire(K.fp); else if ((foe || mine) && !noFlash(s.att)) fx(e => e.muzzleFlash?.(from.clone(), V().subVectors(to, from).normalize()));
   }
 
   // ---------------------------------------------------------------- one frame
@@ -440,7 +441,7 @@ export function createKillcam(ctx, hudRoot, { esc, ICONS }) {
     if (frozen && !K.frag && !K.melee && !K.fatal) {
       const from = K.eyes ? barrel(K, V()) : muzzleOf(foe, K.k, V());
       K.fatal = bullets.spawn({ from, to: K.end, color: K.col.foe, width: 7, keep: true, onHit: b => splash(b, true) });
-      if (K.eyes) rig.fire(K.fp); else if (!K.att?.muzzle) fx(e => e.muzzleFlash?.(from.clone(), V().subVectors(K.end, from).normalize()));
+      if (K.eyes) rig.fire(K.fp); else if (!noFlash(K.att)) fx(e => e.muzzleFlash?.(from.clone(), V().subVectors(K.end, from).normalize()));
       sound(K, from.clone(), true, K.att);
     }
     if (K.phase === 'flight') { K.fatal.p = Math.min(1, K.pt / K.flight); if (K.fatal.p >= 1) { K.phase = 'hold'; K.pt = 0; } }

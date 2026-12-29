@@ -146,7 +146,7 @@ export function createFpView(ctx, hudRoot) {
   // muzzle flash on the viewmodel + camera / gun recoil for one shot
   function fire(S) {
     const vm = S.kit?.vm, sniper = isScoped(S);
-    if (vm && !S.scoped && !S.kit.def?.quiet) { vm.flash.visible = true; vm.flash.rotation.z = Math.random() * 6.28; vm.star.visible = Math.random() > 0.15; S.flashF = 2; }
+    if (vm && !S.scoped && !S.kit.def?.noFlash) { vm.flash.visible = true; vm.flash.rotation.z = Math.random() * 6.28; vm.star.visible = Math.random() > 0.15; S.flashF = 2; }
     S.kick += sniper ? 0.05 : 0.012; S.kickYaw += (Math.random() - 0.5) * (sniper ? 0.01 : 0.006); S.vmKick = Math.min(1.5, S.vmKick + (sniper ? 1.4 : 0.8));
   }
 

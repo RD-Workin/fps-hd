@@ -1,4 +1,4 @@
-# The eight optics of the attachments, modelled from scratch (no third-party model): step 1 of 2.
+# The eight optics and the other attachments, modelled from scratch (no third-party model): step 1 of 2.
 # usage: python build.py <out.glb> [id ...]     needs: pip install bpy (5.x). Step 2: pack.mjs
 # Millimetres of the viewmodel, X right, Y forward (muzzle), Z up; the line of sight is the Y axis, y = 0 the middle.
 # Nodes of an optic <id>: <id>_body, <id>_foot (clamp on the rail, authored for a rail at z = -FOOT[id]; the game moves it down),
@@ -18,7 +18,7 @@ def mat(name, col, rough, metal, emit=0):
     MATS[name] = m
 mat('anod', (.021, .022, .025), .46, .55); mat('polymer', (.024, .024, .025), .7, 0); mat('rubber', (.012, .012, .012), .88, 0)
 mat('steel', (.20, .20, .21), .34, .95); mat('dark', (.004, .004, .005), .85, 0); mat('tan', (.17, .115, .065), .58, .2); mat('green', (.075, .082, .058), .55, .3)
-mat('mark', (.62, .62, .58), .7, 0); mat('red', (.55, .03, .02), .5, 0, .6); mat('glass', (.4, .5, .6), .05, 0)
+mat('red2', (.36, .02, .015), .5, 0); mat('brass', (.55, .36, .12), .32, .9); mat('mark', (.62, .62, .58), .7, 0); mat('red', (.55, .03, .02), .5, 0, .6); mat('glass', (.4, .5, .6), .05, 0)
 
 # ---------- shapes ----------
 def obj(bm, m, bevel=0, seg=2, ang=32):
@@ -291,11 +291,94 @@ def occlusion(o, others):
             a = memo[key] = max(.08, 1 - hit / len(DIRS)) ** 1.15
         A += (a, a, a, 1)
     ca = me.color_attributes.new('Color', 'FLOAT_COLOR', 'CORNER'); me.color_attributes.active_color = ca; ca.data.foreach_set('color', A)
-ALL = dict(reddot=reddot, reflex=reflex, cobra=cobra, holo=holo, holo2=holo2, scope2=scope2, scope3=scope3, scope4=scope4)
+# ---------- the other places of the weapon: one node <id>_body each (bipod: <id>_legs too) ----------
+# muzzles: y = 0 at the end of the barrel, the back slides over it. grips: z = 0 under the handguard. sides: x = 0 on the left face,
+# growing to -x. micro: z = 0 under the barrel of a pistol. loop: z = 0 under a magazine of 24 x 62. saddle: as sides
+def ring(m, r, a, b, r0, bevel=.4, seg=56): return lathe(m, [(r0, a), (r, a), (r, b), (r0, b)], seg, bevel=bevel)
+def around(n, f, a0=0): return [turn(f(), 'y', (0, 0, 0), a0 + i * T / n) for i in range(n)]
+def silencer():
+    b = lathe('anod', [(9, -18), (13, -18), (14.2, -16.5), (14.2, -5), (15.4, -3.5), (17.8, 0), (18.5, 2), (18.5, 160), (17.6, 164.5), (15.5, 167), (13, 168), (6.5, 168), (5, 165), (4.6, 150), (0, 150), (0, -18)], 72, close=False)
+    b = cut(b, *[ring('dark', 25, y, y + 1.6, 17.6, 0, 72) for y in (24, 144)], *around(6, lambda: box('dark', -2.2, 2.2, 36, 132, 17.5, 24, 0)))
+    P = [b, gear('anod', 15.6, -14.5, -6, 32, .9), ring('steel', 14.9, -5, -3.6, 9)]
+    P += [ring('steel', 9.4, 167.2, 168.6, 5.2, .3)] + around(6, lambda: cyl('dark', 1.2, 167, 168.15, 'y', (0, 0, 12.6), 0, 14))
+    P += [text('NOVA  S7', 5, (-18.55, 14, 0), 'left')]
+    return dict(body=P)
+def comp(): # compensator: gas goes up through slots cut on the top
+    b = lathe('steel', [(8, -18), (13.4, -18), (14.4, -17), (14.4, 40), (12.6, 44), (6, 44), (4.8, 42), (4.8, -4), (8, -6)], 56, bevel=.4)
+    b = cut(b, *[move(prism('dark', rrect(8.2, 2.1, 2), 5, 25, 'z', 0), 0, y) for y in (4, 12, 20, 28)])
+    b = cut(b, *[turn(move(prism('dark', rrect(4, 1.7, 1.6), 5, 25, 'z', 0), 0, y), 'y', (0, 0, 0), s * T * .2) for y in (8, 16, 24) for s in (-1, 1)])
+    flats = [box('dark', s * 13.1, s * 13.1 + s * 6, -14, -5, -20, 20, 0) if s > 0 else box('dark', -19.1, -13.1, -14, -5, -20, 20, 0) for s in (-1, 1)]
+    return dict(body=[cut(b, *flats), ring('dark', 14.7, -2, -.6, 9, .2), ring('dark', 14.7, 34, 35.2, 9, .2)])
+def brake(): # muzzle brake: two wide chambers that throw the gas to the sides
+    b = loft('anod', [(-18, 12.5, 12.5, 12.4, 0), (-6, 13.2, 13.2, 11, 0), (2, 18.5, 13.4, 6, 0), (10, 19.5, 13.4, 5, 0), (48, 19.5, 13.4, 5, 0), (56, 16.5, 12.4, 6, 0)], n=8); chamfer(b, .5, 2, 40)
+    b = cut(b, cyl('dark', 5, -30, 80, bevel=0))
+    for y in (6, 21, 36): b = cut(b, *[turn(box('dark', 5.5 if s > 0 else -40, 40 if s > 0 else -5.5, y, y + 9.5, -9, 9, 0), 'z', (s * 6, y + 5, 0), -s * .32) for s in (-1, 1)])
+    b = cut(b, *[cyl('dark', 1.6, 8, 20, 'z', (x, y, 0), 0, 16) for y in (17, 32) for x in (-7, 0, 7)])
+    return dict(body=[b, ring('steel', 13.9, -9, -6, 9), screw(0, -13, -11.9, 'z', 2.2, .9, -1), cyl('dark', 4.9, 54, 55, bevel=0)])
+def hider(): # flash hider: long open prongs
+    b = lathe('steel', [(7, -18), (12, -18), (13, -17), (13, -4), (11, 0), (11, 6), (12.4, 12), (12.4, 46), (11.4, 49), (8.4, 49), (7.6, 44), (7, 4), (4.6, 0), (7, -6)], 56, bevel=.35)
+    b = cut(b, *around(5, lambda: move(prism('dark', [(-2.6, 11), (-1.6, 8), (1.6, 8), (2.6, 11), (2.9, 60), (-2.9, 60)], 3, 20, 'z', 0)), T / 10))
+    return dict(body=[b, gear('steel', 13.3, -15, -7, 26, .7), ring('dark', 12.6, -4, -2.8, 8, .2), cyl('dark', 4.4, 0, 1, bevel=0)])
+def barrel(): # longer, fluted barrel
+    b = lathe('steel', [(8, -18), (14, -18), (15, -17), (15, 2), (13, 6), (11.4, 10), (11, 84), (11.8, 88), (11.8, 100), (10.6, 102), (5.6, 102), (4.4, 99), (4.4, -4), (8, -6)], 64, bevel=.35)
+    b = cut(b, *around(6, lambda: cyl('dark', 2.6, 18, 78, 'y', (0, 0, 12.1), 1.2, 16)))
+    P = [b, gear('anod', 15.7, -14, -2, 30, .9), ring('anod', 13.6, 84, 90, 9, .6)] + [ring('dark', 12, y, y + .7, 9, 0) for y in (92.4, 94.6, 96.8)]
+    return dict(body=P)
+def under(L=54, w=15): # small clamp under the handguard
+    return [prism('anod', [(-w, 2), (w, 2), (w, -5), (w - 3, -9), (-w + 3, -9), (-w, -5)], -L / 2, L / 2, 'y', 1), screw(-w, L * .3, -2, 'x', 2.5, 1.2, -1), screw(-w, -L * .3, -2, 'x', 2.5, 1.2, -1), box('steel', -w - .8, w + .8, -L * .16, L * .16, -4.6, 1.6, .5)]
+def grip():
+    g = loft('polymer', [(4, 13, 17, 9, 0), (14, 13.6, 16.5, 11, 0), (34, 15.2, 17.4, 13, .8), (56, 14.4, 16.2, 12.6, 0), (82, 15.6, 17.6, 13, .6), (100, 16, 18.4, 13, 1), (106, 17.4, 19.8, 14, 1), (111, 16.8, 19, 14, 1)], n=12)
+    chamfer(g, .8, 2, 50); move(g, rx=-T / 4) # along -z, its height along y
+    g = cut(g, *[box('dark', -30, 30, y, y + 40, z - 1.2, z + 1.2, 0) if y > 0 else box('dark', -30, 30, y - 40, y, z - 1.2, z + 1.2, 0) for z in range(-90, -24, 8) for y in (14.6, -14.6)])
+    return dict(body=under() + [g, cyl('polymer', 12.5, -114.5, -110.5, 'z', (0, -1, 0), 1), box('dark', -8, 8, -1.8, -.2, -114.8, -113.8, 0), text('NV', 7, (-15.6, -1, -42), 'left')])
+def angled(): # wedge the palm pushes against
+    f = [(56, -7), (56, -13), (48, -17), (26, -23), (4, -33), (-14, -45), (-25, -50), (-33, -47), (-37, -38), (-39, -22), (-43, -12), (-46, -7)]
+    b = prism('polymer', f, -14.5, 14.5, 'x', 5, 5); b = cut(b, prism('dark', [(-31, -14), (-28, -36), (-20, -39), (2, -25), (22, -16), (22, -13)], -40, 40, 'x', 0)); chamfer(b, .7, 2, 50)
+    P = under(70) + [b]
+    for y, z in ((44, -18.4), (36, -20.4), (28, -22.4), (19, -26.2), (11, -30.0), (3, -33.9), (-5, -39.2)): P.append(move(prism('rubber', rrect(10, 1.5, 1.4), -1.3, .9, 'z', .4), 0, y, z, rx=.42 if y < 26 else .24))
+    return dict(body=P)
+def stop(): # hand stop: short hooked fin
+    b = prism('anod', [(26, -6), (20, -12), (9, -17), (2, -26), (-3, -37), (-9, -41), (-16, -39), (-18, -32), (-16, -20), (-20, -12), (-26, -6)], -11, 11, 'x', 3, 4)
+    b = cut(b, cyl('dark', 4.4, -40, 40, 'x', (0, -7, -26), 0), cyl('dark', 3, -40, 40, 'x', (0, -5, -15.5), 0)); chamfer(b, .6, 2, 50)
+    return dict(body=under(50) + [b])
+def bipod(): # hinge block; the legs are modelled folded along +y (forward), hinge on the x axis at z = -14
+    P = under(44, 16) + [box('anod', -20, 20, -13, 13, -20, -8, 2.2), cyl('steel', 4, -24, 24, 'x', (0, 0, -14), .6), gear('anod', 7, -28, -23, 20, .7, 'x', (0, 0, -14)), gear('anod', 7, 23, 28, 20, .7, 'x', (0, 0, -14))]; L = []
+    for s in (-1, 1):
+        l = [cyl('anod', 6.6, 0, 92, 'y', (0, 0, 0), 1), gear('steel', 7.6, 84, 96, 22, .7), cyl('steel', 4.6, 90, 152, 'y', (0, 0, 0), .5), cyl('rubber', 8.4, 150, 164, 'y', (0, 0, 0), 2.4), ring('rubber', 8.9, 154, 156, 4, .4), ring('dark', 6.9, 20, 21.4, 4, .1), ring('dark', 6.9, 26, 27.4, 4, .1), box('anod', -5, 5, -7, 12, -7, 7, 2)]
+        l += [ring('dark', 4.9, 104 + i * 8, 106 + i * 8, 3, 0) for i in range(5)]
+        for o in l: move(o, s * 15, 0, -14, rz=-s * .16)
+        L += l
+    return dict(body=P, legs=L)
+def laser(): # sand box with two emitters
+    b = box('tan', -21, -4, -34, 30, -15, 15, 2.6, 3); b = cut(b, box('dark', -30, -19.6, -20, 10, -4, 4, 1), *[box('dark', -30, -20.2, y, y + 1.6, 6.4, 13, 0) for y in range(-26, 20, 6)])
+    P = [b, box('anod', -5, 3, -20, 20, -9, 9, 1.2), screw(-21, 22, -9.5, 'x', 2.2, .8, -1), screw(-21, -28, -9.5, 'x', 2.2, .8, -1)]
+    for z, m in ((7, 'red'), (-7, 'glass')): P += [cyl('anod', 6.6, 28, 36, 'y', (-12.5, 0, z), .8), move(ring('dark', 5, 35.4, 36.4, 3.2, 0), -12.5, 0, z), cyl(m, 3.4, 34.6, 35.8, 'y', (-12.5, 0, z), 0, 24)]
+    P += [move(prism('rubber', rrect(7, 3, 2.8), -1.2, 1, 'x', .5), -20, -6, 0), gear('anod', 5.6, -40, -34, 20, .7, 'y', (-12.5, 0, -6)), cyl('rubber', 2, -46, -33, 'y', (-12.5, 0, 8), .6, 16), text('LASER', 4.2, (-21.05, 0, -9.5), 'left', 'dark')]
+    return dict(body=P)
+def laser2(): # slim tube in a ring
+    P = [cyl('anod', 8.4, -26, 22, 'y', (-13, 0, 0), .8, 48), gear('anod', 9.2, -36, -26, 24, .8, 'y', (-13, 0, 0)), move(lathe('steel', [(4.6, 22), (7.6, 22), (8.8, 24), (8.8, 32), (7.8, 33), (5, 33)], 48, bevel=.3), -13), cyl('red', 5, 29, 30.4, 'y', (-13, 0, 0), 0, 24)]
+    P += [move(ring('anod', 11.4, -9, 9, 8, .9), -13), box('anod', -6, 3, -9, 9, -8, 8, 1), screw(-13, 0, 11.2, 'z', 2.4, 1.1), cyl('rubber', 4, -40, -35, 'y', (-13, 0, 0), 1, 24)] + [move(ring('dark', 8.7, y, y + 1, 7, 0), -13) for y in (12, 15, 18)]
+    return dict(body=P)
+def micro(): # laser under the barrel of a pistol
+    b = prism('anod', [(-21, -4), (22, -4), (24, -7), (24, -20), (20, -24), (-10, -24), (-21, -16)], -12.5, 12.5, 'x', 2, 3); b = cut(b, *[box('dark', s * 12.5 - .7, s * 12.5 + .7, y, y + 1.4, -18, -8, 0) for s in (-1, 1) for y in (-14, -10, -6, -2)])
+    P = [b, box('anod', -10.5, 10.5, -18, 18, -5, 1.5, .8), move(lathe('steel', [(3.6, 22), (6.6, 22), (7.2, 23), (7.2, 27), (6.4, 28), (4, 28)], 40, bevel=.3), 0, 0, -13.5), cyl('red', 4, 25, 26, 'y', (0, 0, -13.5), 0, 24), screw(-12.5, 8, -10, 'x', 2.4, 1, -1, True)]
+    P += [move(prism('rubber', rrect(3.4, 4, 2.4), -1.4, 1.4, 'x', .5), s * 12.5, -17, -11) for s in (-1, 1)]
+    return dict(body=P)
+def loop(): # boot with a pull loop
+    b = prism('rubber', rrect(13.6, 33, 5), -5, 6, 'z', 1.6, 3); l = prism('rubber', [(-25, -3), (25, -3), (21, -20), (13, -30), (-13, -30), (-21, -20)], -6.5, 6.5, 'x', 2.6, 4)
+    l = cut(l, prism('dark', [(-16.5, -5.5), (16.5, -5.5), (13.5, -17), (8.5, -23), (-8.5, -23), (-13.5, -17)], -30, 30, 'x', 0)); chamfer(l, .8, 2, 50)
+    return dict(body=[b, l] + [box('dark', s * 13.4 - .6, s * 13.4 + .6, -22, 22, z, z + 1.3, 0) for s in (-1, 1) for z in (-2, 1.4)])
+def saddle(): # five shells on the side of a shotgun
+    P = [box('polymer', -6, 0, -50, 50, -22, 16, 1.4), box('polymer', -23, -4, -50, 50, -7, 7, 1.6)]
+    P[1] = cut(P[1], *[cyl('dark', 9.3, -30, 30, 'z', (-15, y, 0), 0, 32) for y in range(-40, 41, 20)])
+    for y in range(-40, 41, 20): P += [lathe('red2', [(0, 24), (6, 24), (8.6, 22.4), (9, 21), (9, -20), (0, -20)], 32, 'z', (-15, y, 0), close=False), lathe('brass', [(0, -34), (9.4, -34), (10, -33), (10, -31.6), (9.2, -31), (9.2, -19), (0, -19)], 32, 'z', (-15, y, 0), .2, False), cyl('steel', 2.6, -34.5, -33.5, 'z', (-15, y, 0), .1, 16)]
+    return dict(body=P + [screw(-6, y, 11.5, 'x', 2.6, 1, -1) for y in (-42, 42)])
+PARTS = dict(silencer=silencer, comp=comp, brake=brake, hider=hider, barrel=barrel, grip=grip, angled=angled, stop=stop, bipod=bipod, laser=laser, laser2=laser2, micro=micro, loop=loop, saddle=saddle)
+ALL = dict(reddot=reddot, reflex=reflex, cobra=cobra, holo=holo, holo2=holo2, scope2=scope2, scope3=scope3, scope4=scope4, **PARTS)
 for id, f in ALL.items():
     if only and id not in only: continue
-    r = f(); K = {k: finish(r[k], f'{id}_{k}') for k in ('body', 'foot', 'neck', 'lens', 'eye') if r.get(k)}
-    solid = [K['body'], K['foot']]; occlusion(K['body'], solid); occlusion(K['foot'], solid)
+    r = f(); K = {k: finish(r[k], f'{id}_{k}') for k in ('body', 'foot', 'neck', 'lens', 'eye', 'legs') if r.get(k)}
+    solid = [K[k] for k in ('body', 'foot') if k in K]; [occlusion(o, solid) for o in solid]; 'legs' in K and occlusion(K['legs'], [K['legs']])
     if 'eye' in K: occlusion(K['eye'], [K['eye']])
     for o in K.values(): o.scale = (.001,) * 3
     print('OPTIC', id, {k: len(o.data.polygons) for k, o in K.items()}, flush=True)
