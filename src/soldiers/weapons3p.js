@@ -12,6 +12,7 @@ import { getMaterials } from '../weapon/viewmodel.js';
 import { ARSENAL } from '../weapon/arsenal.js';
 import { hdWeapons, hdLib, fitMatrix, frameInv, splitMag } from '../weapon/hdskin.js';
 import { camo3p } from '../weapon/camoskin.js';
+import { withAttach3p } from './attach3p.js';
 
 export const SCALE = 0.88; // viewmodels are drawn ~14 % larger than life (NV-4 muzzle -0.705 vs -0.62 on the soldier's rifle)
 const GRIP_TOP = new THREE.Vector3(0, -0.0525, 0.084); // viewmodel space
@@ -100,9 +101,9 @@ function build(id) {
   let body = collect(gun, skip, hand), hdFore = null, hdMuzzle = null;
   // HD look (weapons.glb 'w3_<id>', ~2.5k tris): fitted on the procedural body exactly like the first-person model;
   // its magazine is split off (splitMag) so that the left hand can take it out during a reload
-  const hd = hdLib()?.[id]?.w3; let hdMag = null;
+  const hd = hdLib()?.[id]?.w3; let hdMag = null, toModel = null; // toModel: from the space of the first person view to the one of the model
   if (hd) {
-    const { m, fore, muzzle } = fitMatrix(hd, id), fi = frameInv(hd), lists = new Map(), magLists = new Map(), parts = splitMag(hd, id); hdFore = fore; hdMuzzle = muzzle;
+    const { m, fore, muzzle } = fitMatrix(hd, id), fi = frameInv(hd), lists = new Map(), magLists = new Map(), parts = splitMag(hd, id); hdFore = fore; hdMuzzle = muzzle; toModel = m.clone().invert();
     const merge = L => [...L].map(([mat, gs]) => { const g = mergeGeometries(gs, false); g.computeBoundingSphere(); return [g, mat]; });
     const take = (o, geometry, lists) => {
       const g = toFloat(geometry); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
@@ -154,14 +155,14 @@ function build(id) {
   if (mag) bake(mag, new THREE.Matrix4().compose(new THREE.Vector3(...[saved0.x, saved0.y, saved0.z]), magQuat0, new THREE.Vector3(1, 1, 1)));
   const low = mergeGeometries(lowParts, false); low.applyMatrix4(toHolder); low.computeBoundingSphere();
   const def = ARSENAL[id];
-  return { id, hd: !!hd, body, mag, low, magRest, magQuat, palm, muzzle, toHolder, pistol: def?.cat === 'pistol', melee: id === 'knife' };
+  return { id, hd: !!hd, body, mag, low, magRest, magQuat, palm, muzzle, toHolder, toModel, pistol: def?.cat === 'pistol', melee: id === 'knife' };
 }
 
 // shared template for a weapon id (null: unknown id)
 hdWeapons.then(L => { if (L) cache.clear(); }); // templates built before the HD models arrived are rebuilt on next use
 // camo: camouflage of the weapon (weapon/camoskin.js)
-export function weapon3p(id, camo = null) {
-  if (!id) return null; if (camo) return camo3p(weapon3p(id), camo);
+export function weapon3p(id, camo = null, att = null) { // att: attachments (weapon/attachments.js)
+  if (!id) return null; if (camo) return camo3p(weapon3p(id, null, att), camo); if (att) return withAttach3p(weapon3p(id), att, lowMaterial());
   if (!cache.has(id)) {
     let t = null;
     try { t = build(id); } catch (e) { console.warn('[soldiers] weapon', id, e); }

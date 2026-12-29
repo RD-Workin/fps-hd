@@ -149,6 +149,7 @@ const STOCK = hold([0.02, -0.014, 0.015], [0.05, -0.5, -0.86], [-0.9, 0.35, -0.2
 const FIST = hold([0.017, -0.046, 0.016], [0.02, -0.1, -1], [-1, 0.02, -0.22], [50, 62, 30, 54, 66, 30, 56, 68, 32, 60, 68, 32, 30, 34, 26]); // knife
 const SUPPORT = hold([-0.034, -0.046, -0.012], [0.42, -0.25, -0.87], [0.95, 0.12, 0.2], 'support');
 const foreHold = p => hold([p.x - 0.006, p.y - 0.004, p.z + 0.01], [0.5, 0.12, -0.86], [0.35, 0.93, 0.05], 'hold');
+const gripHold = g => hold([g.x - 0.016, g.y - 0.042, g.z + 0.012], [0.16, -0.05, -0.98], [0.98, 0.1, 0.16], 'support'); // around a vertical grip (attach3p.js)
 const magHold = m => hold([m.x - 0.014, m.y - 0.045, m.z + 0.012], [0.3, 0.3, -0.9], [0.95, 0.25, 0.25], 'mag');
 // magazine on the side of the weapon (ANCHOR.pull): held from below, palm up, halfway along
 const _v0 = new THREE.Vector3(), sideMagHold = (m, d) => hold([m.x + d[0] * 0.07, m.y + d[1] * 0.07 - 0.02, m.z + 0.012], [0.5, 0.12, -0.86], [0.2, 0.97, 0.05], 'mag');
@@ -158,7 +159,7 @@ const PORT = hold([-0.004, -0.045, -0.1], [0.45, 0.3, -0.84], [0.35, 0.93, 0.1],
 const smooth = (a, b, t) => { const x = Math.min(1, Math.max(0, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
 // hand holds of a weapon and the way it is reloaded: 'mag' (magazine), 'shell' (one round at a time)
 function holdsFor(t) {
-  const d = ARSENAL[t.id] || {}, H = { right: t.melee ? FIST : ANCHOR[t.id]?.straight ? STOCK : GRIP, left: t.pistol || !t.palm ? SUPPORT : foreHold(t.palm), reload: d.shell ? 'shell' : 'mag', bolt: d.bolt || (d.cat === 'sniper' ? 0.8 : 0), pump: d.pump || 0 };
+  const d = ARSENAL[t.id] || {}, H = { right: t.melee ? FIST : ANCHOR[t.id]?.straight ? STOCK : GRIP, left: t.grip?.kind === 'grip' ? gripHold(t.grip.at) : t.pistol || !t.palm ? SUPPORT : foreHold(t.palm), reload: d.shell ? 'shell' : 'mag', bolt: d.bolt || (d.cat === 'sniper' ? 0.8 : 0), pump: d.pump || 0 };
   const pull = ANCHOR[t.id]?.pull;
   if (t.magRest) { H.mag = pull ? sideMagHold(t.magRest, pull) : magHold(t.magRest); H.below = copyHold(hold([0, 0, 0], [0, 0, -1], [1, 0, 0], 'mag'), H.mag); if (pull) H.below.c.addScaledVector(_v0.set(...pull).normalize(), 0.13); else H.below.c.y -= 0.13; }
   else { H.mag = PORT; H.below = PORT; }
@@ -178,7 +179,7 @@ const _frustum = new THREE.Frustum(), _pm = new THREE.Matrix4();
 const live = new Set();
 // weapons.glb usually lands after the soldiers: those already armed swap the stand-in (the
 // procedural model) for the real weapon right away instead of at the next round
-hdWeapons.then(L => { if (L) for (const s of live) if (s.weaponId) s.setWeapon(s.weaponId, s.camo); });
+hdWeapons.then(L => { if (L) for (const s of live) if (s.weaponId) s.setWeapon(s.weaponId, s.camo, s.att); });
 function passLod(mode) {
   for (const s of live) {
     if (!s.root.parent?.parent) { live.delete(s); continue; } // disposed bot
@@ -256,8 +257,8 @@ class HDSoldier {
   enlist() { live.add(this); this.crowd?.add(this); }
 
   // weapon in hand (weapons3p.js) and the way it is held
-  setWeapon(id, camo = null) {
-    this.weaponId = id; this.camo = camo; const t = weapon3p(id, camo);
+  setWeapon(id, camo = null, att = null) {
+    this.weaponId = id; this.camo = camo; this.att = att; const t = weapon3p(id, camo, att);
     if (this.w3) this.w3.group.visible = false;
     this.wt = t; this.w3 = null; this.mag = null; this.holds = t ? holdsFor(t) : null; this.cyc = -1; this.stale = true; // posed again on the next frame
     if (t) {
@@ -564,10 +565,10 @@ export class SoldierModel {
     else if (!same) this.impl.setTeam?.(team);
   }
   // id: 'rifle' | 'sniper' | an arsenal id (weapon/arsenal.js)
-  setWeapon(id, camo = null) { this.weaponId = id; this.camo = camo; this.applyWeapon(); }
+  setWeapon(id, camo = null, att = null) { this.weaponId = id; this.camo = camo; this.att = att; this.applyWeapon(); }
   applyWeapon() {
     const id = this.weaponId; if (!id) return;
-    if (this.isHD) this.impl.setWeapon(id, this.camo);
+    if (this.isHD) this.impl.setWeapon(id, this.camo, this.att);
     else this.impl.setWeapon?.(ARSENAL[id]?.cat === 'sniper' ? 'sniper' : 'rifle');
   }
   reset() { this.deadYaw = null; this.impl.reset(); if (!this.isHD && this.impl.gun) this.impl.gun.visible = true; }

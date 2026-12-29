@@ -4,7 +4,7 @@
 // Models: soldiers/weapons3p.js (same as the third-person weapons). See docs/decisions/weapon.md, « Weapons on the ground ».
 import * as THREE from 'three';
 import { ARSENAL } from '../weapon/arsenal.js';
-import { camoFor } from '../weapon/camoskin.js';
+import { camoFor, attFor } from '../weapon/camoskin.js';
 import { weapon3p, makeWeapon3p } from '../soldiers/weapons3p.js';
 
 const SWAP_R = 2.6;      // m: E on a weapon in the crosshair (horizontal)
@@ -24,11 +24,11 @@ export function createDrops(ctx, game) {
   const prompt = makePrompt(() => ctx.input?.binds?.label('KeyE') ?? 'E');
 
   function spawn(id, pos, vel, ammo, yaw, from) {
-    const t = weapon3p(id, camoFor(ctx, from, id)); if (!t || !ctx.scene) return null;
+    const att = attFor(ctx, from, id), t = weapon3p(id, camoFor(ctx, from, id), att); if (!t || !ctx.scene) return null;
     const w = makeWeapon3p(t); w.showLod(true);
     const g = new THREE.Group(); g.add(w.group); ctx.scene.add(g);
     g.position.copy(pos); g.rotation.set(0, yaw, 0);
-    const d = { id, g, w, vel: vel.clone(), spin: new THREE.Vector3((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 6, 6 + Math.random() * 4),
+    const d = { id, att, g, w, vel: vel.clone(), spin: new THREE.Vector3((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 6, 6 + Math.random() * 4),
       rest: false, ammo: ammo ? { ...ammo } : null, from, fromUntil: ctx.time + 1.2, t0: ctx.time };
     list.push(d);
     while (list.length > MAX_DROPS) remove(list.find(o => o !== d && dist2(o) > KEEP_R * KEEP_R) || list[0]);
@@ -81,7 +81,7 @@ export function createDrops(ctx, game) {
   // the player takes it in hand, with the ammo it had
   function give(p, d) {
     kitOf(p)[slotOf(d.id)] = d.id; remove(d);
-    ctx.weapon?.take?.(d.id, d.ammo);
+    ctx.weapon?.take?.(d.id, d.ammo, d.att || {});
     ev('weapon:pickup', { actor: p, id: d.id });
   }
   const canTake = (a, d) => !(d.from === a && ctx.time < d.fromUntil);

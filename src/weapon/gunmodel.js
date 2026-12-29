@@ -10,7 +10,7 @@ import { fitAttach } from './attachments.js';
 import { dress } from './attachparts.js';
 
 // the attachments are placed by attachparts.js on a first person kit: the smallest one it accepts, a body and a left hand to be replaced
-function kit() {
+export function kit() {
   const vm = { rifle: new THREE.Group(), mag: new THREE.Group(), leftHand: new THREE.Group(), muzzle: new THREE.Object3D() }, box = () => new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.01, 0.01), new THREE.MeshBasicMaterial());
   vm.leftHand.add(box()); vm.rifle.add(box(), vm.mag, vm.leftHand, vm.muzzle); return vm;
 }

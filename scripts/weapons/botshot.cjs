@@ -1,5 +1,5 @@
 // Third-person weapon check: lines bots up in front of the camera, each holding a weapon, and takes screenshots.
-// node scripts/weapons/botshot.cjs outdir [ids...]   (vite dev server on :5199; env WAIT ms, DIST m)
+// node scripts/weapons/botshot.cjs outdir [ids...]   (vite dev server on :5199; env WAIT ms, DIST m, KIT: attachments of all, as JSON, or one list entry per weapon; CAMO)
 const { chromium } = require('playwright');
 (async () => {
   const [out, ...args] = process.argv.slice(2);
@@ -18,7 +18,7 @@ const { chromium } = require('playwright');
   await p.waitForTimeout(3000);
   const PER = +(process.env.PER || 4);
   await p.waitForFunction(() => window.__ctx.bots.list.some(b => b.model.isHD), null, { timeout: 120000 }).catch(() => {});
-  const place = async (side, n0) => p.evaluate(({ ids, side, n0, PER, dist }) => {
+  const place = async (side, n0) => p.evaluate(({ ids, side, n0, PER, dist, kit, camo }) => {
     const c = window.__ctx, pl = c.player, yaw = pl.yaw, f = { x: -Math.sin(yaw), z: -Math.cos(yaw) }, r = { x: Math.cos(yaw), z: -Math.sin(yaw) };
     const bots = c.bots.list.filter(b => b !== pl);
     if (c.weapon.viewmodel) c.weapon.viewmodel.visible = false; c.camera.children.forEach(o => (o.visible = false));
@@ -27,10 +27,10 @@ const { chromium } = require('playwright');
       if (i >= shown.length) { bt.position.set(0, -50, 0); bt.model.root.visible = false; return; }
       const off = (i - (shown.length - 1) / 2) * 0.8 - 0.9;
       const pos = pl.position.clone(); pos.x += f.x * dist + r.x * off; pos.z += f.z * dist + r.z * off;
-      bt.setWeapon(shown[i]); bt.spawn(pos, yaw + Math.PI + side, bt.team); bt.ready = 1; bt.frozen = true;
+      if (kit) bt.attOf = () => (Array.isArray(kit) ? kit[n0 + i] : kit); bt.setWeapon(shown[i]); if (camo) bt.model.setWeapon(shown[i], camo, bt.att); bt.spawn(pos, yaw + Math.PI + side, bt.team); bt.ready = 1; bt.frozen = true;
     });
     return shown;
-  }, { ids, side, n0, PER, dist: +(process.env.DIST || 2.6) });
+  }, { ids, side, n0, PER, dist: +(process.env.DIST || 2.6), kit: JSON.parse(process.env.KIT || 'null'), camo: process.env.CAMO || null });
   for (const [tag, side] of [['side', Math.PI / 2], ['front', 0.5]]) for (let n0 = 0; n0 < ids.length; n0 += PER) {
     const shown = await place(side, n0);
     await p.waitForTimeout(+(process.env.WAIT || 6000));
