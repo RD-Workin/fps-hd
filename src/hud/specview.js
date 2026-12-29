@@ -38,7 +38,7 @@ export function createSpecView(ctx, hudRoot, { esc, ICONS }) {
   function acquire(a) {
     cur = a;
     const wid = rig.widOf(a);
-    S = rig.newState(wid, a.team, null, a.camo); rig.show(S);
+    S = rig.newState(wid, a.team, a.att ?? null, a.camo); rig.show(S);
     const m = a.model?.root; // the teammate's own body would fill the screen
     if (m) { hidden = { m, v: m.visible }; m.visible = false; }
     whoEl.innerHTML = `${badge(a)}<span>${esc(a.name || 'Allié')}</span>`; cdEl.innerHTML = cardArt(cardFor(ctx, a));
@@ -76,13 +76,13 @@ export function createSpecView(ctx, hudRoot, { esc, ICONS }) {
       if (!on) { release(); return; }
       if (a !== cur) { release(); acquire(a); }
       const wid = rig.widOf(a);
-      if (wid !== S.wid) { rig.hide(S); S = rig.newState(wid, a.team, null, a.camo); rig.show(S); }
+      if (wid !== S.wid) { rig.hide(S); S = rig.newState(wid, a.team, a.att ?? null, a.camo); rig.show(S); }
       if (hidden) hidden.m.visible = false;
 
       k.x = a.position.x; k.y = a.position.y; k.z = a.position.z;
       k.yaw = a.yaw ?? 0; k.pitch = a.aimPitch ?? a.pitch ?? 0; k.h = a.height || 1.8; k.spd = a.moveSpeed ?? 0;
       const t = ctx.time ?? 0;
-      const engaged = !a.using && ((t - (a.lastShotTime ?? -100) < 0.45) || (!!a.target?.alive && (a.isVisible ? a.isVisible(a.target) : false)));
+      const engaged = !a.using && ((t - Math.max(a.lastShotTime ?? -100, a.quietShotTime ?? -100) < 0.45) || (!!a.target?.alive && (a.isVisible ? a.isVisible(a.target) : false)));
       const reload = a.reloadT >= 0 && a.wstats?.reload ? a.reloadT / a.wstats.reload : -1;
       rig.drive(S, k, engaged, dt, reload);
       el.classList.toggle('ads', S.ads > 0.5);

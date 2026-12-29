@@ -16,11 +16,13 @@ const BASE = (import.meta.env?.BASE_URL ?? '/') + 'assets/weapons/';
 // (scripts/gfx/sniper_hd): textured models with their moving parts as named meshes (NAMED below). A weapon whose file fails to
 // load keeps its procedural kit.
 const loadGlb = f => new Promise((res, rej) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(BASE + f, res, track(f), rej));
-let lib = null, sights = null; // sights: scene of optics.glb (attachments, scripts/gfx/optics), null = weapons keep their own sights
+let lib = null, sights = null, few = null; // few: scene of attach3p.glb, the attachments of the soldiers
+export const attachLib = () => few;
+// sights: scene of optics.glb (attachments, scripts/gfx/optics), null = weapons keep their own sights
 let begin; // in the menus the models are only fetched for the pages of the classes: wantWeapons()
 export const hdWeapons = (typeof location !== 'undefined' && /[?&]hd=0\b/.test(location.search)) ? Promise.resolve(null)
-  : new Promise(r => { begin = r; }).then(() => Promise.all([loadGlb('weapons.glb'), ...['arsenal.glb', 'arsenal2.glb', 'sniper.glb', 'optics.glb'].map(f => loadGlb(f).catch(e => { console.warn('[weapon]', f, 'unavailable', e); return null; }))])).then(([g, ...named]) => {
-    sights = named.pop()?.scene || null;
+  : new Promise(r => { begin = r; }).then(() => Promise.all([loadGlb('weapons.glb'), ...['arsenal.glb', 'arsenal2.glb', 'sniper.glb', 'optics.glb', 'attach3p.glb'].map(f => loadGlb(f).catch(e => { console.warn('[weapon]', f, 'unavailable', e); return null; }))])).then(([g, ...named]) => {
+    few = named.pop()?.scene || null; sights = named.pop()?.scene || null;
     const L = {};
     fixHeightMaps(g.scene);
     g.scene.updateMatrixWorld(true);

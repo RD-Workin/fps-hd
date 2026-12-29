@@ -444,7 +444,7 @@ export function createAudio(ctx) {
       // bots: positional footsteps + gunshots
       for (const a of ctx.actors || []) {
         if (a.isPlayer) continue;
-        let s = st.get(a); if (!s) { s = { pos: a.position.clone(), shot: a.lastShotTime, acc: 0 }; st.set(a, s); continue; }
+        let s = st.get(a); if (!s) { s = { pos: a.position.clone(), shot: a.lastShotTime, hush: a.quietShotTime, acc: 0 }; st.set(a, s); continue; }
         if (a.alive && !ctx.replay) { // killcam: only the replayed shots are heard
           const d = Math.hypot(a.position.x - s.pos.x, a.position.z - s.pos.z);
           if (d < 3) {
@@ -454,6 +454,10 @@ export function createAudio(ctx) {
               if (dist < 32) play(stepSound(a.position), { pos: tmpV.copy(a.position).setY(a.position.y + 0.2), gain: 0.7 * Math.min(1, (sp - 1.5) / 3.5), prio: 1, max: 6, send: 0.08, pitchVar: 0.08 });
             }
           }
+          if (a.quietShotTime !== s.hush && a.quietShotTime > 0) { // silencer: dies out quickly
+            const pos = tmpV.copy(a.position).setY(a.position.y + 1.4), ws = a.weaponDef?.sound;
+            if (camPos.distanceTo(pos) < 40) play('silenced', { pos, gain: 0.7 * Math.min(1, ws?.gain ?? 1), rate: ws?.name === 'sniper' ? 0.82 : ws?.rate ?? 1, prio: 3, max: 6, send: 0.1, pitchVar: 0.04 });
+          }
           if (a.lastShotTime !== s.shot && a.lastShotTime > 0) {
             const pos = tmpV.copy(a.position).setY(a.position.y + 1.4), dist = camPos.distanceTo(pos);
             const enemy = a.team !== p?.team;
@@ -461,7 +465,7 @@ export function createAudio(ctx) {
             play(dist > 40 ? 'rifleFar' : sn ? (enemy ? 'sniperEnemy' : 'sniper') : (enemy ? 'rifleEnemy' : 'rifle'), { pos, gain: (dist > 40 ? 1 : 0.9) * (ws?.gain ?? 1), rate: ws?.rate || 1, prio: 3, max: 8, send: Math.min(0.6, 0.15 + dist / 80), pitchVar: 0.04 });
           }
         }
-        s.shot = a.lastShotTime; s.pos.copy(a.position);
+        s.shot = a.lastShotTime; s.hush = a.quietShotTime; s.pos.copy(a.position);
       }
 
       // bomb: planting keypad, defuse clicks, planted beeps, 10 s warning, arm tone

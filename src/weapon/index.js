@@ -290,8 +290,8 @@ export function createWeapon(ctx) {
     ammo: {}, // ammo left in the weapon that is not in hand {id: {mag, reserve}}
     // weapons carried: the two weapons of the chosen class (loadout.js)
     carried: { primary: 'rifle', secondary: 'p9' },
-    // attachments of the class of this life: they stay with its two weapons, not with one of the same kind found elsewhere
-    mine: null, attOf(id) { const m = this.mine; return m?.id === id ? m.attach : m?.id2 === id ? m.attach2 : null; },
+    // attachments of the class of this life: they stay with its two weapons. found: those of the weapons picked up, seen on them on the ground
+    mine: null, found: {}, attOf(id) { if (this.found[id]) return this.found[id]; const m = this.mine; return m?.id === id ? m.attach : m?.id2 === id ? m.attach2 : null; },
     get slots() { return this.carried; },
     get loadout() { return loadout; },
     // movement speed of the weapon in hand (rifle = 1)
@@ -315,12 +315,12 @@ export function createWeapon(ctx) {
       events.emit('weapon:equip', { id: d.id, name: d.name, switched });
     },
     // Course aux armes (game/gungame.js): this weapon and nothing else
-    arm(id, switched = true) { this.ammo = {}; this.mine = null; this.carried = { primary: id, secondary: null }; this.equip(id, switched); },
+    arm(id, switched = true) { this.ammo = {}; this.mine = null; this.found = {}; this.carried = { primary: id, secondary: null }; this.equip(id, switched); },
     prepare(id) { kitFor(id); },
     resetForRound() {
       quickT = -1; quickCd = 0; blade.prepare();
       const only = ctx.game?.weaponFor?.(player); if (only) { this.arm(only, false); return; }
-      this.ammo = {}; const c = loadout.begin(); this.carried = { primary: c.primary, secondary: c.secondary }; this.mine = mineOf(c);
+      this.ammo = {}; this.found = {}; const c = loadout.begin(); this.carried = { primary: c.primary, secondary: c.secondary }; this.mine = mineOf(c);
       this.equip(this.carried.primary);
     },
     // this weapon in hand with a full load, whatever is carried (scripts/weapons)
@@ -330,8 +330,9 @@ export function createWeapon(ctx) {
       this.ammo[id] = null; this.equip(id, true);
     },
     // a weapon picked up from the ground, drawn at once with the ammo it had (null = full)
-    take(id, ammo) {
-      if (!WEAPONS[id]) return;
+    // att: the attachments it wears, {} for none
+    take(id, ammo, att) {
+      if (!WEAPONS[id]) return; if (att && att !== true) this.found[id] = att;
       if (this.current !== id) this.ammo[this.current] = { mag: this.mag, reserve: this.reserve };
       this.ammo[id] = ammo ? { mag: ammo.mag ?? WEAPONS[id].magSize, reserve: ammo.reserve ?? WEAPONS[id].reserve } : null;
       this.equip(id, true, true);
@@ -712,7 +713,7 @@ export function createWeapon(ctx) {
   const loadout = createLoadout(ctx, WEAPONS, w, () => {
     const c = loadout.current; kitFor(c.primary); kitFor(c.secondary); // built now, not at the respawn
     if (!loadout.on || !ctx.game?.started || ctx.game.phase !== 'freeze' || !player.alive) return; // next round / respawn
-    const was = w.carried; loadout.begin(); w.carried = { primary: c.primary, secondary: c.secondary }; const had = w.mine; w.mine = mineOf(c); ctx.grenades?.restock(player);
+    const was = w.carried; loadout.begin(); w.found = {}; w.carried = { primary: c.primary, secondary: c.secondary }; const had = w.mine; w.mine = mineOf(c); ctx.grenades?.restock(player);
     const fresh = c.primary !== was.primary || JSON.stringify(had?.attach) !== JSON.stringify(c.attach);
     const fresh2 = c.secondary !== was.secondary || JSON.stringify(had?.attach2) !== JSON.stringify(c.attach2);
     if (fresh) w.ammo[c.primary] = null; if (fresh2) w.ammo[c.secondary] = null;

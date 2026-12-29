@@ -34,4 +34,4 @@ by **Poly Haven** (CC0 1.0, https://polyhaven.com/a/bolt_action_rifle_7_62): for
 
 `bomb.glb` : modèle et textures originaux, créés pour ce jeu (scripts/gfx/bomb/build.py, finish.mjs).
 
-`optics.glb` et `../ui/optics/*.webp` : modèles originaux, créés pour ce jeu (scripts/gfx/optics/build.py, pack.mjs, icons.cjs).
+`optics.glb`, `attach3p.glb` et `../ui/optics/*.webp` : modèles originaux, créés pour ce jeu (scripts/gfx/optics/build.py, pack.mjs, pack3p.mjs, icons.cjs).

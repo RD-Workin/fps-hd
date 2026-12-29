@@ -1,6 +1,7 @@
 // Bot actor: implements the Actor interface + combat AI (perception, human-like aim, bursts, strafing, cover,
 // hunting) and executes the objective goal given by the team brain (brain.js).
 import { botCamo } from './camos.js';
+import { botAttach, tuned } from './kits.js';
 import { considerGear } from '../gear/bots.js';
 import * as THREE from 'three';
 import { SoldierModel, DIM } from '../soldiers/index.js';
@@ -10,7 +11,7 @@ import { foes, friends } from '../core/teams.js';
 import { wound } from '../game/targets.js';
 import { ARSENAL } from '../weapon/arsenal.js';
 import { STYLES, familyOf, onDuty, openMap } from './style.js';
-import { QUIET } from '../weapon/attachments.js';
+import { QUIET, quietDamage } from '../weapon/attachments.js';
 const NORMAL = SKILLS.normal;
 
 export const DIFFICULTY = {
@@ -74,7 +75,8 @@ export class Bot {
     this.percT = Math.random() * 0.12; this.resetAI();
   }
   get skill() { return this.mgr.skillFor?.(this) ?? NORMAL; }
-  get wstats() { return this.ws || (this.weapon === 'sniper' ? SNIPER : DIFFICULTY); }
+  get wstats() { return this.worn || this.ws || (this.weapon === 'sniper' ? SNIPER : DIFFICULTY); }
+  attOf(id) { return DEALT.includes(this.ctx.game?.mode) ? null : botAttach(id, this.skill.gear ?? 0, this.luck[1], this.luck[0]); }
   // 'rifle' | 'sniper', or any arsenal id (this.weaponId; this.weapon stays 'rifle' | 'sniper' for the AI / audio)
   setWeapon(id) {
     const d = ARSENAL[id]; this.mainId = null; this.family = familyOf(d || { cat: id === 'sniper' ? 'sniper' : 'rifle' });
@@ -84,7 +86,9 @@ export class Bot {
     this.weaponDef = d || null;
     this.ws = d?.model ? botWeaponStats(id) : null;
     this.camo = botCamo(this.skill.camos, ...this.luck);
-    this.model.setWeapon?.(this.weaponId, this.camo); this.mag = this.wstats.mag; this.reloadT = -1;
+    this.att = this.melee ? null : this.attOf(this.weaponId); this.worn = null; if (this.att) this.worn = tuned(this.wstats, this.weaponId, this.att); // what is seen on it is what it does
+    this.noFlash = !!this.worn?.noFlash;
+    this.model.setWeapon?.(this.weaponId, this.camo, this.att); this.mag = this.wstats.mag; this.reloadT = -1;
   }
   // how he plays it (style.js); one who does not know better plays it like an assault rifle, and so does everybody against zombies or knives
   get style() { return !['inf', 'zombie'].includes(this.ctx.game?.mode) && this.wits < (this.skill.craft ?? 1) ? STYLES[this.family] || STYLES.rifle : STYLES.rifle; }
@@ -661,13 +665,13 @@ export class Bot {
         fx?.impact?.(blocker.point, blocker.normal, blocker.collider?.material || 'concrete');
         this.ctx.events.emit('weapon:impact', { collider: blocker.collider, point: blocker.point, dmg: D.damage, by: this }); // breakables
         fx?.tracer?.(muzzle.clone(), end.clone());
-        fx?.muzzleFlash?.(muzzle.clone(), _c.subVectors(end, muzzle).normalize().clone());
+        if (!D.noFlash) fx?.muzzleFlash?.(muzzle.clone(), _c.subVectors(end, muzzle).normalize().clone());
         this.ctx.events.emit('bot:fire', { bot: this, origin: muzzle.clone(), hit: false, target: tg, end: end.clone() });
-        this.mag--; this.lastShotTime = t; this.fired = true; this.shotIdx++; this.burstLeft--; if (sniper) this.nestShots++;
+        this.mag--; if (D.quiet) this.quietShotTime = t; else this.lastShotTime = t; this.fired = true; this.shotIdx++; this.burstLeft--; if (sniper) this.nestShots++;
         this.nextShot = t + D.shotInterval * rand(0.95, 1.15) + (this.burstLeft <= 0 ? Math.max(D.pauseMin || 0, rand(...D.pause) * S.pause * (dist < 10 ? 0.5 : 1)) : 0);
         return;
       }
-      const dmg = D.dmgAt ? D.dmgAt(dist, head) : (head ? D.headDamage : D.damage) * (dist > D.falloffStart ? 0.85 : 1);
+      const dmg = D.dmgAt ? D.dmgAt(dist, head) : (head ? D.headDamage : D.damage) * (dist > D.falloffStart ? 0.85 : 1) * (D.quiet ? quietDamage(dist) : 1);
       const dir = _c.subVectors(end, eye).normalize();
       this.ctx.combat.applyDamage(tg, dmg, this, { headshot: head, fromPos: eye.clone(), pen: D.pen ?? this.weaponDef?.pen, weapon: this.weaponId });
       tg.onHit?.(this);
@@ -681,9 +685,9 @@ export class Bot {
       if (hitW) { fx?.impact?.(hitW.point, hitW.normal, hitW.collider?.material || 'concrete'); this.ctx.events.emit('weapon:impact', { collider: hitW.collider, point: hitW.point, dmg: D.damage, by: this }); }
     }
     fx?.tracer?.(muzzle.clone(), end.clone ? end.clone() : end);
-    fx?.muzzleFlash?.(muzzle.clone(), _c.subVectors(end, muzzle).normalize().clone());
+    if (!D.noFlash) fx?.muzzleFlash?.(muzzle.clone(), _c.subVectors(end, muzzle).normalize().clone());
     this.ctx.events.emit('bot:fire', { bot: this, origin: muzzle.clone(), hit, target: tg, end: end.clone() });
-    this.mag--; this.lastShotTime = t; this.fired = true; this.shotIdx++; this.burstLeft--; if (sniper) this.nestShots++;
+    this.mag--; if (D.quiet) this.quietShotTime = t; else this.lastShotTime = t; this.fired = true; this.shotIdx++; this.burstLeft--; if (sniper) this.nestShots++;
     this.nextShot = t + D.shotInterval * rand(0.95, 1.15) + (this.burstLeft <= 0 ? Math.max(D.pauseMin || 0, rand(...D.pause) * S.pause * (dist < 10 ? 0.5 : 1)) : 0);
   }
 
@@ -698,9 +702,9 @@ export class Bot {
     dir.divideScalar(L); dir.x += rand(-miss, miss); dir.y += rand(-miss, miss); dir.z += rand(-miss, miss); dir.normalize();
     const muzzle = this.model.muzzle.getWorldPosition(_d), w = this.ctx.physics.raycast(eye, dir, 60), end = w ? w.point.clone() : eye.clone().addScaledVector(dir, 60);
     if (w) { fx?.impact?.(w.point, w.normal, w.collider?.material || 'concrete'); this.ctx.events.emit('weapon:impact', { collider: w.collider, point: w.point, dmg: D.dmgAt ? D.dmgAt(L, false) / 2 : D.damage, by: this }); } // (shotgun: like the player's pellets on a wall)
-    fx?.tracer?.(muzzle.clone(), end.clone()); fx?.muzzleFlash?.(muzzle.clone(), _c.subVectors(end, muzzle).normalize().clone());
+    fx?.tracer?.(muzzle.clone(), end.clone()); if (!D.noFlash) fx?.muzzleFlash?.(muzzle.clone(), _c.subVectors(end, muzzle).normalize().clone());
     this.ctx.events.emit('bot:fire', { bot: this, origin: muzzle.clone(), hit: false, target: null, end });
-    this.mag--; this.lastShotTime = t; this.fired = true; this.burstLeft--;
+    this.mag--; if (D.quiet) this.quietShotTime = t; else this.lastShotTime = t; this.fired = true; this.burstLeft--;
     this.nextShot = t + D.shotInterval * rand(0.95, 1.15) + (this.burstLeft <= 0 ? Math.max(D.pauseMin || 0, rand(...D.pause) * S.pause) : 0);
   }
 

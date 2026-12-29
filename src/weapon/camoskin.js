@@ -200,6 +200,7 @@ function paint(root, id, takes, k) {
 }
 const BLADE = new Set(['alloy', 'blued', 'steel', 'polymer', 'blade', 'bladegrip']), BLADE_K = 2; // a knife is small: finer pattern
 export const setBlade = (g, id) => paint(g, id, b => BLADE.has(b.name), BLADE_K);
+export const attFor = (ctx, a, w) => (a?.isPlayer ? ctx.weapon?.attOf(w) : a?.weaponId === w ? a.att : a?.mainId === w ? a.attOf?.(w) : null) || null; // attachments of what he carries
 export const camoFor = (ctx, a, w) => (a?.isPlayer ? ctx.career?.camoOf(w) : a?.camo) || null; // bots: bots/bot.js
 
 export function setCamo(vm, id) {
@@ -223,6 +224,12 @@ export function camoModel(src, id, frame, parts) {
     if (mag) add(mag, o.material); });
   return g;
 }
+// the camouflage on the attachments of a template: colour of the pattern seen from afar
+function tinted(g, col) {
+  if (!g.userData.shell) return g; const q = g.clone(), C = q.attributes.color; // the shading is kept: only the hue changes
+  for (const [at, n] of g.userData.shell) for (let i = at; i < at + n; i++) { const s = Math.min(1, 0.45 + C.getY(i) * 22); C.setXYZ(i, col.r * s, col.g * s, col.b * s); }
+  return q;
+}
 const seen3p = new WeakMap(); // template -> { camo id: template }
 export function camo3p(t, id) {
   if (!(t?.hd || t?.melee) || !LOOK[id]) return t;
@@ -234,8 +241,8 @@ export function camo3p(t, id) {
   for (let i = 0; i < C.count; i++) { a.set([col.r, col.g, col.b], i * 3); mean[0] += C.getX(i) / C.count; mean[1] += C.getY(i) / C.count; mean[2] += C.getZ(i) / C.count; }
   for (const k in t.low.attributes) low.setAttribute(k, t.low.attributes[k]); low.setAttribute('color', new THREE.BufferAttribute(a, 3)); low.setIndex(t.low.index); low.boundingSphere = t.low.boundingSphere;
   const tint = new THREE.Color(...['r', 'g', 'b'].map((k, i) => Math.min(6, col[k] / Math.max(0.01, mean[i]))));
-  const body = t.body.map(([g, m]) => { if (m.transparent || (t.melee ? !BLADE.has(m.name.replace('w3p-', '')) : BARE.test(m.name) && !/^tx_/.test(m.name))) return [g, m]; const k = t.melee ? BLADE_K : 0.88; place(g, new THREE.Matrix4().makeScale(k, k, k)); return [g, camoMaterial(m, id)]; });
-  return own[id] = { ...t, body, low, far: t.low, tint };
+  const body = t.body.map(([g, m]) => { if (g.userData.shell) return [tinted(g, col), m]; if (m.transparent || (t.melee ? !BLADE.has(m.name.replace('w3p-', '')) : BARE.test(m.name) && !/^tx_/.test(m.name))) return [g, m]; const k = t.melee ? BLADE_K : 0.88; place(g, new THREE.Matrix4().makeScale(k, k, k)); return [g, camoMaterial(m, id)]; });
+  return own[id] = { ...t, body, low, far: t.far || t.low, tint };
 }
 // the bots wear any of them: patterns painted and sent to the graphics card, and one hidden mesh per kind of shader (three), all
 // during the loading (world/gpuMemory.js compiles hidden objects too). templates: weapons3p.js
