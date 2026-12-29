@@ -1,7 +1,7 @@
 // Rebindable keys. Every module keeps listening to its canonical code (KeyG = smoke, KeyC = crouch…); this layer sits in
 // front of them (first capture listener on window, installed by core/input.js) and rewrites the physical key pressed into
 // the canonical code of the action bound to it. The click of the mouse wheel is one more physical key, 'MouseMiddle'. Saved in localStorage 'nova.keys' as { canonical: physical }.
-import { REWARDS } from '../game/streakInfo.js';
+import { SLOT_KEYS } from '../game/streakInfo.js';
 
 export const ACTIONS = [
   { code: 'KeyW', label: 'Avancer' }, { code: 'KeyS', label: 'Reculer' }, { code: 'KeyA', label: 'Aller à gauche' }, { code: 'KeyD', label: 'Aller à droite' },
@@ -9,7 +9,7 @@ export const ACTIONS = [
   { code: 'KeyR', label: 'Recharger' }, { code: 'KeyE', label: 'Poser / désamorcer / ramasser' },
   { code: 'IntlBackslash', label: 'Coup de couteau' },
   { code: 'KeyV', label: 'Équipement létal · mort : vue FPS' }, { code: 'KeyG', label: 'Équipement tactique · fumigène' }, { code: 'KeyT', label: 'Équipement tactique · flash' },
-  ...REWARDS.map(r => ({ code: r.code, label: `${r.name} (${r.kills} éliminations d'affilée)` })),
+  ...SLOT_KEYS.map((code, i) => ({ code, label: i ? `${i + 1}e série d'éliminations prête` : '1re série d\'éliminations prête' })),
   { code: 'KeyP', label: 'Changer de classe' }, { code: 'KeyF', label: 'Lampe (nuit)' }, { code: 'KeyN', label: 'Dézoomer la carte' },
   { code: 'KeyX', label: 'Mort : avance rapide' }, { code: 'KeyH', label: 'Lâcher la bombe' }, { code: 'Tab', label: 'Scores' },
 ];
@@ -21,11 +21,13 @@ const NAMED = { Space: 'Espace', Tab: 'Tab', ShiftLeft: 'Maj', ShiftRight: 'Maj 
   Backspace: 'Retour', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', IntlBackslash: '<', Backquote: '²', MouseMiddle: 'Clic molette' };
 
 // name of a physical key, for the player; layout: the browser's own map of the keyboard, when it gives one
-export const keyName = (p, layout) => NAMED[p] || layout?.get(p)?.toUpperCase() || AZERTY[p] || p.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'Pavé ');
+export const keyName = (p, layout) => NAMED[p] || p.match(/^Digit(\d)/)?.[1] || layout?.get(p)?.toUpperCase() || AZERTY[p] || p.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'Pavé ');
 // the keys the player changed: { canonical: physical }
 export function savedKeys() {
   const map = {};
   try { const s = JSON.parse(localStorage.getItem(LS)) || {}; for (const k in s) if (CODES.has(k) && typeof s[k] === 'string') map[k] = s[k]; } catch { /* private mode */ }
+  // a key taken before it became the default of an action: that action gets the one left free, as when keys are swapped
+  for (const c of Object.keys(map)) { const p = map[c]; if (p !== c && CODES.has(p) && !map[p] && !Object.values(map).includes(c)) map[p] = c; }
   return map;
 }
 

@@ -26,6 +26,7 @@ const out = process.argv[2] === '-' ? '' : process.argv[2], parts = (process.arg
   const E = (f, a) => p.evaluate(f, a), run = (n, bots) => E(([n, bots]) => window.run(n, bots), [n, bots]);
   const ok = (c, m, x) => { if (!c) fails++; console.log(c ? 'OK  ' : 'FAIL', m, x === undefined ? '' : JSON.stringify(x)); };
   const shot = async name => { if (!out) return; await E(() => { const c = window.__ctx; window.run(1); c.world.update(1 / 30); c.world.render(1 / 30); }); await p.waitForTimeout(350); await p.screenshot({ path: `${out}/${name}.jpg`, quality: 88, type: 'jpeg' }); };
+  const use = async id => { const n = await E(id => window.__ctx.streaks.queue.indexOf(id), id); await p.keyboard.press('q345'[n] || 'q'); }; // key of its place in the line
   // a match against 8 standing enemies, one reward in stock
   const start = async id => {
     await E(id => { const c = window.__ctx; c.game.setMode('tdm'); c.game.setTeamSizes?.(4, 8); if (c.game.started) c.game.restart(); else c.game.start(); c.hud.showMenu(null); window.run(2); for (let k = 0; k < 40 && c.game.phase === 'freeze'; k++) window.run(20); for (const a of c.actors) a.protectedUntil = 0; window.seen.length = 0; if (id) c.streaks.give(c.player, id); }, id);
@@ -36,7 +37,7 @@ const out = process.argv[2] === '-' ? '' : process.argv[2], parts = (process.arg
   if (parts.includes('rcxd')) {
     await start('rcxd');
     await E(() => { const c = window.__ctx, q = window.street(30); window.Q = q; window.put(c.player, q); c.player.yaw = 0; let best = 0, bd = 0; for (let a = 0; a < 6.28; a += 0.3) { const h = c.physics.raycast(new c.THREE.Vector3(q.x, q.y + 0.3, q.z), new c.THREE.Vector3(-Math.sin(a), 0, -Math.cos(a)), 40), d = h ? h.distance : 40; if (d > bd) { bd = d; best = a; } } c.player.yaw = best; window.foes().forEach((a, i) => window.put(a, { x: q.x - Math.sin(best) * Math.min(bd - 1, 16), y: q.y, z: q.z - Math.cos(best) * Math.min(bd - 1, 16) }, i < 3 ? i * 0.7 - 0.7 : 60, 0)); });
-    await run(2); await p.keyboard.press('j'); await run(3);
+    await run(2); await use('rcxd'); await run(3);
     let s = await E(() => { const c = window.__ctx; return { on: c.rcxd.driving, tile: document.querySelector('[data-id=rcxd] .v').textContent, stock: c.streaks.stock.rcxd, hud: getComputedStyle(document.querySelector('.nv-rc')).display }; });
     ok(s.on && s.stock === 0 && s.hud === 'flex', 'rcxd: launched and driven', s);
     const from = await E(() => { const c = window.__ctx; return { me: c.player.position.toArray(), yaw: c.player.yaw, mag: c.weapon.mag }; });
@@ -59,16 +60,16 @@ const out = process.argv[2] === '-' ? '' : process.argv[2], parts = (process.arg
     ok(s.hp < 100 || !s.alive, 'rcxd: the car of a bot finds its way to the player', s);
   }
   if (parts.includes('vest')) {
-    await start('vest'); await p.keyboard.press('b'); await run(2);
+    await start('vest'); await use('vest'); await run(2);
     let s = await E(() => { const c = window.__ctx; const a = window.foes()[0]; const s0 = c.player.shield; c.combat.applyDamage(c.player, 60, a, {}); const one = [c.player.shield, c.player.health]; c.combat.applyDamage(c.player, 60, a, {}); return { s0, one, two: [c.player.shield, c.player.health] }; });
     ok(s.s0 === 100 && s.one[0] === 40 && s.one[1] === 100 && s.two[0] === 0 && s.two[1] === 80, 'vest: worn out before the health', s);
-    await E(() => { const c = window.__ctx; c.streaks.give(c.player, 'vest'); c.player.health = 64; }); await p.keyboard.press('b'); await E(() => { const c = window.__ctx; c.combat.applyDamage(c.player, 30, null, {}); }); await run(2); await shot('veste');
+    await E(() => { const c = window.__ctx; c.streaks.give(c.player, 'vest'); c.player.health = 64; }); await use('vest'); await E(() => { const c = window.__ctx; c.combat.applyDamage(c.player, 30, null, {}); }); await run(2); await shot('veste');
     s = await E(() => { const c = window.__ctx; c.combat.applyDamage(c.player, 999, window.foes()[0], {}); return [c.player.alive, c.player.shield]; }); ok(!s[0] && s[1] === 0, 'vest: gone with the death', s);
   }
   if (parts.includes('lightning')) {
     await start('lightning');
     await E(() => { const c = window.__ctx, F = window.foes(); window.Qs = [0, 1, 2].map(() => window.street(40)); window.Qs.forEach((q, i) => { window.put(F[i * 2], q, 0.5, 0); window.put(F[i * 2 + 1], q, -1, 1); }); const q = window.street(20); window.put(c.player, q); });
-    await run(1); await p.keyboard.press('k'); await run(2);
+    await run(1); await use('lightning'); await run(2);
     let s = await E(() => { const c = window.__ctx; return { aim: c.strike.aimingId, map: document.querySelector('.nv-bigmap').classList.contains('on'), txt: document.querySelector('.nv-bigmap').textContent }; }); ok(s.aim === 'lightning' && s.map && /cible 1 sur 3/.test(s.txt), 'lightning: the map opens', s.txt);
     for (let i = 0; i < 3; i++) { await E(i => { const c = window.__ctx; Object.assign(c.strike.cursor, { x: window.Qs[i].x, z: window.Qs[i].z }); }, i); if (i === 2) await shot('foudroiement_carte'); await E(() => { const n = window.__ctx.input; n.firePressed = n.fireDown = true; }); await run(1); await E(() => { window.__ctx.input.fireDown = false; }); await run(2); }
     s = await E(() => { const c = window.__ctx; return { on: c.lightning.active, aim: c.strike.aiming, zones: c.strike.zones.length, stock: c.streaks.stock.lightning, strike: c.strike.active }; }); ok(s.on && !s.aim && s.zones === 3 && !s.stock && !s.strike, 'lightning: called after three targets', s);
@@ -80,7 +81,7 @@ const out = process.argv[2] === '-' ? '' : process.argv[2], parts = (process.arg
   if (parts.includes('heli')) {
     await start('heli');
     await E(() => { const c = window.__ctx, F = window.foes(); F.forEach(f => window.put(f, window.street(38))); window.put(c.player, window.street(25)); });
-    await p.keyboard.press('l'); await run(30 * 6); const aim = () => E(() => { const c = window.__ctx, h = c.heli.unit, P = c.player; let q = null; for (let k = 0; k < 400 && !q; k++) { const s = window.street(45), e = new c.THREE.Vector3(s.x, s.y + 1.7, s.z); if (e.distanceTo(h.position) < 48 && c.physics.lineOfSight(e, h.position)) q = s; } if (q) window.put(P, q); const e = P.getEyePosition(), d = h.position.clone().sub(e); P.yaw = Math.atan2(-d.x, -d.z); P.pitch = Math.atan2(d.y + 0.4, Math.hypot(d.x, d.z)); P.recoilPitch = P.recoilYaw = 0; return d.length(); });
+    await use('heli'); await run(30 * 6); const aim = () => E(() => { const c = window.__ctx, h = c.heli.unit, P = c.player; let q = null; for (let k = 0; k < 400 && !q; k++) { const s = window.street(45), e = new c.THREE.Vector3(s.x, s.y + 1.7, s.z); if (e.distanceTo(h.position) < 48 && c.physics.lineOfSight(e, h.position)) q = s; } if (q) window.put(P, q); const e = P.getEyePosition(), d = h.position.clone().sub(e); P.yaw = Math.atan2(-d.x, -d.z); P.pitch = Math.atan2(d.y + 0.4, Math.hypot(d.x, d.z)); P.recoilPitch = P.recoilYaw = 0; return d.length(); });
     let s = await E(() => { const c = window.__ctx; return { on: c.heli.active, y: c.heli.unit.position.y, left: c.heli.timeLeft }; }); ok(s.on && s.y > 15, 'heli: in the air', s);
     ok(await aim() < 60, 'heli: seen from a street'); await shot('helico');
     const v0 = await E(() => { const c = window.__ctx, h = c.heli.unit, o = c.player.getEyePosition(), d = h.position.clone(); d.y += 0.3; d.sub(o).normalize(); const r = c.bots.raycast(o, d, 200); return { hit: r?.actor === h, d: r?.distance }; }); ok(!v0.hit, 'heli: the bullets of its own side go through', v0);
@@ -95,7 +96,7 @@ const out = process.argv[2] === '-' ? '' : process.argv[2], parts = (process.arg
     await start(); let t = Date.now(); await E(() => { const c = window.__ctx; c.player && (c.weapon.loadout.active.streaks = ['drone', 'supply', 'pack']); c.streaks.of(c.player).run = 4; c.combat.applyDamage(window.foes()[0], 999, c.player, {}); }); await E(() => window.__ctx.pack.warm()); ok(await E(() => window.__ctx.pack.loaded), 'pack: models fetched before the reward is earned', { ms: Date.now() - t });
     await E(() => { const c = window.__ctx, q = window.street(25); window.put(c.player, q); const n = c.bots.nav; window.foes().forEach(f => { const r = n.randomPointNear(q.x, q.z, 24, Math.random, 1, 30); window.put(f, { x: r.x, y: c.world.nav.floorAt(r.x, r.z), z: r.z }); }); c.streaks.of(c.player).run = 9; c.combat.applyDamage(window.foes()[0], 999, c.player, {}); }); await run(1);
     let s = await E(() => ({ st: window.__ctx.streaks.stock.pack, tile: document.querySelector('[data-id=pack]').className })); ok(s.st === 1 && /ready/.test(s.tile), 'pack: earned at 10', s);
-    await p.keyboard.press('o'); await run(30); await E(() => { const c = window.__ctx, z = c.pack.zombies[0].position, P = c.player; P.yaw = Math.atan2(P.position.x - z.x, P.position.z - z.z); P.pitch = -0.1; }); await run(25); await shot('meute');
+    await use('pack'); await run(30); await E(() => { const c = window.__ctx, z = c.pack.zombies[0].position, P = c.player; P.yaw = Math.atan2(P.position.x - z.x, P.position.z - z.z); P.pitch = -0.1; }); await run(25); await shot('meute');
     s = await E(() => { const c = window.__ctx, z = c.pack.zombies.filter(x => x.alive), o = c.player.getEyePosition(), d = z[0].position.clone(); d.y += 1; d.sub(o).normalize(); const h = c.bots.raycast(o, d, 100); return { n: z.length, own: h?.actor?.isZombie || false, against: c.targets.against(window.foes()[0]).length, mine: c.targets.against(c.player).length, marks: c.targets.marks.length }; }); ok(s.n === 10 && !s.own && s.against === 10 && s.mine === 0 && s.marks === 10, 'pack: ten zombies, bullets of their side go through', s);
     await run(30 * 20); s = await E(() => ({ k: window.kills.pack, bites: window.seen.filter(x => x.e === 'pack:bite').length, foes: window.foes().length, n: window.__ctx.pack.zombies.length, count: window.__ctx.streaks.count })); ok(s.k >= 2, 'pack: finds and kills enemies', s);
     s = await E(() => { const c = window.__ctx, z = c.pack.zombies.find(x => x.alive); if (!z) return null; const r = c.combat.applyDamage(z, 500, window.foes()[0] || c.bots.list.find(b => b.team !== c.player.team), {}); return { r, alive: z.alive }; }); ok(s && s.r && !s.alive, 'pack: a zombie can be shot down', s);

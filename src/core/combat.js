@@ -29,6 +29,7 @@ export class Combat {
     } else target.health = Math.max(0, target.health - amount);
     // damage dealt to enemies (scoreboard DÉG column): only what the target actually lost, no friendly fire / self damage
     if (attacker?.stats && attacker !== target && !friendly) attacker.stats.damage = (attacker.stats.damage || 0) + (before - target.health - (target.shield || 0));
+    if (attacker && attacker !== target && !friendly) ctx.events.emit('damage:dealt', { attacker, target, amount: before - target.health - (target.shield || 0), weapon: opts.weapon }); // career, weapon by weapon
     const killed = target.health <= 0;
     if (target.isPlayer) ctx.events.emit('player:damaged', { amount, fromPos: opts.fromPos || attacker?.position, attacker });
     if (!killed && attacker && attacker !== target && !isStreakKill(opts.weapon)) { let w = this.wounds.get(target); if (!w) this.wounds.set(target, w = new Set()); w.add(attacker); }

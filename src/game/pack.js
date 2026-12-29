@@ -47,6 +47,7 @@ export function createPack(ctx) {
     get timeLeft() { return Math.max(0, until - ctx.time); },
     duration: PACK.DURATION,
     can: a => !owner && !!horde?.loaded && ctx.streaks.ready('pack', a),
+    get taken() { return !!owner; },
     get canLaunch() { return this.can(ctx.player); },
     launch(a = ctx.player) {
       if (!this.can(a)) { if (a.isPlayer && !owner && !horde?.loaded && ctx.streaks.ready('pack', a)) { warm(); events.emit('hud:toast', { text: 'La meute se prépare : réessayez dans un instant' }); } return false; }

@@ -88,7 +88,7 @@ export function createTouch(ctx) {
     return (tacticals.length > 1 && GRENADES[k]?.code) || 'KeyG';
   }
   function pressPanel(p) {
-    if (p.matches('.t')) { const r = ctx.streaks.list.find(x => x.id === p.dataset.id); if (r) tap(r.code); return nothing; }
+    if (p.matches('.t')) { if (!ctx.paused) ctx.streaks.launch(p.dataset.id); return nothing; }
     if (p.matches('.gr-slot')) return hold(grenadeCode(p));
     if (p.matches('.s')) { tap(p.parentElement.children[0] === p ? 'Digit1' : 'Digit2'); return nothing; }
     if (p.matches('.nv-top')) return hold('Tab');

@@ -2,7 +2,7 @@
 // left while it works, « fait » when it waits for the others of the class), the toasts and the interface sounds. Rewards used by the bots are announced too.
 import './streaks.css';
 import { friends } from '../core/teams.js';
-import { REWARD } from '../game/streakInfo.js';
+import { REWARD, SLOT_KEYS } from '../game/streakInfo.js';
 
 const LOOK = REWARD, lower = r => r.name.charAt(0).toLowerCase() + r.name.slice(1);
 const said = r => (r.id === 'nuke' ? 'nuke, qui gagne la partie' : /^RC/.test(r.name) ? r.name : lower(r));
@@ -20,9 +20,14 @@ export function createStreaksHud(ctx, root, { toast, keyLabel }) {
   const rc = document.createElement('div'); rc.className = 'nv-rc nv-shadow'; rc.innerHTML = '<div class="k"></div><i><u></u></i>'; (root.querySelector('.nv-game') || root).appendChild(rc);
   const rcK = rc.querySelector('.k'), rcBar = rc.querySelector('u'); let rcOn = false;
   const sound = rate => ctx.audio?.play?.('keypad', { bus: 'ui', send: 0, prio: 5, rate });
-  const keyName = r => (ctx.input?.touchLocked ? 'PRÊT' : ctx.input?.padLocked ? '↓' : keyLabel(r.code));
+  // key of its place in the line, which moves up when the ones before are used
+  const keyName = (id, line = S.queue) => {
+    if (ctx.input?.touchLocked) return 'PRÊT';
+    const n = line.indexOf(id); if (n < 0) return 'ATTEND'; // somebody else is using the only one
+    return ctx.input?.padLocked ? (S.next === id ? '↓' : 'PRÊT') : SLOT_KEYS[n] ? keyLabel(SLOT_KEYS[n]) : 'PRÊT';
+  };
 
-  ev.on('streak:ready', ({ id, streak, given }) => { const r = REWARD[id]; toast(`${given ? ctx.game?.noKillRewards ? 'Dans le colis' : 'Trouvé' : `Série de ${streak}`} : ${said(r)} (${ctx.input?.touchLocked ? 'touchez son icône' : keyName(r)})`, 'gold'); sound(1.3); });
+  ev.on('streak:ready', ({ id, streak, given }) => { const r = REWARD[id]; toast(`${given ? ctx.game?.noKillRewards ? 'Dans le colis' : 'Trouvé' : `Série de ${streak}`} : ${said(r)} (${ctx.input?.touchLocked ? 'touchez son icône' : keyName(id)})`, 'gold'); sound(1.3); });
   ev.on('streak:renew', () => toast('Toutes vos séries ont été obtenues : elles sont à nouveau disponibles', 'gold'));
   const ally = a => friends(a, ctx.player);
   ev.on('drone:launch', ({ actor, duration }) => {
@@ -70,11 +75,12 @@ export function createStreaksHud(ctx, root, { toast, keyLabel }) {
       if (car) rcBar.style.transform = `scaleX(${(ctx.rcxd.timeLeft / ctx.rcxd.duration).toFixed(3)})`;
       if (ctx.drone.active !== fly) root.classList.toggle('is-drone', fly = ctx.drone.active);
       if (!on) return;
+      const line = S.queue;
       for (const t of tiles) {
         const off = !S.possible(t.r) || (g.noKillRewards && !S.stock[t.r.id] && !ctx[t.r.id].active); if (off !== t.off) t.el.style.display = (t.off = off) ? 'none' : '';
         if (off) continue;
         const m = ctx[t.r.id], n = S.stock[t.r.id], act = m.active, ready = !act && n > 0, done = !act && !ready && S.locked(t.r.id);
-        const v = act ? `${Math.ceil(m.timeLeft)}${m.suffix ?? ' s'}` : ready ? `<kbd>${keyName(t.r).replace(/[&<]/g, c => (c === '&' ? '&amp;' : '&lt;'))}</kbd>${n > 1 ? `×${n}` : ''}` : done ? '✓ fait' : `${S.toward(t.r.id)}${t.r.id !== 'nuke' && S.half() ? '½' : ''} / ${t.r.kills}`;
+        const v = act ? `${Math.ceil(m.timeLeft)}${m.suffix ?? ' s'}` : ready ? `<kbd>${keyName(t.r.id, line).replace(/[&<]/g, c => (c === '&' ? '&amp;' : '&lt;'))}</kbd>${n > 1 ? `×${n}` : ''}` : done ? '✓ fait' : `${S.toward(t.r.id)}${t.r.id !== 'nuke' && S.half() ? '½' : ''} / ${t.r.kills}`;
         if (v !== t.sig) { t.sig = v; t.v.innerHTML = v; t.el.className = 't' + (act ? ' act' : ready ? ' ready' : done ? ' done' : ''); } // DOM writes on change only
         if (act) t.bar.style.transform = `scaleX(${Math.min(1, m.timeLeft / m.duration).toFixed(3)})`;
       }

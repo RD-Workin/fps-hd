@@ -88,6 +88,7 @@ export function createHeli(ctx) {
     get timeLeft() { return Math.max(0, until - ctx.time); },
     duration: HELI.DURATION,
     can: a => state === 'off' && ctx.streaks.ready('heli', a),
+    get taken() { return state !== 'off'; }, // one in the sky at a time
     get canLaunch() { return this.can(ctx.player); },
     launch(a = ctx.player) {
       if (!this.can(a)) return false;

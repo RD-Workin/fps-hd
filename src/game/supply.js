@@ -61,6 +61,7 @@ export function createSupply(ctx) {
     duration: SUPPLY.DURATION,
     get usable() { return crates.filter(c => c.owner && serves(c, ctx.player)); }, // shown on the maps
     can(a) { return !of(a) && crates.some(c => !c.owner) && ctx.streaks.ready('supply', a); },
+    get taken() { return crates.every(c => c.owner); },
     get canLaunch() { return this.can(ctx.player); },
     launch(a = ctx.player) {
       if (!this.can(a)) return false;
