@@ -2,7 +2,7 @@
 
 Demande de Romain (27 déc. 2026) : silencieux, viseurs, poignée et grand chargeur à choisir dans les classes.
 Les réglages sont de Claude. Le même jour : viseurs jugés trop cubiques et trop peu nombreux, d'où huit modèles détaillés au lieu de trois.
-Le 29 déc. 2026 : « peut-être ajouter plus d'accessoires sur les armes (plus de variété ?) », d'où 27 accessoires, un emplacement laser et les pistolets. Le choix est de Claude.
+Le 29 déc. 2026 : « peut-être ajouter plus d'accessoires sur les armes (plus de variété ?) », d'où 24 accessoires au lieu de 11, un emplacement laser et les pistolets. Le choix est de Claude.
 Chacun se débloque avec le niveau de l'arme : [unlocks.md](unlocks.md).
 ## Règles
 - Un accessoire par emplacement (bouche, viseur, poignée, laser, chargeur), sur les deux armes de la classe. Champs `attach` (arme principale) et `attach2` (pistolet) de `nova.classes`.
