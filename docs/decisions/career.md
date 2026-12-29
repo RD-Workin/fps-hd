@@ -21,6 +21,16 @@ Demande de Romain (24 déc. 2026) : un petit mode « Carrière - profil » avec 
 - Les Zombies sont comptés à part, sinon ils écrasent le ratio. Précision : armes à feu seulement.
 - Enregistré à la fin de chaque manche, en pause, en fin de partie et à la fermeture. `nova.profiles` = `{ v, last, list }` (store.js) ;
   la lecture ignore les données abîmées.
+## Analyse par arme (arms.js, src/hud/careerstats.js)
+Demande de Romain (29 déc. 2026) : une meilleure analyse statistique dans le profil, avec le ratio par arme.
+- Onglet « Armes » : points forts, tableau à trier et à filtrer (éliminations, morts, ratio, précision, tête, rythme, dégâts, distance, temps en main),
+  puis ce qui élimine le plus le joueur. Onglet « Statistiques » : ratio des 20 dernières parties et bilan par carte.
+- Une mort compte pour l'arme en main. Une grenade n'est jamais « en main » : ni morts, ni ratio. Le temps en main ne compte que vivant et manche lancée.
+- Un tir touche une fois au plus, même quand les plombs atteignent plusieurs adversaires.
+- `profile.arms`, `killedBy`, `maps`, `armsSince`. Les morts par arme n'existaient pas avant : les anciennes éliminations restent affichées mais n'entrent pas dans
+  le ratio, qui serait faux ; la page dit depuis quand il est mesuré. Les cartes d'un ancien profil partent de ses 10 dernières parties. `recent` en garde 30.
+- Les points forts ne retiennent qu'une arme assez utilisée (10 éliminations et morts, 50 tirs, 3 minutes selon le cas).
+- `damage:dealt` (core/combat.js) : dégâts réellement subis par un adversaire, avec l'arme.
 ## Défis et médailles (challenges.js)
 Demande de Romain (24 déc.) : défis du jour, médailles, « faire tel mode », « tuer x personnes avec telle arme », et des icônes de plus en plus belles.
 - Trois défis par jour : un mode, une arme, un défi de combat. Tirés de la date, donc les mêmes pour tous les profils de l'ordinateur (sauf une arme encore verrouillée, remplacée) ; ils changent à minuit
@@ -33,4 +43,4 @@ Demande de Romain (24 déc.) : défis du jour, médailles, « faire tel mode »,
 - Dessinés en SVG par le code : aucun fichier à charger, aucun coût. Un dessin par grade (11) : fer, bronze, argent, or, puis glace et violet ;
   chevrons, étoiles, lauriers, ailes, rayons et couronne s'ajoutent en montant. Les points sous l'insigne montrent le niveau dans le grade.
 ## Tests
-- `scripts/menu/careertest.cjs match|challenges|profiles|pad`. Un test qui clique dans les menus doit d'abord créer un profil (voir menutest.cjs).
+- `scripts/menu/careertest.cjs match|challenges|profiles|pad|arms`. Un test qui clique dans les menus doit d'abord créer un profil (voir menutest.cjs).

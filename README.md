@@ -30,6 +30,7 @@ et manette, axe vertical inversé, volume, musique et voix. Météo au choix dan
 (le brouillard et la pluie réduisent aussi la vue des bots). Jarres, pots et caisses le long des murs se brisent sous les balles.
 
 Carrière : un pseudo au premier lancement, puis un niveau (50), un grade et les statistiques de combat de ce profil, page Profil du menu. Trois défis par jour, 32 médailles à quatre paliers et un insigne qui s'embellit à chaque grade. Votre niveau débloque les armes des classes, et le niveau de chaque arme ses accessoires. Voir [docs/decisions/career.md](docs/decisions/career.md) et [docs/decisions/unlocks.md](docs/decisions/unlocks.md).
+Le profil analyse aussi chaque arme (ratio, précision, rythme, distance), vos dernières parties, vos cartes et ce qui vous élimine le plus.
 Jusqu'à 8 profils par navigateur, choisis au lancement, chacun avec ses niveaux et ses déblocages. Voir [docs/decisions/career.md](docs/decisions/career.md).
 
 Cartes de visite : 75 dessins originaux, chacun gagné avec un défi (Carrière, onglet Cartes). Celle que vous portez se montre dans la killcam de ceux que vous éliminez, et les bots ont la leur. Voir [docs/decisions/cards.md](docs/decisions/cards.md).
