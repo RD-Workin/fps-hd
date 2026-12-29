@@ -20,6 +20,7 @@ export function createNuke(ctx) {
     get viewing() { return blastAt > 0 && ['post', 'over'].includes(ctx.game?.phase) && !ctx.replay?.final; },
     pos,
     can(a) { return !owner && ctx.streaks.ready('nuke', a); },
+    get taken() { return !!owner; },
     get canLaunch() { return this.can(ctx.player); },
     launch(a = ctx.player) {
       if (!this.can(a)) return false;

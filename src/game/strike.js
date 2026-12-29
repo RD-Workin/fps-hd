@@ -93,6 +93,7 @@ export function createStrikes(ctx) {
     get timeLeft() { const c = own(K); return c ? Math.max(0, c.end - ctx.time) : 0; },
     duration: endOf(K),
     get busy() { return calls.some(c => c.kind === K); },
+    get taken() { return K === LIGHTNING && this.busy; }, // three jets, for one call
     get canLaunch() { return !own(K) && ctx.streaks.ready(K.id); },
     // spots: one per target, the last one repeated when there are fewer
     callFor(bot, spots) {
@@ -102,7 +103,7 @@ export function createStrikes(ctx) {
     },
     launch() {
       if (aiming) { const same = aiming === K; close(); if (same) return false; }
-      if (!this.canLaunch || (K === LIGHTNING && this.busy) || ctx.grenades?.busy || ctx.rcxd?.driving) return false;
+      if (!this.canLaunch || this.taken || ctx.grenades?.busy || ctx.rcxd?.driving) return false;
       aiming = K; marks = []; held = false; ctx.input.aimDown = false;
       cursor.x = ctx.player.position.x; cursor.z = ctx.player.position.z;
       events.emit('strike:aim', { kind: K.id });

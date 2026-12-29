@@ -20,12 +20,12 @@ import { buildThrowKnife } from '../gear/knife.js';
 import { setBlade, camoFor } from '../weapon/camoskin.js';
 
 export const GRENADES = {
-  frag: { label: 'GRENADE', key: 'V', alt: 'Digit5', code: 'KeyV', perRound: 1 },
-  smoke: { label: 'FUMIGÈNE', key: 'G', alt: 'Digit3', code: 'KeyG', perRound: 1 },
-  flash: { label: 'FLASH', key: 'T', alt: 'Digit4', code: 'KeyT', perRound: 2 },
+  frag: { label: 'GRENADE', key: 'V', code: 'KeyV', perRound: 1 },
+  smoke: { label: 'FUMIGÈNE', key: 'G', code: 'KeyG', perRound: 1 },
+  flash: { label: 'FLASH', key: 'T', code: 'KeyT', perRound: 2 },
   // only in the kits that name them (game.grenadeKit): same keys as the frag and the flash
-  knife: { label: 'COUTEAU', key: 'V', alt: 'Digit5', code: 'KeyV', perRound: 1 },
-  beacon: { label: 'BALISE', key: 'T', alt: 'Digit4', code: 'KeyT', perRound: 1 },
+  knife: { label: 'COUTEAU', key: 'V', code: 'KeyV', perRound: 1 },
+  beacon: { label: 'BALISE', key: 'T', code: 'KeyT', perRound: 1 },
 };
 const each = f => Object.fromEntries(KINDS.map(k => [k, f(k)]));
 const G = 9.8, R = 0.05, FLASH_FUSE = 1.6, SMOKE_MAX_FUSE = 3.2;
@@ -197,7 +197,7 @@ export function createGrenades(ctx) {
   // (Course aux armes: game.grenadeKit).
   const held = list => { const it = inventory(ctx.player); return list.filter(k => k in it); };
   const kindFor = code => {
-    const on = k => GRENADES[k] && (code === GRENADES[k].code || code === GRENADES[k].alt); if (!Object.keys(GRENADES).some(on)) return null;
+    const on = k => GRENADES[k] && code === GRENADES[k].code; if (!Object.keys(GRENADES).some(on)) return null;
     const mine = held(on('frag') ? LETHALS : TACTICALS), it = inventory(ctx.player);
     return mine.length < 2 ? mine[0] || null : mine.find(k => it[k] && (on('frag') || on(k))) || mine.find(on) || null;
   };
