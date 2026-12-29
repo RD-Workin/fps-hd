@@ -50,7 +50,8 @@ export function createClassesUi(ctx, el, menu) {
   let held = 'primary', slot = 'primary', cat = 'rifle', look = null, tab = 'attach', page = '', seen = null; // held: slot of the weapon on its page; look: card under the mouse or the focus, described before it is chosen; seen: closed slot being looked at, null = the chosen class
 
   const isItem = s => s === 'lethal' || s === 'tactical', isGun = s => s === 'primary' || s === 'secondary' || !!BLADES[s];
-  const nameOf = (s, id) => (isItem(s) ? ITEMS[id].name : WEAPONS[id].name), picOf = (s, id) => (isItem(s) ? ITEM_ICONS[id] : gunImg(id, s === 'primary' && id === L().classes[at()].primary ? L().classes[at()].attach : null));
+  const ofClass = (s, id, c = L().current) => (id !== c[s] ? null : s === 'primary' ? c.attach : s === 'secondary' ? c.attach2 : null); // attachments of a weapon of the class
+  const nameOf = (s, id) => (isItem(s) ? ITEMS[id].name : WEAPONS[id].name), picOf = (s, id) => (isItem(s) ? ITEM_ICONS[id] : gunImg(id, ofClass(s, id, L().classes[at()])));
   // a weapon as it is equipped: its photo when it is bare, else a picture made from the 3D model (armory/preview.js). The photo stands in until then
   const camoName = c => CAMOS.find(x => x.id === c)?.name || '', camoOf = id => ctx.career?.camoOf?.(id) || null, some = a => Object.values(a).some(Boolean);
   const equipped = (id, att) => { const a = fitAttach(id, att), c = camoOf(id); return c || some(a) ? [id, c, some(a) ? a : null] : null; };
@@ -80,7 +81,7 @@ export function createClassesUi(ctx, el, menu) {
   };
   const statList = (id, att) => { const base = att ? stats(id) : null; return `<dl class="nv-wstats">${stats(id, att).map(([l, v, k], i) => `<div${base && base[i][1] !== v ? ' class="ch"' : ''}><dt>${l}</dt><dd>${v}</dd><i style="--k:${(k * 100).toFixed(0)}%"></i></div>`).join('')}</dl>`; };
   // level of the weapon, which gives its attachments (career/unlocks.js)
-  const gunLine = id => { const g = ctx.unlocks?.gun(id); return !g || g.max < 2 ? '' : `<div class="nv-wlvl"><span>Niveau de l'arme</span><b>${g.level} / ${g.max}</b><i style="--k:${(g.k * 100).toFixed(0)}%"></i><small>${g.next ? `Prochain : ${ATTACH[g.next.id].name}` : 'Tous ses accessoires sont débloqués'}</small></div>`; };
+  const gunLine = id => { const g = ctx.unlocks?.gun(id); return !g || g.max < 2 ? '' : `<div class="nv-wlvl"><span>Niveau de l'arme</span><b>${g.level} / ${g.max}</b><i style="--k:${(g.k * 100).toFixed(0)}%"></i><small>${g.next ? `Prochain : ${g.soon.map(k => ATTACH[k].name).join(', ')}` : 'Tous ses accessoires sont débloqués'}</small></div>`; };
   const at = () => seen ?? L().index;
   const mark = (b, on) => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); };
 
@@ -98,7 +99,7 @@ export function createClassesUi(ctx, el, menu) {
     m.querySelector('b').textContent = WEAPONS[c.primary].name; m.querySelector('.nv-eq').innerHTML = worn(c.primary, c.attach) || 'Sans accessoire';
     put($('.nv-cslots [data-slot=knife] img'), 'knife'); $('.nv-cslots [data-slot=knife] b').textContent = camoOf('knife') ? camoName(camoOf('knife')) : 'Sans camouflage'; // the same knife for every class: only its look changes
     for (const b of $$('.nv-cslots button:not([data-slot=knife], [data-slot=streaks])')) { const s = b.dataset.slot; b.querySelector('.pic').innerHTML = picOf(s, c[s]); b.querySelector('b').textContent = nameOf(s, c[s]); b.querySelector('small').textContent = SLOTS[s] + waits(s); }
-    $('.nv-cslots .nv-eq').innerHTML = worn(c.secondary);
+    $('.nv-cslots .nv-eq').innerHTML = worn(c.secondary, c.attach2);
     const f = byPrice(c.streaks), w = $('.nv-cslots [data-slot=streaks]'); w.querySelector('.pic').innerHTML = f.map(r => `<span class="nv-rwi">${r.icon}</span>`).join(''); w.querySelector('b').textContent = f.map(r => r.short || r.name).join(', ') || 'Aucune';
     m.querySelector('small').textContent = SLOTS.primary + waits('primary');
     fill();
@@ -130,7 +131,7 @@ export function createClassesUi(ctx, el, menu) {
       view.innerHTML = `<div class="big">${ITEM_ICONS[id]}</div><h3>${I.name}</h3><p>${I.text}</p><p class="k">${n} par vie${sd !== n ? `, ${sd} en Recherche & Destruction` : ''}. Touche <kbd>${esc(key)}</kbd></p>`;
     } else {
       const d = WEAPONS[id];
-      view.innerHTML = `<div class="pic">${gunImg(id, slot === 'primary' && id === L().current.primary ? L().current.attach : null, 'in')}</div><h3>${d.name}</h3><p class="k">${cap(d.label)}. ${cap(d.blurb).replaceAll(' · ', ', ')}</p>${lockLine(lockOf(ctx, 'weapon', id)) || gunLine(id)}${statList(id, slot === 'primary' && id === L().current.primary ? L().current.attach : null)}`;
+      view.innerHTML = `<div class="pic">${gunImg(id, ofClass(slot, id), 'in')}</div><h3>${d.name}</h3><p class="k">${cap(d.label)}. ${cap(d.blurb).replaceAll(' · ', ', ')}</p>${lockLine(lockOf(ctx, 'weapon', id)) || gunLine(id)}${statList(id, ofClass(slot, id))}`;
       fill();
     }
   }
@@ -143,9 +144,9 @@ export function createClassesUi(ctx, el, menu) {
     $('.nv-gunp h2').textContent = blade || d.name; $('.nv-gunp .nv-hd p').textContent = blade ? 'Le même dans toutes les classes' : `${cap(d.label)}, classe ${c.name}`;
     const other = blade && Object.keys(BLADES).find(k => k !== id), swap = $('.nv-swap'); swap.dataset.slot = other || held; swap.textContent = blade ? `Voir : ${BLADES[other].toLowerCase()}` : held === 'primary' ? "Changer d'arme" : 'Changer de pistolet';
     if (shot.dataset.id !== id) { shot.dataset.id = id; shot.src = pic(id); shot.parentElement.classList.remove('three'); }
-    const att = held === 'primary' ? c.attach : null, view3 = (camo, a) => { const f = fitAttach(id, a); if (page === 'gun' && inHand() === id) three.show(id, camo, some(f) ? f : null); };
+    const att = ofClass(held, id), view3 = (camo, a) => { const f = fitAttach(id, a); if (page === 'gun' && inHand() === id) three.show(id, camo, some(f) ? f : null); };
     view3(camoOf(id), att); three.run(() => page === 'gun' && $('.nv-gunpic').offsetParent !== null);
-    $('.nv-gstats').innerHTML = blade ? '' : gunLine(id) + statList(id, held === 'primary' ? c.attach : null);
+    $('.nv-gstats').innerHTML = blade ? '' : gunLine(id) + statList(id, att);
     gtabs.innerHTML = shown.map(t => `<button data-tab-gun="${t.id}" class="${t === T ? 'on' : ''}" aria-pressed="${t === T}">${t.name}${t.note ? ` <small>${t.note(ctx, id)}</small>` : ''}</button>`).join('');
     box.onclick = box.onpointerover = box.onpointerleave = null; box.innerHTML = ''; T?.render(box, { ctx, weapon: id, index: L().index, changed: drawGun, show: k => view3(k, att), tryOn: a => view3(camoOf(id), a) }); // looks at a camouflage or at attachments without choosing
   }

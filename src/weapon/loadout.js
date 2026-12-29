@@ -1,5 +1,5 @@
 // Player's classes, outside the modes that impose their weapon: five of them, each with a name, a primary
-// weapon and its attachments (attachments.js), a pistol, a lethal and a tactical item (gear/items.js), three kill streak rewards (game/streakInfo.js). Edited and chosen in the menu (hud/classes.js), also during
+// weapon and a pistol with their attachments (attachments.js: `attach` and `attach2`), a lethal and a tactical item (gear/items.js), three kill streak rewards (game/streakInfo.js). Edited and chosen in the menu (hud/classes.js), also during
 // a game, over the match (hud/classmenu.js). Two slots are open from the start, the three others come with the weapon they are made for (slotLock). Remembered in localStorage 'nova.classes'. The choice applies at every round start / respawn.
 // Locked by the level of the player and of each weapon (career/unlocks.js): a class asking for a locked weapon carries a stand-in until then. `classes`,
 // `current` and `active` are what can be played; `wanted(i)` is the class as saved.
@@ -18,6 +18,7 @@ const KEY = 'nova.classes', OLD = 'nova.weapon'; // OLD: the single weapon chose
 export const PRIMARIES = ['rifle', 'kr7', 'c2', 'faucon', 'mistral', 'trident', 'frelon', 'vega', 'guepard', 'rafale', 'vipere', 'murene', 'brisant', 'tonnerre', 'enclume', 'rempart', 'sr3', 'orage', 'sniper', 'colosse'];
 export const PISTOLS = ['p9', 'g45', 'm50', 'lynx', 'guepe'];
 export const NAME_MAX = 16;
+const HELD = [['primary', 'attach'], ['secondary', 'attach2']]; // the two weapons and their attachments
 export const DEFAULTS = [
   { name: 'Assaut', primary: 'rifle', secondary: 'p9', lethal: 'frag', tactical: 'flash', streaks: ['drone', 'supply', 'strike'] },
   { name: 'Éclaireur', primary: 'frelon', secondary: 'g45', lethal: 'sticky', tactical: 'stim', streaks: ['drone', 'rcxd', 'lightning'] },
@@ -31,7 +32,7 @@ export const pistolFor = team => DEFAULT_PISTOL[team] || 'p9';
 const FIELDS = { primary: PRIMARIES, secondary: PISTOLS, lethal: LETHALS, tactical: TACTICALS };
 const cleanName = v => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
 // a saved class with an unknown item (other version of the game) falls back on the default one, field by field
-const clean = (c, d) => { const o = { name: cleanName(c?.name) || d.name }; for (const f in FIELDS) o[f] = FIELDS[f].includes(c?.[f]) ? c[f] : d[f]; o.attach = cleanAttach(c?.attach); o.streaks = cleanPicks(c?.streaks, d.streaks); return o; };
+const clean = (c, d) => { const o = { name: cleanName(c?.name) || d.name }; for (const f in FIELDS) o[f] = FIELDS[f].includes(c?.[f]) ? c[f] : d[f]; o.attach = cleanAttach(c?.attach); o.attach2 = cleanAttach(c?.attach2); o.streaks = cleanPicks(c?.streaks, d.streaks); return o; };
 function load() {
   let s = null, old = null;
   try { s = JSON.parse(localStorage.getItem(KEY)); old = localStorage.getItem(OLD); } catch { /* private mode or damaged */ }
@@ -90,9 +91,9 @@ export function createLoadout(ctx, defs, weapon, onPick) {
     begin() { active = { ...classes[at()] }; return active; }, // a new life starts with the chosen class
     select(i) { if (!classes[i] || shut(i) || i === index) return; index = i; changed(); },
     edit(i, patch) {
-      if (!saved[i] || shut(i) || [patch.primary, patch.secondary].some(id => id && api.lockOf(id)) || Object.values(patch.attach || {}).some(id => id && api.lockOf(id, classes[i].primary))) return;
-      const p = { ...patch }, was = classes[i].attach; // a place left as it was keeps the locked attachment it is waiting for
-      if (p.attach) p.attach = Object.fromEntries(SLOTS.map(([s]) => [s, (p.attach[s] || null) === was[s] ? saved[i].attach[s] : p.attach[s]]));
+      if (!saved[i] || shut(i) || [patch.primary, patch.secondary].some(id => id && api.lockOf(id)) || HELD.some(([w, a]) => Object.values(patch[a] || {}).some(id => id && api.lockOf(id, classes[i][w])))) return;
+      const p = { ...patch }; // a place left as it was keeps the locked attachment it is waiting for
+      for (const [, a] of HELD) if (p[a]) p[a] = Object.fromEntries(SLOTS.map(([s]) => [s, (p[a][s] || null) === classes[i][a][s] ? saved[i][a][s] : p[a][s]]));
       const c = clean({ ...saved[i], ...p }, DEFAULTS[i]);
       if (Object.keys(c).every(k => JSON.stringify(c[k]) === JSON.stringify(saved[i][k]))) return;
       saved[i] = c; changed();

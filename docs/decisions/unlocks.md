@@ -26,9 +26,10 @@ Remplace son choix du 23 déc. (« rien ne se débloque »). Les niveaux choisis
 - Éliminations cumulées par niveau d'arme : 5, 13, 24, 38, 55, 75, 98, 124, 153, 185, 220. Les trois premiers viennent en une ou deux parties.
 - Ordre par catégorie (`ORDER`) : d'abord ce qui sert le plus à cette arme (point rouge, ou poignée pour les armes lourdes), le silencieux tôt sur les
   PM, le grand chargeur tard car il n'a presque pas de défaut, la lunette ×4 en dernier. La C-2 a déjà un point rouge : elle commence par la poignée.
-- Une arme qui prend moins de quatre accessoires (snipers) en gagne un tous les trois niveaux.
+- Depuis le 29 déc. 2026, un second accessoire arrive aux mêmes niveaux (`ALSO`) : deux fois plus de choix sans rallonger la montée, et ce qui était débloqué le reste.
+- Snipers et pistolets : un par niveau, cinq au plus. Le silencieux des snipers reste au niveau 3, le grand chargeur au plus tard au niveau 6.
 ## Ajouter une arme ou un accessoire
-- Arme : une ligne dans `WEAPON_LEVELS` et une dans `STAND_IN`. Accessoire : sa place dans `ORDER` (sinon il vient en dernier). Un identifiant absent du jeu est ignoré.
+- Arme : une ligne dans `WEAPON_LEVELS` et une dans `STAND_IN`. Accessoire : sa place dans `ORDER` ou `ALSO` (sinon il vient en dernier). Un identifiant absent du jeu est ignoré.
 ## Affichage
 - Les menus demandent `ctx.unlocks.lock(type, id, arme)` : null, ou { text, have, need }. `rules` reçoit la règle des autres types (camouflages).
 - Page Classes : cadenas et niveau, un élément verrouillé se consulte sans se choisir. Carrière, onglet Déblocages. Annonces `career:level` {…, from}

@@ -34,25 +34,34 @@ const ORDER = {
   smg: ['reddot', 'silencer', 'grip', 'reflex', 'holo', 'cobra', 'holo2', 'bigmag', 'scope2', 'scope3', 'scope4'],
   heavy: ['grip', 'reddot', 'holo', 'reflex', 'scope2', 'silencer', 'cobra', 'holo2', 'scope3', 'bigmag', 'scope4'],
   shotgun: ['grip', 'reddot', 'reflex', 'silencer', 'holo', 'cobra', 'bigmag', 'holo2', 'scope2', 'scope3', 'scope4'],
-  sniper: ['silencer', 'bigmag'],
+  sniper: ['brake', 'silencer', 'fastmag', 'bipod', 'bigmag'],
+  pistol: ['micro', 'silencer', 'fastmag', 'comp', 'bigmag'],
 };
-// attachments of a weapon with their level: one per level, or one every three levels when it has very few
+// a second one comes at the same levels, from level 2 on: more choice without more levels, and nothing moves for who had some already
+const ALSO = {
+  rifle: ['comp', 'laser', 'angled', 'hider', 'fastmag', 'stop', 'brake', 'twinmag', 'laser2', 'barrel', 'bipod'],
+  smg: ['laser', 'comp', 'stop', 'fastmag', 'hider', 'laser2', 'angled', 'twinmag', 'brake', 'barrel'],
+  heavy: ['laser', 'comp', 'brake', 'hider', 'angled', 'fastmag', 'stop', 'laser2', 'barrel'],
+  shotgun: ['laser', 'comp', 'stop', 'shells', 'angled', 'laser2', 'fastmag', 'brake', 'hider', 'barrel'],
+};
+// attachments of a weapon with their level
 const tracks = {};
 export function trackOf(id) {
   if (tracks[id]) return tracks[id];
-  const fits = FITS[id] || [], d = ARSENAL[id] || {}, order = ORDER[id] || ORDER[d.pellets ? 'shotgun' : d.cat] || [], few = fits.length < 4;
-  const rank = k => (order.includes(k) ? order.indexOf(k) : order.length); // one nobody placed comes last
-  return (tracks[id] = [...fits].sort((a, b) => rank(a) - rank(b)).map((k, i) => ({ id: k, level: few ? 3 * (i + 1) : i + 2 })));
+  const fits = FITS[id] || [], d = ARSENAL[id] || {}, kind = d.pellets ? 'shotgun' : d.cat, also = (ALSO[kind] || []).filter(k => fits.includes(k));
+  const order = (ORDER[id] || ORDER[kind] || []).filter(k => fits.includes(k)), late = fits.filter(k => !order.includes(k) && !also.includes(k)); // one nobody placed comes last
+  return (tracks[id] = [...[...order, ...late].map((k, i) => ({ id: k, level: i + 2 })), ...also.map((k, i) => ({ id: k, level: i + 2 }))].sort((a, b) => a.level - b.level));
 }
 export const attachLevel = (weapon, id) => trackOf(weapon).find(t => t.id === id)?.level || 1;
 export const attachBetween = (weapon, from, to) => trackOf(weapon).filter(t => t.level > from && t.level <= to).map(t => t.id);
-// level of a weapon for a profile: { level, max: its last useful level, into, need, k: 0..1, next: { id, level } | null }
+// level of a weapon for a profile: { level, max: its last useful level, into, need, k: 0..1, next: { id, level } | null, soon: [id] }
 export function gunOf(profile, id) {
   const track = trackOf(id), max = track.at(-1)?.level || 1, w = profile?.weapons[id];
   let level = 1, into = (w?.kills || 0) * GUN_XP.KILL + (w?.hs || 0) * GUN_XP.HEADSHOT;
   if (!profile) level = max;
   while (level < max && into >= gunNeed(level)) into -= gunNeed(level++);
-  return { level, max, into, need: gunNeed(level), k: level === max ? 1 : into / gunNeed(level), next: track.find(t => t.level > level) || null };
+  const next = track.find(t => t.level > level) || null; // soon: all that comes at that level
+  return { level, max, into, need: gunNeed(level), k: level === max ? 1 : into / gunNeed(level), next, soon: next ? track.filter(t => t.level === next.level).map(t => t.id) : [] };
 }
 // kills still needed, body shots only, before this weapon reaches a level
 export function killsTo(profile, id, level) {
@@ -74,7 +83,7 @@ export function createUnlocks(profile) {
 // class as it can be played by this profile; the saved one is not touched, its locked choices come back by themselves
 // from: level at which its slot opens (weapon/loadout.js). Before it, this is the class as it will be on that day
 export function classAt(c, profile, from = 1) {
-  const level = Math.max(from, playerLevel(profile)), primary = openWeapon(c.primary, level), gun = gunOf(profile, primary).level;
-  const attach = Object.fromEntries(Object.entries(c.attach || {}).map(([s, k]) => [s, k && attachLevel(primary, k) <= gun ? k : null]));
-  return { ...c, primary, secondary: openWeapon(c.secondary, level), attach };
+  const level = Math.max(from, playerLevel(profile)), primary = openWeapon(c.primary, level);
+  const secondary = openWeapon(c.secondary, level), open = (id, a) => { const gun = gunOf(profile, id).level; return Object.fromEntries(Object.entries(a || {}).map(([s, k]) => [s, k && attachLevel(id, k) <= gun ? k : null])); };
+  return { ...c, primary, secondary, attach: open(primary, c.attach), attach2: open(secondary, c.attach2) };
 }

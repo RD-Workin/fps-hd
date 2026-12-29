@@ -28,7 +28,7 @@ const yawTo = (dx, dz) => Math.atan2(-dx, -dz);
 
 // How far `obs` can notice `e` tonight, and whether it bypasses the field of view. Returns {range, dazzle, lit}.
 export function nightSight(obs, e, d, dx, dz, t, S) {
-  const N = NIGHT_SIGHT, shotAgo = t - (e.lastShotTime ?? -100);
+  const N = NIGHT_SIGHT, shotAgo = e.noFlash ? 100 : t - (e.lastShotTime ?? -100);
   if (e.lampOn || shotAgo < N.flash) {
     // a lit lamp or a muzzle flash gives the position away from far; a lamp pointed at me even from behind my fov
     const dazzle = e.lampOn && d < N.dazzle && Math.abs(angDiff(aimYawOf(e), yawTo(-dx, -dz))) < N.dazzleCone;

@@ -1,4 +1,4 @@
-// Weapon page, tab « Accessoires »: the four places of the weapon with what they hold, then the choices of the place opened.
+// Weapon page, tab « Accessoires »: the places of the weapon with what they hold, then the choices of the place opened.
 // The attachments themselves are in weapon/attachments.js.
 import { SLOTS, ATTACH, ATTACH_ICONS, optionsFor, fitAttach } from '../../weapon/attachments.js';
 import { killsTo } from '../../career/unlocks.js';
@@ -10,7 +10,7 @@ const icon = k => (k ? ATTACH_ICONS[k] : '<i class="none"></i>');
 export const attach = {
   id: 'attach', name: 'Accessoires', ready: (ctx, weapon) => SLOTS.some(([s]) => optionsFor(weapon, s).length),
   render(box, { ctx, weapon, index, changed, tryOn }) {
-    const L = ctx.weapon.loadout, worn = fitAttach(weapon, L.classes[index].attach), places = SLOTS.filter(([s]) => optionsFor(weapon, s).length);
+    const L = ctx.weapon.loadout, key = weapon === L.classes[index].secondary ? 'attach2' : 'attach', worn = fitAttach(weapon, L.classes[index][key]), places = SLOTS.filter(([s]) => optionsFor(weapon, s).length);
     if (!places.some(([s]) => s === place)) place = places[0]?.[0];
     const now = worn[place] || null;
     box.innerHTML = `<div class="nv-places">${places.map(([s, n]) => `<button data-place="${s}" class="${s === place ? 'on' : ''}" aria-pressed="${s === place}">${icon(worn[s])}<span><small>${n}</small><b>${worn[s] ? ATTACH[worn[s]].name : 'Aucun'}</b></span></button>`).join('')}</div>
@@ -25,7 +25,7 @@ export const attach = {
     box.onpointerover = box.onpointerleave = tell; box.querySelectorAll('[data-part]').forEach(b => { b.onfocus = tell; });
     box.onclick = e => {
       const b = e.target.closest('button'); if (!b || b.classList.contains('locked')) return;
-      if (b.dataset.place) place = b.dataset.place; else if (b.dataset.part != null) L.edit(index, { attach: { ...L.classes[index].attach, [place]: b.dataset.part || null } });
+      if (b.dataset.place) place = b.dataset.place; else if (b.dataset.part != null) L.edit(index, { [key]: { ...L.classes[index][key], [place]: b.dataset.part || null } });
       const again = b.dataset.place ? `[data-place="${b.dataset.place}"]` : `[data-part="${b.dataset.part}"]`;
       changed(); box.querySelector(again)?.focus({ preventScroll: true }); // redrawn: the keyboard and the pad keep their place
     };
