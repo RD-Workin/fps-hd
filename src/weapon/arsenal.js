@@ -33,7 +33,7 @@ export const ARSENAL = {
   m50: {
     id: 'm50', name: 'M50 Magnum', label: 'PISTOLET LOURD', blurb: '.50 · 7 coups', cat: 'pistol', slot: 'secondary',
     price: 700, reward: 300, magSize: 7, reserve: 35, maxReserve: 35, loot: 7, interval: 0.225, auto: false,
-    dmg: 53, headMult: 4, pen: 0.932, rangeMod: 0.81, speed: 230, reloadTac: 2.2, reloadEmpty: 2.4,
+    dmg: 53, headMult: 4, through: 0.7, pen: 0.932, rangeMod: 0.81, speed: 230, reloadTac: 2.2, reloadEmpty: 2.4,
     spread: { base: 0.006, move: 0.045, air: 0.12, bloom: 0.03, maxBloom: 0.07, recover: 0.09, ads: 0.55 }, recoil: { pitch: 0.06, yaw: 0.012 },
     model: 'm50', base: [0.095, -0.06, -0.41], brot: [0.04, 0.09, 0.03], adsZ: -0.43, adsFov: 62,
     magHand: [0.035, -0.07, -0.05], palm: [-0.035, -0.11, 0.1], chargeHand: [0.035, 0.1, 0.0], chargePull: 0.035, chargeTravel: 0.035, lockBack: true,
@@ -177,7 +177,7 @@ export const ARSENAL = {
   colosse: {
     id: 'colosse', name: 'SR-12 Colosse', label: 'FUSIL ANTIMATÉRIEL', blurb: '.50 · verrou · 5 coups · 1 balle, jambes comprises', cat: 'sniper', slot: 'primary',
     magSize: 5, reserve: 15, maxReserve: 15, loot: 5, interval: 1.35, auto: false,
-    dmg: 150, headMult: 3, rangeMod: 0.995, reloadTac: 3.6, reloadEmpty: 4.3, bolt: 1.15, scope: true, scopeFov: 12,
+    dmg: 150, headMult: 3, through: 0.95, rangeMod: 0.995, reloadTac: 3.6, reloadEmpty: 4.3, bolt: 1.15, scope: true, scopeFov: 12,
     spread: { base: 0.065, move: 0.05, air: 0.07, scoped: 0.0004, scopedMove: 0.04, scopedAir: 0.09 }, recoil: { pitch: 0.075, yaw: 0.016 },
     model: 'colosse', base: [0.17, -0.16, -0.42], brot: [0, 0.03, 0], adsZ: -0.2, adsFov: 42, magHand: [0, -0.055, 0.3], palm: [0, -0.045, -0.34],
     feel: { sway: 1.7, bob: 1.3, kick: 1.6, draw: 0.8, ads: 9 },

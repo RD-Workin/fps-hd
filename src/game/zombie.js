@@ -58,7 +58,7 @@ export function createZombieMode(ctx, game, { names }) {
       bots.raycast = (o, d, max, skip, pad) => {
         const a = origRaycast.call(bots, o, d, max, skip, pad);
         if (!game.zmode || !Z.horde) return a;
-        const b = Z.horde.raycast(o, d, a ? a.distance : max);
+        const b = Z.horde.raycast(o, d, a ? a.distance : max, skip);
         return b || a;
       };
     }

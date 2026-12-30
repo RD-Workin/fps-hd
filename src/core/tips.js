@@ -89,6 +89,7 @@ const BOTH = { // a mode on one map
 };
 const ALL = [
   ['Visez la tête : les dégâts y sont bien plus élevés.'],
+  ['Vos balles traversent les adversaires. Au fusil de précision, attendez qu’ils s’alignent.', 'gun inf'],
   ['À couvert quelques secondes, votre santé remonte toute seule.'],
   ['On ne peut ni tirer ni viser en plein sprint. Ralentissez avant l’angle de la rue.'],
   ['Marchez sur un soldat mort pour reprendre des munitions.', 'gun inf zombie'],

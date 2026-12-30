@@ -545,8 +545,10 @@ export function createHud(ctx) {
     anim(hm, [{ opacity: 1, transform: `scale(${s0}) rotate(45deg)` }, { opacity: 1, transform: `scale(${s1}) rotate(45deg)`, offset: 0.25 },
       { opacity: 0, transform: `scale(${s1}) rotate(45deg)` }], { duration: killed ? 520 : 260, easing: 'ease-out' });
   }
-  ev.on('weapon:hit', ({ actor, headshot, killed, weapon } = {}) => {
-    me.hits++; hitMark(killed, headshot);
+  let shotKill = false;
+  ev.on('weapon:hit', ({ actor, headshot, killed, weapon, also } = {}) => {
+    if (!also) { me.hits++; shotKill = false; } // also: another body on the way of the same bullet (weapon/pierce.js)
+    if (killed || !shotKill) hitMark(killed, headshot); shotKill ||= !!killed; // a wound behind a kill keeps the mark of the kill
     if (!killed) return;
     me.kills++; me.roundKills++; if (headshot) me.hs++;
     const row = document.createElement('div');

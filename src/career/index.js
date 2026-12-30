@@ -103,7 +103,7 @@ export function createCareer(ctx) {
     match = { mode: mode(), xp: 0, gains: {}, from: profile?.xp || 0, earned: [], camos: [], cards: [], guns: {}, deaths: 0, kills: 0, over: false }; streak = 0; run = {}; lastKill = {}; nemesis = null; chain = 0; timeAt = ctx.time; seen = null; syncStats(); arms.start();
   });
   ev.on('weapon:fire', () => count('shots'));
-  ev.on('weapon:hit', ({ weapon } = {}) => { if (WEAPONS[weapon] && !WEAPONS[weapon].melee) count('hits'); });
+  ev.on('weapon:hit', ({ weapon, also } = {}) => { if (!also && WEAPONS[weapon] && !WEAPONS[weapon].melee) count('hits'); });
   ev.on('actor:killed', ({ killer, victim, headshot, weapon } = {}) => {
     if (!victim || !match || match.over) return;
     if (victim === me) { count('deaths'); match.deaths++; streak = 0; run = {}; nemesis = killer; if (profile) { if (killer === me) feat('self'); cardsWon(); } } else if (foes(me, victim)) {
