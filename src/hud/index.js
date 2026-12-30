@@ -545,10 +545,11 @@ export function createHud(ctx) {
     anim(hm, [{ opacity: 1, transform: `scale(${s0}) rotate(45deg)` }, { opacity: 1, transform: `scale(${s1}) rotate(45deg)`, offset: 0.25 },
       { opacity: 0, transform: `scale(${s1}) rotate(45deg)` }], { duration: killed ? 520 : 260, easing: 'ease-out' });
   }
-  let shotKill = false;
+  let shotKill = false, shotHead = false, burst = null; // burst: points of the kills of one and the same instant
   ev.on('weapon:hit', ({ actor, headshot, killed, weapon, also } = {}) => {
-    if (!also) { me.hits++; shotKill = false; } // also: another body on the way of the same bullet (weapon/pierce.js)
-    if (killed || !shotKill) hitMark(killed, headshot); shotKill ||= !!killed; // a wound behind a kill keeps the mark of the kill
+    if (!also) { me.hits++; shotKill = shotHead = false; } // also: another body on the way of the same bullet (weapon/pierce.js)
+    if (killed && headshot) shotHead = true;
+    if (killed || !shotKill) hitMark(killed, headshot || shotHead); shotKill ||= !!killed; // a wound behind a kill keeps the mark of the kill, a kill behind a headshot its gold
     if (!killed) return;
     me.kills++; me.roundKills++; if (headshot) me.hs++;
     const row = document.createElement('div');
@@ -565,7 +566,10 @@ export function createHud(ctx) {
         ?.finished.then(() => s.remove(), () => {});
     }
     if (isGun() && weapon === 'knife') { showPoints(0, '', gunBack ? `−1 ARME<small>${esc(actor?.name || 'Ennemi')}</small>` : 'DÉJÀ À LA PREMIÈRE ARME'); return; }
-    showPoints(headshot && !isTdm() && !isFfa() && !isInf() ? 150 : 100, isInf() && ctx.player.team === 'ATK' ? 'MUNITIONS' : headshot ? 'TÊTE' : '');
+    // several at once (one bullet, one grenade): their points would be drawn on top of each other, so they are added up
+    if (burst?.t !== ctx.time) burst = { t: ctx.time, n: 0, hs: 0, el: null };
+    burst.el?.remove(); burst.n += headshot && !isTdm() && !isFfa() && !isInf() ? 150 : 100; if (headshot) burst.hs++;
+    burst.el = showPoints(burst.n, isInf() && ctx.player.team === 'ATK' ? 'MUNITIONS' : burst.hs > 1 ? `TÊTE ×${burst.hs}` : burst.hs ? 'TÊTE' : '');
   });
   let gunBack = false; ev.on('gun:back', e => { if (e.by?.isPlayer) gunBack = e.back; }); // just before 'weapon:hit'
   function showPoints(n, label = '', text = '') {
@@ -576,6 +580,7 @@ export function createHud(ctx) {
     anim(pt, [{ opacity: 0, transform: 'translate(-6px, 6px) scale(.7)' }, { opacity: 1, transform: 'scale(1.15)', offset: 0.12 },
       { opacity: 1, transform: 'translateY(-14px)', offset: 0.7 }, { opacity: 0, transform: 'translateY(-26px)' }], { duration: 1300, easing: 'ease-out' })
       ?.finished.then(() => pt.remove(), () => {});
+    return pt;
   }
 
   // ---------------------------------------------------------------- damage direction
