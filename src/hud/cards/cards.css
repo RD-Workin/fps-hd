@@ -13,13 +13,13 @@
 @media (prefers-reduced-motion: reduce) { .nv-card * { animation: none !important; } }
 
 /* page of the cards, in the career (hud/career.js) */
-.nv-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; margin: 8px 0 24px; }
-.nv-menu .nv-cards button { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; padding: 0; text-align: left; background: rgba(224, 234, 244, .1); }
-.nv-cards button:not(:hover, :focus-visible) .nv-card * { animation-play-state: paused; }
-.nv-cards .tx { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; padding: 6px 12px 9px; } .nv-cards b { font-size: 19px; line-height: 1.15; } .nv-cards em { font-style: normal; font-weight: 700; color: var(--sel); }
-.nv-cards small { grid-column: 1 / -1; font-size: 16px; line-height: 1.2; color: var(--soft); } .nv-cards i { grid-column: 1 / -1; height: 3px; margin-top: 6px; background: linear-gradient(90deg, var(--sel) var(--k), rgba(224, 234, 244, .18) 0); }
-.nv-menu .nv-cards button:not(.off):hover { background: rgba(224, 234, 244, .24); } .nv-menu .nv-cards button.on, .nv-menu .nv-cards button.on:hover { background: rgba(224, 234, 244, .16); color: #fff; box-shadow: 0 0 0 3px var(--sel); }
-.nv-menu .nv-cards .off { background: rgba(224, 234, 244, .05); cursor: default; } .nv-cards .off .nv-card { filter: grayscale(1) brightness(.5); } .nv-cards .off b { color: var(--soft); }
+.nv-career .nv-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; margin: 8px 0 24px; }
+.nv-career .nv-cards button { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; padding: 0; text-align: left; background: rgba(224, 234, 244, .1); }
+.nv-career .nv-cards button:not(:hover, :focus-visible) .nv-card * { animation-play-state: paused; }
+.nv-career .nv-cards .tx { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; padding: 6px 12px 9px; } .nv-career .nv-cards b { font-size: 19px; line-height: 1.15; } .nv-career .nv-cards em { font-style: normal; font-weight: 700; color: var(--sel); }
+.nv-career .nv-cards small { grid-column: 1 / -1; font-size: 16px; line-height: 1.2; color: var(--soft); } .nv-career .nv-cards i { grid-column: 1 / -1; height: 3px; margin-top: 6px; background: linear-gradient(90deg, var(--sel) var(--k), rgba(224, 234, 244, .18) 0); }
+.nv-career .nv-cards button:not(.off):hover { background: rgba(224, 234, 244, .24); } .nv-career .nv-cards button.on, .nv-career .nv-cards button.on:hover { background: rgba(224, 234, 244, .16); color: #fff; box-shadow: 0 0 0 3px var(--sel); }
+.nv-career .nv-cards .off { background: rgba(224, 234, 244, .05); cursor: default; } .nv-career .nv-cards .off .nv-card { filter: grayscale(1) brightness(.5); } .nv-career .nv-cards .off b { color: var(--soft); }
 .nv-career .who > .nv-card { margin-bottom: 14px; }
 .nv-earn .nv-card, .nv-xpwon li .nv-card { flex: none; width: 176px; } .nv-xpwon li .nv-card { grid-row: 1 / 3; align-self: center; width: 46px; aspect-ratio: 4 / 3; }
 

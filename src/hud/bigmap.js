@@ -118,10 +118,10 @@ export function createBigMap(ctx, root) {
     }
     const now = ctx.time || 0, actors = ctx.actors || [];
     // enemies heard firing in the last 3 s, or all of them while the recon drone flies
-    const drone = !!ctx.drone?.active || !!ctx.spectator?.on; // spectator: everybody
+    const drone = !!ctx.drone?.active, all = !!ctx.spectator?.on; // spectator: everybody
     for (const a of actors) {
       if (a === v || a === p || a.team === p.team || !a.alive) continue;
-      const last = !!ctx.game?.revealed?.(a), scan = drone || !!ctx.gear?.seen(a), since = now - (a.lastShotTime ?? -1e9); if (!scan && !last && (since < 0 || since > 3)) continue;
+      const last = !!ctx.game?.revealed?.(a), scan = all || (drone && !ctx.perks?.hidden(a)) || !!ctx.gear?.seen(a) || !!ctx.perks?.traced(a), since = now - (a.lastShotTime ?? -1e9); if (!scan && !last && (since < 0 || since > 3)) continue;
       if (last) { const q = (now * 0.9) % 1; g.strokeStyle = `rgba(255, 74, 58, ${(0.95 * (1 - q)).toFixed(2)})`; g.lineWidth = 2.5; g.beginPath(); g.arc(X(a.position.x), Y(a.position.z), 5 + 24 * q, 0, Math.PI * 2); g.stroke(); } // Infecté: the last survivor
       g.globalAlpha = scan || last ? 1 : 1 - since / 3.5;
       g.fillStyle = 'rgba(255, 60, 60, .3)'; g.beginPath(); g.arc(X(a.position.x), Y(a.position.z), 9, 0, Math.PI * 2); g.fill();

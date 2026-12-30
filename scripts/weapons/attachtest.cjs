@@ -7,7 +7,7 @@ const out = process.argv[2]; if (out) require('fs').mkdirSync(out, { recursive: 
   const p = await b.newPage({ viewport: { width: 1280, height: 720 } }); let bad = 0;
   p.on('pageerror', e => { bad++; console.log('PAGE ERROR', e.message, (e.stack || '').split('\n')[1]); });
   const ok = (v, name, x) => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', name, v ? '' : JSON.stringify(x)); };
-  await p.addInitScript(() => { localStorage.setItem('nova.classes', JSON.stringify({ index: 0, list: [{ primary: 'rifle', attach: { muzzle: 'silencer', optic: 'scope3', grip: 'grip', mag: 'bigmag' } }, { primary: 'vega', attach: { grip: 'grip', optic: 'nope', mag: 'silencer' } }, { primary: 'sniper' }] }));
+  await p.addInitScript(() => { localStorage.setItem('nova.classes', JSON.stringify({ index: 0, list: [{ primary: 'rifle', perk1: 'sprinteur', attach: { muzzle: 'silencer', optic: 'scope3', grip: 'grip', mag: 'bigmag' } }, { primary: 'vega', attach: { grip: 'grip', optic: 'nope', mag: 'silencer' } }, { primary: 'sniper' }] }));
     localStorage.setItem('nova.profiles', JSON.stringify({ last: 't', list: [{ id: 't', name: 'Testeur', xp: 1e6, weapons: Object.fromEntries(['rifle', 'vega', 'sniper', 'p9'].map(w => [w, { kills: 9999 }])) }] })); });
   await p.goto('http://localhost:5199/?carte=port', { waitUntil: 'commit' });
   await p.waitForFunction(() => window.__ctx && __ctx.hud && !__ctx.loading, null, { timeout: 240000 });

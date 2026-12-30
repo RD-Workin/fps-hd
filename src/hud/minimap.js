@@ -182,11 +182,11 @@ export function createMinimap(ctx, canvas, zoneEl) {
     const now = ctx.time || 0, last = ctx.game?.revealed?.(ctx.game.last) ? ctx.game.last : null; // Infecté: the last survivor, seen by the infected
     const actors = ctx.actors || [];
     // enemies: while recently firing, or all of them while the recon drone flies (out of range = small dot on the rim)
-    const drone = !!ctx.drone?.active || !!ctx.spectator?.on; // spectator: everybody
+    const drone = !!ctx.drone?.active, all = !!ctx.spectator?.on; // spectator: everybody
     for (const a of actors) {
       if (a === v || a === p || a.team === p.team || !a.alive) continue;
       const since = now - (a.lastShotTime ?? -1e9);
-      const heard = since >= 0 && since <= 2, scan = drone || !!ctx.gear?.seen(a) || (ctx.game?.mode === 'esc' && ctx.game.revealed(a)); // Escouade: no relay left
+      const heard = since >= 0 && since <= 2, scan = all || (drone && !ctx.perks?.hidden(a)) || !!ctx.gear?.seen(a) || !!ctx.perks?.traced(a) || (ctx.game?.mode === 'esc' && ctx.game.revealed(a)); // Escouade: no relay left
       if (!heard && !scan && a !== last) continue;
       toMini(a.position.x, a.position.z, pt);
       const dx = pt.x - C, dy = pt.y - C, d = Math.hypot(dx, dy);

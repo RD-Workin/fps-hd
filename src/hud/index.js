@@ -27,6 +27,7 @@ import { createFastForward } from './fastforward.js';
 import { squadColor, squadOf } from '../core/teams.js';
 import { createBadges } from './badge.js';
 import { createCareerUi } from './career.js';
+import { createPerksHud } from './perks.js';
 import { createMenu, menuMarkup, modeName, MODES } from './menu.js';
 import { PHONE } from '../core/device.js';
 import { LS_HUD as LS_KEY, MAP, MAPS, FORCED, PLAYING, RESUME, mapFor, loadMap, leaveMap, currentId } from '../world/maps/index.js';
@@ -951,6 +952,7 @@ export function createHud(ctx) {
   // ---------------------------------------------------------------- ally name tags (projected above heads)
   const tagsEl = $('.nv-tags'), tags = new Map(); // actor -> {el, name, bomb, los, losT}
   const tv = ctx.THREE ? new ctx.THREE.Vector3() : null, eye = ctx.THREE ? new ctx.THREE.Vector3() : null;
+  const perksHud = createPerksHud(ctx);
   function updateTags(dt) {
     const cam = ctx.camera, p = ctx.player;
     if (!tv || !cam || !p) return;
@@ -1068,7 +1070,7 @@ export function createHud(ctx) {
     if (menuMode === 'end' && memo(E.sbEnd, 'tab', tab)) { if (tab) toggleEndScores(true); else if (!E.sbEnd.dataset.pinned) toggleEndScores(false); }
 
     updateArcs(dt);
-    updateTags(dt);
+    updateTags(dt); perksHud.update(dt);
     nukeHud.update(); updateEnding(); startRoundCam(); killcam?.update(dt); endRoundCam(); // both views move the camera: the replay has the last word
     if (!ctx.paused || menuMode !== 'main') minimap?.update?.(dt);
     bigmap?.update?.(dt);

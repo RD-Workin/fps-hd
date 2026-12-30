@@ -29,7 +29,7 @@
 .nv-career .ranks .here { background: rgba(224, 234, 244, .1); box-shadow: inset 0 -3px 0 var(--sel); } .nv-career .ranks .off svg { opacity: .42; }
 .nv-career .unlocks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px; margin-top: 12px; }
 .nv-career .unlocks > div { padding: 10px 12px 9px; background: rgba(224, 234, 244, .12); } .nv-career .unlocks .pic { display: flex; align-items: center; justify-content: center; height: 54px; }
-.nv-career .unlocks img { width: 100%; height: 48px; object-fit: contain; filter: brightness(1.6); } .nv-career .unlocks .nv-aico { width: 42px; height: 42px; }
+.nv-career .unlocks img { width: 100%; height: 48px; object-fit: contain; filter: brightness(1.6); } .nv-career .unlocks .nv-perk { width: 42px; height: 42px; } .nv-xpwon .new .nv-perk { width: 28px; height: 28px; } .nv-career .unlocks .nv-aico { width: 42px; height: 42px; }
 .nv-career .unlocks b { display: block; margin-top: 4px; font-size: 18px; line-height: 1.15; } .nv-career .unlocks small { font-size: 16px; color: var(--soft); } .nv-career .unlocks .got small { color: var(--gold); }
 .nv-career .unlocks .off, .nv-career .unlocks .next { background: rgba(224, 234, 244, .05); } .nv-career .unlocks .off .pic { opacity: .34; } .nv-career .unlocks .next { box-shadow: inset 0 -3px 0 var(--sel); }
 .nv-career .guns { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 4px; margin: 12px 0 14px; } .nv-career .unlocks { margin-bottom: 22px; } .nv-career h3 small.soft { font-size: 16px; font-weight: 500; margin-left: 8px; }

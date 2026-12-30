@@ -12,6 +12,7 @@
 // See docs/decisions/streaks.md.
 import { foes } from '../core/teams.js';
 import { REWARDS, REWARD, CHOICES, PICKS, SLOT_KEYS, isStreakKill } from './streakInfo.js';
+import { PERK } from '../gear/perks.js';
 import { createTargets } from './targets.js';
 import { createDrone } from './drone.js';
 import { createRcxd } from './rcxd.js';
@@ -30,8 +31,9 @@ const draw = () => { const a = [...CHOICES]; while (a.length > PICKS) a.splice(M
 export function createStreaks(ctx) {
   let all = new Map(); // actor -> {count, assists, run, got, stock}, for this match; count: kills in a row; run: kills and pairs of assists since the rewards were last open; got: those locked; order: in stock, the oldest first
   const of = a => { let s = all.get(a); if (!s) all.set(a, s = { count: 0, assists: 0, run: 0, got: new Set(), order: [], stock: Object.fromEntries(REWARDS.map(r => [r.id, 0])), at: 0, picks: a.isPlayer ? null : draw() }); return s; }; // at: time of the last reward
-  const picksOf = a => of(a).picks || (ctx.weapon?.loadout?.on !== false && ctx.weapon?.loadout?.active?.streaks) || CHOICES;
+  const picksOf = a => (a.isPlayer ? null : a.cls?.streaks || of(a).picks) || (ctx.weapon?.loadout?.on !== false && ctx.weapon?.loadout?.active?.streaks) || CHOICES;
   const chosen = (id, a) => id === 'nuke' || picksOf(a).includes(id);
+  const price = (id, a = ctx.player) => REWARD[id].kills - (id !== 'nuke' && ctx.perks?.has(a, 'raccourci') ? PERK.CHEAPER : 0);
   // all those he can earn are locked: they open again. Also when a change of class between two rounds leaves only locked ones
   const renew = (a, s) => { const ids = picksOf(a).filter(id => streaks.allowed(id, a)); if (!s.got.size || !ids.every(id => s.got.has(id))) return false; s.got.clear(); s.run = 0; return ids.length > 1; };
   const add = (s, id) => { s.stock[id]++; s.at = ctx.time; if (!s.order.includes(id)) s.order.push(id); };
@@ -44,7 +46,8 @@ export function createStreaks(ctx) {
     picked: (id, a = ctx.player) => chosen(id, a),
     // earned already, waiting for the others of the class (never the nuke); kills towards it
     locked: (id, a = ctx.player) => of(a).got.has(id),
-    toward(id, a = ctx.player) { const s = of(a), k = REWARD[id].kills; return id === 'nuke' ? s.count % k : Math.min(s.run, k); },
+    price, // kills it asks from this actor
+    toward(id, a = ctx.player) { const s = of(a), k = price(id, a); return id === 'nuke' ? s.count % k : Math.min(s.run, k); },
     half: (a = ctx.player) => of(a).assists % ASSISTS > 0, // an assist waits for the next one
     // one more in stock, not earned by kills (e.g. found in a crate); `launch` of the reward then uses it as usual
     give(a, id) { const s = of(a); add(s, id); if (id === 'pack') ctx.pack.warm(); if (a.isPlayer) ctx.events.emit('streak:ready', { id, streak: 0, stock: s.stock[id], given: true }); },
@@ -77,14 +80,14 @@ export function createStreaks(ctx) {
   function reward(a, s, id) {
     add(s, id); if (id !== 'nuke') s.got.add(id);
     ctx.events.emit('streak:earned', { actor: a, id });
-    if (a.isPlayer) ctx.events.emit('streak:ready', { id, streak: REWARD[id].kills, stock: s.stock[id] });
+    if (a.isPlayer) ctx.events.emit('streak:ready', { id, streak: price(id, a), stock: s.stock[id] });
   }
   // one step towards the rewards of the class
   function advance(a, s) {
     renew(a, s); s.run++;
     const open = id => id !== 'nuke' && !s.got.has(id) && chosen(id, a) && streaks.allowed(id, a);
-    if (s.run >= REWARD.pack.kills - PACK.WARM && open('pack')) ctx.pack.warm(); // fetches the models
-    for (const r of REWARDS) if (open(r.id) && s.run >= r.kills) reward(a, s, r.id);
+    if (s.run >= price('pack', a) - PACK.WARM && open('pack')) ctx.pack.warm(); // fetches the models
+    for (const r of REWARDS) if (open(r.id) && s.run >= price(r.id, a)) reward(a, s, r.id);
     if (renew(a, s) && a.isPlayer) ctx.events.emit('streak:renew');
   }
   ctx.events.on('actor:killed', ({ killer, victim, weapon } = {}) => {

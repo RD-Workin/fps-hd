@@ -1,6 +1,7 @@
 // Attachments of the bots. Each visit draws four sets per weapon, from a light one to a full one: few enough to stay cheap to draw
 // (soldiers/attach3p.js), and a bot keeps his from life to life. What is seen on a weapon is what it does: tuned() gives the bot
 // the effects that can be noticed (shots that are not heard, no flash, magazines, reach). His aim stays set by the difficulty.
+import { PERK } from '../gear/perks.js';
 import { SLOTS, FITS, BIG, NONE, optionsFor, fitAttach, silent, noFlash } from '../weapon/attachments.js';
 
 const ODDS = [{ muzzle: 0.35, optic: 0.6, grip: 0.25, side: 0.1, mag: 0.15 }, { muzzle: 0.5, optic: 0.7, grip: 0.5, side: 0.2, mag: 0.3 }, { muzzle: 0.7, optic: 0.8, grip: 0.7, side: 0.4, mag: 0.5 }, { muzzle: 0.9, optic: 0.95, grip: 0.9, side: 0.6, mag: 0.8 }];
@@ -11,6 +12,13 @@ const setsOf = id => (sets[id] ||= ODDS.map(odds => { const a = { ...NONE }; for
 export function botAttach(id, chance, luck, taste) {
   if (!FITS[id] || taste >= chance) return null;
   return setsOf(id)[Math.min(3, Math.floor((luck * 0.5 + chance * 0.5) * 4))];
+}
+// Perks that change the numbers of a weapon (gear/perks.js), on top of its attachments; the others are read where they act
+export function perked(st, ids) {
+  const mag = ids.includes('pilleur'), aim = ids.includes('visee'); if (!mag && !aim) return st;
+  const own = cache.get(st) || cache.set(st, new Map()).get(st), key = `perks|${mag}|${aim}`; if (own.has(key)) return own.get(key);
+  const d = { ...st }; if (mag) d.mag = Math.ceil(st.mag * PERK.MAG); if (aim) d.trackTime = st.trackTime * PERK.BOT_AIM;
+  own.set(key, d); return d;
 }
 const cache = new WeakMap();
 export function tuned(st, id, att) {

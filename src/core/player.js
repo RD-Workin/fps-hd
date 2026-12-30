@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PERK } from '../gear/perks.js';
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3(), _v5 = new THREE.Vector3();
 // The local player. Implements the Actor interface (see ARCHITECTURE.md).
 // Movement tuning. Rates are per second and applied as 1 - exp(-rate * dt): same feel at 30, 60 or 144 fps.
@@ -71,15 +72,15 @@ export class Player {
   }
   // Sprint: forward only, weapon lowered (weapon/index.js), limited by the stamina. Aiming, firing, crouching stop it.
   updateSprint(dt, crouch) {
-    const { input, weapon, grenades } = this.ctx;
+    const { input, weapon, grenades } = this.ctx, runner = this.ctx.perks?.has(this, 'sprinteur');
     const want = input.sprint && input.forward > input.back && !crouch && !input.aimDown && !input.fireDown && !this.frozen && !grenades?.busy && (this.speedMul ?? 1) >= 1;
     if (!input.sprint || (input.stick && this.stamina > 0.4)) this._winded = false; // touch: no key to release, sprints again once rested
     if (want && !this._winded && this.stamina > 0 && !(weapon?.cycling)) {
       this.sprinting = true;
-      if (this.moveSpeed > 3) { this.stamina = Math.max(0, this.stamina - dt / MOVE.stamina); this._staminaT = MOVE.staminaDelay; }
+      if (this.moveSpeed > 3) { this.stamina = Math.max(0, this.stamina - dt / (MOVE.stamina * (runner ? PERK.STAMINA : 1))); this._staminaT = MOVE.staminaDelay; }
       if (this.stamina <= 0) { this._winded = true; this.sprinting = false; } // out of breath: release the key to sprint again
     } else this.sprinting = false;
-    if (!this.sprinting && (this._staminaT -= dt) <= 0) this.stamina = Math.min(1, this.stamina + dt / MOVE.staminaRest);
+    if (!this.sprinting && (this._staminaT -= dt) <= 0) this.stamina = Math.min(1, this.stamina + dt / MOVE.staminaRest * (runner ? PERK.REST : 1));
   }
   addRecoil(pitch, yaw) { this.recoilPitch += pitch; this.recoilYaw += yaw; }
   update(dt) {
@@ -105,7 +106,7 @@ export class Player {
       this.height += (targetH - this.height) * ease(13, dt);
       this.updateSprint(dt, crouch);
       let speed = crouch ? MOVE.crouch : this.sprinting ? MOVE.sprint : input.walk ? MOVE.walk : MOVE.run;
-      if (this.ctx.weapon?.aiming) speed *= 0.8;
+      if (this.ctx.weapon?.aiming && !this.ctx.perks?.has(this, 'rodeur')) speed *= 0.8;
       speed *= this.speedMul ?? 1; // game mode: e.g. flag carrier (no sprint)
       speed *= this.ctx.weapon?.moveMul ?? 1; // weapon in hand
       const fx = input.forward - input.back, sx = input.right - input.left;

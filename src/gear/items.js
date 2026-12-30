@@ -29,15 +29,6 @@ export const countFor = (id, mode) => ITEMS[id]?.[mode] ?? ITEMS[id]?.n ?? 0;
 // what a class starts a life with, as an inventory of src/grenades
 export const kitOf = (cls, mode) => Object.fromEntries([cls.lethal, cls.tactical].map(k => ITEMS[k].instead?.[mode] || k).map(k => [k, countFor(k, mode)]));
 
-// Bots: drawn at random at each life, a bit like the weapons of bots/arms.js. Every bot keeps the flash its squad relies on to
-// enter a room; half of them the smoke, the others something of their own. One in four has no lethal item.
-export function botKit(mode, rnd = Math.random) {
-  const l = rnd(), it = { flash: 1 };
-  if (l < 0.3) it.frag = 1; else if (l < 0.5) it.sticky = 1; else if (l < 0.75) it.claymore = 1;
-  const t = rnd(); it[t < 0.55 ? 'smoke' : t < 0.75 ? 'stim' : t < 0.88 || ITEMS.beacon.instead[mode] ? 'sensor' : 'beacon'] = 1;
-  return it;
-}
-
 // 18x24, currentColor: inventory widget, menus, killfeed
 const svg = body => `<svg class="nv-ico" viewBox="0 0 18 24" aria-hidden="true">${body}</svg>`;
 const CAN = '<rect x="6" y="3" width="6" height="4" rx="1" fill="currentColor"/><path d="M12 4h3v9" stroke="currentColor" stroke-width="1.6" fill="none"/><circle cx="5" cy="2.6" r="2" stroke="currentColor" stroke-width="1.2" fill="none"/>';

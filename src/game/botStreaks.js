@@ -23,7 +23,7 @@ export function createBotStreaks(ctx) {
   const open = p => { const h = ctx.physics.raycast(from.set(p.x, SKY, p.z), down, SKY + 5); return !h || h.point.y < p.y + 1; }; // under the sky
 
   // enemies the bot's side knows about: shown by its drone, or who fired a moment ago (what the player sees on his map)
-  const known = b => { const all = ctx.drone.covers(b); return ctx.actors.filter(e => e.alive && foes(e, b) && (all || ctx.time - (e.lastShotTime ?? -1e9) < 3)); };
+  const known = b => { const all = ctx.drone.covers(b); return ctx.actors.filter(e => e.alive && foes(e, b) && ((all && !ctx.perks?.hidden(e)) || ctx.time - (e.lastShotTime ?? -1e9) < 3)); };
   // where a strike would catch the most of them, never on the bot itself nor around the points of `taken`
   function strikeSpot(b, least, taken = []) {
     const list = known(b).filter(e => !taken.some(p => flat(p, e.position) < STRIKE.SPREAD)); let best = null, most = least - 1;

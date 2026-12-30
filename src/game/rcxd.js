@@ -100,7 +100,7 @@ export function createRcxd(ctx) {
     const P = c.position, nav = ctx.bots?.nav;
     if (ctx.time >= c.thinkAt) {
       c.thinkAt = ctx.time + 0.9; let bd = Infinity; c.prey = null;
-      for (const a of ctx.actors) if (a.alive && foes(a, c.owner) && !(a.protectedUntil > ctx.time)) { const d = a.position.distanceTo(P); if (d < bd) { bd = d; c.prey = a; } }
+      for (const a of ctx.actors) if (a.alive && foes(a, c.owner) && !ctx.perks?.has(a, 'angle') && !(a.protectedUntil > ctx.time)) { const d = a.position.distanceTo(P); if (d < bd) { bd = d; c.prey = a; } }
       if (c.prey && nav) { c.path = nav.findPath(P.x, P.z, c.prey.position.x, c.prey.position.z, undefined, undefined, P.y, c.prey.position.y) || null; c.step = 0; }
     }
     const e = c.prey; let tx = 0, tz = 0;

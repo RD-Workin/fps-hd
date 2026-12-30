@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { friends, foes } from '../core/teams.js';
+import { PERK } from './perks.js';
 import { wound } from '../game/targets.js';
 
 export const CLAYMORE = { arm: 1, delay: 0.25, reach: 2.4, half: 0.5, radius: 5.5, core: 3, damage: 160, back: 1.3, each: 2 }; // s, s, m, cos of the half angle, m, m, HP, m, per owner
@@ -142,7 +143,7 @@ export function createPlaced(ctx) {
   // ---------------------------------------------------------------- detector
   function ping(s) {
     let found = 0;
-    for (const a of ctx.actors) if (a.alive && foes(a, s.owner) && a.position.distanceTo(s.pos) < SENSOR.radius) { found++; shown.set(a, { until: ctx.time + SENSOR.shown, owner: s.owner }); }
+    for (const a of ctx.actors) if (a.alive && foes(a, s.owner) && !ctx.perks?.hidden(a) && a.position.distanceTo(s.pos) < SENSOR.radius) { found++; shown.set(a, { until: ctx.time + SENSOR.shown, owner: s.owner }); }
     s.flash = 0.25; events.emit('gear:ping', { pos: s.pos, owner: s.owner, found });
     if (!found) return;
     // his bots close by turn towards the nearest one, as if called out (same as game/drone.js)
@@ -159,10 +160,10 @@ export function createPlaced(ctx) {
   function spotted(it) {
     for (const b of ctx.bots?.list || []) {
       if (!b.alive || b.target || it.spotted.has(b) || !foes(b, it.owner)) continue;
-      const d = b.position.distanceTo(it.pos); if (d > 9 || d < 3) continue;
+      const wary = !!ctx.perks?.has(b, 'demineur'), d = b.position.distanceTo(it.pos); if (d > (wary ? 14 : 9) || d < 3) continue;
       const eye = b.getEyePosition(new THREE.Vector3()); _p.copy(it.pos); _p.y += 0.12;
       if ((_p.x - eye.x) * -Math.sin(b.yaw) + (_p.z - eye.z) * -Math.cos(b.yaw) < d * 0.6 || !physics.lineOfSight(eye, _o.copy(_p).setY(_p.y + 0.1))) continue;
-      it.spotted.add(b); if (Math.random() > (b.skill?.dodge ?? 0.5) * 0.45) continue;
+      it.spotted.add(b); if (!wary && Math.random() > (b.skill?.dodge ?? 0.5) * 0.45) continue;
       ctx.effects?.tracer?.(eye.clone().setY(eye.y - 0.2), _p.clone()); b.lastShotTime = ctx.time;
       events.emit('bot:fire', { bot: b, origin: eye.clone(), hit: false, target: null, end: _p.clone() });
       hit(it); return;
@@ -194,7 +195,7 @@ export function createPlaced(ctx) {
           it.m.beam.visible = true;
           if (poll) for (const list of [ctx.actors, horde]) for (const a of list) {
             if (it.blow != null || !a.alive || !(a.isZombie || foes(a, it.owner)) || a.protectedUntil > ctx.time || !inFront(it, a, CLAYMORE.reach, CLAYMORE.half) || !clear(it, a)) continue;
-            it.blow = CLAYMORE.delay; events.emit('gear:tripped', { pos: it.pos.clone() });
+            it.blow = CLAYMORE.delay + (ctx.perks?.has(a, 'rodeur') ? PERK.FUSE : 0); events.emit('gear:tripped', { pos: it.pos.clone() });
           }
         }
         if (poll && it.blow == null) spotted(it);
