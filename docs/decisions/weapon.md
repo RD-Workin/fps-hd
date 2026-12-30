@@ -97,6 +97,7 @@
   pour s'en écarter). Sous 30 %, la balle reste dans le corps ; sinon elle finit dans le mur derrière.
 - Un allié, un engin (hélicoptère, RC-XD) ou un mur arrête la balle. Tir allié activé : un allié derrière un adversaire est blessé.
 - `also` dans 'weapon:hit' : corps suivants d'un même tir, une seule touche pour la précision (HUD, carrière). Tirs du joueur seulement.
+- Éliminations du même instant (balle, grenade) : points additionnés à l'écran (« +200 »), « TÊTE ×2 » si les deux le sont (Romain, 30 déc.). Pas d'annonce « collatéral » ni de bonus.
 ## Arsenal
 - Le mode Compétitif (économie, boutique, gilet) a été retiré le 27 déc. 2026 à la demande de Romain : hors de la direction artistique. Ses armes sont restées ;
   prix, prime, pen et vitesse dans arsenal.js ne servent plus.
