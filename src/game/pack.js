@@ -63,7 +63,7 @@ export function createPack(ctx) {
     update(dt) {
       if (!owner) return;
       if (until <= ctx.time || ctx.game?.phase !== 'live') for (const z of out) if (z.alive) { z.alive = false; horde._kill(z, null); }
-      horde.update(dt, ctx.actors.filter(a => a.alive && foes(a, owner)), bite);
+      horde.update(dt, ctx.actors.filter(a => a.alive && foes(a, owner) && !ctx.perks?.has(a, 'angle')), bite);
       for (let i = out.length - 1; i >= 0; i--) if (!out[i].active) out.splice(i, 1);
       if (until > ctx.time && !out.some(z => z.alive)) until = ctx.time;
       if (!out.length) { owner = null; events.emit('pack:end', {}); }

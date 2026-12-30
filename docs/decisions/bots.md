@@ -238,7 +238,7 @@ model.js (procedural soldier), nav.js (grid A*, `node src/bots/navtest.mjs`), se
   les armes courtes entrent, les longues couvrent (s'il n'y a que lui, le sniper entre) ; pompe et mitraillette pas derrière dans la colonne, sniper à l'arrière.
 - **Duel** : pompe `rush` (fonce à moins de 13 m, 20 m si l'ennemi est occupé, sinon se cache 3 s ou poursuit sa route, ne tire pas au-delà de 18 m) ;
   mitraillette `press` (approche si l'ennemi est occupé) ; mitrailleuse `anchor` (accroupie, garde la ligne 2,5 s) ;
-  sniper `scope` (s'arrête pour tirer, change de place après 2 à 4 tirs, pistolet P9 à moins de 10 m, fusil repris au-delà de 15 m).
+  sniper `scope` (s'arrête pour tirer, change de place après 2 à 4 tirs, pistolet de sa classe à moins de 10 m, fusil repris au-delà de 15 m).
 - **Niveau** : `skill.craft`, tiré à chaque vie : 20 % des recrues, 75 % des normaux, tous les vétérans. Les autres jouent comme avec un fusil d'assaut.
 - Zombies et Infecté : pas de style. Course aux armes : le style suit l'arme, sans pistolet de secours.
 - Essayé : pompe en tête de colonne et mitraillette qui avance toujours ou fuit les longs duels : ils mouraient plus qu'avant. Tests : `scripts/bots/styletest.cjs` ; par arme : `arms-trace.js`.

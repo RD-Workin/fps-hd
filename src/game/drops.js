@@ -57,6 +57,9 @@ export function createDrops(ctx, game) {
 
   // ------------------------------------------------------------ actor side
   const slotOf = id => ARSENAL[id]?.slot || 'primary';
+  // place it takes among the two carried. With « Double arsenal » (gear/perks.js) both are long: the one in hand gives way
+  const long = id => !!id && slotOf(id) === 'primary';
+  const placeOf = (k, id) => (k.primary === id ? 'primary' : k.secondary === id ? 'secondary' : long(id) && long(k.secondary) && (!k.primary || ctx.weapon?.current === k.secondary) ? 'secondary' : slotOf(id));
   const nameOf = id => ctx.weapon?.defs?.[id]?.name || ARSENAL[id]?.name || id; // NV-4 and SR-8 are named in weapon/index.js
   function ammoOf(a) {
     if (a.isPlayer) { const w = ctx.weapon; return { mag: w.mag, reserve: w.reserve }; }
@@ -64,7 +67,7 @@ export function createDrops(ctx, game) {
   }
   // drop `id`: falls at the feet (death / swap)
   function dropFrom(a, id) {
-    const k = kitOf(a), slot = slotOf(id);
+    const k = kitOf(a), slot = placeOf(k, id);
     if (!id || k[slot] !== id) return null;
     const ammo = a.isPlayer && id === ctx.weapon?.current ? ammoOf(a) : a.isPlayer ? ctx.weapon?.ammo?.[id] : ammoOf(a);
     k[slot] = null;
@@ -80,7 +83,7 @@ export function createDrops(ctx, game) {
   }
   // the player takes it in hand, with the ammo it had
   function give(p, d) {
-    kitOf(p)[slotOf(d.id)] = d.id; remove(d);
+    const k = kitOf(p); k[placeOf(k, d.id)] = d.id; remove(d);
     ctx.weapon?.take?.(d.id, d.ammo, d.att || {});
     ev('weapon:pickup', { actor: p, id: d.id });
   }
@@ -101,7 +104,7 @@ export function createDrops(ctx, game) {
     return best;
   }
   function playerSwap(d) {
-    const p = ctx.player, k = kitOf(p), slot = slotOf(d.id), cur = k[slot];
+    const p = ctx.player, k = kitOf(p), slot = placeOf(k, d.id), cur = k[slot];
     if (cur) {
       // keep the ammo of the weapon being dropped (the one in hand, or the one put away in that slot)
       dropFrom(p, cur);
@@ -128,7 +131,7 @@ export function createDrops(ctx, game) {
     if (!enabled()) { prompt.show(null); return; }
     if (p?.alive) {
       const k = kitOf(p), a = aimed();
-      prompt.show(a ? `Ramasser ${nameOf(a.id)}${k[slotOf(a.id)] ? ` (lâcher ${nameOf(k[slotOf(a.id)])})` : ''}` : null);
+      prompt.show(a ? `Ramasser ${nameOf(a.id)}${k[placeOf(k, a.id)] ? ` (lâcher ${nameOf(k[placeOf(k, a.id)])})` : ''}` : null);
     } else prompt.show(null);
   }
 

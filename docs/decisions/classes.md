@@ -3,7 +3,7 @@
 Demande de Romain (25 déc. 2026) : « ajouter les nouveaux spéciaux (Claymore, balise tactique, etc.), avec la possibilité de créer de vraies
 classes personnalisées qu'on peut choisir avant la partie ; pour les bots ça sera toujours un peu au hasard ». Les réglages sont de Claude.
 ## Classes
-- Cinq classes : nom, arme principale (et ses accessoires, attachments.md), pistolet (les trois), un équipement létal, un tactique. `localStorage 'nova.classes'` ; l'ancienne
+- Cinq classes : nom, arme principale (et ses accessoires, attachments.md), pistolet (les trois), un équipement létal, un tactique, trois atouts ([perks.md](perks.md)). `localStorage 'nova.classes'` ; l'ancienne
   arme choisie (`nova.weapon`) devient celle de la première classe. Un champ inconnu reprend la valeur par défaut.
 - Emplacements : Assaut et Éclaireur sont ouverts au départ. Les autres se voient dès le début, grisés, et s'ouvrent avec leur arme : Rupture (Brisant, 2),
   Tireur (SR-3, 4), Défense (Enclume, 20). Demande de Romain (27 déc.) : « ne pas mettre que les deux mêmes armes au début », « on débloque les slots
@@ -23,9 +23,15 @@ classes personnalisées qu'on peut choisir avant la partie ; pour les bots ça s
 - Collante : 2 s, 140 dégâts, mortelle pour celui sur qui elle est collée. Détecteur : 14 m, 60 s, `gear.seen(actor)` lu par les cartes.
 - Couteau de lancer et balise tactique : ceux de beacon.md, un par vie. Sans réapparition (`instead` : R&D, Zombies), des flashs remplacent la balise.
 - Seringue : 100 PV en 1 s. Tout est retiré au début d'une manche ; mourir laisse ses objets en place.
-## Bots (botKit, src/gear/bots.js)
-- Tirage à chaque vie : 30 % grenade, 20 % collante, 25 % Claymore, 25 % rien ; flash pour tous (les escouades comptent dessus),
-  puis fumigène 55 %, seringue 20 %, détecteur 13 %, balise 12 % (détecteur si on ne réapparaît pas). Pas de couteau : réservé à l'Infecté.
+## Bots (src/bots/classes.js, src/gear/bots.js)
+- Chaque bot a une classe entière (`bot.cls`), comme le joueur : arme, accessoires, pistolet, un létal, un tactique, trois séries, trois atouts. Romain (30 déc. 2026) :
+  « Et faut s'assurer que les bots aient aussi des accessoires & des classes ». Avant, chaque objet était tiré à part, à chaque vie.
+- L'arme distribuée (arms.js) donne le type : Assaut ou Soutien (fusil), Éclaireur (mitraillette), Rupture (pompe), Défense (mitrailleuse), Tireur (précision). Le reste est tiré
+  au hasard dans ce type (`TYPES`, des poids). Gardée d'une vie à l'autre, refaite quand l'arme est redistribuée (début de partie, chaque manche en R&D).
+- En plus de sa classe, chaque bot garde une flash : les escouades comptent dessus. Fumigène pour un sur deux environ. Pas de couteau de lancer. Balise remplacée par un détecteur si on ne réapparaît pas.
+- Deuxième arme (`Bot.sidearm`) : pistolet du tireur surpris à moins de 10 m, ou de celui dont le chargeur est vide devant un ennemi à moins de 12 m. Double arsenal : une
+  mitraillette pour le tireur, un fusil pour une arme courte qui voit loin. Prises parmi les modèles déjà chargés, pour la mémoire vidéo.
+- Contre les zombies aussi. Ni en Course aux armes, ni en Infecté.
 - Équilibre R&D (bench 5c5) : attaque 71 % avant (92 manches), 73 % après (86).
 - Ils posent en tenant une position, ou derrière eux dans un passage de moins de 5 m. Un ennemi peut voir l'objet à temps et tirer dessus (`skill.dodge`).
 ## Tests

@@ -3,6 +3,7 @@
 // out from the XP of the profile and from its kills with each weapon. Data only, no three.js: read by weapon/loadout.js and the menus.
 import { levelOf, MAX_LEVEL } from './levels.js';
 import { ARSENAL } from '../weapon/arsenal.js';
+import { openPerk, perkLevel, perksOf, PERK_OF } from '../gear/perks.js';
 import { FITS } from '../weapon/attachments.js';
 
 // ---------------------------------------------------------------- weapons: level of the player
@@ -70,20 +71,24 @@ export function killsTo(profile, id, level) {
 }
 
 // ctx.unlocks, for the menus. lock(type, id, weapon) -> null when available, else { text, have, need }.
-// type: 'weapon' | 'attach' | 'camo' | 'item'; a type without a rule is open. Other unlocks add theirs to `rules`.
+// type: 'weapon' | 'attach' | 'perk' | 'camo' | 'item'; a type without a rule is open. Other unlocks add theirs to `rules`.
 export function createUnlocks(profile) {
   const rule = (have, need, text) => (need > have ? { text, have, need } : null);
   const rules = {
     weapon: id => rule(playerLevel(profile()), weaponLevel(id), `Niveau ${weaponLevel(id)}`),
+    perk: id => rule(playerLevel(profile()), perkLevel(id), `Niveau ${perkLevel(id)}`),
     attach: (id, weapon) => rule(gunOf(profile(), weapon).level, attachLevel(weapon, id), `Niveau d'arme ${attachLevel(weapon, id)}`),
   };
   return { rules, lock: (type, id, weapon) => rules[type]?.(id, weapon) || null, gun: id => gunOf(profile(), id), track: trackOf };
 }
 
 // class as it can be played by this profile; the saved one is not touched, its locked choices come back by themselves
+// double: « Double arsenal » (gear/perks.js), `secondary` and `attach2` are then its second main weapon, saved apart as `second` and `attach3`
 // from: level at which its slot opens (weapon/loadout.js). Before it, this is the class as it will be on that day
 export function classAt(c, profile, from = 1) {
   const level = Math.max(from, playerLevel(profile)), primary = openWeapon(c.primary, level);
-  const secondary = openWeapon(c.secondary, level), open = (id, a) => { const gun = gunOf(profile, id).level; return Object.fromEntries(Object.entries(a || {}).map(([s, k]) => [s, k && attachLevel(id, k) <= gun ? k : null])); };
-  return { ...c, primary, secondary, attach: open(primary, c.attach), attach2: open(secondary, c.attach2) };
+  const perks = Object.fromEntries(perksOf(c).map(id => [PERK_OF[id].slot, openPerk(id, level)])), double = perks.perk2 === 'arsenal';
+  let secondary = openWeapon(double ? c.second : c.secondary, level); if (secondary === primary) secondary = primary === 'frelon' ? 'rifle' : 'frelon'; // never the same one twice
+  const open = (id, a) => { const gun = gunOf(profile, id).level; return Object.fromEntries(Object.entries(a || {}).map(([s, k]) => [s, k && attachLevel(id, k) <= gun ? k : null])); };
+  return { ...c, ...perks, double, primary, secondary, attach: open(primary, c.attach), attach2: open(secondary, double ? c.attach3 : c.attach2) };
 }

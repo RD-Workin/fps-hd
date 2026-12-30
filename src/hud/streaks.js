@@ -80,7 +80,7 @@ export function createStreaksHud(ctx, root, { toast, keyLabel }) {
         const off = !S.possible(t.r) || (g.noKillRewards && !S.stock[t.r.id] && !ctx[t.r.id].active); if (off !== t.off) t.el.style.display = (t.off = off) ? 'none' : '';
         if (off) continue;
         const m = ctx[t.r.id], n = S.stock[t.r.id], act = m.active, ready = !act && n > 0, done = !act && !ready && S.locked(t.r.id);
-        const v = act ? `${Math.ceil(m.timeLeft)}${m.suffix ?? ' s'}` : ready ? `<kbd>${keyName(t.r.id, line).replace(/[&<]/g, c => (c === '&' ? '&amp;' : '&lt;'))}</kbd>${n > 1 ? `×${n}` : ''}` : done ? '✓ fait' : `${S.toward(t.r.id)}${t.r.id !== 'nuke' && S.half() ? '½' : ''} / ${t.r.kills}`;
+        const v = act ? `${Math.ceil(m.timeLeft)}${m.suffix ?? ' s'}` : ready ? `<kbd>${keyName(t.r.id, line).replace(/[&<]/g, c => (c === '&' ? '&amp;' : '&lt;'))}</kbd>${n > 1 ? `×${n}` : ''}` : done ? '✓ fait' : `${S.toward(t.r.id)}${t.r.id !== 'nuke' && S.half() ? '½' : ''} / ${S.price(t.r.id)}`;
         if (v !== t.sig) { t.sig = v; t.v.innerHTML = v; t.el.className = 't' + (act ? ' act' : ready ? ' ready' : done ? ' done' : ''); } // DOM writes on change only
         if (act) t.bar.style.transform = `scaleX(${Math.min(1, m.timeLeft / m.duration).toFixed(3)})`;
       }

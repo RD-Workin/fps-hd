@@ -17,6 +17,7 @@ import { createHud } from './hud/index.js';
 import { createAudio } from './audio/index.js';
 import { createGrenades } from './grenades/index.js';
 import { createPlaced } from './gear/placed.js';
+import { createPerks } from './gear/perks.js';
 import { createBeacons } from './gear/beacon.js';
 import { preloadSoldiers } from './soldiers/index.js';
 import { chunkStatics } from './core/chunks.js';
@@ -65,6 +66,7 @@ ctx.player = new Player(ctx);
 preloadSoldiers(renderer);        // start fetching the HD soldier glb right away
 ctx.world = createWorld(ctx);     // map, lights, sky, post-processing, colliders, spawns, sites
 ctx.worldChunks = chunkStatics(scene, { bounds: ctx.world.bounds, noAO: ctx.world.noAO, ...ctx.world.chunks }); // perf: map-wide static meshes split into 96 m tiles so frustum culling works (core/chunks.js)
+ctx.perks = createPerks(ctx);     // perks of the classes: read by everybody through has(actor, id)
 ctx.weapon = createWeapon(ctx);   // viewmodel, shooting, recoil, reload, effects
 ctx.bots = createBots(ctx);       // AI actors
 ctx.spectator = createSpectator(ctx); // match between bots only: free camera or one bot followed

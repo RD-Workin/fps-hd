@@ -1,4 +1,4 @@
-// What the bots do with the items they place or use on themselves (gear/items.js: botKit). Grenades that are thrown stay in
+// What the bots do with the items they place or use on themselves (bots/classes.js: botKit). Grenades that are thrown stay in
 // bots/bot.js. Called by each bot at its own pace (considerGear, about every 0.6 s).
 //  - Claymore, detector, beacon: laid while holding a place, or on the way through a passage narrower than 5 m, never in a fight.
 //  - syringe: hurt, out of the enemy's sight.

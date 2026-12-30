@@ -1,4 +1,5 @@
 // Audio module: procedural Web Audio sound design (no files, except the spoken voices: voices.js). See docs/decisions/audio.md.
+import { PERK } from '../gear/perks.js';
 import { PHONE } from '../core/device.js';
 import { buildSfx, windLoop, rainLoop } from './sounds.js';
 import { buildMusic } from './music.js';
@@ -435,8 +436,8 @@ export function createAudio(ctx) {
           const stride = 1.0 + p.moveSpeed * 0.14;
           if (stepAcc >= stride) {
             stepAcc = 0;
-            const silent = inp?.walk && !inp?.crouch;
-            if (!silent) play(stepSound(p.position), { gain: (inp?.crouch ? 0.25 : 0.55) * Math.min(1, p.moveSpeed / 5), prio: 2, max: 3, send: 0.06, pitchVar: 0.07, lp: 6000 });
+            const silent = inp?.walk && !inp?.crouch, hush = ctx.perks?.has(p, 'silence') ? PERK.STEPS : 1;
+            if (!silent) play(stepSound(p.position), { gain: hush * (inp?.crouch ? 0.25 : 0.55) * Math.min(1, p.moveSpeed / 5), prio: 2, max: 3, send: 0.06, pitchVar: 0.07, lp: 6000 });
           }
         } else stepAcc = 0.6;
       }
@@ -450,8 +451,8 @@ export function createAudio(ctx) {
           if (d < 3) {
             const sp = d / Math.max(dt, 1e-3); s.acc += d;
             if (sp > 1.8 && s.acc > 1.0 + sp * 0.14) {
-              s.acc = 0; const dist = camPos.distanceTo(a.position);
-              if (dist < 32) play(stepSound(a.position), { pos: tmpV.copy(a.position).setY(a.position.y + 0.2), gain: 0.7 * Math.min(1, (sp - 1.5) / 3.5), prio: 1, max: 6, send: 0.08, pitchVar: 0.08 });
+              s.acc = 0; const dist = camPos.distanceTo(a.position), ears = a.team !== p?.team && ctx.perks?.has(p, 'demineur') ? PERK.EARS : 1, loud = ears * (ctx.perks?.has(a, 'silence') ? PERK.STEPS : 1);
+              if (dist < 32 * ears) play(stepSound(a.position), { pos: tmpV.copy(a.position).setY(a.position.y + 0.2), gain: loud * 0.7 * Math.min(1, (sp - 1.5) / 3.5), prio: 1, max: 6, send: 0.08, pitchVar: 0.08 });
             }
           }
           if (a.quietShotTime !== s.hush && a.quietShotTime > 0) { // silencer: dies out quickly

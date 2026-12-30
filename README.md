@@ -43,6 +43,9 @@ Classes : hors Course aux armes et Infecté, on joue avec l'une de ses cinq clas
 un équipement létal (grenade, grenade collante, Claymore, couteau de lancer) et un tactique (fumigène, flash, détecteur, seringue, balise tactique). Elle se choisit avant la partie, ou pendant,
 avec P (bouton Classes sur téléphone) : la partie continue derrière. Trois des cinq classes s'ouvrent en même temps que leur arme. Voir [docs/decisions/classes.md](docs/decisions/classes.md). L'arme d'un mort reste au sol : la viser et appuyer sur E l'échange contre la sienne, jusqu'à la fin de la manche ou de la vie.
 
+Atouts : trois par classe, un dans chacun des trois groupes de cinq (Pilleur, Sprinteur, Assassin, Résistance, Silence de mort, Double arsenal...). Six au départ, les autres avec le niveau du joueur. Les bots ont aussi leur classe complète : accessoires, équipement, séries et atouts.
+Voir [docs/decisions/perks.md](docs/decisions/perks.md).
+
 Séries de kills (sans mourir, tous les modes sauf Zombies, Course aux armes ; en Infecté, seulement la nuke, pour les survivants). Chaque classe en choisit trois, la nuke s'y ajoute toujours :
 3 drone (A, ennemis sur la carte pendant 15 s), 4 RC-XD (J, voiture piégée à conduire), 5 caisse de ravitaillement (Y, munitions, grenades et soin), 6 veste balistique (B, 100 points de bouclier),
 7 frappe de mortier (U, cible à choisir sur la carte), 9 foudroiement (K, trois cibles bombardées par des avions), 10 meute de zombies (O, dix zombies chassent vos ennemis), 12 hélicoptère de combat (L, peut être abattu),

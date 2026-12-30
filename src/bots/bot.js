@@ -1,7 +1,9 @@
 // Bot actor: implements the Actor interface + combat AI (perception, human-like aim, bursts, strafing, cover,
 // hunting) and executes the objective goal given by the team brain (brain.js).
 import { botCamo } from './camos.js';
-import { botAttach, tuned } from './kits.js';
+import { PERK } from '../gear/perks.js';
+import { botAttach, tuned, perked } from './kits.js';
+import { botClass } from './classes.js';
 import { considerGear } from '../gear/bots.js';
 import * as THREE from 'three';
 import { SoldierModel, DIM } from '../soldiers/index.js';
@@ -57,8 +59,10 @@ let nextId = 1;
 const hdist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 // knife of the bots: m at which the arm starts, m it reaches, m of difference in height, s before it lands, s between two
 const BLOW = { start: 1.45, reach: 1.6, up: 1.7, delay: 0.13, every: 1, dmg: 400 }, INF_RUN = 6.6;
-// marksman: m under which the pistol comes out, over which the rifle comes back, s to change; modes that hand out the weapons keep them
-const SIDEARM = { id: 'p9', in: 10, out: 15, draw: 0.45 }, DEALT = ['gun', 'inf', 'zombie'];
+// Weapon of the second slot (classes.js), s to change. near: marksman, m under which it comes out, over which the rifle comes back · far: the
+// same the other way for a short weapon with Double arsenal · empty: m under which somebody out of rounds draws his pistol, given up over `drop`
+const SIDEARM = { in: 10, out: 15, farIn: { smg: 28, shotgun: 20 }, farOut: 13, empty: 12, drop: 20, draw: 0.45 }, DEALT = ['gun', 'inf', 'zombie'];
+const GIVEN = ['gun', 'inf']; // modes that give the weapons: no class at all
 const STEPS = 14; // m within which somebody running up with a knife is noticed, even from behind
 
 export class Bot {
@@ -76,30 +80,39 @@ export class Bot {
   }
   get skill() { return this.mgr.skillFor?.(this) ?? NORMAL; }
   get wstats() { return this.worn || this.ws || (this.weapon === 'sniper' ? SNIPER : DIFFICULTY); }
-  attOf(id) { return DEALT.includes(this.ctx.game?.mode) ? null : botAttach(id, this.skill.gear ?? 0, this.luck[1], this.luck[0]); }
+  attOf(id) { return GIVEN.includes(this.ctx.game?.mode) ? null : botAttach(id, this.skill.gear ?? 0, this.luck[1], this.luck[0]); }
   // 'rifle' | 'sniper', or any arsenal id (this.weaponId; this.weapon stays 'rifle' | 'sniper' for the AI / audio)
-  setWeapon(id) {
+  // `swap`: from one weapon of his class to the other; otherwise a new weapon, and the class that goes with it
+  setWeapon(id, swap = false) {
     const d = ARSENAL[id]; this.mainId = null; this.family = familyOf(d || { cat: id === 'sniper' ? 'sniper' : 'rifle' });
     this.weaponId = d ? id : id === 'sniper' ? 'sniper' : 'rifle';
     this.melee = id === 'knife'; if (this.melee) this.weaponId = id; // Infecté: no gun at all, see chase()
     this.weapon = d ? (d.cat === 'sniper' ? 'sniper' : 'rifle') : id === 'sniper' ? 'sniper' : 'rifle';
     this.weaponDef = d || null;
     this.ws = d?.model ? botWeaponStats(id) : null;
+    if (!swap) { this.cls = this.melee || GIVEN.includes(this.ctx.game?.mode) ? null : botClass(this.weaponId); this.sideMag = null; }
     this.camo = botCamo(this.skill.camos, ...this.luck);
-    this.att = this.melee ? null : this.attOf(this.weaponId); this.worn = null; if (this.att) this.worn = tuned(this.wstats, this.weaponId, this.att); // what is seen on it is what it does
+    this.att = this.melee ? null : this.attOf(this.weaponId); if (this.cls && !swap) this.cls.attach = this.att; this.worn = null; if (this.att) this.worn = tuned(this.wstats, this.weaponId, this.att); // what is seen on it is what it does
+    if (this.cls) { const w = perked(this.wstats, this.ctx.perks?.of(this) || []); if (w !== this.wstats) this.worn = w; }
     this.noFlash = !!this.worn?.noFlash;
     this.model.setWeapon?.(this.weaponId, this.camo, this.att); this.mag = this.wstats.mag; this.reloadT = -1;
   }
   // how he plays it (style.js); one who does not know better plays it like an assault rifle, and so does everybody against zombies or knives
   get style() { return !['inf', 'zombie'].includes(this.ctx.game?.mode) && this.wits < (this.skill.craft ?? 1) ? STYLES[this.family] || STYLES.rifle : STYLES.rifle; }
-  // marksman caught at close range: pistol in hand, the rifle back once it is over (its magazine is kept)
+  // The other weapon of his class: a marksman caught at close range, a short weapon that sees far with Double arsenal, a magazine that
+  // runs dry in front of somebody. The first one comes back once it is over (its magazine is kept).
   sidearm(engaged, dist, t) {
     if (this.mainId) {
-      if (engaged ? dist < SIDEARM.out : t - this.targetSeenAt < 1.5) return;
-      const mag = this.mainMag; this.setWeapon(this.mainId); this.mag = mag;
+      if (engaged ? (this.why === 'near' ? dist < SIDEARM.out : this.why === 'far' ? dist > SIDEARM.farOut : dist < SIDEARM.drop) : t - this.targetSeenAt < 1.5) return;
+      const mag = this.mainMag; this.sideMag = this.mag; this.setWeapon(this.mainId, true); this.mag = mag;
     } else {
-      if (this.family !== 'sniper' || !engaged || dist > SIDEARM.in || this.style.duel !== 'scope' || DEALT.includes(this.ctx.game?.mode)) return;
-      const id = this.weaponId, mag = this.mag; this.setWeapon(SIDEARM.id); this.mainId = id; this.mainMag = mag; this.family = 'sniper';
+      if (!this.cls || !engaged || DEALT.includes(this.ctx.game?.mode)) return;
+      const other = this.cls.secondary, two = this.cls.perk2 === 'arsenal', skilled = this.wits < (this.skill.craft ?? 1);
+      const why = this.family === 'sniper' ? (dist <= SIDEARM.in && this.style.duel === 'scope' ? 'near' : null)
+        : two && skilled && dist > SIDEARM.farIn[this.family] ? 'far' : !two && skilled && this.mag <= 0 && dist < SIDEARM.empty ? 'empty' : null;
+      if (!why) return;
+      const id = this.weaponId, mag = this.mag, f = this.family; this.setWeapon(other, true); this.why = why; this.mainId = id; this.mainMag = mag;
+      if (this.sideMag != null) this.mag = Math.min(this.sideMag, this.mag); if (why !== 'far') this.family = f;
     }
     this.burstLeft = 0; this.nextShot = Math.max(this.nextShot, t + SIDEARM.draw);
   }
@@ -211,7 +224,7 @@ export class Bot {
   spawn(pos, yaw, team) {
     if (team) this.team = team; this.model.setTeam(this.team); // always: teams flip at half-time / side choice
     this.position.copy(pos); this.velocity.set(0, 0, 0); this.yaw = this.aimYaw = this.lookYaw = yaw; this.pitch = this.aimPitch = 0;
-    if (this.mainId) this.setWeapon(this.mainId);
+    if (this.mainId) this.setWeapon(this.mainId, true); this.sideMag = null;
     this.health = 100; this.shield = 0; this.alive = true; this.height = 1.8; this.hasBomb = false;
     this.resetAI(); this.model.reset(); this.model.root.visible = true;
     this.model.pose(this.poseState(0));
@@ -238,6 +251,7 @@ export class Bot {
     const night = !!this.mgr.lamps?.night;
     const blind = t < this.blindUntil, smoke = ctx.grenades;
     let best = null, bestScore = Infinity, bestDark = false;
+    const lynx = !!ctx.perks?.has(this, 'lynx'), ears = ctx.perks?.has(this, 'demineur') ? PERK.BOT_EARS : 1;
     const extra = ctx.targets?.against(this); // RC-XD, helicopter, zombies of a pack (game/targets.js)
     const pool = this.mgr.targetsFor ? this.mgr.targetsFor(this) : extra?.length ? [...ctx.actors, ...extra] : ctx.actors; // zombie mode: nearest zombies only
     for (const e of pool) {
@@ -247,13 +261,13 @@ export class Bot {
       const shotAgo = t - (e.lastShotTime ?? -100);
       const quiet = t - (e.quietShotTime ?? -100) < 0.25 && d < QUIET.hear * S.hearing; // silencer (weapon/attachments.js)
       const spd = e.moveSpeed ?? Math.hypot(e.velocity?.x || 0, e.velocity?.z || 0);
-      if (quiet || (shotAgo < 0.25 && d < D.hearing * S.hearing) || (spd > 4 && d < D.stepHearing * S.hearing * (spd > 6.3 ? 1.5 : 1))) {
+      if (quiet || (shotAgo < 0.25 && d < D.hearing * S.hearing) || (spd > 4 && !ctx.perks?.has(e, 'silence') && d < D.stepHearing * ears * S.hearing * (spd > 6.3 ? 1.5 : 1))) {
         if (!this.target || !this.isVisible(this.target)) {
           this.lastKnown = e.position.clone().add(_d.set(rand(-2, 2), 0, rand(-2, 2)).multiplyScalar(Math.min(1, d / 15)));
           this.lastKnownT = t; this.alertT = t;
         }
       }
-      if (blind || d > D.view * S.view || d > (ctx.world?.visibility ?? Infinity)) continue; // fog / rain (world/weather.js)
+      if (blind || d > D.view * S.view * (lynx && !ctx.perks.hidden(e) ? PERK.BOT_VIEW : 1) || d > (ctx.world?.visibility ?? Infinity)) continue; // fog / rain (world/weather.js)
       const known = this.isVisible(e);
       // Ops de nuit: an unlit enemy is only noticed close by; lamps, street lights and muzzle flashes give it away
       const ns = night ? nightSight(this, e, d, dx, dz, t, S) : null;
@@ -287,6 +301,10 @@ export class Bot {
       if (!this.target.alive) { this.target = null; }
       else if (this.isVisible(this.target)) { this.lastKnown = this.target.position.clone(); if (this.target.air) this.lastKnown.copy(this.position); this.lastKnownT = t; this.targetSeenAt = t; }
       else if (t - this.targetSeenAt > 3) this.target = null;
+    }
+    // somebody a Traceur of his side has wounded: what the drone does for him, nearer (game/drone.js)
+    if (ctx.perks && !this.target && t - this.lastKnownT > 1) {
+      let bd = 30; for (const e of ctx.actors) if (e.alive && foes(e, this) && ctx.perks.traced(e, this)) { const d = hdist(e.position, this.position); if (d < bd) { bd = d; this.lastKnown = e.position.clone(); this.lastKnownT = this.alertT = t; } }
     }
     // team callouts (veteran): no contact of its own -> check the freshest nearby enemy position a teammate reported
     if (S.shareIntel && !this.ffa && !this.target && t - this.lastKnownT > 2) {
@@ -360,10 +378,10 @@ export class Bot {
     const phase = game?.phase ?? 'live';
     const live = phase === 'live';
     if ((this.percT -= dt) <= 0) { this.percT = S.perceive; if (live || phase === 'post') this.perceive(); }
-    if (this.reloadT >= 0) { this.reloadT += dt; if (this.reloadT >= D.reload) { this.reloadT = -1; this.mag = D.mag; } }
+    if (this.reloadT >= 0) { this.reloadT += dt / (ctx.perks?.has(this, 'agile') ? PERK.RELOAD : 1); if (this.reloadT >= D.reload) { this.reloadT = -1; this.mag = D.mag; } }
 
     let engaged = live && this.target && this.isVisible(this.target);
-    if (live && (this.mainId || engaged && this.family === 'sniper') && !this.throwPlan) this.sidearm(engaged, engaged ? this.target.position.distanceTo(this.position) : 99, t);
+    if (live && (this.mainId || engaged) && !this.throwPlan) this.sidearm(engaged, engaged ? this.target.position.distanceTo(this.position) : 99, t);
     // Escouade: with the enemy relay within range, some keep shooting at it as long as nobody is right on them
     if (engaged && this.goal?.zeal && this.health > 40 && this.target.position.distanceTo(this.position) > 9 && game.canHurt?.(this, this.goal.shoot)) engaged = false;
     this.holding = false; // behind its cover on purpose (scripts/bots/stuck.cjs)
@@ -446,7 +464,7 @@ export class Bot {
             sx += dx / n * nearer; sz += dz / n * nearer;
             const nav = this.mgr.nav;
             if (nav && !nav.isWalkable(this.position.x + sx * 0.9, this.position.z + sz * 0.9, this.position.y)) { this.strafeDir *= -1; sx = -sx; sz = -sz; }
-            dest = { x: this.position.x + sx * 2, z: this.position.z + sz * 2, direct: true }; speed = D.walk; faceMove = false;
+            dest = { x: this.position.x + sx * 2, z: this.position.z + sz * 2, direct: true }; speed = D.walk * (ctx.perks?.has(this, 'rodeur') ? PERK.STRAFE : 1); faceMove = false;
           }
         }
       } else if (this.lastKnown && t < this.pushUntil) {
@@ -476,10 +494,11 @@ export class Bot {
         if (this.lastKnown.distanceTo(this.position) < 1.5) { this.target = null; }
       } else if (goal) {
         this.act = 'go';
+        const runner = !!ctx.perks?.has(this, 'sprinteur') && hdist(goal, this.position) > 10; // sprints whatever the length of the way, and again sooner after a fight
         // a marksman who has changed place keeps the new one for a while when it is by his post
         const nest = this.nest && t < this.nest.until && goal.look && !onDuty(this) && hdist(this.nest, goal) < 10 && hdist(this.position, goal) < 12 ? this.nest : null;
         if (nest) { dest = hdist(nest, this.position) > 0.8 ? nest : null; speed = D.tac; look = goal.look; faceMove = false; if (!dest) { this.act = 'hold'; crouch = !!goal.crouch; } }
-        else if (!(goal.use && this.inUseRange(goal))) { dest = goal; speed = goal.speed === 'walk' ? D.walk : goal.speed === 'tac' ? D.tac : goal.speed === 'sprint' && t - this.alertT > 3 ? D.sprint : D.run; }
+        else if (!(goal.use && this.inUseRange(goal))) { dest = goal; speed = goal.speed === 'walk' ? D.walk : goal.speed === 'tac' ? D.tac : (goal.speed === 'sprint' || runner && !goal.speed) && t - this.alertT > (runner ? 1 : 3) ? D.sprint : D.run; }
         if (goal.watch) { look = goal.watch; faceMove = false; } // fire-team sector: weapon up toward it while moving
         const arrived = Math.hypot(goal.x - this.position.x, goal.z - this.position.z) < (goal.tol ?? 1.0) && (goal.y == null || Math.abs(goal.y - this.position.y) < 1.5) && !nest; // storeys: same xz, other floor
         if (arrived) { this.act = 'hold'; dest = null; crouch = !!goal.crouch; if (goal.look) { look = goal.look; faceMove = false; } }
@@ -644,10 +663,11 @@ export class Bot {
     const moveF = tg.melee ? 1 : // he comes straight on: easier to hit, and firing while stepping back costs nothing
        this.moveSpeed > 3 ? 0.55 : this.moveSpeed > 1 ? 0.8 : this.crouching ? 1.15 : 1;
     const ts = tg.moveSpeed ?? 0; const tMoveF = tg.melee ? 1.25 : ts > 4 ? 0.75 : ts > 2 ? 0.88 : 1;
+    const hipF = dist < 10 && !sniper && this.moveSpeed > 1 && this.ctx.perks?.has(this, 'instinct') ? PERK.BOT_HIP : 1;
     const burstF = Math.max(0.6, 1 - this.shotIdx * 0.07);
     // flash: blind fire is mostly wasted, and aim stays shaky for a second after the sight comes back
     const flashF = blindFire ? 0.08 : t < this.blindUntil + 1.2 ? 0.55 : 1;
-    const p = THREE.MathUtils.clamp(D.accuracy * S.accuracy * track * distF * moveF * tMoveF * burstF, 0.03, 0.92) * flashF * (tg.aimK ?? 1);
+    const p = THREE.MathUtils.clamp(D.accuracy * S.accuracy * track * distF * moveF * tMoveF * burstF * hipF, 0.03, 0.92) * flashF * (tg.aimK ?? 1);
     const hit = Math.random() < p;
     const head = hit && this.aimHead && Math.random() < 0.5 + track * 0.3 && Math.random() < 0.45;
     const muzzle = this.model.muzzle.getWorldPosition(_d);

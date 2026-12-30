@@ -7,6 +7,7 @@ import { levelOf, rankOf, MAX_LEVEL } from '../career/levels.js';
 import { TIER_NAMES, TIER_XP, DAILY_XP, DAILY_BONUS } from '../career/challenges.js';
 import { camoName } from '../career/camos.js';
 import { swatch } from '../weapon/camoskin.js';
+import { PERKS, perksBetween, perksIn, PERK_SLOTS } from '../gear/perks.js';
 import { WEAPON_UNLOCKS, weaponsBetween, attachBetween, gunOf, weaponLevel } from '../career/unlocks.js';
 import { ATTACH, ATTACH_ICONS } from '../weapon/attachments.js';
 import { insignia, medal } from './insignia.js';
@@ -64,7 +65,7 @@ export function createCareerUi(ctx, root, { modeName }) {
         <p class="soft">Profil créé ${ago(p.created)}. Il est gardé dans ce navigateur, sur cet ordinateur.</p>
       </div>
       <div class="main">
-      <div class="views">${[['stats', 'Statistiques'], ['arms', 'Armes'], ['cards', `Cartes <small>${cards.filter(k => k.won).length} / ${cards.length}</small>`], ['medals', `Médailles <small>${tiers} / ${medals.length * 4}</small>`], ['unlocks', `Déblocages <small>${WEAPON_UNLOCKS.filter(u => u.level <= l.level).length} / ${WEAPON_UNLOCKS.length}</small>`], ['ranks', 'Grades']].map(([v, n]) => `<button data-view="${v}" class="${v === tab ? 'on' : ''}" aria-pressed="${v === tab}">${n}</button>`).join('')}</div>
+      <div class="views">${[['stats', 'Statistiques'], ['arms', 'Armes'], ['cards', `Cartes <small>${cards.filter(k => k.won).length} / ${cards.length}</small>`], ['medals', `Médailles <small>${tiers} / ${medals.length * 4}</small>`], ['unlocks', `Déblocages <small>${[...WEAPON_UNLOCKS, ...PERKS].filter(u => u.level <= l.level).length} / ${WEAPON_UNLOCKS.length + PERKS.length}</small>`], ['ranks', 'Grades']].map(([v, n]) => `<button data-view="${v}" class="${v === tab ? 'on' : ''}" aria-pressed="${v === tab}">${n}</button>`).join('')}</div>
       ${tab === 'arms' ? `<div class="armsview">${armsView(p, sort, group)}</div>` : tab === 'cards' ? cardsView(cards) : tab === 'medals' ? medalsView(medals) : tab === 'unlocks' ? unlocksView(p, l.level) : tab === 'ranks' ? ranksView(l.level) : `<div class="cols"><div class="sum">
         <h3>Vos statistiques de combat</h3>
         <div class="tiles">${[[int(t.kills), 'Éliminations'], [int(t.deaths), 'Morts'], [ratio(t.kills, t.deaths), 'Éliminations par mort'], [int(t.assists), 'Assistances'],
@@ -94,6 +95,7 @@ export function createCareerUi(ctx, root, { modeName }) {
   // weapons in the order they come, then the level of each weapon that takes attachments
   const unlocksView = (p, level) => { const next = nextWeapon(level), guns = Object.keys(WEAPONS).filter(id => gunOf(p, id).max > 1).sort((a, b) => weaponLevel(a) - weaponLevel(b));
     return `<h3>Armes <small class="soft">par votre niveau</small></h3><div class="unlocks">${WEAPON_UNLOCKS.map(u => `<div class="${u.level <= level ? 'got' : u === next ? 'next' : 'off'}"><span class="pic">${gun(u.id)}</span><b>${esc(WEAPONS[u.id].name)}</b><small>${u.level <= level ? 'Débloquée' : `Niveau ${u.level}`}${slotName(u.id) && `, avec la classe ${esc(slotName(u.id))}`}</small></div>`).join('')}</div>
+      <h3>Atouts <small class="soft">par votre niveau, un de chaque groupe par classe</small></h3><div class="unlocks perks">${Object.keys(PERK_SLOTS).flatMap(perksIn).map(u => `<div class="${u.level <= level ? 'got' : 'off'}" title="${esc(u.text)}"><span class="pic">${u.icon}</span><b>${esc(u.name)}</b><small>${PERK_SLOTS[u.slot]}, ${u.level <= level ? 'débloqué' : `niveau ${u.level}`}</small></div>`).join('')}</div>
       <h3>Accessoires <small class="soft">par le niveau de chaque arme, qui monte avec vos éliminations</small></h3><div class="guns">${guns.map(id => { const g = gunOf(p, id), shut = weaponLevel(id) > level;
         return `<div class="${shut ? 'off' : ''}"><span class="pic">${gun(id)}</span><div><b>${esc(WEAPONS[id].name)}</b><span>${g.level} / ${g.max}</span><i style="--k:${(g.k * 100).toFixed(0)}%"></i><small>${g.next ? `${ATTACH_ICONS[g.next.id]}Prochain : ${g.soon.map(k => ATTACH[k].name).join(', ')}` : 'Tous ses accessoires sont débloqués'}</small></div></div>`; }).join('')}</div>
       <p class="soft">Une arme encore verrouillée peut être ramassée sur un adversaire : elle prend alors des niveaux aussi. Les zombies ne comptent pas.</p>`; };
@@ -121,7 +123,7 @@ export function createCareerUi(ctx, root, { modeName }) {
   ctx.events.on('career:earned', e => win({ svg: medal(e.glyph, e.medal ? e.tier : 3), title: e.medal ? `${e.title} · ${TIER_NAMES[e.tier]}` : e.title, text: `${e.text} · +${int(e.xp)} XP` }));
   ctx.events.on('career:camo', e => win({ svg: `<img alt="" src="${swatch(e.camo.id)}">`, title: `Camouflage ${e.camo.name}`, text: `Débloqué sur ${camoName(e.weapon)}` }));
   ctx.events.on('career:card', ({ card }) => win({ svg: cardArt(card.id), title: `Carte « ${card.name} »`, text: card.text }));
-  ctx.events.on('career:level', l => { const won = weaponsBetween(l.from, l.level).map(withSlot).join(', ');
+  ctx.events.on('career:level', l => { const won = [...weaponsBetween(l.from, l.level).map(withSlot), ...perksBetween(l.from, l.level).map(p => `atout ${p.name}`)].join(', ');
     win({ svg: insignia(l.level), title: `Niveau ${l.level}`, text: [l.level % 5 ? l.rank : `Nouveau grade : ${l.rank}`, won && `Débloqué : ${won}`].filter(Boolean).join(' · ') }); });
   ctx.events.on('career:weapon', g => { const won = attachBetween(g.id, g.from, g.level); win({ svg: gun(g.id), title: `${WEAPONS[g.id].name} · niveau ${g.level}`, text: won.length ? `Débloqué : ${won.map(k => ATTACH[k].name).join(', ')}` : `Niveau ${g.level} sur ${gunOf(C.profile, g.id).max}` }); });
 
@@ -130,7 +132,7 @@ export function createCareerUi(ctx, root, { modeName }) {
     const box = $('.nv-xpwon'), m = C.match, p = C.profile; box.hidden = !p || !m?.over; if (box.hidden) return;
     const won = m.earned.filter((e, i) => !e.medal || !m.earned.slice(i + 1).some(o => o.medal === e.medal)).sort((a, b) => b.xp - a.xp).slice(0, 6); // only the best tier of a medal
     const camos = [...m.camos].reverse().slice(0, 3); const cards = [...m.cards].sort((a, b) => b.rare - a.rare).slice(0, 3); won.length = Math.min(won.length, Math.max(0, 6 - camos.length - cards.length)); // the rarest come last
-    const was = levelOf(m.from), l = levelOf(p.xp), up = l.level > was.level, fresh = [...weaponsBetween(was.level, l.level).map(id => [gun(id), withSlot(id)]),
+    const was = levelOf(m.from), l = levelOf(p.xp), up = l.level > was.level, fresh = [...weaponsBetween(was.level, l.level).map(id => [gun(id), withSlot(id)]), ...perksBetween(was.level, l.level).map(p => [p.icon, `Atout ${p.name}`]),
       ...Object.entries(m.guns).flatMap(([id, from]) => attachBetween(id, from, gunOf(p, id).level).map(k => [ATTACH_ICONS[k], `${ATTACH[k].name} (${WEAPONS[id].name})`]))];
     box.innerHTML = `<div class="hd"><span class="ins">${insignia(l.level)}</span><div><b>${up ? `Niveau ${l.level} atteint` : `Niveau ${l.level}`}</b><span>${l.rank !== was.rank ? `Nouveau grade : ${l.rank}` : l.rank}</span></div><strong>+${int(m.xp)} XP</strong></div>
       <div class="bar"><i style="--k:${(up ? 0 : was.k * 100).toFixed(1)}%"></i></div>

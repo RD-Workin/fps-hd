@@ -31,7 +31,7 @@ export function createDrone(ctx) {
       for (const b of ctx.bots?.list || []) {
         if (!b.alive || b.target || !over(b)) continue;
         let best = null, bd = DRONE.RANGE;
-        for (const e of ctx.actors) if (e.alive && foes(e, b)) { const d = e.position.distanceTo(b.position); if (d < bd) { bd = d; best = e; } }
+        for (const e of ctx.actors) if (e.alive && foes(e, b) && !ctx.perks?.hidden(e)) { const d = e.position.distanceTo(b.position); if (d < bd) { bd = d; best = e; } }
         if (best) { b.lastKnown = best.position.clone(); b.lastKnownT = b.alertT = ctx.time; }
       }
     },

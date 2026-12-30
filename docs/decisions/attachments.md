@@ -43,7 +43,7 @@ Règle : ce qu'une arme fait se voit sur elle, chez les bots comme chez le joueu
 - Modèles légers `attach3p.glb` (`scripts/gfx/optics/pack3p.mjs`), posés par `src/soldiers/attach3p.js` sur les armes de `weapons3p.js` : un objet de plus par arme, un autre sur
   le chargeur, tout fondu dans l'arme vue de loin. Au-delà de 60 m dans les grandes batailles (`crowd.js`), l'arme est dessinée nue : elle fait quelques points à l'écran.
 - Places lues dans `src/soldiers/attachPlaces.json`, tiré de la vue à la première personne par `scripts/gfx/optics/places3p.cjs`. À relancer si une arme, un accessoire ou `PLACE` change (`--check` compare).
-- Bots (`src/bots/kits.js`) : 30 % des recrues, 60 % des normaux, 85 % des vétérans (`gear`, skill.js). Quatre jeux par arme tirés à chaque visite, pour rester léger ; un bot garde le sien.
+- Bots (`src/bots/kits.js`) : 50 % des recrues, 80 % des normaux, tous les vétérans (`gear`, skill.js ; 30, 60 et 85 % avant le 30 déc. 2026). Quatre jeux par arme tirés à chaque visite, pour rester léger ; un bot garde le sien.
   Effets : silencieux (ni flamme, ni point sur la carte, son étouffé, dégâts réduits de loin), cache-flamme, chargeurs, canon long. Pas de précision en plus : la visée vient de la difficulté.
-- Aussi sur l'arme au sol, dans les replays et dans la vue d'un coéquipier. Ni en Course aux armes, ni en Infecté, ni contre les zombies.
+- Aussi sur l'arme au sol, dans les replays et dans la vue d'un coéquipier. Ni en Course aux armes, ni en Infecté.
 - Test : `scripts/weapons/attach3ptest.cjs [dossier]`.

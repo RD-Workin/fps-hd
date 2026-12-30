@@ -7,6 +7,8 @@ const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.f
 const some = (n, ids) => shuffle([...ids]).slice(0, n);
 const RIFLES = some(4, ['rifle', 'kr7', 'c2', 'faucon', 'mistral', 'trident']), SMG = some(2, ['frelon', 'vega', 'guepard', 'rafale', 'vipere', 'murene']), SHOTGUN = some(1, ['brisant', 'tonnerre']), LMG = some(1, ['enclume', 'rempart']);
 const DECK = [...RIFLES, ...some(2, RIFLES), ...SMG, ...SHOTGUN, ...LMG];
+// second weapon of the classes (classes.js), of the models already met during the visit; two pistols
+export const SECOND = { rifle: RIFLES, smg: SMG, pistol: some(2, ['p9', 'g45', 'm50', 'lynx', 'guepe']) };
 const AUTO = [...RIFLES, ...LMG]; // against the zombie horde: automatic weapons with reach only
 const QUICK = some(1, ['sr3', 'orage'])[0], HEAVY = some(1, ['sniper', 'sniper', 'colosse'])[0];
 function dealer(cards) { let deck = []; return () => (deck.length ? deck : (deck = shuffle([...cards]))).pop(); }

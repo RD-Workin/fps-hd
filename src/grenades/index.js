@@ -4,7 +4,9 @@ import { createArms } from '../weapon/arms.js';
 import { hold as holdOf, copyHold, blendHold, CURL } from '../soldiers/hands.js';
 import { friends, foes } from '../core/teams.js';
 import { wound } from '../game/targets.js';
-import { ITEMS, ITEM_ICONS, LETHALS, TACTICALS, countFor, kitOf, botKit } from '../gear/items.js';
+import { PERK } from '../gear/perks.js';
+import { ITEMS, ITEM_ICONS, LETHALS, TACTICALS, countFor, kitOf } from '../gear/items.js';
+import { botKit } from '../bots/classes.js';
 import { gearMesh } from '../gear/placed.js';
 // ctx.grenades = {
 //   busy (player is holding / throwing one), clouds, inventory(actor) -> {kind: count}, blocksSight(a, b) -> bool,
@@ -419,9 +421,9 @@ export function createGrenades(ctx) {
   function teamReady(team, kind, gap = 5) { return ctx.time - (teamLast[team]?.[kind] ?? -100) > gap; }
   function inventory(actor) {
     let it = inv.get(actor);
-    if (!it) { // kit of the mode, else the class of the player, a random one for a bot
+    if (!it) { // kit of the mode, else what the class holds
       const c = actor.isPlayer && ctx.weapon?.loadout?.active;
-      it = ctx.game?.grenadeKit?.(actor) || (c ? kitOf(c, ctx.game?.mode) : botKit(ctx.game?.mode)); inv.set(actor, it);
+      it = ctx.game?.grenadeKit?.(actor) || (c ? kitOf(c, ctx.game?.mode) : botKit(actor.cls, ctx.game?.mode)); inv.set(actor, it);
     }
     return it;
   }
@@ -453,6 +455,7 @@ export function createGrenades(ctx) {
         if (blocksSight(eye, p)) I *= 0.2;
         if (!a.isPlayer && Math.random() < 0.15) I *= 0.45; // a bot that saw it coming and turned away in time
       }
+      if (ctx.perks?.has(a, 'resistance')) I *= PERK.FLASH;
       if (I < 0.06) continue;
       if (a.isPlayer) {
         const dur = 0.5 + 4.4 * I;

@@ -39,7 +39,7 @@ export function createHeli(ctx) {
       return best === null ? null : { actor: h, distance: best, point: o.clone().addScaledVector(d, best), headshot: false, part: 'torso' };
     },
   });
-  const prays = () => ctx.actors.filter(a => a.alive && foes(a, h.owner));
+  const prays = () => ctx.actors.filter(a => a.alive && foes(a, h.owner) && !ctx.perks?.has(a, 'angle'));
   // middle of its enemies, the closest ones first: it moves on when they do
   function aimCenter(k) {
     const list = prays(); if (!list.length) return; const W = ctx.world?.bounds; let x = 0, z = 0, n = 0;

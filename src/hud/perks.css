@@ -1,0 +1,8 @@
+/* perks of the player during the game (hud/perks.js) */
+.nv-perks { position: fixed; inset: 0; z-index: 5; pointer-events: none; display: none; font-family: var(--f-ui, 'Barlow Condensed', sans-serif); color: #fff; } .nv-perks.on { display: block; }
+.nv-perkin { position: absolute; left: 50%; bottom: 17%; display: flex; gap: 34px; opacity: 0; transform: translate(-50%, 10px); transition: opacity .35s, transform .35s; } .nv-perkin.on { opacity: 1; transform: translate(-50%, 0); }
+.nv-perkin div { width: 120px; text-align: center; text-shadow: 0 1px 5px #000; } .nv-perkin .nv-perk { width: 46px; height: 46px; filter: drop-shadow(0 1px 4px rgba(0, 0, 0, .8)); } .nv-perkin b { display: block; font-size: 18px; font-weight: 700; line-height: 1.1; }
+.nv-perkmk > div { position: absolute; left: 0; top: 0; text-align: center; color: #ff5a46; font-size: 15px; font-weight: 700; text-shadow: 0 1px 3px #000; } .nv-perkmk > div[hidden] { display: none; }
+.nv-perkmk .nv-ico { display: block; width: 18px; height: 24px; margin: 0 auto; filter: drop-shadow(0 0 3px #000); } .nv-perkmk span { display: block; }
+.nv-lynx { position: absolute; left: 0; top: 0; padding: 1px 8px 2px; background: rgba(30, 6, 4, .5); border-bottom: 2px solid #ff5a46; font-size: 16px; white-space: nowrap; opacity: 0; } .nv-lynx.on { opacity: 1; } .nv-lynx b { font-weight: 700; margin-right: 8px; } .nv-lynx span { color: #ffc4b8; }
+@media (max-height: 560px) { .nv-perkin { bottom: 24%; gap: 14px; } .nv-perkin .nv-perk { width: 34px; height: 34px; } .nv-perkin b { font-size: 16px; } }

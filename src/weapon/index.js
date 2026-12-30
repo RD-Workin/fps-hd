@@ -12,6 +12,7 @@ import { hdWeapons, skinViewmodel, aimFit, ANCHOR } from './hdskin.js';
 import { setCamo } from './camoskin.js';
 import { ARSENAL } from './arsenal.js';
 import { withAttach, quietDamage } from './attachments.js';
+import { withPerks, perksOf } from '../gear/perks.js';
 import { dress } from './attachparts.js';
 import { foes } from '../core/teams.js';
 import { wound } from '../game/targets.js';
@@ -192,9 +193,10 @@ export function createWeapon(ctx) {
       MH: new THREE.Vector3(...def.magHand), PULL: new THREE.Vector3(0, -1, 0), PULL_D: 0.1, INSERT_D: 0.06, hdMag: false,
     };
   };
+  const perked = d => withPerks(d, id => !!ctx.perks?.has(player, id)); // Pilleur, Mains agiles, Visée éclair, Tir instinctif
   // attachments of the class on a kit: its numbers, then (once the HD model is in) its parts, sight picture and left hand
   const dressKit = (k, att) => {
-    k.att = att; k.def = withAttach(k.base, att); k.FEEL = { ...FEEL, ...k.def.feel };
+    k.att = att; k.def = perked(withAttach(k.base, att)); k.FEEL = { ...FEEL, ...k.def.feel };
     if (!k.fit) return;
     const { aim } = dress(k.vm, k.base.id, k.def.att, k.fit);
     k.ADS.set(...(aim?.ads ?? k.aim0.ads)); k.ADSR = aim?.pitch ?? k.aim0.pitch;
@@ -347,7 +349,7 @@ export function createWeapon(ctx) {
     // supply crate (game/supply.js): every weapon carried full, spare ammo at its maximum
     resupply() {
       const s = this.slots;
-      for (const id of [s?.primary, s?.secondary]) if (id && id !== this.current && WEAPONS[id]) this.ammo[id] = { mag: withAttach(WEAPONS[id], this.attOf(id)).magSize, reserve: WEAPONS[id].maxReserve };
+      for (const id of [s?.primary, s?.secondary]) if (id && id !== this.current && WEAPONS[id]) this.ammo[id] = { mag: perked(withAttach(WEAPONS[id], this.attOf(id))).magSize, reserve: WEAPONS[id].maxReserve };
       if (!this.reloading) this.mag = Math.max(this.mag, K.def.magSize);
       this.reserve = K.def.maxReserve;
     },
@@ -507,6 +509,7 @@ export function createWeapon(ctx) {
       if (sniper) this.spread = this.scoped ? (S.scoped + moving * S.scopedMove + air * S.scopedAir) * (inp.crouch ? 0.6 : 1) : (S.base + moving * S.move + air * S.air);
       else { const H = def.hip, h = 1 - this.adsK; // lasers help from the hip only
         this.spread = (S.base + this.bloom + (moving * S.move + air * S.air) * (H ? 1 - (1 - H.move) * h : 1)) * (H ? 1 - (1 - H.all) * h : 1) * (inp.crouch ? 0.6 : 1) * (1 - S.ads * this.adsK); }
+      if (def.steady) this.spread *= 1 - (1 - def.steady) * (1 - this.adsK);
       if (!inp.fireDown && !burstLeft) this.shotIndex = 0;
       // ammo from corpses: walk over a dead soldier to take his spare magazine
       if (player.alive && this.reserve < def.maxReserve) {
@@ -713,9 +716,10 @@ export function createWeapon(ctx) {
   const loadout = createLoadout(ctx, WEAPONS, w, () => {
     const c = loadout.current; kitFor(c.primary); kitFor(c.secondary); // built now, not at the respawn
     if (!loadout.on || !ctx.game?.started || ctx.game.phase !== 'freeze' || !player.alive) return; // next round / respawn
-    const was = w.carried; loadout.begin(); w.found = {}; w.carried = { primary: c.primary, secondary: c.secondary }; const had = w.mine; w.mine = mineOf(c); ctx.grenades?.restock(player);
-    const fresh = c.primary !== was.primary || JSON.stringify(had?.attach) !== JSON.stringify(c.attach);
-    const fresh2 = c.secondary !== was.secondary || JSON.stringify(had?.attach2) !== JSON.stringify(c.attach2);
+    const was = w.carried, wore = String(perksOf(loadout.active)); loadout.begin(); const other = wore !== String(perksOf(loadout.active)); // perks change the numbers of the weapons
+    w.found = {}; w.carried = { primary: c.primary, secondary: c.secondary }; const had = w.mine; w.mine = mineOf(c); ctx.grenades?.restock(player);
+    const fresh = other || c.primary !== was.primary || JSON.stringify(had?.attach) !== JSON.stringify(c.attach);
+    const fresh2 = other || c.secondary !== was.secondary || JSON.stringify(had?.attach2) !== JSON.stringify(c.attach2);
     if (fresh) w.ammo[c.primary] = null; if (fresh2) w.ammo[c.secondary] = null;
     if (fresh || w.current !== c.primary) w.equip(c.primary, true);
   });

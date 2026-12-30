@@ -46,12 +46,12 @@ const { chromium } = require('playwright');
     at[0].setWeapon('sniper'); at[0].wits = 0; const first = step(60, () => g.zones.some(z => z.owner === 'ATK')), second = step(90, () => g.zones.filter(z => z.owner === 'ATK').length > 1); return { first, second };
   }, r => r.first != null && r.second != null);
   await run('pistol: close enemy', () => {
-    begin('tdm', 6); const c = __ctx, { A, E } = duel('sniper', 6); A.mag = 3; const drawn = step(3, () => A.weaponId === 'p9'); step(3); const shots = A.wstats.mag - A.mag;
+    begin('tdm', 6); const c = __ctx, { A, E } = duel('sniper', 6); A.cls = { ...A.cls, secondary: 'p9', perk2: 'visee' }; A.mag = 3; const drawn = step(3, () => A.weaponId === 'p9'); step(3); const shots = A.wstats.mag - A.mag;
     E.alive = false; const back = step(6, () => A.weaponId === 'sniper'), mag = A.mag; E.alive = true; step(4, () => A.weaponId === 'p9'); A.health = 1; let id = null; c.events.on('weapon:dropped', e => { if (e.actor === A) id = e.id; }); c.combat.applyDamage(A, 999, E); step(0.5);
     return { drawn, shots, back, mag, dropped: id };
   }, r => r.drawn != null && r.shots > 0 && r.back != null && r.mag === 3 && r.dropped === 'sniper');
   await run('shotgun: closes in from 11 m', () => { begin('tdm', 6); const { A, E } = duel('brisant', 11); return { near: step(5, () => hd(A.position, E.position) < 8) }; }, r => r.near != null);
-  await run('shotgun: 30 m in the open', () => { begin('tdm', 6); const P = pair(30); if (!P) return { skip: 'no such place on this map' }; const { A, E } = duel('brisant', 30), m = A.mag; let seen = 0; step(4, () => { seen += A.isVisible(E) && hd(A.position, E.position) > 18; return false; }); return { fired: hd(A.position, E.position) > 18 ? m - A.mag : 0, seen: +(seen / 120).toFixed(2), act: A.act }; }, r => r.skip || r.fired === 0);
+  await run('shotgun: 30 m in the open', () => { begin('tdm', 6); const P = pair(30); if (!P) return { skip: 'no such place on this map' }; const { A, E } = duel('brisant', 30), m = A.mag; A.cls = { ...A.cls, secondary: 'p9', perk2: 'visee' }; let seen = 0; step(4, () => { seen += A.isVisible(E) && hd(A.position, E.position) > 18; return false; }); return { fired: hd(A.position, E.position) > 18 ? m - A.mag : 0, seen: +(seen / 120).toFixed(2), act: A.act }; }, r => r.skip || r.fired === 0);
   await run('levels', () => { const c = __ctx, B = c.bots, A = B.list[0], share = l => { let n = 0; B.setLevels(Object.fromEntries(B.list.map(b => [b.name, l]))); A.setWeapon('sniper'); for (let i = 0; i < 400; i++) { A.wits = Math.random(); n += A.style.duel === 'scope'; } return n / 400; }; const r = ['easy', 'normal', 'veteran'].map(share); B.setLevels(null); return r; }, r => r[0] < 0.35 && r[1] > 0.6 && r[1] < 0.9 && r[2] === 1);
   await b.close(); console.log(bad ? bad + ' failed' : 'all good'); process.exit(bad ? 1 : 0);
 })();

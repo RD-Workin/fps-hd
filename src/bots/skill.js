@@ -18,7 +18,7 @@ export const SKILLS = {
     coverHp: 25, coverOnReload: false, standStill: 0.4, crouchSpray: 0.2, hunt: 3, shareIntel: false,
     recover: 0, flank: 0, trade: 0.3, dodge: 0.35, craft: 0.2, regroup: false, rotateWindow: 10, rotateNeed: 0.45, threatRadius: 14,
     // Ops de nuit: sight in the dark (x NIGHT_SIGHT.dark), lamp discipline (0 always on, 1 off when holding, 2 also off when sneaking)
-    nightView: 0.8, lamp: 0, camos: [0.36, 0.04, 0, 0, 0], gear: 0.3,
+    nightView: 0.8, lamp: 0, camos: [0.36, 0.04, 0, 0, 0], gear: 0.5,
   },
   normal: {
     label: 'NORMAL',
@@ -26,7 +26,7 @@ export const SKILLS = {
     reaction: 1, perceive: 0.12, view: 1, fov: 1, hearing: 1, peripheralMiss: 0.35, holdReact: 0.5, holdPreAim: 0.7,
     coverHp: 45, coverOnReload: true, standStill: 0, crouchSpray: 0.45, hunt: 6, shareIntel: false,
     recover: 4, flank: 0.6, trade: 0.8, dodge: 0.7, craft: 0.75, regroup: true, rotateWindow: 20, rotateNeed: 0.3, threatRadius: 24,
-    nightView: 1, lamp: 1, camos: [0.33, 0.25, 0.05, 0.01, 0], gear: 0.6,
+    nightView: 1, lamp: 1, camos: [0.33, 0.25, 0.05, 0.01, 0], gear: 0.8,
   },
   veteran: {
     label: 'VÉTÉRAN',
@@ -34,7 +34,7 @@ export const SKILLS = {
     reaction: 0.65, perceive: 0.09, view: 1.2, fov: 1.1, hearing: 1.3, peripheralMiss: 0.12, holdReact: 0.4, holdPreAim: 0.9,
     coverHp: 60, coverOnReload: true, standStill: 0, crouchSpray: 0.55, hunt: 9, shareIntel: true,
     recover: 7, flank: 0.9, trade: 1, dodge: 0.95, craft: 1, regroup: true, rotateWindow: 25, rotateNeed: 0.2, threatRadius: 30,
-    nightView: 1.2, lamp: 2, camos: [0.15, 0.4, 0.2, 0.1, 0.05], gear: 0.85,
+    nightView: 1.2, lamp: 2, camos: [0.15, 0.4, 0.2, 0.1, 0.05], gear: 1,
   },
 };
 export const SKILL_IDS = Object.keys(SKILLS);

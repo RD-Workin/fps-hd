@@ -21,6 +21,7 @@ export class Combat {
       ctx.events.emit('friendly:fire', { attacker, target, amount });
       if (attacker.isPlayer && ctx.time - (this._ffToast || -9) > 2) { this._ffToast = ctx.time; ctx.events.emit('hud:toast', { text: `Tir allié sur ${target.name} !`, kind: 'warn' }); }
     }
+    amount *= ctx.perks?.armor(target, opts.weapon) ?? 1; // Résistance (gear/perks.js)
     const before = target.health + (target.shield || 0);
     if (target.shield > 0) { // ballistic vest (game/vest.js): worn out before the health
       const kept = Math.min(target.shield, amount); target.shield -= kept;
