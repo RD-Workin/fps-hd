@@ -313,10 +313,10 @@ export function createHorde(ctx) {
     const d2 = px * px + py * py + pz * pz; if (d2 > r * r) return -1; return Math.max(0, s - Math.sqrt(r * r - d2));
   }
   const _hip = new THREE.Vector3();
-  horde.raycast = (o, d, maxDist = 1000) => {
+  horde.raycast = (o, d, maxDist = 1000, skip = null) => {
     let best = null, bt = maxDist;
     for (const z of pool) {
-      if (!z.alive || z.state === 'emerge' && z.position.y < z.sy - 0.9) continue;
+      if (!z.alive || skip?.(z) || z.state === 'emerge' && z.position.y < z.sy - 0.9) continue;
       if (raySphere(o, d, bt, z.position.x, z.position.y + 1.0, z.position.z, 1.25) < 0) continue;
       let t = raySphere(o, d, bt, z.head.x, z.head.y, z.head.z, 0.16), headshot = t >= 0, part = 'head';
       if (!headshot) t = Infinity;

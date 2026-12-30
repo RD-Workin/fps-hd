@@ -25,7 +25,7 @@ export function createPack(ctx) {
     horde.ready.then(() => { try { ctx.renderer?.compileAsync?.(ctx.scene, ctx.camera)?.catch?.(() => {}); } catch { /* compiled when drawn */ } });
     return horde.ready;
   }
-  ctx.targets.add({ get list() { return owner ? out : []; }, raycast: (o, d, max, skip) => (owner && out.length && !skip(out[0]) ? horde.raycast(o, d, max) : null) });
+  ctx.targets.add({ get list() { return owner ? out : []; }, raycast: (o, d, max, skip) => (owner && out.length ? horde.raycast(o, d, max, skip) : null) });
 
   function bite(z, a, dmg) {
     if (ctx.game?.phase !== 'live' || !a.alive) return;

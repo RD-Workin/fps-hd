@@ -11,6 +11,7 @@ import { buildModel } from './models/index.js';
 import { hdWeapons, skinViewmodel, aimFit, ANCHOR } from './hdskin.js';
 import { setCamo } from './camoskin.js';
 import { ARSENAL } from './arsenal.js';
+import { pierce } from './pierce.js';
 import { withAttach, quietDamage } from './attachments.js';
 import { withPerks, perksOf } from '../gear/perks.js';
 import { dress } from './attachparts.js';
@@ -422,27 +423,29 @@ export function createWeapon(ctx) {
         { const a = Math.random() * 6.283, r = Math.tan(this.spread) * Math.random(); _v.set(Math.cos(a) * r, Math.sin(a) * r, 0).applyQuaternion(_q.setFromEuler(_e.set(player.pitch + player.recoilPitch, player.yaw + player.recoilYaw, 0, 'YXZ'))); _d.add(_v); }
         if (pellets > 1) { const a = Math.random() * 6.283, r = def.pelletCone * Math.sqrt(Math.random()); _v.set(Math.cos(a) * r, Math.sin(a) * r, 0).applyQuaternion(camera.quaternion); _d.add(_v); }
         _d.normalize();
-        const wh = ctx.physics.raycast(_o, _d, 400), bh = ctx.bots?.raycast?.(_o, _d, 400);
-        if (bh && (!wh || bh.distance < wh.distance)) {
+        const wh = ctx.physics.raycast(_o, _d, 400), { hits: bodies, k: left } = pierce(ctx, def, _o, _d, wh ? wh.distance : 400), last = bodies.at(-1);
+        for (const bh of bodies) {
           let h = hits.get(bh.actor); if (!h) hits.set(bh.actor, h = { dmg: 0, head: false, point: bh.point.clone(), part: bh.part, dir: _d.clone() });
-          h.dmg += bulletDamage(def, bh) * (def.quiet ? quietDamage(bh.distance) : 1); h.head ||= !!bh.headshot;
-          if (n === 0) firstEnd = bh.point.clone();
-        } else if (wh) {
+          h.dmg += bulletDamage(def, bh) * (def.quiet ? quietDamage(bh.distance) : 1) * bh.k; h.head ||= !!bh.headshot;
+        }
+        if (!left) { if (n === 0) firstEnd = last.point.clone(); } // stayed in the last body
+        else if (wh) {
           if (n < 4) ctx.effects?.impact?.(wh.point, wh.normal, wh.collider.material);
-          events.emit('weapon:impact', { collider: wh.collider, point: wh.point, dmg: sniper ? 90 : def.dmg * (pellets > 1 ? 0.5 : 1), by: player }); // breakables (world/breakables.js)
+          events.emit('weapon:impact', { collider: wh.collider, point: wh.point, dmg: (sniper ? 90 : def.dmg * (pellets > 1 ? 0.5 : 1)) * left, by: player }); // breakables (world/breakables.js)
           if (n === 0) firstEnd = wh.point.clone();
         } else if (n === 0) firstEnd = _end.copy(_o).addScaledVector(_d, 300).clone();
-        if (pellets > 1 && n > 0 && n < 4) { vmWorld(vm.muzzle, _mz); ctx.effects?.tracer?.(_mz, wh?.point || bh?.point || _end.copy(_o).addScaledVector(_d, 60)); }
+        if (pellets > 1 && n > 0 && n < 4) { vmWorld(vm.muzzle, _mz); ctx.effects?.tracer?.(_mz, (left ? wh : last)?.point || _end.copy(_o).addScaledVector(_d, 60)); }
       }
       vmWorld(vm.muzzle, _mz);
       // seen through the scope the bullet leaves from the eye; rifle: every other round is a tracer
       if (this.scoped) _mz.copy(_o).addScaledVector(_d, 0.6).y -= 0.08;
       const tracer = sniper || pellets > 1 || this.shotIndex % 2 === 1;
       if (tracer && firstEnd) ctx.effects?.tracer?.(_mz, firstEnd);
+      let also = false; // not the first body of this shot: counts as one hit for the accuracy
       for (const [actor, h] of hits) {
         const killed = ctx.combat.applyDamage(actor, h.dmg, player, { headshot: h.head, fromPos: _o.clone(), pen: def.pen, part: h.part, weapon: def.id });
         wound(ctx, actor, h.point, h.dir); if (sniper || h.dmg > 90) wound(ctx, actor, h.point, h.dir);
-        events.emit('weapon:hit', { actor, headshot: h.head, killed, point: h.point, weapon: def.id });
+        events.emit('weapon:hit', { actor, headshot: h.head, killed, point: h.point, weapon: def.id, also }); also = true;
       }
       _d.copy(player.getForward(_d));
       const low = def.kick && ctx.input.crouch ? def.kick.crouch : 1, ru = (def.kick?.up ?? 1) * low, rs = (def.kick?.side ?? 1) * low;

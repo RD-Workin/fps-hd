@@ -91,6 +91,12 @@
 - `models/index.js` KIT : elles s'animent sur le kit d'une arme proche. Rafale : `pull: [0, 1, 0]`, le chargeur sort par le haut. `chargeTravel: 0` = levier fixe au tir.
 - Bots (bots/arms.js) : chaque visite tire 8 armes et 2 fusils à lunette parmi les 20, pour ne pas alourdir la mémoire vidéo.
 - La Course aux armes garde ses 12 armes (règle de Romain).
+## Balles qui traversent les corps (pierce.js)
+- Demandé par Romain (30 déc. 2026) : « que les balles puissent traverser les adversaires comme sur Call of », pour faire des collatéraux. Réglages de Claude.
+- Dégâts gardés après chaque corps : précision 85 % (Colosse 95 %), lourdes 75 %, fusils 65 %, M50 70 %, PM et pistolets 50 %, plombs 40 % (`through` sur une arme
+  pour s'en écarter). Sous 30 %, la balle reste dans le corps ; sinon elle finit dans le mur derrière.
+- Un allié, un engin (hélicoptère, RC-XD) ou un mur arrête la balle. Tir allié activé : un allié derrière un adversaire est blessé.
+- `also` dans 'weapon:hit' : corps suivants d'un même tir, une seule touche pour la précision (HUD, carrière). Tirs du joueur seulement.
 ## Arsenal
 - Le mode Compétitif (économie, boutique, gilet) a été retiré le 27 déc. 2026 à la demande de Romain : hors de la direction artistique. Ses armes sont restées ;
   prix, prime, pen et vitesse dans arsenal.js ne servent plus.
